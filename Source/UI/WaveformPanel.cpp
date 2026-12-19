@@ -9,6 +9,59 @@ namespace
 {
     // Content box inside the rounded panel border (1.5 px border + 14 px padding).
     constexpr float contentInset = 1.5f + 14.0f;
+
+    float waveTopFor (float panelHeight)
+    {
+        return panelHeight - 10.0f - 58.0f; // 36 px at H = 104 (below the corner buttons)
+    }
+}
+
+WaveformPanel::WaveformPanel()
+    : markInButton ("IN", theme::colours::coral),
+      markOutButton ("OUT", theme::colours::coral),
+      punchButton ("PUNCH", theme::colours::orange)
+{
+    setMouseCursor (juce::MouseCursor::PointingHandCursor);
+
+    for (auto* button : { &markInButton, &markOutButton, &punchButton })
+        addAndMakeVisible (*button);
+
+    markInButton.setTooltip ("Set IN (trim start) at the playhead");
+    markOutButton.setTooltip ("Set OUT (trim end) at the playhead");
+    punchButton.setTooltip ("Arm punch-in at the playhead: REC pre-rolls, then records from the punch point");
+
+    markInButton.onClick = [this] { if (onMarkIn != nullptr) onMarkIn(); };
+    markOutButton.onClick = [this] { if (onMarkOut != nullptr) onMarkOut(); };
+    punchButton.onClick = [this] { if (onPunchToggle != nullptr) onPunchToggle(); };
+}
+
+void WaveformPanel::setMarkerButtonsEnabled (bool shouldEnable)
+{
+    markInButton.setMarkerEnabled (shouldEnable);
+    markOutButton.setMarkerEnabled (shouldEnable);
+    punchButton.setMarkerEnabled (shouldEnable);
+}
+
+void WaveformPanel::resized()
+{
+    // Compact marker buttons tucked into the top-right corner of the panel.
+    const float gap = 5.0f;
+    const float inW = 40.0f;
+    const float outW = 42.0f;
+    const float punchW = 56.0f;
+    const float totalW = inW + gap + outW + gap + punchW;
+    const float btnH = 22.0f;
+    const float y = 6.0f;
+    float x = (float) getWidth() - 14.0f - totalW;
+
+    markInButton.setBounds ((int) std::lround (x), (int) std::lround (y),
+                            (int) std::lround (inW), (int) std::lround (btnH));
+    x += inW + gap;
+    markOutButton.setBounds ((int) std::lround (x), (int) std::lround (y),
+                             (int) std::lround (outW), (int) std::lround (btnH));
+    x += outW + gap;
+    punchButton.setBounds ((int) std::lround (x), (int) std::lround (y),
+                           (int) std::lround (punchW), (int) std::lround (btnH));
 }
 
 void WaveformPanel::setOverview (const std::vector<float>& peaks, double playheadPosition, bool hasAudioIn)
@@ -78,7 +131,7 @@ void WaveformPanel::paint (juce::Graphics& g)
     theme::drawPanel (g, bounds, 12.0f, 1.5f);
 
     const float waveX = contentInset;
-    const float waveY = bounds.getCentreY() - waveHeight * 0.5f;
+    const float waveY = waveTopFor (bounds.getHeight());
     const float waveW = bounds.getWidth() - 2.0f * contentInset;
     const float waveH = waveHeight;
 
@@ -141,8 +194,8 @@ void WaveformPanel::paint (juce::Graphics& g)
     }
 
     // ---- IN / OUT trim range ------------------------------------------------
-    const float lineTop = waveY - 8.0f;
-    const float lineBottom = waveY + waveH + 8.0f;
+    const float lineTop = waveY - 6.0f;
+    const float lineBottom = waveY + waveH + 6.0f;
     const bool hasTrimIn = trimStart > 1.0e-6;
     const bool hasTrimOut = trimEnd < 1.0 - 1.0e-6;
     const float inX = waveX + (float) trimStart * waveW;
@@ -213,9 +266,9 @@ void WaveformPanel::mouseDown (const juce::MouseEvent& e)
 {
     const float waveX = contentInset;
     const float waveW = (float) getWidth() - 2.0f * contentInset;
-    const float waveY = (float) getHeight() * 0.5f - waveHeight * 0.5f;
+    const float waveY = waveTopFor ((float) getHeight());
 
-    if (e.position.y < waveY - 4.0f || e.position.y > waveY + waveHeight + 4.0f || waveW <= 1.0f)
+    if (e.position.y < waveY - 6.0f || e.position.y > waveY + waveHeight + 6.0f || waveW <= 1.0f)
         return;
 
     const double normalised = juce::jlimit (0.0, 1.0, (double) (e.position.x - waveX) / (double) waveW);

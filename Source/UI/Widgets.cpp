@@ -447,6 +447,98 @@ void MiniToggleButton::mouseUp (const juce::MouseEvent& e)
 // InlineName
 // ---------------------------------------------------------------------------
 
+// ---------------------------------------------------------------------------
+// MarkerButton
+// ---------------------------------------------------------------------------
+
+MarkerButton::MarkerButton (const juce::String& text, juce::Colour accentColour)
+    : label (text.toUpperCase()), accent (accentColour)
+{
+    setMouseCursor (juce::MouseCursor::PointingHandCursor);
+}
+
+void MarkerButton::setActive (bool on)
+{
+    if (active != on)
+    {
+        active = on;
+        repaint();
+    }
+}
+
+void MarkerButton::setMarkerEnabled (bool shouldEnable)
+{
+    if (enabled != shouldEnable)
+    {
+        enabled = shouldEnable;
+        pressed = false;
+        repaint();
+    }
+}
+
+void MarkerButton::paint (juce::Graphics& g)
+{
+    const float h = (float) getHeight();
+    const bool compact = h < 32.0f;
+    const float radius = compact ? 6.0f : 8.0f;
+    const auto area = getLocalBounds().toFloat().reduced (0.75f);
+    const float alpha = enabled ? 1.0f : 0.38f;
+
+    juce::Colour border = active ? accent : theme::colours::stroke;
+    juce::Colour textColour = active ? accent : theme::colours::mute;
+
+    if (enabled && hover)
+    {
+        border = active ? accent : theme::colours::mute;
+        textColour = active ? accent : theme::colours::text;
+    }
+
+    if (active)
+    {
+        g.setColour (accent.withAlpha (0.14f));
+        g.fillRoundedRectangle (area, radius);
+    }
+    else if (pressed && enabled)
+    {
+        g.setColour (juce::Colours::white.withAlpha (0.05f));
+        g.fillRoundedRectangle (area, radius);
+    }
+
+    g.setColour (border.withMultipliedAlpha (alpha));
+    g.drawRoundedRectangle (area, radius, 1.2f);
+
+    theme::drawText (g, label, { 0.0f, 0.0f, (float) getWidth(), h },
+                     juce::Justification::centred,
+                     theme::font (theme::Weight::medium, compact ? 9.5f : 10.5f, 0.07f),
+                     textColour.withMultipliedAlpha (alpha));
+}
+
+void MarkerButton::mouseDown (const juce::MouseEvent&)
+{
+    if (! enabled)
+        return;
+
+    pressed = true;
+    repaint();
+}
+
+void MarkerButton::mouseUp (const juce::MouseEvent& e)
+{
+    if (! enabled)
+        return;
+
+    const bool wasPressed = pressed;
+    pressed = false;
+    repaint();
+
+    if (wasPressed && getLocalBounds().toFloat().contains (e.position) && onClick != nullptr)
+        onClick();
+}
+
+// ---------------------------------------------------------------------------
+// InlineName
+// ---------------------------------------------------------------------------
+
 InlineName::InlineName()
 {
     setEditable (false, true, false);

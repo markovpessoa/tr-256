@@ -99,8 +99,9 @@ a 1 brilhante; damping do Freeverb), no painel **em cima do master**.
 - **Waveform** agora fica num **container próprio de largura total**, **abaixo
   de todos os outros elementos** (canais, master e deck): painel de
   **1728 × 104 px** alinhado às bordas externas da fileira do console (margem de
-  15 px da janela), com a waveform de **72 px** de altura ocupando toda a
-  largura interna. Desenho **tradicional**: envelope simétrico preenchido em
+  15 px da janela), com a waveform de **58 px** de altura ocupando toda a
+  largura interna (posicionada abaixo da faixa dos botões de marcador no canto
+  superior direito). Desenho **tradicional**: envelope simétrico preenchido em
   verde (contorno superior + inferior fechados, com contorno fino por cima)
   em vez de traços verticais separados; sem áudio mostra uma linha central
   fina. Mostra **1024 bins** de visão geral (playhead em linha clara) ou o
@@ -110,9 +111,10 @@ a 1 brilhante; damping do Freeverb), no painel **em cima do master**.
     seus faders) e linha de playhead; **clique na waveform posiciona o
     playhead**;
   - gravando: envelope rolante do sinal de saída.
-- **Transporte**: REW, STOP, PLAY (play/pause), FFW e REC, seguidos à direita
-  pelos botões de marcador **IN**, **OUT** e **PUNCH** (mesma fileira, 74 px de
-  altura; as cinco teclas ficam com ~85 px cada).
+- **Transporte**: REW, STOP, PLAY (play/pause), FFW e REC (cinco teclas
+  ocupando a largura toda do deck). Os botões de marcador **IN**, **OUT** e
+  **PUNCH** ficam no **canto superior direito do container da waveform**
+  (compactos: 22 px de altura, alinhados à direita).
   - **REW/FFW** são contínuos enquanto segurados (mouse ou setas), a 10× a
     velocidade real, limitados a 0 e ao fim da linha do tempo; ignorados
     durante a gravação.
@@ -125,8 +127,8 @@ a 1 brilhante; damping do Freeverb), no painel **em cima do master**.
 
 ### IN / OUT (trim) e Punch-in
 
-- **IN / OUT**: botões na fileira de transporte marcam o início e o fim
-  audíveis no ponto atual do playhead (precisam de linha do tempo com áudio;
+- **IN / OUT**: botões no canto superior direito da waveform marcam o início e o
+  fim audíveis no ponto atual do playhead (precisam de linha do tempo com áudio;
   não durante gravação/exportação; intervalo mínimo de 20 ms). Os marcadores
   aparecem na waveform como linhas **coral** com bandeirinhas e rótulos
   `IN`/`OUT`; as áreas fora do intervalo ficam escurecidas. Durante o PLAY, o
@@ -137,7 +139,8 @@ a 1 brilhante; damping do Freeverb), no painel **em cima do master**.
   5 ms nas bordas) — os WAVs crus nunca são cortados. Os valores
   (`trimStart`/`trimEnd`, em segundos; `0` = início/fim da linha do tempo)
   ficam no `.rec` e são aplicados ao abrir o projeto.
-- **PUNCH-IN**: o botão **PUNCH** arma/desarma um marcador de punch-in no ponto
+- **PUNCH-IN**: o botão **PUNCH** (canto superior direito da waveform)
+  arma/desarma um marcador de punch-in no ponto
   atual do playhead (linha e bandeira **laranja** com rótulo `PUNCH` na
   waveform; só funciona com áudio na linha do tempo). Com o PUNCH armado e ao
   menos uma pista armada, pressionar **REC** (ou `R`) inicia a gravação em
@@ -408,12 +411,12 @@ Source/
     Transport.h
   UI/
     Theme.h/.cpp                     paleta, Rubik embutida, textos e painéis
-    Widgets.h/.cpp                   Knob, Fader, LedMeter, GrLeds, StripButton, InlineName, InputBadge
+    Widgets.h/.cpp                   Knob, Fader, LedMeter, GrLeds, MarkerButton, MiniToggleButton, InlineName, InputBadge
     TrackStrip.h/.cpp                uma pista (layout 163x862)
     MasterStrip.h/.cpp               master sem legendas (172x664, abaixo do reverb)
     ReverbPanel.h/.cpp               "Retorno do reverb" 2x2 (172x194) em cima do master
-    DeckPanel.h/.cpp                 ReelPanel, VuPanel, CounterPanel, TransportButton, MarkerButton (IN/OUT/PUNCH) e o deck 632x870
-    WaveformPanel.h/.cpp             container full-width da waveform (1728x104) com marcadores IN/OUT/PUNCH abaixo de tudo
+    DeckPanel.h/.cpp                 ReelPanel, VuPanel, CounterPanel, TransportButton e o deck 632x870
+    WaveformPanel.h/.cpp             container full-width da waveform (1728x104) com botões IN/OUT/PUNCH no canto superior direito e marcadores
     Toolbar.h/.cpp                   barra superior (projeto, status, METRÔNOMO + volume + LEDs de tempo + BPM, MONITOR/PROJETO/EXPORTAR/ÁUDIO)
     LookAndFeel.h/.cpp               cores dos widgets JUCE (menus, editores, janela de áudio)
     AudioSettingsWindow.h/.cpp       AudioDeviceSelectorComponent em janela própria

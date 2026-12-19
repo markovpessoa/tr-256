@@ -162,6 +162,36 @@ private:
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (MiniToggleButton)
 };
 
+/** Compact plate key used for the timeline marker actions (IN, OUT and PUNCH
+    toggle) in the top-right corner of the waveform container. */
+class MarkerButton final : public juce::Component,
+                           public juce::SettableTooltipClient
+{
+public:
+    MarkerButton (const juce::String& text, juce::Colour accentColour);
+
+    void setActive (bool on);
+    void setMarkerEnabled (bool shouldEnable);
+
+    std::function<void()> onClick;
+
+    void paint (juce::Graphics&) override;
+    void mouseDown (const juce::MouseEvent&) override;
+    void mouseUp (const juce::MouseEvent&) override;
+    void mouseEnter (const juce::MouseEvent&) override { hover = true; repaint(); }
+    void mouseExit (const juce::MouseEvent&) override { hover = false; pressed = false; repaint(); }
+
+private:
+    juce::String label;
+    juce::Colour accent;
+    bool active { false };
+    bool enabled { true };
+    bool pressed { false };
+    bool hover { false };
+
+    JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (MarkerButton)
+};
+
 /** Inline editable track name (double-click to edit, uppercase on commit). */
 class InlineName final : public juce::Label
 {

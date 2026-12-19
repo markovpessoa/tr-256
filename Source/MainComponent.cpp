@@ -76,9 +76,9 @@ public:
 
         deck.onPress = [this] (TransportAction action) { owner.handleTransportPress (action); };
         deck.onRelease = [this] (TransportAction action) { owner.handleTransportRelease (action); };
-        deck.onMarkIn = [this] { owner.setTrimInAtPlayhead(); };
-        deck.onMarkOut = [this] { owner.setTrimOutAtPlayhead(); };
-        deck.onPunchToggle = [this] { owner.togglePunchIn(); };
+        waveform.onMarkIn = [this] { owner.setTrimInAtPlayhead(); };
+        waveform.onMarkOut = [this] { owner.setTrimOutAtPlayhead(); };
+        waveform.onPunchToggle = [this] { owner.togglePunchIn(); };
         waveform.onSeekRequested = [this] (double normalised) { owner.seekToNormalised (normalised); };
         reverbPanel.onReverbChanged = [this] { owner.reverbChanged(); };
         deck.onStatusFlash = [this] (const juce::String& text, juce::Colour colour)
@@ -709,16 +709,16 @@ void MainComponent::updateMarkerUi()
 {
     if (mode != Mode::live)
     {
-        stage->deck.setMarkerButtonsEnabled (true);
-        stage->deck.setPunchActive (false);
+        stage->waveform.setMarkerButtonsEnabled (true);
+        stage->waveform.setPunchActive (false);
         return;
     }
 
     const auto state = engine.getTransportState();
     const bool busy = exporting || engine.isSavingTracks() || state == TransportState::recording;
 
-    stage->deck.setMarkerButtonsEnabled (! busy);
-    stage->deck.setPunchActive (punchInArmed && hasPunchInMarker);
+    stage->waveform.setMarkerButtonsEnabled (! busy);
+    stage->waveform.setPunchActive (punchInArmed && hasPunchInMarker);
 }
 
 void MainComponent::setTrimInAtPlayhead()
@@ -805,7 +805,7 @@ void MainComponent::clearPunchMarker()
     if (stage != nullptr)
     {
         stage->waveform.setPunchMarker (0.0, false);
-        stage->deck.setPunchActive (false);
+        stage->waveform.setPunchActive (false);
     }
 }
 

@@ -208,91 +208,6 @@ void CounterPanel::paint (juce::Graphics& g)
 }
 
 // ---------------------------------------------------------------------------
-// MarkerButton
-// ---------------------------------------------------------------------------
-
-MarkerButton::MarkerButton (const juce::String& text, juce::Colour accentColour)
-    : label (text.toUpperCase()), accent (accentColour)
-{
-    setMouseCursor (juce::MouseCursor::PointingHandCursor);
-}
-
-void MarkerButton::setActive (bool on)
-{
-    if (active != on)
-    {
-        active = on;
-        repaint();
-    }
-}
-
-void MarkerButton::setMarkerEnabled (bool shouldEnable)
-{
-    if (enabled != shouldEnable)
-    {
-        enabled = shouldEnable;
-        pressed = false;
-        repaint();
-    }
-}
-
-void MarkerButton::paint (juce::Graphics& g)
-{
-    const auto area = getLocalBounds().toFloat().reduced (0.75f);
-    const float alpha = enabled ? 1.0f : 0.38f;
-
-    juce::Colour border = active ? accent : theme::colours::stroke;
-    juce::Colour textColour = active ? accent : theme::colours::mute;
-
-    if (enabled && hover)
-    {
-        border = active ? accent : theme::colours::mute;
-        textColour = active ? accent : theme::colours::text;
-    }
-
-    if (active)
-    {
-        g.setColour (accent.withAlpha (0.14f));
-        g.fillRoundedRectangle (area, 8.0f);
-    }
-    else if (pressed && enabled)
-    {
-        g.setColour (juce::Colours::white.withAlpha (0.05f));
-        g.fillRoundedRectangle (area, 8.0f);
-    }
-
-    g.setColour (border.withMultipliedAlpha (alpha));
-    g.drawRoundedRectangle (area, 8.0f, 1.2f);
-
-    theme::drawText (g, label, { 0.0f, 0.0f, (float) getWidth(), (float) getHeight() },
-                     juce::Justification::centred,
-                     theme::font (theme::Weight::medium, 10.5f, 0.07f),
-                     textColour.withMultipliedAlpha (alpha));
-}
-
-void MarkerButton::mouseDown (const juce::MouseEvent&)
-{
-    if (! enabled)
-        return;
-
-    pressed = true;
-    repaint();
-}
-
-void MarkerButton::mouseUp (const juce::MouseEvent& e)
-{
-    if (! enabled)
-        return;
-
-    const bool wasPressed = pressed;
-    pressed = false;
-    repaint();
-
-    if (wasPressed && getLocalBounds().toFloat().contains (e.position) && onClick != nullptr)
-        onClick();
-}
-
-// ---------------------------------------------------------------------------
 // TransportButton
 // ---------------------------------------------------------------------------
 
@@ -453,10 +368,7 @@ DeckPanel::DeckPanel (Parameters& parameters)
       stopButton (TransportAction::stop),
       playButton (TransportAction::play),
       ffButton (TransportAction::ff),
-      recButton (TransportAction::rec),
-      markInButton ("IN", theme::colours::coral),
-      markOutButton ("OUT", theme::colours::coral),
-      punchButton ("PUNCH", theme::colours::orange)
+      recButton (TransportAction::rec)
 {
     addAndMakeVisible (reels);
     addAndMakeVisible (vuLeft);
@@ -465,17 +377,6 @@ DeckPanel::DeckPanel (Parameters& parameters)
 
     for (auto* button : { &rewButton, &stopButton, &playButton, &ffButton, &recButton })
         addAndMakeVisible (*button);
-
-    for (auto* button : { &markInButton, &markOutButton, &punchButton })
-        addAndMakeVisible (*button);
-
-    markInButton.setTooltip ("Set IN (trim start) at the playhead");
-    markOutButton.setTooltip ("Set OUT (trim end) at the playhead");
-    punchButton.setTooltip ("Arm punch-in at the playhead: REC pre-rolls, then records from the punch point");
-
-    markInButton.onClick = [this] { if (onMarkIn != nullptr) onMarkIn(); };
-    markOutButton.onClick = [this] { if (onMarkOut != nullptr) onMarkOut(); };
-    punchButton.onClick = [this] { if (onPunchToggle != nullptr) onPunchToggle(); };
 
     auto wire = [this] (TransportButton& button, TransportAction action)
     {
@@ -488,13 +389,6 @@ DeckPanel::DeckPanel (Parameters& parameters)
     wire (playButton, TransportAction::play);
     wire (ffButton, TransportAction::ff);
     wire (recButton, TransportAction::rec);
-}
-
-void DeckPanel::setMarkerButtonsEnabled (bool shouldEnable)
-{
-    markInButton.setMarkerEnabled (shouldEnable);
-    markOutButton.setMarkerEnabled (shouldEnable);
-    punchButton.setMarkerEnabled (shouldEnable);
 }
 
 void DeckPanel::setCounterSeconds (double seconds)
@@ -586,16 +480,9 @@ void DeckPanel::resized()
     counter.setBounds (0, (int) std::lround (y), (int) W, (int) std::lround (counterH));
     y += counterH + gap;
 
-    // Transport keys + the marker actions (IN / OUT / PUNCH) on the right.
-    const float keyGap = 6.0f;
-    const float markerGap = 6.0f;
-    const float separator = 12.0f;
-    const float inW = 46.0f;
-    const float outW = 46.0f;
-    const float punchW = 68.0f;
-    const float markersW = inW + markerGap + outW + markerGap + punchW;
-    const float transportW = W - markersW - separator;
-    const float buttonW = (transportW - 4.0f * keyGap) / 5.0f;
+    // Five transport keys across the full deck width.
+    const float keyGap = 8.0f;
+    const float buttonW = (W - 4.0f * keyGap) / 5.0f;
     TransportButton* buttons[5] = { &rewButton, &stopButton, &playButton, &ffButton, &recButton };
 
     for (int i = 0; i < 5; ++i)
@@ -603,16 +490,6 @@ void DeckPanel::resized()
                                (int) std::lround (y),
                                (int) std::lround (buttonW),
                                (int) std::lround (transH));
-
-    float mx = W - markersW;
-    markInButton.setBounds ((int) std::lround (mx), (int) std::lround (y),
-                            (int) std::lround (inW), (int) std::lround (transH));
-    mx += inW + markerGap;
-    markOutButton.setBounds ((int) std::lround (mx), (int) std::lround (y),
-                             (int) std::lround (outW), (int) std::lround (transH));
-    mx += outW + markerGap;
-    punchButton.setBounds ((int) std::lround (mx), (int) std::lround (y),
-                           (int) std::lround (punchW), (int) std::lround (transH));
 }
 
 } // namespace seis
