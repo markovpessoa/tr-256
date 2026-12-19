@@ -162,6 +162,7 @@ MainComponent::MainComponent (Mode componentMode, const juce::File& startupProje
     if (mode == Mode::preview)
     {
         project = ProjectState::defaultForFolder (ProjectState::defaultProjectFolder());
+        project.projectName = "My Project";
 
         MixSnapshot snap;
         for (int t = 0; t < numTracks; ++t)
@@ -175,7 +176,7 @@ MainComponent::MainComponent (Mode componentMode, const juce::File& startupProje
         parameters.apply (snap);
         syncUiFromParameters();
         stage->toolbar.setProjectName (project.projectName);
-        stage->toolbar.setStatus ("Pronto", theme::colours::mute);
+        stage->toolbar.setStatus ("Ready", theme::colours::mute);
         stage->toolbar.setCommandEnabled (false, false);
         return;
     }
@@ -201,9 +202,9 @@ MainComponent::MainComponent (Mode componentMode, const juce::File& startupProje
     loadProject (projectFolder, true);
 
     if (openError.isNotEmpty())
-        stage->toolbar.setStatus ("Sem dispositivo de audio: " + openError, theme::colours::coral);
+        stage->toolbar.setStatus ("No audio device: " + openError, theme::colours::coral);
     else
-        stage->toolbar.setStatus ("Pronto - " + engine.getDeviceSummary(), theme::colours::mute);
+        stage->toolbar.setStatus ("Ready - " + engine.getDeviceSummary(), theme::colours::mute);
 
     stage->toolbar.setMonitorOn (engine.outputMonitoringEnabled.load());
 
@@ -513,7 +514,7 @@ void MainComponent::handleTogglePlay()
     if (state == TransportState::playing)
     {
         engine.pause();
-        stage->deck.flashStatus ("Pausado", theme::colours::mute);
+        stage->deck.flashStatus ("Paused", theme::colours::mute);
         return;
     }
 
@@ -541,7 +542,7 @@ void MainComponent::handleToggleRecord()
 
     if (exporting)
     {
-        stage->deck.flashStatus ("Aguarde a exportacao", theme::colours::coral);
+        stage->deck.flashStatus ("Wait for the export to finish", theme::colours::coral);
         return;
     }
 
@@ -637,8 +638,8 @@ void MainComponent::monitorToggled()
     const bool enabled = ! engine.outputMonitoringEnabled.load (std::memory_order_relaxed);
     engine.outputMonitoringEnabled.store (enabled, std::memory_order_relaxed);
     stage->toolbar.setMonitorOn (enabled);
-    stage->toolbar.setStatus (enabled ? "Monitoracao da entrada ligada"
-                                      : "Monitoracao da entrada desligada (gravacao e playback continuam)",
+    stage->toolbar.setStatus (enabled ? "Input monitoring on"
+                                      : "Input monitoring off (recording and playback continue)",
                               theme::colours::mute);
 }
 
@@ -647,8 +648,8 @@ void MainComponent::metronomeToggled()
     const bool enabled = ! parameters.metronomeEnabled.load (std::memory_order_relaxed);
     parameters.metronomeEnabled.store (enabled, std::memory_order_relaxed);
     stage->toolbar.setMetronomeOn (enabled);
-    stage->toolbar.setStatus (enabled ? utf8 ("Metronomo ligado (toca em PLAY/REC)")
-                                      : utf8 ("Metronomo desligado"),
+    stage->toolbar.setStatus (enabled ? "Metronome on (plays in PLAY/REC)"
+                                      : "Metronome off",
                               theme::colours::mute);
     markProjectDirty();
 }
@@ -663,7 +664,7 @@ void MainComponent::metronomeVolumeChanged (float volume)
 {
     volume = juce::jlimit (0.0f, 1.0f, volume);
     parameters.metronomeVolume.store (volume, std::memory_order_relaxed);
-    stage->toolbar.setStatus (utf8 ("Volume do metronomo: ")
+    stage->toolbar.setStatus ("Metronome volume: "
                                   + juce::String ((int) std::lround (volume * 100.0f)) + "%",
                               theme::colours::mute);
     markProjectDirty();
@@ -771,12 +772,12 @@ void MainComponent::loadProject (const juce::File& requested, bool isInitial)
                 loaded = recovered;
                 projectFile.deleteFile();
                 previous.copyFileTo (projectFile);
-                error = "Projeto principal invalido - restaurado do backup anterior";
+                error = "Main project invalid - restored from previous backup";
             }
             else
             {
                 loaded = ProjectState::defaultForFolder (folder);
-                error = "Projeto invalido - novo projeto criado";
+                error = "Invalid project - new project created";
             }
         }
     }
@@ -784,7 +785,7 @@ void MainComponent::loadProject (const juce::File& requested, bool isInitial)
     project = loaded;
 
     if (project.projectName.isEmpty())
-        project.projectName = folder.getFileName().isNotEmpty() ? folder.getFileName() : juce::String ("Meu Projeto");
+        project.projectName = folder.getFileName().isNotEmpty() ? folder.getFileName() : juce::String ("My Project");
 
     MixSnapshot snap;
 
@@ -854,7 +855,7 @@ void MainComponent::loadProject (const juce::File& requested, bool isInitial)
     else if (importError.isNotEmpty())
         stage->toolbar.setStatus (importError, theme::colours::coral);
     else if (! isInitial)
-        stage->toolbar.setStatus ("Projeto carregado: " + project.projectName, theme::colours::mute);
+        stage->toolbar.setStatus ("Project loaded: " + project.projectName, theme::colours::mute);
 }
 
 void MainComponent::saveProjectNow()
@@ -892,7 +893,7 @@ void MainComponent::saveProjectNow()
     project.metronomeVolume = juce::jlimit (0.0f, 1.0f, parameters.metronomeVolume.load (std::memory_order_relaxed));
 
     if (project.projectName.isEmpty())
-        project.projectName = projectFolder.getFileName().isNotEmpty() ? projectFolder.getFileName() : juce::String ("Meu Projeto");
+        project.projectName = projectFolder.getFileName().isNotEmpty() ? projectFolder.getFileName() : juce::String ("My Project");
 
     projectFile = ProjectState::projectFileForFolder (projectFolder);
     project.saveToFile (projectFile);
@@ -910,23 +911,23 @@ void MainComponent::chooseProjectFolder()
 
     if (exporting)
     {
-        stage->toolbar.setStatus ("Aguarde a exportacao terminar", theme::colours::coral);
+        stage->toolbar.setStatus ("Wait for the export to finish", theme::colours::coral);
         return;
     }
 
     if (engine.getTransportState() == TransportState::recording)
     {
-        stage->toolbar.setStatus ("Pare a gravacao antes de trocar de projeto", theme::colours::coral);
+        stage->toolbar.setStatus ("Stop recording before switching projects", theme::colours::coral);
         return;
     }
 
     if (engine.isSavingTracks())
     {
-        stage->toolbar.setStatus ("Aguarde o salvamento das pistas", theme::colours::coral);
+        stage->toolbar.setStatus ("Wait for the tracks to finish saving", theme::colours::coral);
         return;
     }
 
-    fileChooser = std::make_unique<juce::FileChooser> (utf8 ("Escolher pasta do projeto"),
+    fileChooser = std::make_unique<juce::FileChooser> ("Choose project folder",
                                                        projectFolder, juce::String());
 
     const auto chooserFlags = juce::FileBrowserComponent::openMode
@@ -955,19 +956,19 @@ void MainComponent::exportMix()
 
     if (engine.getTransportState() == TransportState::recording)
     {
-        stage->toolbar.setStatus ("Pare a gravacao antes de exportar", theme::colours::coral);
+        stage->toolbar.setStatus ("Stop recording before exporting", theme::colours::coral);
         return;
     }
 
     if (engine.isSavingTracks())
     {
-        stage->toolbar.setStatus ("Aguarde o salvamento das pistas", theme::colours::coral);
+        stage->toolbar.setStatus ("Wait for the tracks to finish saving", theme::colours::coral);
         return;
     }
 
     if (engine.getTimelineLengthSeconds() <= 0.0)
     {
-        stage->toolbar.setStatus ("Nada para exportar", theme::colours::coral);
+        stage->toolbar.setStatus ("Nothing to export", theme::colours::coral);
         return;
     }
 
@@ -1008,13 +1009,13 @@ void MainComponent::exportMix()
 
         if (result.success)
         {
-            safe->stage->toolbar.setStatus ("Mix exportado: Mix/" + result.outputFile.getFileName(),
+            safe->stage->toolbar.setStatus ("Mix exported: Mix/" + result.outputFile.getFileName(),
                                             theme::colours::green);
-            safe->stage->deck.flashStatus ("Exportado", theme::colours::green);
+            safe->stage->deck.flashStatus ("Exported", theme::colours::green);
         }
         else
         {
-            safe->stage->toolbar.setStatus ("Falha na exportacao: " + result.message, theme::colours::coral);
+            safe->stage->toolbar.setStatus ("Export failed: " + result.message, theme::colours::coral);
         }
     };
 
@@ -1023,11 +1024,11 @@ void MainComponent::exportMix()
         exporting = true;
         stage->toolbar.setExportState (true, 0.0f);
         stage->toolbar.setCommandEnabled (true, false);
-        stage->toolbar.setStatus ("Exportando mix...", theme::colours::mute);
+        stage->toolbar.setStatus ("Exporting mix...", theme::colours::mute);
     }
     else
     {
-        stage->toolbar.setStatus ("Nao foi possivel iniciar a exportacao", theme::colours::coral);
+        stage->toolbar.setStatus ("Could not start the export", theme::colours::coral);
     }
 }
 
@@ -1062,7 +1063,7 @@ void MainComponent::onAudioSettingsClosed()
     if (engine.isAudioOnline())
         stage->toolbar.setStatus ("Audio: " + summary, theme::colours::mute);
     else
-        stage->toolbar.setStatus ("Sem dispositivo de audio", theme::colours::coral);
+        stage->toolbar.setStatus ("No audio device", theme::colours::coral);
 
     grabKeyboardFocus();
 }
@@ -1073,8 +1074,8 @@ void MainComponent::trackContextMenu (int index)
         return;
 
     juce::PopupMenu menu;
-    menu.addItem (1, utf8 ("Importar WAV para esta pista..."));
-    menu.addItem (2, utf8 ("Limpar pista"), engine.getTrackDurationSeconds (index) > 0.0);
+    menu.addItem (1, "Import WAV into this track...");
+    menu.addItem (2, "Clear track", engine.getTrackDurationSeconds (index) > 0.0);
 
     juce::Component::SafePointer<MainComponent> safe (this);
 
@@ -1095,11 +1096,11 @@ void MainComponent::importWavIntoTrack (int track)
 {
     if (exporting || engine.getTransportState() == TransportState::recording || engine.isSavingTracks())
     {
-        stage->toolbar.setStatus ("Ocupe o transporte antes de importar", theme::colours::coral);
+        stage->toolbar.setStatus ("Stop the transport before importing", theme::colours::coral);
         return;
     }
 
-    fileChooser = std::make_unique<juce::FileChooser> (utf8 ("Importar WAV para a Pista ") + juce::String (track + 1),
+    fileChooser = std::make_unique<juce::FileChooser> ("Import WAV into Track " + juce::String (track + 1),
                                                        projectFolder, "*.wav");
     const auto chooserFlags = juce::FileBrowserComponent::openMode | juce::FileBrowserComponent::canSelectFiles;
     juce::Component::SafePointer<MainComponent> safe (this);
@@ -1118,7 +1119,7 @@ void MainComponent::importWavIntoTrack (int track)
 
         if (! safe->engine.loadTrack (track, file, error))
         {
-            safe->stage->toolbar.setStatus (error.isNotEmpty() ? error : "Falha ao importar o WAV",
+            safe->stage->toolbar.setStatus (error.isNotEmpty() ? error : "Failed to import the WAV",
                                             theme::colours::coral);
             return;
         }
@@ -1129,7 +1130,7 @@ void MainComponent::importWavIntoTrack (int track)
         safe->overviewTimeline = -1.0;
         safe->lastOverviewMs = 0.0;
         safe->markProjectDirty();
-        safe->stage->toolbar.setStatus ("WAV importado para a Pista " + juce::String (track + 1),
+        safe->stage->toolbar.setStatus ("WAV imported into Track " + juce::String (track + 1),
                                         theme::colours::mute);
         safe->grabKeyboardFocus();
     });
@@ -1139,7 +1140,7 @@ void MainComponent::clearTrackRequested (int track)
 {
     if (exporting || engine.getTransportState() == TransportState::recording || engine.isSavingTracks())
     {
-        stage->toolbar.setStatus ("Ocupe o transporte antes de limpar", theme::colours::coral);
+        stage->toolbar.setStatus ("Stop the transport before clearing", theme::colours::coral);
         return;
     }
 
@@ -1149,13 +1150,13 @@ void MainComponent::clearTrackRequested (int track)
     const auto name = project.tracks[(size_t) track].name;
     auto options = juce::MessageBoxOptions()
                        .withIconType (juce::MessageBoxIconType::QuestionIcon)
-                       .withTitle ("Limpar pista")
-                       .withMessage (utf8 ("Limpar o audio da Pista ") + juce::String (track + 1)
-                                     + " (" + name + ")? O arquivo Pista " + juce::String (track + 1)
-                                     + ".wav sera movido para a pasta Backups do projeto, "
-                                       "de onde pode ser restaurado manualmente.")
-                       .withButton (utf8 ("Limpar"), 1)
-                       .withButton ("Cancelar", 0)
+                       .withTitle ("Clear track")
+                       .withMessage ("Clear the audio of Track " + juce::String (track + 1)
+                                     + " (" + name + ")? The file Pista " + juce::String (track + 1)
+                                     + ".wav will be moved to the project's Backups folder, "
+                                       "where it can be restored manually.")
+                       .withButton ("Clear", 1)
+                       .withButton ("Cancel", 0)
                        .withAssociatedComponent (this);
 
     juce::Component::SafePointer<MainComponent> safe (this);
@@ -1176,7 +1177,7 @@ void MainComponent::clearTrackRequested (int track)
 
             if (backup == juce::File())
             {
-                safe->stage->toolbar.setStatus ("Nao foi possivel mover o WAV para Backups - pista mantida",
+                safe->stage->toolbar.setStatus ("Could not move the WAV to Backups - track kept",
                                                 theme::colours::coral);
                 return;
             }
@@ -1192,7 +1193,7 @@ void MainComponent::clearTrackRequested (int track)
         safe->lastOverviewMs = 0.0;
         safe->markProjectDirty();
         safe->saveProjectNow();
-        safe->stage->toolbar.setStatus ("Pista " + juce::String (track + 1) + " limpa - WAV guardado em Backups/"
+        safe->stage->toolbar.setStatus ("Track " + juce::String (track + 1) + " cleared - WAV saved in Backups/"
                                             + movedName,
                                         theme::colours::mute);
         safe->grabKeyboardFocus();
@@ -1216,7 +1217,7 @@ void MainComponent::handleSaveFinishedIfAny()
     if (message.isNotEmpty())
     {
         stage->toolbar.setStatus (message, theme::colours::coral);
-        stage->deck.flashStatus ("Erro ao salvar", theme::colours::coral);
+        stage->deck.flashStatus ("Save error", theme::colours::coral);
         return;
     }
 
@@ -1224,9 +1225,9 @@ void MainComponent::handleSaveFinishedIfAny()
     saveProjectNow();
 
     if (savedTracks.size() == 1)
-        stage->toolbar.setStatus ("Pista " + juce::String (savedTracks[0] + 1) + " salva", theme::colours::mute);
+        stage->toolbar.setStatus ("Track " + juce::String (savedTracks[0] + 1) + " saved", theme::colours::mute);
     else if (! savedTracks.empty())
-        stage->toolbar.setStatus (juce::String ((int) savedTracks.size()) + " pistas salvas", theme::colours::mute);
+        stage->toolbar.setStatus (juce::String ((int) savedTracks.size()) + " tracks saved", theme::colours::mute);
 }
 
 void MainComponent::refreshOverview (bool force)
@@ -1319,12 +1320,12 @@ void MainComponent::timerCallback()
     {
         engine.finalizeInterruptedRecording();
         handleRecordingFinished();
-        stage->deck.flashStatus ("Gravacao interrompida", theme::colours::coral);
-        stage->toolbar.setStatus ("Dispositivo de audio desconectado durante a gravacao", theme::colours::coral);
+        stage->deck.flashStatus ("Recording interrupted", theme::colours::coral);
+        stage->toolbar.setStatus ("Audio device disconnected during recording", theme::colours::coral);
     }
 
     if (engine.consumeRecordingOverflow())
-        stage->toolbar.setStatus ("Buffer de gravacao cheio - trecho final perdido", theme::colours::coral);
+        stage->toolbar.setStatus ("Recording buffer full - final section lost", theme::colours::coral);
 
     engine.consumeAutoStopped();
 
@@ -1342,19 +1343,19 @@ void MainComponent::timerCallback()
             stage->waveform.setRollingMode (true);
             rollingPeak = 0.0f;
             rollingAccumMs = 0.0;
-            stage->toolbar.setStatus ("Gravando", theme::colours::coral);
+            stage->toolbar.setStatus ("Recording", theme::colours::coral);
         }
         else if (state == TransportState::playing)
         {
-            stage->toolbar.setStatus ("Tocando", theme::colours::green);
+            stage->toolbar.setStatus ("Playing", theme::colours::green);
         }
         else if (state == TransportState::paused)
         {
-            stage->toolbar.setStatus ("Pausado", theme::colours::mute);
+            stage->toolbar.setStatus ("Paused", theme::colours::mute);
         }
         else if (previousState != TransportState::stopped)
         {
-            stage->toolbar.setStatus ("Parado", theme::colours::mute);
+            stage->toolbar.setStatus ("Stopped", theme::colours::mute);
         }
 
         previousState = state;

@@ -460,7 +460,7 @@ InlineName::InlineName()
     setColour (Label::outlineWhenEditingColourId, theme::colours::blue);
     setMinimumHorizontalScale (0.82f);
     setBorderSize (juce::BorderSize<int> (0));
-    setTooltip ("Duplo clique para renomear");
+    setTooltip ("Double-click to rename");
 }
 
 void InlineName::setNameText (const juce::String& name)
@@ -517,7 +517,7 @@ void InlineName::editorAboutToBeHidden (juce::TextEditor*)
 InputBadge::InputBadge()
 {
     setMouseCursor (juce::MouseCursor::PointingHandCursor);
-    setTooltip ("Fonte de gravacao: IN1, IN2 ou IN1+2 (clique para alternar)");
+    setTooltip ("Record source: IN1, IN2 or IN1+2 (click to cycle)");
 }
 
 float InputBadge::preferredWidth()

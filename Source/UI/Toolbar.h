@@ -133,7 +133,7 @@ private:
     int beatIndex { 0 };
     float beatBrightness { 0.0f };
 
-    juce::String projectName { "Meu Projeto" };
+    juce::String projectName { "My Project" };
     juce::String statusText;
     juce::Colour statusColour { theme::colours::mute };
     bool exporting { false };

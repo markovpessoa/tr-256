@@ -271,7 +271,7 @@ public:
             startupProjectFolder = folder.getFullPathName();
         }
 
-        mainWindow = std::make_unique<MainWindow> ("Seis - Gravador de fita de 6 pistas", startupProjectFolder);
+        mainWindow = std::make_unique<MainWindow> ("Seis - 6-track tape recorder", startupProjectFolder);
     }
 
     void shutdown() override

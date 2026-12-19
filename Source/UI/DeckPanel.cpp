@@ -12,7 +12,6 @@ namespace
     // Counter panel geometry (shared by DeckPanel::resized and CounterPanel::paint).
     constexpr float counterHeight = 68.0f;     // taller box for the bigger digits
     constexpr float counterFontHeight = 64.0f; // bigger time counter
-    constexpr float counterLabelHeight = 13.0f;
 
     juce::String formatCounter (double seconds)
     {
@@ -198,22 +197,14 @@ void CounterPanel::paint (juce::Graphics& g)
 
     const float contentX = 1.5f + 14.0f;
     const float contentW = bounds.getWidth() - 3.0f - 28.0f;
-    const float blockH = counterHeight + 8.0f + counterLabelHeight;
-    const float contentY = (bounds.getHeight() - blockH) * 0.5f;
+    const float contentY = (bounds.getHeight() - counterHeight) * 0.5f;
 
-    // Counter: bigger digits (64 px) in a 68 px box, centred vertically
-    // together with the caption.
+    // Counter: bigger digits (64 px) in a 68 px box, vertically centred in the
+    // panel (no caption: the strip below the console has its own waveform).
     theme::drawText (g, counterText, { contentX, contentY, contentW, counterHeight },
                      juce::Justification::centred,
                      theme::font (theme::Weight::medium, counterFontHeight, 0.06f),
                      theme::colours::green);
-
-    // Caption (small inside the counter block, margin-top 8).
-    theme::drawText (g, utf8 ("CONTADOR DE FITA"),
-                     { contentX, contentY + counterHeight + 8.0f, contentW, counterLabelHeight },
-                     juce::Justification::centred,
-                     theme::font (theme::Weight::medium, 10.5f, 0.10f),
-                     theme::colours::mute);
 }
 
 // ---------------------------------------------------------------------------
@@ -371,8 +362,8 @@ void TransportButton::mouseUp (const juce::MouseEvent&)
 
 DeckPanel::DeckPanel (Parameters& parameters)
     : params (parameters),
-      vuLeft ("Esq"),
-      vuRight ("Dir"),
+      vuLeft ("Left"),
+      vuRight ("Right"),
       rewButton (TransportAction::rew),
       stopButton (TransportAction::stop),
       playButton (TransportAction::play),
@@ -467,14 +458,14 @@ void DeckPanel::resized()
     // The deck holds four blocks (tape, VUs, counter, transport): the reverb
     // return lives above the master strip and the waveform moved out to its
     // own full-width container below the console. Gaps stay at 12 px; the
-    // height freed by removing the waveform went into a taller tape panel
-    // (with bigger reels), a roomier counter panel and taller transport keys.
-    const float reelsH = 404.0f;
-    const float vuH = 232.0f;
-    const float counterH = 124.0f;
+    // tape panel and VUs got a bit shorter, giving the counter panel (no
+    // caption now) more height.
+    const float reelsH = 384.0f;
+    const float vuH = 220.0f;
+    const float counterH = 156.0f;
     const float transH = 74.0f;
 
-    // 404 + 232 + 124 + 74 + 3 * 12 = 870 px (exact fit at H = 870).
+    // 384 + 220 + 156 + 74 + 3 * 12 = 870 px (exact fit at H = 870).
     const float gap = juce::jmax (8.0f, (H - reelsH - vuH - counterH - transH) / 3.0f);
     float y = 0.0f;
 

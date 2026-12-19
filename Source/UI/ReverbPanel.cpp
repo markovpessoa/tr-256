@@ -68,7 +68,7 @@ void ReverbPanel::syncFromParameters()
 void ReverbPanel::paint (juce::Graphics& g)
 {
     theme::drawPanel (g, getLocalBounds().toFloat(), 12.0f, 1.5f);
-    theme::drawSectionTitle (g, titleArea, utf8 ("Retorno do reverb"), theme::colours::orange);
+    theme::drawSectionTitle (g, titleArea, utf8 ("Reverb return"), theme::colours::orange);
 }
 
 void ReverbPanel::resized()

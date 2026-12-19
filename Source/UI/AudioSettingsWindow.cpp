@@ -19,7 +19,7 @@ public:
 
         addAndMakeVisible (selector);
 
-        closeButton.setButtonText ("FECHAR");
+        closeButton.setButtonText ("CLOSE");
         closeButton.onClick = [this] { if (onClose != nullptr) onClose(); };
         addAndMakeVisible (closeButton);
     }
@@ -36,7 +36,7 @@ public:
         const auto bounds = getLocalBounds().toFloat();
         theme::drawPanel (g, bounds, 10.0f, 1.5f);
 
-        theme::drawText (g, utf8 ("CONFIGURA\u00c7\u00d5ES DE \u00c1UDIO"),
+        theme::drawText (g, "AUDIO SETTINGS",
                          { 20.0f, 14.0f, (float) getWidth() - 150.0f, 22.0f },
                          juce::Justification::centredLeft,
                          theme::font (theme::Weight::semibold, 15.0f, 0.08f),
@@ -48,7 +48,7 @@ public:
                          theme::font (theme::Weight::medium, 9.0f, 0.08f),
                          theme::colours::mute);
 
-        theme::drawText (g, utf8 ("DRIVER   -   DISPOSITIVO   -   SAMPLE RATE   -   BUFFER"),
+        theme::drawText (g, "DRIVER   -   DEVICE   -   SAMPLE RATE   -   BUFFER",
                          { 20.0f, 38.0f, (float) getWidth() - 40.0f, 14.0f },
                          juce::Justification::centredLeft,
                          theme::font (theme::Weight::medium, 8.5f, 0.12f),

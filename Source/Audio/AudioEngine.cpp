@@ -89,7 +89,7 @@ public:
             {
                 ok = false;
                 message = error.isNotEmpty() ? error
-                                             : ("Falha ao salvar a Pista " + juce::String (track + 1));
+                                             : ("Failed to save Track " + juce::String (track + 1));
                 break;
             }
         }
@@ -359,7 +359,7 @@ juce::String AudioEngine::open()
 
         if (fallback == nullptr)
             return preferredType.isNotEmpty()
-                       ? "Driver de audio indisponivel: " + preferredType
+                       ? "Audio driver unavailable: " + preferredType
                        : juce::String();
 
         return deviceManager.initialise (inputs, outputs, fallback.get(), false);
@@ -401,7 +401,7 @@ juce::String AudioEngine::open()
     if (device == nullptr)
     {
         suppressDeviceSave = false;
-        return error.isNotEmpty() ? error : juce::String ("Nenhum dispositivo de audio disponivel");
+        return error.isNotEmpty() ? error : juce::String ("No audio device available");
     }
 
     online.store (true, std::memory_order_relaxed);
@@ -470,7 +470,7 @@ juce::String AudioEngine::getDeviceSummary() const
     auto* device = deviceManager.getCurrentAudioDevice();
 
     if (device == nullptr)
-        return "Sem dispositivo de audio";
+        return "No audio device";
 
     const auto inputs = device->getActiveInputChannels().countNumberOfSetBits();
     const auto outputs = device->getActiveOutputChannels().countNumberOfSetBits();
@@ -599,12 +599,12 @@ double AudioEngine::getTimelineLengthSeconds() const noexcept
 juce::String AudioEngine::play()
 {
     if (! online.load (std::memory_order_relaxed))
-        return "Sem dispositivo";
+        return "No device";
 
     const auto state = getTransportState();
 
     if (state == TransportState::recording)
-        return "Gravando";
+        return "Recording";
 
     if (state == TransportState::playing)
         return {};
@@ -612,7 +612,7 @@ juce::String AudioEngine::play()
     const double timeline = getTimelineLengthSeconds();
 
     if (timeline <= 0.0)
-        return "Sem audio gravado";
+        return "No recorded audio";
 
     double position = takePendingSeek();
 
@@ -671,13 +671,13 @@ void AudioEngine::startRecordingLocked (double fromSeconds,
 juce::String AudioEngine::toggleRecording()
 {
     if (! online.load (std::memory_order_relaxed))
-        return "Sem dispositivo";
+        return "No device";
 
     if (getTransportState() == TransportState::recording)
         return stop();
 
     if (isSavingTracks())
-        return "Aguarde o salvamento";
+        return "Wait for saving to finish";
 
     bool anyArmed = false;
 
@@ -685,7 +685,7 @@ juce::String AudioEngine::toggleRecording()
         anyArmed = anyArmed || parameters.tracks[(size_t) t].armed.load (std::memory_order_relaxed);
 
     if (! anyArmed)
-        return "Arme uma pista";
+        return "Arm a track";
 
     const double position = takePendingSeek();
 
@@ -1085,7 +1085,7 @@ bool AudioEngine::loadTrack (int track, const juce::File& wavFile, juce::String&
 
     if (getTransportState() == TransportState::recording)
     {
-        error = "Pare a gravacao antes de importar audio";
+        error = "Stop recording before importing audio";
         return false;
     }
 
@@ -1172,7 +1172,7 @@ bool AudioEngine::saveTrackToFile (int track, const juce::File& destination, juc
 
     if (length <= 0)
     {
-        error = "Pista " + juce::String (track + 1) + " sem audio para salvar";
+        error = "Track " + juce::String (track + 1) + " has no audio to save";
         return false;
     }
 
@@ -1185,7 +1185,7 @@ bool AudioEngine::saveTrackToFile (int track, const juce::File& destination, juc
 
     if (! fileStream->openedOk())
     {
-        error = "Nao foi possivel criar: " + destination.getFileName();
+        error = "Could not create: " + destination.getFileName();
         return false;
     }
 
@@ -1201,7 +1201,7 @@ bool AudioEngine::saveTrackToFile (int track, const juce::File& destination, juc
 
     if (writer == nullptr)
     {
-        error = "Nao foi possivel criar o WAV: " + destination.getFileName();
+        error = "Could not create WAV: " + destination.getFileName();
         return false;
     }
 
@@ -1221,7 +1221,7 @@ bool AudioEngine::saveTrackToFile (int track, const juce::File& destination, juc
         if (! writer->writeFromAudioSampleBuffer (buffer, 0, count))
         {
             ok = false;
-            error = "Falha ao escrever: " + destination.getFileName();
+            error = "Failed to write: " + destination.getFileName();
             break;
         }
     }
@@ -1246,7 +1246,7 @@ bool AudioEngine::saveTrackToFile (int track, const juce::File& destination, juc
                 == juce::File())
         {
             temp.deleteFile();
-            error = "Nao foi possivel fazer backup de " + destination.getFileName() + " (nada foi alterado)";
+            error = "Could not back up " + destination.getFileName() + " (nothing was changed)";
             return false;
         }
     }
@@ -1256,7 +1256,7 @@ bool AudioEngine::saveTrackToFile (int track, const juce::File& destination, juc
 
     if (! temp.moveFileTo (destination))
     {
-        error = "Nao foi possivel finalizar: " + destination.getFileName();
+        error = "Could not finalize: " + destination.getFileName();
         temp.deleteFile();
         return false;
     }

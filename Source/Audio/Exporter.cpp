@@ -68,7 +68,7 @@ void MixdownExporter::run()
 
     if (engine == nullptr)
     {
-        finish ({ false, "Motor de audio indisponivel.", {} });
+        finish ({ false, "Audio engine unavailable.", {} });
         return;
     }
 
@@ -78,7 +78,7 @@ void MixdownExporter::run()
 
     if (! fileStream->openedOk())
     {
-        finish ({ false, "Nao foi possivel criar o arquivo de exportacao.", destinationFile });
+        finish ({ false, "Could not create the export file.", destinationFile });
         return;
     }
 
@@ -95,7 +95,7 @@ void MixdownExporter::run()
     if (writer == nullptr)
     {
         destinationFile.deleteFile();
-        finish ({ false, "Nao foi possivel criar o WAV de saida.", destinationFile });
+        finish ({ false, "Could not create the output WAV.", destinationFile });
         return;
     }
 
@@ -175,14 +175,14 @@ void MixdownExporter::run()
     if (threadShouldExit())
     {
         destinationFile.deleteFile();
-        finish ({ false, "Exportacao cancelada.", {} });
+        finish ({ false, "Export cancelled.", {} });
         return;
     }
 
     if (! writeOk || position < totalSamples)
     {
         destinationFile.deleteFile();
-        finish ({ false, "Falha ao escrever o arquivo de exportacao.", {} });
+        finish ({ false, "Failed to write the export file.", {} });
         return;
     }
 

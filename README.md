@@ -69,7 +69,7 @@ Cada pista tem:
 Master:
 
 - Sem as antigas legendas EQ/COMPRESSOR/FITA: a coluna do master traz o painel
-  **Retorno do reverb** no topo (grade 2×2: Level/Time e Pre-delay/Tone,
+  **REVERB RETURN** no topo (grade 2×2: Level/Time e Pre-delay/Tone,
   172×194 px), alinhado ao topo dos canais, e logo abaixo o strip **MASTER**
   (172×664 px) com **EQ** de 3 bandas (High/Mid/Low), **Compressor**
   com **THRESH** (0 a −40 dB), **GAIN** (makeup 0 a +12 dB) e LEDs de GR,
@@ -83,19 +83,19 @@ a 1 brilhante; damping do Freeverb), no painel **em cima do master**.
 
 ### Deck e transporte
 
-- **Carretéis animados** em vetor no tape **maior**: dois rolos do mesmo
-  tamanho, **280 px** cada (36 px entre eles), num painel de **404 px de altura
-  por 632 px de largura** que é a primeira coisa do deck — sem título e sem
-  linha de status acima —, ficando **alinhado ao topo dos canais** e à mesma
-  margem de 15 px. O deck tem quatro blocos (tape, VUs, contador e transporte)
-  com vãos verticais de **12 px**, iguais aos vãos entre os canais.
+- **Carretéis animados** em vetor no tape: dois rolos do mesmo tamanho,
+  **280 px** cada (36 px entre eles), num painel de **384 px de altura por
+  632 px de largura** que é a primeira coisa do deck — sem título e sem linha
+  de status acima —, ficando **alinhado ao topo dos canais** e à mesma margem
+  de 15 px. O deck tem quatro blocos (tape, VUs, contador e transporte) com
+  vãos verticais de **12 px**, iguais aos vãos entre os canais.
   Os rolos giram juntos em PLAY/REC e acompanham REW/FFW com aceleração e
   desaceleração suaves.
-- **VUs L/R** circulares com agulha e ballistics (ataque rápido, retorno lento),
-  em painéis de 232 px de altura com arcos grandes.
+- **VUs L/R** (legendas `LEFT`/`RIGHT`) circulares com agulha e ballistics
+  (ataque rápido, retorno lento), em painéis de **220 px** de altura.
 - **Contador** `MM:SS:CS` (minutos:segundos:centésimos) em fonte grande
-  (**64 px**, caixa de 68 px de altura) num painel próprio de **124 px** de
-  altura (sem a waveform).
+  (**64 px**, caixa de 68 px de altura) num painel próprio de **156 px** de
+  altura, sem legenda e sem a waveform (os dígitos ficam centralizados).
 - **Waveform** agora fica num **container próprio de largura total**, **abaixo
   de todos os outros elementos** (canais, master e deck): painel de
   **1728 × 104 px** alinhado às bordas externas da fileira do console (margem de
@@ -235,6 +235,14 @@ a 1 brilhante; damping do Freeverb), no painel **em cima do master**.
 
 ### Interface
 
+- **Todos os textos visíveis da interface estão em inglês** (barra superior:
+  `PROJECT`, `EXPORT`, `AUDIO`, `METRONOME`, `MONITOR`, `READY`, `PLAYING`,
+  `RECORDING`, `PAUSED`, `STOPPED`, status e diálogos; título da janela
+  `Seis - 6-track tape recorder`; seção `REVERB RETURN`; tooltips; janela
+  `AUDIO SETTINGS`). Os nomes padrão de projeto e pistas também são em inglês
+  (`My Project`; `Guitar`, `Vocals`, `Bass`, `Drums`, `Keys`, `Extra`). Nomes
+  de arquivos/pastas do projeto continuam os mesmos para compatibilidade
+  (`Pista N.wav`, `Backups/`, `Mix/`, `.rec`).
 - Canvas lógico fixo de **1760 × 1056**: barra de comandos de 40 px + painel do
   console (fileira de 1728 × 870 px com canais, master e deck) + o container
   full-width da waveform (1728 × 104 px, 12 px abaixo da fileira), com margem

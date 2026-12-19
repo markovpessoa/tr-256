@@ -196,13 +196,13 @@ bool TrackAudio::loadWav (const juce::File& file, double targetSampleRate, juce:
 
     if (reader == nullptr)
     {
-        error = "Nao foi possivel ler o arquivo: " + file.getFileName();
+        error = "Could not read the file: " + file.getFileName();
         return false;
     }
 
     if (reader->numChannels < 1 || reader->lengthInSamples <= 0)
     {
-        error = "Arquivo de audio vazio: " + file.getFileName();
+        error = "Empty audio file: " + file.getFileName();
         return false;
     }
 

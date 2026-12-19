@@ -111,8 +111,8 @@ namespace
 BpmControl::BpmControl()
 {
     setMouseCursor (juce::MouseCursor::PointingHandCursor);
-    setTooltip (utf8 ("Andamento do metronomo: arraste para cima/baixo, use a roda "
-                      "ou os botoes -/+; duplo clique = 120 BPM"));
+    setTooltip ("Metronome tempo: drag up/down, use the wheel "
+                "or the -/+ buttons; double-click = 120 BPM");
 }
 
 void BpmControl::setBpm (float newBpm)
@@ -306,10 +306,10 @@ void BpmControl::mouseExit (const juce::MouseEvent&)
 
 Toolbar::Toolbar()
     : monitorButton ("Monitor", theme::colours::blue),
-      projectButton (utf8 ("Projeto"), theme::colours::blue),
-      exportButton (utf8 ("Exportar"), theme::colours::blue),
-      audioButton (utf8 ("\u00c1udio"), theme::colours::blue),
-      metronomeButton (utf8 ("Metr\u00f4nomo"), theme::colours::green),
+      projectButton ("Project", theme::colours::blue),
+      exportButton ("Export", theme::colours::blue),
+      audioButton ("Audio", theme::colours::blue),
+      metronomeButton ("Metronome", theme::colours::green),
       metronomeVolumeKnob (juce::String(), theme::colours::green, 0.8f, false, false, 26.0f)
 {
     for (auto* b : { &monitorButton, &projectButton, &exportButton, &audioButton, &metronomeButton })
@@ -317,8 +317,8 @@ Toolbar::Toolbar()
 
     addAndMakeVisible (bpmControl);
     addAndMakeVisible (metronomeVolumeKnob);
-    metronomeVolumeKnob.setTooltip (utf8 ("Volume do metronomo (0 a 100%): arraste para cima/baixo, "
-                                          "roda do mouse ou duplo clique = 80%"));
+    metronomeVolumeKnob.setTooltip ("Metronome volume (0 to 100%): drag up/down, "
+                                    "mouse wheel or double-click = 80%");
     metronomeVolumeKnob.onValueChange = [this] (float v)
     {
         if (onMetronomeVolumeChanged != nullptr)
@@ -397,9 +397,9 @@ void Toolbar::setExportState (bool active, float progress)
     exportProgress = juce::jlimit (0.0f, 1.0f, progress);
 
     if (active)
-        exportButton.setText ("Exportando " + juce::String ((int) std::lround (exportProgress * 100.0f)) + "%");
+        exportButton.setText ("Exporting " + juce::String ((int) std::lround (exportProgress * 100.0f)) + "%");
     else
-        exportButton.setText (utf8 ("Exportar"));
+        exportButton.setText ("Export");
 
     resized();
     repaint();
@@ -420,7 +420,7 @@ void Toolbar::resized()
     const int y = (getHeight() - h) / 2;
     int x = getWidth() - sideMargin;
 
-    // Right group: ÁUDIO, EXPORTAR, PROJETO, MONITOR (from right to left).
+    // Right group: AUDIO, EXPORT, PROJECT, MONITOR (from right to left).
     ToolbarButton* order[4] = { &audioButton, &exportButton, &projectButton, &monitorButton };
 
     for (auto* b : order)
@@ -431,7 +431,7 @@ void Toolbar::resized()
         x -= 8;
     }
 
-    // Metronome cluster: METRÔNOMO [volume knob] [beat dots] [− 120 BPM +].
+    // Metronome cluster: METRONOME [volume knob] [beat dots] [− 120 BPM +].
     x -= 6;
     const int bpmW = (int) BpmControl::preferredWidth;
     x -= bpmW;
@@ -462,7 +462,7 @@ void Toolbar::paint (juce::Graphics& g)
     // Project label + name.
     const auto labelFont = theme::font (theme::Weight::medium, 9.0f, 0.12f);
     const auto nameFont = theme::font (theme::Weight::semibold, 11.0f, 0.08f);
-    const juce::String label = utf8 ("PROJETO");
+    const juce::String label = "PROJECT";
     const float labelW = theme::textWidth (labelFont, label);
 
     theme::drawText (g, label, { x, 0.0f, labelW + 4.0f, H },

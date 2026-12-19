@@ -38,9 +38,9 @@ TrackStrip::TrackStrip (int trackIndex, Parameters& parameters)
 {
     setOpaque (false);
 
-    armButton.setTooltip (utf8 ("Gravar (arma a pista)"));
-    muteButton.setTooltip (utf8 ("Mudo"));
-    soloButton.setTooltip (utf8 ("Solo"));
+    armButton.setTooltip ("Record (arms the track)");
+    muteButton.setTooltip ("Mute");
+    soloButton.setTooltip ("Solo");
 
     addAndMakeVisible (nameLabel);
     addAndMakeVisible (inputBadge);

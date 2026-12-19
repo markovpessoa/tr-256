@@ -83,7 +83,7 @@ namespace
 
 juce::String ProjectState::defaultTrackName (int index)
 {
-    static const char* names[numTracks] = { "Viol\u00e3o", "Voz", "Baixo", "Bateria", "Teclado", "Extra" };
+    static const char* names[numTracks] = { "Guitar", "Vocals", "Bass", "Drums", "Keys", "Extra" };
     return juce::String::fromUTF8 (index >= 0 && index < numTracks ? names[index] : "Extra");
 }
 
@@ -94,9 +94,17 @@ juce::File ProjectState::appDataFolder()
 
 juce::File ProjectState::defaultProjectFolder()
 {
-    return juce::File::getSpecialLocation (juce::File::userDocumentsDirectory)
-               .getChildFile ("Seis")
-               .getChildFile ("Meu Projeto");
+    const auto base = juce::File::getSpecialLocation (juce::File::userDocumentsDirectory)
+                          .getChildFile ("Seis");
+
+    // Keep using an existing legacy default folder if present (so an existing
+    // project/library is never hidden); otherwise create the English default.
+    const auto legacy = base.getChildFile ("Meu Projeto");
+
+    if (legacy.isDirectory())
+        return legacy;
+
+    return base.getChildFile ("My Project");
 }
 
 juce::File ProjectState::projectFileForFolder (const juce::File& folder)
@@ -104,7 +112,7 @@ juce::File ProjectState::projectFileForFolder (const juce::File& folder)
     auto name = folder.getFileName().trim();
 
     if (name.isEmpty())
-        name = "Projeto";
+        name = "Project";
 
     return folder.getChildFile (name + ".rec");
 }
@@ -112,7 +120,7 @@ juce::File ProjectState::projectFileForFolder (const juce::File& folder)
 ProjectState ProjectState::defaultForFolder (const juce::File& folder)
 {
     ProjectState state;
-    state.projectName = folder.getFileName().isNotEmpty() ? folder.getFileName() : juce::String ("Meu Projeto");
+    state.projectName = folder.getFileName().isNotEmpty() ? folder.getFileName() : juce::String ("My Project");
     state.sampleRate = 48000.0;
     state.bitDepth = 24;
     state.channels = 2;
@@ -218,7 +226,7 @@ bool ProjectState::fromJson (const juce::String& json)
     if (version <= 0 || version > currentSchemaVersion)
         return false;
 
-    projectName = readString (*o, "name", "Projeto");
+    projectName = readString (*o, "name", "Project");
     sampleRate = readNumber (*o, "sampleRate", 48000.0);
     bitDepth = (int) readNumber (*o, "bitDepth", 24);
     channels = (int) readNumber (*o, "channels", 2);
