@@ -1,0 +1,589 @@
+#include "Widgets.h"
+
+#include <cmath>
+
+#include <juce_audio_basics/juce_audio_basics.h>
+
+#include "../Audio/MixSettings.h"
+
+namespace seis
+{
+
+float meterNormFromPeak (float linearPeak) noexcept
+{
+    if (linearPeak <= 0.0f)
+        return 0.0f;
+
+    const float db = juce::Decibels::gainToDecibels (linearPeak, -100.0f);
+    return juce::jlimit (0.0f, 1.0f, (db + 48.0f) / 51.0f);
+}
+
+// ---------------------------------------------------------------------------
+// Knob
+// ---------------------------------------------------------------------------
+
+Knob::Knob (const juce::String& captionText, juce::Colour accentColour,
+            float initialValue, bool bigKnob, bool showCaptionIn, float customDiameter)
+    : caption (captionText.toUpperCase()),
+      accent (accentColour),
+      value (clamp01 (initialValue)),
+      defaultValue (clamp01 (initialValue)),
+      diameter (customDiameter > 0.0f ? customDiameter : (bigKnob ? 46.0f : 38.0f)),
+      showCaption (showCaptionIn),
+      labelFont (theme::font (theme::Weight::medium, 10.5f, 0.07f))
+{
+    preferredWidth = showCaption ? juce::jmax (diameter, theme::textWidth (labelFont, caption) + 6.0f)
+                                 : diameter;
+    setMouseCursor (juce::MouseCursor::UpDownResizeCursor);
+    setOpaque (false);
+}
+
+void Knob::setValue (float newValue, bool notify)
+{
+    newValue = clamp01 (newValue);
+
+    if (std::abs (newValue - value) < 1.0e-5f)
+        return;
+
+    value = newValue;
+    repaint();
+
+    if (notify && onValueChange != nullptr)
+        onValueChange (value);
+}
+
+void Knob::paint (juce::Graphics& g)
+{
+    const float d = diameter;
+    const float ox = (getWidth() - d) * 0.5f;
+    const float oy = showCaption ? 0.0f : (getHeight() - d) * 0.5f;
+
+    {
+        juce::Graphics::ScopedSaveState state (g);
+        g.addTransform (juce::AffineTransform::scale (d / 40.0f).translated (ox, oy));
+
+        // Tick ring (11 marks from -135 deg to +135 deg).
+        juce::Path ticks;
+
+        for (int i = 0; i < 11; ++i)
+        {
+            const float angle = (float) (-135 + i * 27) * juce::MathConstants<float>::pi / 180.0f;
+            const float sn = std::sin (angle);
+            const float cs = std::cos (angle);
+            ticks.startNewSubPath (20.0f + sn * 15.5f, 20.0f - cs * 15.5f);
+            ticks.lineTo (20.0f + sn * 18.0f, 20.0f - cs * 18.0f);
+        }
+
+        g.setColour (theme::colours::tick);
+        g.strokePath (ticks, juce::PathStrokeType (1.4f));
+
+        // Inner ring.
+        g.setColour (theme::colours::text);
+        g.drawEllipse (11.0f, 11.0f, 18.0f, 18.0f, 1.6f);
+
+        // Pointer.
+        const float pa = (-135.0f + value * 270.0f) * juce::MathConstants<float>::pi / 180.0f;
+        const float px = 20.0f + std::sin (pa) * 9.0f;
+        const float py = 20.0f - std::cos (pa) * 9.0f;
+
+        juce::Path pointer;
+        pointer.startNewSubPath (20.0f, 20.0f);
+        pointer.lineTo (px, py);
+
+        g.setColour (accent);
+        g.strokePath (pointer, juce::PathStrokeType (2.0f,
+                                                     juce::PathStrokeType::curved,
+                                                     juce::PathStrokeType::rounded));
+    }
+
+    // Caption below the knob.
+    if (showCaption)
+        theme::drawText (g, caption,
+                         { 0.0f, d + 2.0f, (float) getWidth(), 13.0f },
+                         juce::Justification::centred, labelFont, theme::colours::mute);
+}
+
+void Knob::mouseDown (const juce::MouseEvent& e)
+{
+    dragging = true;
+    dragStartY = e.position.y;
+    dragStartValue = value;
+}
+
+void Knob::mouseDrag (const juce::MouseEvent& e)
+{
+    if (! dragging)
+        return;
+
+    const float range = e.mods.isShiftDown() ? 700.0f : 140.0f;
+    const float delta = (dragStartY - e.position.y) / range;
+    setValue (dragStartValue + delta, true);
+}
+
+void Knob::mouseUp (const juce::MouseEvent&)
+{
+    dragging = false;
+}
+
+void Knob::mouseDoubleClick (const juce::MouseEvent&)
+{
+    setValue (defaultValue, true);
+}
+
+void Knob::mouseWheelMove (const juce::MouseEvent& e, const juce::MouseWheelDetails& wheel)
+{
+    const float step = e.mods.isShiftDown() ? 0.01f : 0.04f;
+    const float delta = std::abs (wheel.deltaY) > 0.0f ? wheel.deltaY : wheel.deltaX;
+    setValue (value + delta * step, true);
+}
+
+// ---------------------------------------------------------------------------
+// Fader
+// ---------------------------------------------------------------------------
+
+Fader::Fader (juce::Colour accentColour, float initialValue)
+    : accent (accentColour),
+      value (clamp01 (initialValue)),
+      defaultValue (clamp01 (initialValue))
+{
+    setMouseCursor (juce::MouseCursor::UpDownResizeCursor);
+}
+
+void Fader::setValue (float newValue, bool notify)
+{
+    newValue = clamp01 (newValue);
+
+    if (std::abs (newValue - value) < 1.0e-5f)
+        return;
+
+    value = newValue;
+    repaint();
+
+    if (notify && onValueChange != nullptr)
+        onValueChange (value);
+}
+
+void Fader::paint (juce::Graphics& g)
+{
+    const float w = (float) getWidth();
+    const float h = (float) getHeight();
+
+    if (h <= thumbHeight || w < thumbWidth)
+        return;
+
+    // Tick rulers: 9 px wide columns of 2 px stripes every 15 px.
+    g.setColour (theme::colours::tick);
+
+    for (float y = 0.0f; y < h; y += 15.0f)
+    {
+        g.fillRect (0.0f, y, 9.0f, 2.0f);
+        g.fillRect (w - 9.0f, y, 9.0f, 2.0f);
+    }
+
+    // Track.
+    g.setColour (theme::colours::stroke2);
+    g.fillRect (w * 0.5f - 1.0f, 0.0f, 2.0f, h);
+
+    // Thumb: a slightly taller cap with three short grip lines inside.
+    const float travel = h - thumbHeight;
+    const float cy = thumbHeight * 0.5f + (1.0f - value) * travel;
+    const juce::Rectangle<float> thumb ((w - thumbWidth) * 0.5f, cy - thumbHeight * 0.5f,
+                                        thumbWidth, thumbHeight);
+
+    g.setColour (theme::colours::bg);
+    g.fillRoundedRectangle (thumb.reduced (1.0f), 6.0f);
+    g.setColour (accent);
+    g.drawRoundedRectangle (thumb.reduced (1.0f), 6.0f, 2.0f);
+
+    const float lineWidth = 12.0f;
+    const float lineThickness = 1.6f;
+    const float lineSpacing = 4.2f;
+
+    g.setColour (accent.withAlpha (0.85f));
+
+    for (int i = -1; i <= 1; ++i)
+    {
+        const float lineCentreY = cy + (float) i * lineSpacing;
+        g.fillRoundedRectangle (w * 0.5f - lineWidth * 0.5f, lineCentreY - lineThickness * 0.5f,
+                                lineWidth, lineThickness, 0.8f);
+    }
+}
+
+float Fader::valueFromY (float y) const noexcept
+{
+    const float travel = juce::jmax (1.0f, (float) getHeight() - thumbHeight);
+    const float relative = (y - thumbHeight * 0.5f) / travel;
+    return clamp01 (1.0f - relative);
+}
+
+void Fader::setFromMouse (float y)
+{
+    setValue (valueFromY (y), true);
+}
+
+void Fader::mouseDown (const juce::MouseEvent& e)
+{
+    dragging = true;
+    setFromMouse (e.position.y);
+}
+
+void Fader::mouseDrag (const juce::MouseEvent& e)
+{
+    if (dragging)
+        setFromMouse (e.position.y);
+}
+
+void Fader::mouseUp (const juce::MouseEvent&)
+{
+    dragging = false;
+}
+
+void Fader::mouseDoubleClick (const juce::MouseEvent&)
+{
+    setValue (defaultValue, true);
+}
+
+void Fader::mouseWheelMove (const juce::MouseEvent&, const juce::MouseWheelDetails& wheel)
+{
+    const float delta = std::abs (wheel.deltaY) > 0.0f ? wheel.deltaY : wheel.deltaX;
+    setValue (value + delta * 0.03f, true);
+}
+
+// ---------------------------------------------------------------------------
+// LedMeter
+// ---------------------------------------------------------------------------
+
+LedMeter::LedMeter (bool wideSegments, int numSegments)
+    : wide (wideSegments), segments (juce::jmax (2, numSegments))
+{
+    setInterceptsMouseClicks (false, false);
+}
+
+void LedMeter::reset()
+{
+    lit = 0.0f;
+    repaint();
+}
+
+void LedMeter::setLevelNorm (float level, float dt)
+{
+    level = juce::jlimit (0.0f, 1.0f, level);
+    const float target = level * (float) segments;
+
+    if (target >= lit)
+        lit = target;
+    else
+        lit = juce::jmax (target, lit - dt * (float) segments / 0.45f);
+
+    repaint();
+}
+
+void LedMeter::paint (juce::Graphics& g)
+{
+    const float w = (float) getWidth();
+    const float h = (float) getHeight();
+
+    if (w <= 1.0f || h <= 1.0f)
+        return;
+
+    const float gap = 2.0f;
+    const float segH = (h - gap * (float) (segments - 1)) / (float) segments;
+    const int count = juce::jlimit (0, segments, (int) std::lround (lit));
+
+    for (int i = 0; i < segments; ++i)
+    {
+        const float y = h - (float) (i + 1) * segH - (float) i * gap;
+        const bool on = i < count;
+        const juce::Colour colour = on ? (i >= segments - 2 ? theme::colours::coral : theme::colours::green)
+                                       : theme::colours::dim;
+        g.setColour (colour);
+        g.fillRoundedRectangle (0.0f, y, w, segH, juce::jmin (2.0f, segH * 0.5f));
+    }
+}
+
+// ---------------------------------------------------------------------------
+// GrLeds
+// ---------------------------------------------------------------------------
+
+void GrLeds::setReductionDb (float reductionDbIn)
+{
+    reductionDbIn = juce::jmax (0.0f, reductionDbIn);
+    int count = 0;
+
+    if (reductionDbIn >= 0.5f) count = 1;
+    if (reductionDbIn >= 1.5f) count = 2;
+    if (reductionDbIn >= 3.0f) count = 3;
+    if (reductionDbIn >= 6.0f) count = 4;
+
+    if (count != litCount || std::abs (reductionDbIn - reductionDb) > 0.01f)
+    {
+        reductionDb = reductionDbIn;
+        litCount = count;
+        repaint();
+    }
+}
+
+void GrLeds::paint (juce::Graphics& g)
+{
+    const float diameter = 6.0f;
+    const float gap = 5.0f;
+    const float total = 4.0f * diameter + 3.0f * gap;
+    const float x0 = ((float) getWidth() - total) * 0.5f;
+    const float cy = (float) getHeight() * 0.5f;
+
+    for (int i = 0; i < 4; ++i)
+    {
+        const juce::Point<float> centre (x0 + diameter * 0.5f + (float) i * (diameter + gap), cy);
+        const bool on = i < litCount;
+
+        if (on)
+        {
+            g.setColour (theme::colours::coral.withAlpha (0.22f));
+            g.fillEllipse (juce::Rectangle<float> (diameter + 6.0f, diameter + 6.0f).withCentre (centre));
+            g.setColour (theme::colours::coral);
+            g.fillEllipse (juce::Rectangle<float> (diameter, diameter).withCentre (centre));
+        }
+        else
+        {
+            g.setColour (theme::colours::dim);
+            g.fillEllipse (juce::Rectangle<float> (diameter, diameter).withCentre (centre));
+        }
+    }
+}
+
+// ---------------------------------------------------------------------------
+// MiniToggleButton
+// ---------------------------------------------------------------------------
+
+MiniToggleButton::MiniToggleButton (MiniButtonIcon iconToDraw, juce::Colour accentColour)
+    : icon (iconToDraw), accent (accentColour)
+{
+    setMouseCursor (juce::MouseCursor::PointingHandCursor);
+}
+
+void MiniToggleButton::setToggled (bool on)
+{
+    if (toggled != on)
+    {
+        toggled = on;
+        repaint();
+    }
+}
+
+void MiniToggleButton::paint (juce::Graphics& g)
+{
+    const auto area = getLocalBounds().toFloat().reduced (0.75f);
+    const float alpha = isEnabled() ? 1.0f : 0.4f;
+
+    juce::Colour border = accent.withAlpha (toggled ? 1.0f : (hover ? 0.85f : 0.5f));
+    juce::Colour fill = toggled ? accent.withAlpha (0.16f) : juce::Colours::transparentBlack;
+
+    if (pressed && isEnabled())
+        fill = fill.overlaidWith (juce::Colours::white.withAlpha (0.05f));
+
+    if (! fill.isTransparent())
+    {
+        g.setColour (fill.withMultipliedAlpha (alpha));
+        g.fillRoundedRectangle (area, 6.0f);
+    }
+
+    g.setColour (border.withMultipliedAlpha (alpha));
+    g.drawRoundedRectangle (area, 6.0f, 1.5f);
+
+    const juce::Colour glyph = accent.withMultipliedAlpha (alpha);
+    const auto centre = area.getCentre();
+
+    if (icon == MiniButtonIcon::recordDot)
+    {
+        const juce::Rectangle<float> dot = juce::Rectangle<float> (7.0f, 7.0f).withCentre (centre);
+        g.setColour (glyph);
+
+        if (toggled)
+            g.fillEllipse (dot);
+        else
+            g.drawEllipse (dot.reduced (0.75f), 1.5f);
+    }
+    else
+    {
+        const juce::String letter = icon == MiniButtonIcon::letterM ? "M" : "S";
+        theme::drawText (g, letter, { area.getX(), area.getY(), area.getWidth(), area.getHeight() },
+                         juce::Justification::centred,
+                         theme::font (theme::Weight::semibold, 11.0f, 0.0f),
+                         glyph);
+    }
+}
+
+void MiniToggleButton::mouseDown (const juce::MouseEvent&)
+{
+    if (! isEnabled())
+        return;
+
+    pressed = true;
+    repaint();
+}
+
+void MiniToggleButton::mouseUp (const juce::MouseEvent& e)
+{
+    if (! isEnabled())
+        return;
+
+    const bool wasPressed = pressed;
+    pressed = false;
+    repaint();
+
+    if (wasPressed && juce::Rectangle<float> ((float) getWidth(), (float) getHeight()).contains (e.position))
+    {
+        toggled = ! toggled;
+
+        if (onClick != nullptr)
+            onClick();
+
+        repaint();
+    }
+}
+
+// ---------------------------------------------------------------------------
+// InlineName
+// ---------------------------------------------------------------------------
+
+InlineName::InlineName()
+{
+    setEditable (false, true, false);
+    setJustificationType (juce::Justification::centredLeft);
+    setFont (theme::font (theme::Weight::semibold, 13.0f, 0.07f));
+    setColour (Label::textColourId, theme::colours::text);
+    setColour (Label::backgroundColourId, juce::Colours::transparentBlack);
+    setColour (Label::outlineColourId, juce::Colours::transparentBlack);
+    setColour (Label::textWhenEditingColourId, theme::colours::text);
+    setColour (Label::backgroundWhenEditingColourId, theme::colours::stroke2);
+    setColour (Label::outlineWhenEditingColourId, theme::colours::blue);
+    setMinimumHorizontalScale (0.82f);
+    setBorderSize (juce::BorderSize<int> (0));
+    setTooltip ("Duplo clique para renomear");
+}
+
+void InlineName::setNameText (const juce::String& name)
+{
+    storedText = name;
+    setText (name, juce::dontSendNotification);
+}
+
+void InlineName::mouseDown (const juce::MouseEvent& e)
+{
+    if (e.mods.isPopupMenu())
+    {
+        if (onContextMenu != nullptr)
+            onContextMenu();
+
+        return;
+    }
+
+    juce::Label::mouseDown (e);
+}
+
+void InlineName::textWasEdited()
+{
+    auto raw = getText().trim();
+    raw = raw.substring (0, 18).trim();
+    auto upper = raw.toUpperCase();
+
+    if (upper.isEmpty())
+    {
+        setText (storedText, juce::dontSendNotification);
+        return;
+    }
+
+    if (upper == storedText)
+        return;
+
+    storedText = upper;
+    setText (upper, juce::dontSendNotification);
+
+    if (onNameCommitted != nullptr)
+        onNameCommitted (upper);
+}
+
+void InlineName::editorAboutToBeHidden (juce::TextEditor*)
+{
+    if (onEditFinished != nullptr)
+        onEditFinished();
+}
+
+// ---------------------------------------------------------------------------
+// InputBadge
+// ---------------------------------------------------------------------------
+
+InputBadge::InputBadge()
+{
+    setMouseCursor (juce::MouseCursor::PointingHandCursor);
+    setTooltip ("Fonte de gravacao: IN1, IN2 ou IN1+2 (clique para alternar)");
+}
+
+float InputBadge::preferredWidth()
+{
+    static const float w = theme::textWidth (theme::font (theme::Weight::medium, 9.0f, 0.04f), "IN1+2") + 8.0f;
+    return std::ceil (w);
+}
+
+void InputBadge::setSource (int newSource)
+{
+    newSource = juce::jlimit (0, 2, newSource);
+
+    if (source != newSource)
+    {
+        source = newSource;
+        repaint();
+    }
+}
+
+void InputBadge::paint (juce::Graphics& g)
+{
+    const auto area = getLocalBounds().toFloat().reduced (0.5f);
+    const auto& blue = theme::colours::blue;
+
+    if (pressed || hover)
+    {
+        g.setColour (blue.withAlpha (pressed ? 0.22f : 0.12f));
+        g.fillRoundedRectangle (area, 5.0f);
+    }
+
+    g.setColour (blue.withAlpha (cycleEnabled ? 0.55f : 0.25f));
+    g.drawRoundedRectangle (area, 5.0f, 1.0f);
+
+    const juce::String text = source == 0 ? "IN1" : (source == 1 ? "IN2" : "IN1+2");
+    theme::drawText (g, text, { 0.0f, 0.0f, (float) getWidth(), (float) getHeight() },
+                     juce::Justification::centred,
+                     theme::font (theme::Weight::medium, 9.0f, 0.04f),
+                     blue.withAlpha (cycleEnabled ? 1.0f : 0.45f));
+}
+
+void InputBadge::mouseDown (const juce::MouseEvent&)
+{
+    if (! cycleEnabled)
+        return;
+
+    pressed = true;
+    repaint();
+}
+
+void InputBadge::mouseUp (const juce::MouseEvent& e)
+{
+    if (! cycleEnabled)
+        return;
+
+    const bool wasPressed = pressed;
+    pressed = false;
+    repaint();
+
+    if (wasPressed && juce::Rectangle<float> ((float) getWidth(), (float) getHeight()).contains (e.position))
+    {
+        source = (source + 1) % 3;
+
+        if (onClick != nullptr)
+            onClick();
+
+        repaint();
+    }
+}
+
+} // namespace seis

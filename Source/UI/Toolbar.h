@@ -1,0 +1,145 @@
+#pragma once
+
+#include <functional>
+
+#include <juce_gui_basics/juce_gui_basics.h>
+
+#include "Theme.h"
+#include "Widgets.h"
+
+namespace seis
+{
+
+/** Small pill button used in the top toolbar. */
+class ToolbarButton final : public juce::Component
+{
+public:
+    ToolbarButton (const juce::String& text, juce::Colour accentColour);
+
+    void setText (const juce::String& newText);
+    void setToggled (bool on);
+
+    int getPreferredWidth() const;
+
+    std::function<void()> onClick;
+
+    void paint (juce::Graphics&) override;
+    void mouseDown (const juce::MouseEvent&) override;
+    void mouseUp (const juce::MouseEvent&) override;
+    void mouseEnter (const juce::MouseEvent&) override { hover = true; repaint(); }
+    void mouseExit (const juce::MouseEvent&) override { hover = false; repaint(); }
+
+private:
+    juce::String text;
+    juce::Colour accent;
+    bool toggled { false };
+    bool pressed { false };
+    bool hover { false };
+
+    JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (ToolbarButton)
+};
+
+/**
+    Compact "− 120 BPM +" pill for the metronome tempo (30..300 BPM, whole
+    numbers):
+      - click − / + to step 1 BPM;
+      - drag the number up/down (2.4 px per BPM, Shift = fine 0.5);
+      - mouse wheel over the pill steps 2 BPM (Shift = 1);
+      - double-click the number resets to 120 BPM.
+*/
+class BpmControl final : public juce::Component,
+                         public juce::SettableTooltipClient
+{
+public:
+    BpmControl();
+
+    void setBpm (float newBpm);
+    float getBpm() const noexcept { return bpm; }
+
+    static constexpr float preferredWidth = 156.0f;
+
+    std::function<void (float)> onBpmChanged;
+
+    void paint (juce::Graphics&) override;
+    void mouseDown (const juce::MouseEvent&) override;
+    void mouseDrag (const juce::MouseEvent&) override;
+    void mouseUp (const juce::MouseEvent&) override;
+    void mouseDoubleClick (const juce::MouseEvent&) override;
+    void mouseWheelMove (const juce::MouseEvent&, const juce::MouseWheelDetails&) override;
+    void mouseMove (const juce::MouseEvent&) override;
+    void mouseExit (const juce::MouseEvent&) override;
+
+private:
+    enum class Zone { none, minus, value, plus };
+
+    Zone zoneAt (juce::Point<float>) const noexcept;
+    void setBpmInternal (float newBpm, bool notify);
+    void adjust (float delta, bool notify);
+
+    float bpm { 120.0f };
+    Zone hoverZone { Zone::none };
+    bool draggingValue { false };
+    bool minusDown { false };
+    bool plusDown { false };
+    float dragStartY { 0.0f };
+    float dragStartBpm { 120.0f };
+
+    JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (BpmControl)
+};
+
+/**
+    Top bar (above the 1600x900 panel): project name, status messages, the
+    metronome controls (toggle, beat dots, BPM) and the project / monitor /
+    export / audio commands that are not part of the original HTML panel.
+*/
+class Toolbar final : public juce::Component
+{
+public:
+    Toolbar();
+
+    void setProjectName (const juce::String& name);
+    void setStatus (const juce::String& text, juce::Colour colour = theme::colours::mute);
+    void setMonitorOn (bool on);
+    void setMetronomeOn (bool on);
+    void setBpm (float bpm);
+    void setMetronomeVolume (float volume);
+    void setBeatIndicator (bool active, int beatIndex, float brightness);
+    void setExportState (bool active, float progress);
+    void setCommandEnabled (bool projectEnabled, bool exportEnabled);
+
+    std::function<void()> onChooseProject;
+    std::function<void()> onExport;
+    std::function<void()> onAudioSettings;
+    std::function<void()> onMonitorToggled;
+    std::function<void()> onMetronomeToggled;
+    std::function<void (float)> onBpmChanged;
+    std::function<void (float)> onMetronomeVolumeChanged;
+
+    void paint (juce::Graphics&) override;
+    void resized() override;
+
+private:
+    ToolbarButton monitorButton;
+    ToolbarButton projectButton;
+    ToolbarButton exportButton;
+    ToolbarButton audioButton;
+
+    ToolbarButton metronomeButton;
+    BpmControl bpmControl;
+    Knob metronomeVolumeKnob;
+    juce::Rectangle<int> beatDotsArea;
+
+    bool beatActive { false };
+    int beatIndex { 0 };
+    float beatBrightness { 0.0f };
+
+    juce::String projectName { "Meu Projeto" };
+    juce::String statusText;
+    juce::Colour statusColour { theme::colours::mute };
+    bool exporting { false };
+    float exportProgress { 0.0f };
+
+    JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (Toolbar)
+};
+
+} // namespace seis

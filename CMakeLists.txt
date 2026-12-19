@@ -1,0 +1,99 @@
+cmake_minimum_required(VERSION 3.22)
+
+project(Seis
+    VERSION 0.1.0
+    DESCRIPTION "Seis - gravador de fita multipista de 6 pistas"
+    LANGUAGES C CXX)
+
+set(CMAKE_CXX_STANDARD 17)
+set(CMAKE_CXX_STANDARD_REQUIRED ON)
+set(CMAKE_CXX_EXTENSIONS OFF)
+set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
+
+# ---------------------------------------------------------------------------
+# JUCE (vendored em third_party/JUCE; a junction aponta para a copia local)
+# ---------------------------------------------------------------------------
+set(JUCE_DIR "${CMAKE_CURRENT_SOURCE_DIR}/third_party/JUCE" CACHE PATH "Path to the JUCE source tree")
+
+if(NOT EXISTS "${JUCE_DIR}/CMakeLists.txt")
+    message(FATAL_ERROR
+        "JUCE was not found in '${JUCE_DIR}'.\n"
+        "Fetch it with:\n"
+        "  git clone --depth 1 --branch 9.0.7 https://github.com/juce-framework/JUCE.git third_party/JUCE")
+endif()
+
+add_subdirectory("${JUCE_DIR}" "${CMAKE_BINARY_DIR}/JUCE" EXCLUDE_FROM_ALL)
+
+juce_add_gui_app(Seis
+    PRODUCT_NAME "Seis"
+    COMPANY_NAME "Markov Audio"
+    BUNDLE_ID "com.markovaudio.seis"
+    VERSION ${PROJECT_VERSION}
+    NEEDS_CURL FALSE
+    NEEDS_WEB_BROWSER FALSE)
+
+juce_add_binary_data(SeisData
+    HEADER_NAME "SeisData.h"
+    NAMESPACE seis::assets
+    SOURCES
+        assets/fonts/Rubik-Regular.ttf
+        assets/fonts/Rubik-Medium.ttf
+        assets/fonts/Rubik-SemiBold.ttf
+        assets/transport-sounds/click-press.wav
+        assets/transport-sounds/click-release.wav)
+
+set(SEIS_SOURCES
+    Source/Main.cpp
+    Source/MainComponent.cpp
+    Source/Audio/AudioEngine.cpp
+    Source/Audio/Exporter.cpp
+    Source/Audio/Metronome.cpp
+    Source/Audio/MixProcessor.cpp
+    Source/Audio/ProjectState.cpp
+    Source/Audio/TrackAudio.cpp
+    Source/UI/AudioSettingsWindow.cpp
+    Source/UI/DeckPanel.cpp
+    Source/UI/LookAndFeel.cpp
+    Source/UI/MasterStrip.cpp
+    Source/UI/ReverbPanel.cpp
+    Source/UI/Theme.cpp
+    Source/UI/Toolbar.cpp
+    Source/UI/TrackStrip.cpp
+    Source/UI/Widgets.cpp)
+
+target_sources(Seis PRIVATE ${SEIS_SOURCES})
+target_include_directories(Seis PRIVATE Source)
+
+target_compile_features(Seis PRIVATE cxx_std_17)
+
+target_compile_definitions(Seis PRIVATE
+    SEIS_VERSION="${PROJECT_VERSION}"
+    JUCE_WEB_BROWSER=0
+    JUCE_USE_CURL=0
+    JUCE_MODAL_LOOPS_PERMITTED=0
+    JUCE_STRICT_REFCOUNTEDPOINTER=1
+    JUCE_REPORT_APP_USAGE=0
+    JUCE_USE_WINRT_MIDI=0
+    JUCE_ASIO=1)
+
+target_link_libraries(Seis PRIVATE
+    SeisData
+    juce::juce_audio_basics
+    juce::juce_audio_devices
+    juce::juce_audio_formats
+    juce::juce_audio_utils
+    juce::juce_gui_basics
+    juce::juce_recommended_config_flags
+    juce::juce_recommended_warning_flags)
+
+if(MSVC)
+    target_compile_options(Seis PRIVATE /utf-8 /permissive- /Zc:__cplusplus)
+    set_property(DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}" PROPERTY VS_STARTUP_PROJECT Seis)
+endif()
+
+set_target_properties(Seis PROPERTIES
+    RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/bin"
+    RUNTIME_OUTPUT_DIRECTORY_DEBUG "${CMAKE_BINARY_DIR}/bin"
+    RUNTIME_OUTPUT_DIRECTORY_RELEASE "${CMAKE_BINARY_DIR}/bin"
+    RUNTIME_OUTPUT_DIRECTORY_RELWITHDEBINFO "${CMAKE_BINARY_DIR}/bin"
+    RUNTIME_OUTPUT_DIRECTORY_MINSIZEREL "${CMAKE_BINARY_DIR}/bin")

@@ -1,0 +1,231 @@
+#pragma once
+
+#include <array>
+#include <atomic>
+#include <memory>
+#include <vector>
+
+#include <juce_audio_devices/juce_audio_devices.h>
+
+#include "Metronome.h"
+#include "MixProcessor.h"
+#include "Parameters.h"
+#include "TrackAudio.h"
+#include "Transport.h"
+
+namespace seis
+{
+
+/**
+    Owns the audio device and the real-time 6-track signal path.
+
+    Signal flow in the audio callback:
+      armed tracks  -> live input (input 1, input 2 or 1+2) -> raw capture into
+                       the track RAM buffer (non-destructive) -> channel strip
+      other tracks  -> RAM buffer at the playhead -> channel strip
+      all strips    -> master bus (+ reverb return) -> MixProcessor -> output
+
+    Recorded audio is kept in chunked RAM buffers while the transport runs and
+    written to 24-bit stereo WAV files ("Pista N.wav") on a background thread
+    when recording stops. The GUI never touches the device: it writes the
+    lock-free Parameters, requests transport changes and polls telemetry.
+*/
+class AudioEngine final : private juce::AudioIODeviceCallback,
+                          private juce::ChangeListener
+{
+public:
+    explicit AudioEngine (Parameters& parametersToUse);
+    ~AudioEngine() override;
+
+    /** Opens the audio device (saved setup, ASIO preferred). Empty = success. */
+    juce::String open();
+    void close();
+
+    bool isAudioOnline() const noexcept { return online.load (std::memory_order_relaxed); }
+    juce::AudioDeviceManager& getDeviceManager() noexcept { return deviceManager; }
+    void saveDeviceState() const;
+    juce::String getDeviceSummary() const;
+
+    double getSampleRate() const noexcept { return sampleRate.load (std::memory_order_relaxed); }
+    int getBlockSize() const noexcept { return blockSize.load (std::memory_order_relaxed); }
+    int getInputChannelCount() const noexcept { return inputChannels.load (std::memory_order_relaxed); }
+
+    // ---- Transport (message thread) ----------------------------------------
+    TransportState getTransportState() const noexcept
+    {
+        return transportState.load (std::memory_order_acquire);
+    }
+
+    double getPlayheadSeconds() const noexcept
+    {
+        return playheadSeconds.load (std::memory_order_relaxed);
+    }
+
+    void seekTo (double seconds);
+
+    /** Returns an error/status message, or an empty string on success. */
+    juce::String play();
+    juce::String pause();
+    juce::String stop();               // finalizes a recording and rewinds to 0
+    juce::String toggleRecording();    // arm + REC starts, REC again stops
+    juce::String finishRecording();    // stops a recording, keeps playhead? (rewinds like stop)
+
+    /** True once when playback reached the end of the timeline by itself. */
+    bool consumeAutoStopped() noexcept { return autoStopped.exchange (false, std::memory_order_acq_rel); }
+
+    /** True when the device stopped while recording; the UI should call
+        finalizeInterruptedRecording() from the message thread. */
+    bool consumeRecordingInterrupted() noexcept
+    {
+        return recordingInterrupted.exchange (false, std::memory_order_acq_rel);
+    }
+
+    void finalizeInterruptedRecording();
+    bool consumeRecordingOverflow() noexcept
+    {
+        return recordingOverflow.exchange (false, std::memory_order_acq_rel);
+    }
+
+    double getTimelineLengthSeconds() const noexcept;
+    bool isRecording() const noexcept { return getTransportState() == TransportState::recording; }
+    bool isPlaying() const noexcept { return getTransportState() == TransportState::playing; }
+    double getRecordingStartSeconds() const noexcept { return recordingStartSeconds; }
+
+    /** Called from the UI timer while recording to grow the RAM buffers ahead
+        of the playhead on the message thread (never allocates in the callback). */
+    void ensureRecordingHeadroom();
+
+    // ---- Project folder and tracks -----------------------------------------
+    void setProjectFolder (const juce::File& folder) { projectFolder = folder; }
+    juce::File getProjectFolder() const { return projectFolder; }
+    juce::File wavFileForTrack (int track) const;
+
+    TrackAudio& getTrack (int track) noexcept { return tracks[(size_t) track]; }
+    const TrackAudio& getTrack (int track) const noexcept { return tracks[(size_t) track]; }
+    double getTrackDurationSeconds (int track) const noexcept;
+    void clearTrack (int track);
+    bool loadTrack (int track, const juce::File& wavFile, juce::String& error);
+    void readTrackBlock (int track, juce::int64 startSample, float* dstL, float* dstR, int numSamples);
+    /** Reads the same sample range of all tracks under a single lock (export). */
+    void readTracksBlock (juce::int64 startSample, float* const* dstL, float* const* dstR, int numSamples);
+    /** Peak magnitude bins (0..1, pre-fader) of one track across the timeline.
+        Lock-free and allocation-free: meant for the message thread when the
+        track is not being recorded, so refreshing the waveform overview can
+        never make the audio callback drop a block. */
+    void computeTrackPeaks (int track, int numBins, double timelineSeconds,
+                            std::vector<float>& outPeaks) const;
+
+    // ---- Background WAV save -------------------------------------------------
+    bool isSavingTracks() const noexcept { return savingActive.load (std::memory_order_acquire); }
+    bool consumeSaveFinished (juce::String& message, std::vector<int>& savedTracks);
+    bool waitForSaveToFinish (int milliseconds);
+
+    // ---- Telemetry (lock-free, read by the UI timer) -------------------------
+    float getTrackPeak (int track) const noexcept { return mixProcessor.getTrackPeak (track); }
+    float getTrackReductionDb (int track) const noexcept { return mixProcessor.getTrackReductionDb (track); }
+    float getMasterReductionDb() const noexcept { return mixProcessor.getMasterReductionDb(); }
+    float getLimiterReductionDb() const noexcept { return mixProcessor.getLimiterReductionDb(); }
+    float getMasterPeakLeft() const noexcept { return masterPeakLeft.load (std::memory_order_relaxed); }
+    float getMasterPeakRight() const noexcept { return masterPeakRight.load (std::memory_order_relaxed); }
+    float getInputPeak() const noexcept { return inputPeak.load (std::memory_order_relaxed); }
+
+    /** Gates live-input monitoring only (playback, recording and export are
+        not affected). */
+    std::atomic<bool> outputMonitoringEnabled { true };
+
+    /** Short mechanical click mixed after the limiter (not recorded/exported). */
+    void playTransportSound (bool press) noexcept;
+
+private:
+    // ---- AudioIODeviceCallback ----------------------------------------------
+    void audioDeviceIOCallbackWithContext (const float* const* inputChannelData,
+                                           int numInputChannels,
+                                           float* const* outputChannelData,
+                                           int numOutputChannels,
+                                           int numSamples,
+                                           const juce::AudioIODeviceCallbackContext& context) override;
+    void audioDeviceAboutToStart (juce::AudioIODevice* device) override;
+    void audioDeviceStopped() override;
+    void changeListenerCallback (juce::ChangeBroadcaster* source) override;
+
+    void prepare (double newSampleRate, int newBlockSize);
+    void startRecordingLocked (double fromSeconds,
+                               std::array<std::vector<std::unique_ptr<float[]>>, numTracks>& preallocated);
+
+    double takePendingSeek() noexcept;
+
+    juce::File getDeviceStateFile() const;
+
+    struct TransportSound
+    {
+        juce::AudioBuffer<float> samples;
+        double sampleRate { 44100.0 };
+        std::atomic<juce::uint32> trigger { 0 };
+        juce::uint32 seenTrigger { 0 };
+        double position { 0.0 };
+        bool playing { false };
+    };
+
+    void loadTransportSounds();
+    void mixTransportSounds (float* left, float* right, int numSamples, double deviceSampleRate) noexcept;
+
+    class SaveThread;
+    void beginSaveOfArmedTracks();
+    bool saveTrackToFile (int track, const juce::File& destination, juce::String& error) const;
+    void joinFinishedSaveThread();
+
+    Parameters& parameters;
+    juce::AudioDeviceManager deviceManager;
+    MixProcessor mixProcessor;
+    std::array<TrackAudio, numTracks> tracks;
+
+    // Protects structural changes of the track buffers against the callback.
+    // The callback uses a try-lock and simply outputs silence when the message
+    // thread holds it (only during load/clear/resample/headroom growth).
+    mutable juce::SpinLock structuralLock;
+
+    juce::AudioBuffer<float> sourceBuffer; // numTracks*2 x maxBlock (work)
+    juce::AudioBuffer<float> outBuffer;    // 2 x maxBlock (work)
+
+    TransportSound pressSound;
+    TransportSound releaseSound;
+    Metronome metronome;
+
+    std::atomic<TransportState> transportState { TransportState::stopped };
+    std::atomic<double> playheadSeconds { 0.0 };
+    std::atomic<double> seekTarget { 0.0 };
+    std::atomic<bool> seekPending { false };
+    std::atomic<bool> fadeRequested { false };
+    int fadeRemaining { 0 };
+    int fadeTotal { 1 };
+    std::atomic<bool> autoStopped { false };
+    std::atomic<bool> recordingInterrupted { false };
+    std::atomic<bool> recordingOverflow { false };
+
+    std::atomic<bool> online { false };
+    std::atomic<double> sampleRate { 48000.0 };
+    std::atomic<int> blockSize { 0 };
+    std::atomic<int> inputChannels { 0 };
+
+    std::array<std::atomic<bool>, numTracks> recordingArmed {};
+    double recordingStartSeconds { 0.0 };
+
+    std::atomic<float> masterPeakLeft { 0.0f };
+    std::atomic<float> masterPeakRight { 0.0f };
+    std::atomic<float> inputPeak { 0.0f };
+
+    bool suppressDeviceSave { false };
+    juce::File projectFolder;
+
+    std::unique_ptr<SaveThread> saveThread;
+    std::atomic<bool> savingActive { false };
+    std::atomic<bool> saveDone { false };
+    std::atomic<bool> saveOk { true };
+    juce::String saveErrorMessage;
+    std::vector<int> saveTrackList;
+    juce::File saveFolder;
+
+    JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (AudioEngine)
+};
+
+} // namespace seis

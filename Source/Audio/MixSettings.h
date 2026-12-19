@@ -1,0 +1,176 @@
+#pragma once
+
+#include <algorithm>
+#include <cmath>
+
+namespace seis
+{
+
+inline constexpr int numTracks = 6;
+
+inline float clamp01 (float v) noexcept
+{
+    return v < 0.0f ? 0.0f : (v > 1.0f ? 1.0f : v);
+}
+
+/**
+    Normalised per-track controls (everything is 0..1, exactly like the
+    positions of the knobs/faders on the panel). The mix engine maps them to
+    gains, dB and Hz with the helpers below, so the .rec project stores the
+    same values the UI shows.
+*/
+struct TrackSettings
+{
+    float inputGain  { 0.5f };   // 0.5 = 0 dB, 1.0 = +24 dB (trim, not printed)
+    float highPass   { 0.0f };   // 0 = off, 0..1 -> 20..300 Hz
+    float eqHigh     { 0.5f };   // 0.5 = 0 dB, 0..1 -> -12..+12 dB
+    float eqMid      { 0.5f };
+    float eqLow      { 0.5f };
+    float compAmount { 0.3f };   // 0..1 -> limiar 0..-40 dB (ratio fixo 4:1)
+    float reverbSend { 0.2f };   // 0..1 envio para o barramento de reverb
+    float pan        { 0.5f };   // 0.5 = centro
+    float fader      { 0.7f };   // 0.7 ~ unidade, 1.0 = +6 dB
+    bool  mute       { false };
+    bool  solo       { false };
+    bool  armed      { false };
+    int   inputSource { 0 };     // 0 = IN 1, 1 = IN 2, 2 = IN 1+2 (estereo)
+
+    void clampToRanges() noexcept
+    {
+        inputGain  = clamp01 (inputGain);
+        highPass   = clamp01 (highPass);
+        eqHigh     = clamp01 (eqHigh);
+        eqMid      = clamp01 (eqMid);
+        eqLow      = clamp01 (eqLow);
+        compAmount = clamp01 (compAmount);
+        reverbSend = clamp01 (reverbSend);
+        pan        = clamp01 (pan);
+        fader      = clamp01 (fader);
+        inputSource = std::clamp (inputSource, 0, 2);
+    }
+};
+
+struct MasterSettings
+{
+    float eqHigh        { 0.5f };
+    float eqMid         { 0.5f };
+    float eqLow         { 0.5f };
+    float compThreshold { 0.3f };  // 0..1 -> 0..-40 dB
+    float compMakeup    { 0.4f };  // 0..1 -> 0..+12 dB
+    float saturation    { 0.35f }; // 0..1 (0 = bypass)
+    float fader         { 0.72f }; // 0..1 -> gain 2*v^2
+
+    void clampToRanges() noexcept
+    {
+        eqHigh        = clamp01 (eqHigh);
+        eqMid         = clamp01 (eqMid);
+        eqLow         = clamp01 (eqLow);
+        compThreshold = clamp01 (compThreshold);
+        compMakeup    = clamp01 (compMakeup);
+        saturation    = clamp01 (saturation);
+        fader         = clamp01 (fader);
+    }
+};
+
+struct ReverbSettings
+{
+    float level    { 0.4f };   // 0..1 -> retorno 0..1.2
+    float time     { 0.55f };  // 0..1 -> tamanho
+    float preDelay { 0.3f };   // 0..1 -> 0..80 ms
+    float tone     { 0.6f };   // 0..1 -> 0 escuro .. 1 brilhante
+
+    void clampToRanges() noexcept
+    {
+        level    = clamp01 (level);
+        time     = clamp01 (time);
+        preDelay = clamp01 (preDelay);
+        tone     = clamp01 (tone);
+    }
+};
+
+struct MixSnapshot
+{
+    TrackSettings tracks[numTracks];
+    MasterSettings master;
+    ReverbSettings reverb;
+
+    void clampToRanges() noexcept
+    {
+        for (auto& t : tracks)
+            t.clampToRanges();
+
+        master.clampToRanges();
+        reverb.clampToRanges();
+    }
+};
+
+// ---- Mapping from the normalised UI values to physical values ---------------
+
+/** 0..1 -> 0..10 knob, same taper as the Tape Recorder: linear below 5, then
+    +4.8 dB per step, reaching +24 dB (~15.85x) at the top. 0.5 = unity. */
+inline float inputGainForKnob (float u) noexcept
+{
+    const float k = clamp01 (u) * 10.0f;
+
+    if (k <= 5.0f)
+        return k * 0.2f;
+
+    return std::pow (10.0f, (k - 5.0f) * 0.24f);
+}
+
+/** Fader taper: 2*v^2 so 0.707 is unity and 1.0 is +6 dB. */
+inline float faderGainForValue (float v) noexcept
+{
+    v = clamp01 (v);
+    return 2.0f * v * v;
+}
+
+inline float eqDbForKnob (float u) noexcept
+{
+    return (clamp01 (u) - 0.5f) * 24.0f;
+}
+
+inline float highPassHzForKnob (float u) noexcept
+{
+    return 20.0f + clamp01 (u) * 280.0f;
+}
+
+inline float compressorThresholdDbForKnob (float u) noexcept
+{
+    return -40.0f * clamp01 (u);
+}
+
+inline float masterMakeupDbForKnob (float u) noexcept
+{
+    return 12.0f * clamp01 (u);
+}
+
+/** Automatic makeup of the per-track compressor, following the amount. */
+inline float trackCompressorMakeupDb (float thresholdDb) noexcept
+{
+    const float amountEquivalent = std::clamp ((-6.0f - thresholdDb) / 3.0f, 0.0f, 10.0f);
+    return amountEquivalent * 0.35f;
+}
+
+inline float reverbReturnGainForKnob (float u) noexcept
+{
+    return clamp01 (u) * 1.2f;
+}
+
+inline float reverbPreDelayMsForKnob (float u) noexcept
+{
+    return clamp01 (u) * 80.0f;
+}
+
+/** JUCE Reverb damping: 0 = dark (high damping), 1 = bright (low damping). */
+inline float reverbDampingForTone (float u) noexcept
+{
+    return 0.95f - clamp01 (u) * 0.85f;
+}
+
+inline float reverbRoomSizeForTime (float u) noexcept
+{
+    return clamp01 (u);
+}
+
+} // namespace seis

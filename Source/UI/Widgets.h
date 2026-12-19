@@ -1,0 +1,214 @@
+#pragma once
+
+#include <functional>
+
+#include <juce_gui_basics/juce_gui_basics.h>
+
+#include "Theme.h"
+
+namespace seis
+{
+
+/** Maps a linear peak to the 0..1 LED meter scale (-48 dB .. +3 dB). */
+float meterNormFromPeak (float linearPeak) noexcept;
+
+/** Knob drawn like the HTML panel: ticks, value arc, ring, pointer and caption.
+    Horizontal drag up/down (140 px = full range), double-click resets. */
+class Knob final : public juce::Component,
+                   public juce::SettableTooltipClient
+{
+public:
+    /** showCaption = false hides the caption and makes the component just the
+        knob (diameter) tall; customDiameter overrides the 38/46 px presets
+        (used by the compact metronome volume knob in the toolbar). */
+    Knob (const juce::String& captionText, juce::Colour accentColour,
+          float initialValue = 0.5f, bool bigKnob = false,
+          bool showCaption = true, float customDiameter = 0.0f);
+
+    void setValue (float newValue, bool notify = false);
+    float getValue() const noexcept { return value; }
+
+    float getPreferredWidth() const noexcept { return preferredWidth; }
+    float getPreferredHeight() const noexcept { return showCaption ? diameter + 2.0f + 13.0f : diameter; }
+    float getDiameter() const noexcept { return diameter; }
+
+    std::function<void (float)> onValueChange;
+
+    void paint (juce::Graphics&) override;
+    void mouseDown (const juce::MouseEvent&) override;
+    void mouseDrag (const juce::MouseEvent&) override;
+    void mouseUp (const juce::MouseEvent&) override;
+    void mouseDoubleClick (const juce::MouseEvent&) override;
+    void mouseWheelMove (const juce::MouseEvent&, const juce::MouseWheelDetails&) override;
+
+private:
+    juce::String caption;
+    juce::Colour accent;
+    float value;
+    float defaultValue;
+    float diameter;
+    bool showCaption { true };
+    float preferredWidth { 40.0f };
+    bool dragging { false };
+    float dragStartY { 0.0f };
+    float dragStartValue { 0.0f };
+    juce::Font labelFont;
+
+    JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (Knob)
+};
+
+/** Vertical fader with the tick rulers on both sides and outlined thumb. */
+class Fader final : public juce::Component
+{
+public:
+    Fader (juce::Colour accentColour, float initialValue = 0.7f);
+
+    void setValue (float newValue, bool notify = false);
+    float getValue() const noexcept { return value; }
+
+    static constexpr float preferredWidth = 46.0f;
+    static constexpr float thumbWidth = 32.0f;
+    static constexpr float thumbHeight = 22.0f;
+
+    std::function<void (float)> onValueChange;
+
+    void paint (juce::Graphics&) override;
+    void mouseDown (const juce::MouseEvent&) override;
+    void mouseDrag (const juce::MouseEvent&) override;
+    void mouseUp (const juce::MouseEvent&) override;
+    void mouseDoubleClick (const juce::MouseEvent&) override;
+    void mouseWheelMove (const juce::MouseEvent&, const juce::MouseWheelDetails&) override;
+
+private:
+    float valueFromY (float y) const noexcept;
+    void setFromMouse (float y);
+
+    juce::Colour accent;
+    float value;
+    float defaultValue;
+    bool dragging { false };
+
+    JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (Fader)
+};
+
+/** Segmented LED bar meter (16 segments, top two in coral when lit). */
+class LedMeter final : public juce::Component
+{
+public:
+    LedMeter (bool wideSegments = false, int numSegments = 16);
+
+    /** level is 0..1; dt is the frame time used for the release decay. */
+    void setLevelNorm (float level, float dt);
+    void reset();
+
+    void paint (juce::Graphics&) override;
+
+private:
+    bool wide;
+    int segments;
+    float lit { 0.0f };
+
+    JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (LedMeter)
+};
+
+/** Four small LEDs showing gain reduction of a compressor. */
+class GrLeds final : public juce::Component
+{
+public:
+    GrLeds() = default;
+
+    void setReductionDb (float reductionDb);
+    void paint (juce::Graphics&) override;
+
+private:
+    float reductionDb { 0.0f };
+    int litCount { 0 };
+
+    JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (GrLeds)
+};
+
+/** Glyph drawn inside a MiniToggleButton. */
+enum class MiniButtonIcon { recordDot, letterM, letterS };
+
+/** Small square toggle placed beside the faders: a dot for REC/arm, "M" for
+    mute and "S" for solo (auto-toggling on click). */
+class MiniToggleButton final : public juce::Component,
+                               public juce::SettableTooltipClient
+{
+public:
+    MiniToggleButton (MiniButtonIcon iconToDraw, juce::Colour accentColour);
+
+    void setToggled (bool on);
+    bool isToggled() const noexcept { return toggled; }
+
+    static constexpr float preferredSize = 22.0f;
+
+    std::function<void()> onClick;
+
+    void paint (juce::Graphics&) override;
+    void mouseDown (const juce::MouseEvent&) override;
+    void mouseUp (const juce::MouseEvent&) override;
+    void mouseEnter (const juce::MouseEvent&) override { hover = true; repaint(); }
+    void mouseExit (const juce::MouseEvent&) override { hover = false; repaint(); }
+
+private:
+    MiniButtonIcon icon;
+    juce::Colour accent;
+    bool toggled { false };
+    bool pressed { false };
+    bool hover { false };
+
+    JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (MiniToggleButton)
+};
+
+/** Inline editable track name (double-click to edit, uppercase on commit). */
+class InlineName final : public juce::Label
+{
+public:
+    InlineName();
+
+    void setNameText (const juce::String& name);
+    std::function<void (const juce::String&)> onNameCommitted;
+    std::function<void()> onEditFinished;
+    std::function<void()> onContextMenu;
+
+private:
+    void mouseDown (const juce::MouseEvent&) override;
+    void textWasEdited() override;
+    void editorAboutToBeHidden (juce::TextEditor* editor) override;
+
+    juce::String storedText;
+
+    JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (InlineName)
+};
+
+/** Small clickable badge showing the recording source of a track. */
+class InputBadge final : public juce::Component,
+                         public juce::SettableTooltipClient
+{
+public:
+    InputBadge();
+
+    void setSource (int source);
+    int getSource() const noexcept { return source; }
+    void setCycleEnabled (bool shouldEnable) { cycleEnabled = shouldEnable; }
+    static float preferredWidth();
+
+    std::function<void()> onClick;
+
+    void paint (juce::Graphics&) override;
+    void mouseDown (const juce::MouseEvent&) override;
+    void mouseUp (const juce::MouseEvent&) override;
+    void mouseEnter (const juce::MouseEvent&) override { hover = true; repaint(); }
+    void mouseExit (const juce::MouseEvent&) override { hover = false; repaint(); }
+
+private:
+    int source { 0 };
+    bool hover { false };
+    bool pressed { false };
+    bool cycleEnabled { true };
+
+    JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (InputBadge)
+};
+
+} // namespace seis

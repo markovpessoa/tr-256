@@ -1,0 +1,9 @@
+build/
+*.log
+*.pdb
+*.ilk
+.vs/
+out/
+
+# JUCE é clonado aqui (ou via junção para outra cópia local); não versionar
+third_party/JUCE/

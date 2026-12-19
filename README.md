@@ -1,0 +1,475 @@
+# Seis — Gravador de fita multipista de 6 pistas
+
+Gravador multipista **C++17 + JUCE 9 + CMake** para Windows, baseado no
+funcionamento do gravador de fita **Tape Recorder (TC-510-2)** (captura crua não
+destrutiva, cadeia de processamento em tempo real, projeto `.rec` em JSON,
+seleção de dispositivo com ASIO) e com a interface do painel
+`gravador-6-pistas-v3.html`: mesa de 6 canais + master, deck com carretéis,
+VUs, contador, waveform, transporte e retorno de reverb.
+
+![Interface do Seis](preview.png)
+
+O painel é desenhado vetorialmente em JUCE (não usa imagens de fundo): knobs,
+faders, medidores de LED, VUs, carretéis e botões são componentes próprios
+seguindo as cores, proporções e a tipografia Rubik do HTML.
+
+---
+
+## O que já funciona
+
+### Mesa de mixagem (6 pistas + master)
+
+Cada pista tem:
+
+- **Nome editável** (duplo clique no nome, até 18 caracteres; aplicado em
+  maiúsculas) e **badge de fonte de entrada** (`IN1`, `IN2`, `IN1+2`) — clique
+  para alternar de qual entrada do dispositivo a pista grava.
+- **ENTRADA**: trim de 0 a +24 dB (0,5 = 0 dB). Como no Tape Recorder, o ganho
+  **não** é impresso no WAV cru; vale para monitoração e exportação.
+- **HI-PASS** de 20 a 300 Hz (no mínimo = desligado).
+- **EQ de 3 bandas**: Agudos (shelving 6 kHz), Médios (sino 1 kHz) e Graves
+  (shelving 120 Hz), de −12 a +12 dB (0,5 = 0 dB).
+- **COMPRESSOR**: knob **QUANTIDADE** (0 = sem compressão, 1 = limiar −40 dB),
+  ratio fixo 4:1, ataque de 5 ms, release de 250 ms e makeup automático; os
+  quatro LEDs mostram a redução de ganho (0,5 / 1,5 / 3 / 6 dB).
+- **ENVIOS**: **REVERB** (envio pós-fader para o barramento global) e **PAN**
+  (equal-power em pista mono; balanço em pista estéreo).
+- **GRAVAR**, **MUDO** e **SOLO** agora são **botões quadrados pequenos**
+  (22 × 22 px) numa coluna vertical ao lado direito do fader, **alinhada ao
+  topo do fader**: bolinha coral
+  para **GRAVAR** (arma a pista; preenchida quando armada), **M** azul para
+  **MUDO** e **S** laranja para **SOLO**. O espaço que as antigas fileiras de
+  botões ocupavam foi devolvido à parte de cima. Os knobs (todos) têm
+  **64 px** de diâmetro (eram 38 px no layout inicial; os canais subiram de
+  54 → 58 → 64 e o master/reverb de 58 → 64). Os faders das pistas voltaram a
+  **240 px** de altura (master com 180 px para acomodar os knobs maiores) e o
+  espaço entre knob e legenda é de 2 px. Os knobs não desenham mais o arco
+  colorido externo de valor: ficam só as marcas (ticks), o anel e o ponteiro
+  colorido. As legendas **EQ**, **COMPRESSOR** e **ENVIOS** foram removidas.
+  As legendas curtas dos knobs agora estão em **inglês**, para economizar
+  espaço: **INPUT, HPF, HIGH, MID, LOW, AMOUNT** (+ LEDs de GR), **REVERB,
+  PAN** nas pistas; **HIGH, MID, LOW, THRESH, GAIN, SAT** no master; **LEVEL,
+  TIME, PRE-DELAY, TONE** no retorno do reverb. Os oito knobs da pista ficam em
+  **zigue-zague (zig-zag), em duas colunas intercaladas** como nos consoles
+  analógicos — Input/High/Low/Reverb à esquerda e HPF/Mid/Amount (+ LEDs de
+  GR)/Pan à direita, com passo vertical de **66 px**, colunas a ±30 px do
+  centro e knobs de 64 px. O empilhamento em duas colunas economiza espaço
+  vertical e liberou altura para knobs maiores e faders mais longos. Os canais
+  têm **140 px** de largura e ficam
+  empacotados com **vãos de 12 px**; a unidade usa margem interna de 15 px e o
+  console (6 canais + master de 172 px + deck de 632 px) preenche toda a
+  largura interna de ponta a ponta, sem margens laterais sobrando — o deck
+  maior dá espaço ao tape. O solo silencia as demais pistas.
+- **Fader** (0,7 ≈ unidade, 1,0 = +6 dB) e **medidor de LED** de 16 segmentos
+  (dois últimos em vermelho quando acesos), com pico pós-cadeia da pista.
+
+Master:
+
+- Sem as antigas legendas EQ/COMPRESSOR/FITA: a coluna do master traz o painel
+  **Retorno do reverb** no topo (grade 2×2: Level/Time e Pre-delay/Tone,
+  172×194 px), alinhado ao topo dos canais, e logo abaixo o strip **MASTER**
+  (172×664 px) com **EQ** de 3 bandas (High/Mid/Low), **Compressor**
+  com **THRESH** (0 a −40 dB), **GAIN** (makeup 0 a +12 dB) e LEDs de GR,
+  **FITA** (saturação suave em `tanh`, 0 = bypass a 1), **fader master**, dois
+  medidores de LED largos e **limiter** fixo em −0,1 dBFS (ataque instantâneo,
+  release de 80 ms).
+
+Retorno do reverb (global): **NÍVEL** (`LEVEL`), **TEMPO** (`TIME`, tamanho),
+**PRÉ-DELAY** (`PRE-DELAY`, 0 a 80 ms no sinal wet) e **TOM** (`TONE`, 0 escuro
+a 1 brilhante; damping do Freeverb), no painel **em cima do master**.
+
+### Deck e transporte
+
+- **Carretéis animados** em vetor no tape **maior**: dois rolos do mesmo
+  tamanho, **272 px** cada (36 px entre eles), num painel de **358 px de altura
+  por 632 px de largura** que é a primeira coisa do deck — sem título e sem
+  linha de status acima —, ficando **alinhado ao topo dos canais** e à mesma
+  margem de 15 px. O deck tem quatro blocos (tape, VUs, contador/waveform e
+  transporte) com vãos verticais de **12 px**, iguais aos vãos entre os canais.
+  Os rolos giram juntos em PLAY/REC e acompanham REW/FFW com aceleração e
+  desaceleração suaves.
+- **VUs L/R** circulares com agulha e ballistics (ataque rápido, retorno lento),
+  em painéis de 232 px de altura com arcos grandes.
+- **Contador** `MM:SS:CS` (minutos:segundos:centésimos) em fonte grande
+  (**64 px**, caixa de 68 px de altura) e **waveform** de 54 px
+  (painel do monitor com 182 px de altura):
+  - parado/tocando/pausado: visão geral do mix (soma das pistas audíveis com
+    seus faders) e linha de playhead; **clique na waveform posiciona o
+    playhead**;
+  - gravando: envelope rolante do sinal de saída atualizado a ~12,5 vezes por
+    segundo.
+- **Transporte**: REW, STOP, PLAY (play/pause), FFW e REC.
+  - **REW/FFW** são contínuos enquanto segurados (mouse ou setas), a 10× a
+    velocidade real, limitados a 0 e ao fim da linha do tempo; ignorados
+    durante a gravação.
+  - **STOP** para e volta o contador para 0.
+  - **PLAY** alterna play/pause (em PAUSE a monitoração das entradas armadas
+    continua ativa) e para automaticamente no fim da linha do tempo.
+  - **REC** inicia/termina a gravação (precisa de ao menos uma pista armada) e
+    finaliza e salva as pistas gravadas.
+- **Sons de clique** dos botões (`click-press.wav` / `click-release.wav`
+  embutidos) misturados após o limiter com **atenuação de 6 dB** (ganho 0,5×)
+  em relação aos arquivos originais, para ficarem mais discretos; não entram na
+  gravação nem no export.
+- **Status** agora aparece na área de mensagens da barra superior (ao lado do
+  nome do projeto), com a cor do estado: "Tocando" (verde), "Gravando" (coral),
+  "Pausado"/"Parado" (cinza), além dos avisos (ex.: "Arme uma pista",
+  "Pista N salva", erros e exportação).
+
+### Metrônomo (barra superior)
+
+- **METRÔNOMO** liga/desliga o metrônomo e **− 120 BPM +** ajusta o andamento
+  (30 a 300 BPM, números inteiros): clique em **−/+** (1 BPM por clique),
+  **arraste** o número para cima/baixo (2,4 px por BPM; Shift = ajuste fino de
+  0,5 BPM), use a **roda do mouse** sobre o controle (±2 BPM; Shift ±1) ou
+  **duplo clique** no número para voltar a 120 BPM.
+- **Knob de volume** (mini knob verde entre METRÔNOMO e os LEDs de tempo):
+  controla o volume do clique de **0 a 100%** (padrão **80%**). Arraste para
+  cima/baixo (140 px = 100%), use a roda do mouse (±4%) ou duplo clique para
+  voltar a 80%; o percentual aparece na barra de status durante o ajuste.
+  Em 0% o metrônomo fica mudo.
+- **4 LEDs de tempo** (4/4) entre o botão e o BPM: o 1º tempo de cada compasso
+  acende em **coral (acentuado)** e os demais em **verde**, com brilho decaindo
+  ao longo do tempo.
+- O clique é sintetizado por amostra no callback de áudio
+  (`Source/Audio/Metronome.h/.cpp`) e **alinhado à linha do tempo**: o tempo
+  *k* cai em `k × 60/BPM` segundos a partir da posição 0, então continua em
+  sincronia após pausar, reposicionar o playhead ou fazer overdub.
+- Toca somente com o transporte em **PLAY** ou **REC** (inclusive durante a
+  gravação/overdub). Cada 4º tempo é acentuado (1568 Hz, pico 0,42 × volume);
+  os demais usam 1046,5 Hz (pico 0,28 × volume), com ataque de 1,2 ms e
+  decaimento de ~11 ms (sem estalos no início/fim).
+- É misturado **depois do limiter**, junto com os cliques dos botões: **não é
+  gravado** nos WAVs das pistas, **não entra nos medidores** e **não sai no mix
+  exportado**; também não depende do botão MONITOR.
+- O estado (ligado/desligado), o BPM e o volume ficam no `.rec` e são
+  restaurados ao abrir o projeto.
+
+### Gravação multipista e overdub (modelo de fita)
+
+- Cada pista é uma faixa estéreo independente (`Pista 1.wav` … `Pista 6.wav`,
+  **WAV 24-bit estéreo** na taxa do dispositivo).
+- A gravação é **não destrutiva**: o WAV cru guarda a entrada selecionada da
+  pista, antes de trim, hi-pass, EQ, compressor, pan, fader e reverb.
+- **Overdub**: com o transporte rodando (ou parado em qualquer posição), as
+  pistas **armadas** gravam ao vivo a partir do playhead e as **demais tocam**
+  suas faixas já gravadas através de suas cadeias — dá para gravar uma pista
+  ouvindo as outras.
+- A gravação **sobrescreve** a partir do playhead, como fita: o trecho anterior
+  ao ponto de início e o que estiver depois do ponto de parada são preservados
+  na pista.
+- Fontes por pista: `IN1` (mono, entrada 1), `IN2` (mono, entrada 2) ou
+  `IN1+2` (estéreo). Por padrão as pistas alternam `IN1`/`IN2`, permitindo gravar
+  duas fontes mono simultaneamente (ex.: pistas 1 e 2 armadas).
+- Gravação em RAM em blocos de 16 384 amostras (o callback de áudio nunca
+  aloca nem toca no disco); ao parar, um **thread de fundo** grava os WAVs
+  (`Pista N.wav.tmp` → troca atômica) e o `.rec` é atualizado com as durações.
+- O contador/limite da linha do tempo é a maior duração entre as pistas (e a
+  posição corrente enquanto grava).
+
+### Projeto e arquivos
+
+- Pasta de projeto (padrão `Documentos/Seis/Meu Projeto`, lembrada em
+  `%APPDATA%\Seis\last-project.txt`):
+  - `Pista 1.wav` … `Pista 6.wav` — capturas cruas 24-bit estéreo;
+  - `<nome da pasta>.rec` — projeto JSON (formato `SeisProject`, schema 1) com
+    nome, taxa, parâmetros de todas as pistas (knobs/pan/fader/mute/solo/fonte),
+    master, reverb, metrônomo e durações. Autosave ~0,8 s após cada alteração e
+    ao sair;
+  - `Mix/<projeto> (mix).wav` — exportações;
+  - `Backups/` — cópias de segurança automáticas:
+    - `Pista N anterior <data-hora>.wav` — versão anterior da pista, copiada
+      **antes** de qualquer regravação/overdub substituir o `Pista N.wav` (se a
+      cópia falhar, a gravação é abortada e o WAV antigo fica intacto);
+    - `Pista N limpa <data-hora>.wav` — WAV movido para cá pelo **Limpar pista**
+      (nada é apagado de fato);
+    - `<projeto> (anterior).rec` — cópia rolante da versão anterior do `.rec`,
+      atualizada a cada salvamento; se o `.rec` principal estiver corrompido ou
+      ilegível, ele é restaurado automaticamente dessa cópia ao abrir o projeto.
+- **PROJETO** (barra superior) escolhe outra pasta; se não houver `.rec`, um
+  projeto novo é criado e eventuais `Pista N.wav` existentes são adotados.
+- Menu de contexto no **nome da pista** (botão direito):
+  - **Importar WAV para esta pista…** — carrega qualquer WAV, converte para
+    estéreo e reamostra por interpolação linear para a taxa do dispositivo;
+  - **Limpar pista** — com confirmação, move o `Pista N.wav` para `Backups/`
+    (recuperável manualmente) e esvazia a pista no projeto.
+
+### Exportação (mixdown)
+
+- **EXPORTAR** renderiza a linha do tempo inteira (todas as pistas audíveis,
+  com mute/solo, cadeias de pista, reverb, EQ/compressor/saturação/fader/limiter
+  do master) em `Mix/<projeto> (mix).wav`, **24-bit estéreo**, na taxa do
+  dispositivo, em thread própria, com progresso no botão e fades de 5 ms nas
+  pontas. Os WAVs crus nunca são alterados. Nomes existentes recebem sufixo
+  numérico (`(mix) 2.wav` etc.).
+
+### Áudio, dispositivo e monitoração
+
+- **ÁUDIO** abre a janela de configurações (driver, dispositivo, canais de
+  entrada/saída, sample rate, buffer). Drivers compilados: **ASIO**
+  (`JUCE_ASIO=1`), WASAPI e DirectSound; **ASIO é o preferido** quando há driver
+  instalado. Configuração salva em `%APPDATA%\Seis\audio-device.xml`.
+- Até 2 entradas e 2 saídas; com apenas 1 entrada o sinal é duplicado. Ao mudar
+  o sample rate do dispositivo, as pistas carregadas são reamostradas para a
+  nova taxa.
+- **MONITOR** (barra superior, ligado por padrão) liga/desliga a monitoração das
+  entradas ao vivo; gravação crua, playback e export continuam normais.
+- O playback ao vivo do mix passa pelo mesmo `MixProcessor` usado no export
+  (cadeia idêntica), com fades de 5 ms ao iniciar.
+
+### Atalhos de teclado (janela principal)
+
+- **Espaço** — play/pause; durante a gravação, finaliza a gravação.
+- **R** — inicia/encerra a gravação (precisa de pista armada).
+- **← / →** — REW/FFW contínuos enquanto segurados (10×); ignorados durante a
+  gravação.
+- Atalhos são ignorados enquanto o nome de uma pista está sendo editado.
+
+### Interface
+
+- Canvas lógico fixo de **1760 × 940** (barra de comandos de 40 px + painel de
+  **1760 × 900**: a altura e o miolo 1600×900 do HTML mais 160 px extras à
+  direita que vão para a coluna do deck/rolo de fita, agora com 632 px), escalado
+  uniformemente para a janela; proporção 1760:940 travada no redimensionamento.
+- Janela mais larga: abre em ~**1584×846** de conteúdo (escala 0,9), limitada à
+  área útil da tela.
+- `Seis.exe --render-preview saida.png [largura altura]` gera a prévia
+  off-screen (usada para QA visual e para o `preview.png`).
+- `Seis.exe --project-folder "D:\pasta\do\projeto"` abre uma pasta de projeto
+  específica apenas nesta sessão, sem alterar o último projeto lembrado (útil
+  para testes isolados ou uso portátil).
+
+---
+
+## Requisitos e compilação (Windows 11)
+
+- **Visual Studio 2026** com o workload *Desenvolvimento para desktop com C++*
+  (MSVC 14.52, Windows 11 SDK, CMake 4.3 — este vem com o VS).
+- **JUCE 9.0.7** em `third_party/JUCE`. Nesta máquina foi criada uma **junção**
+  (`mklink /J third_party\JUCE D:\...\Gravador\third_party\JUCE`) apontando
+  para a cópia já existente no projeto Gravador; alternativamente:
+  ```powershell
+  git clone --depth 1 --branch 9.0.7 https://github.com/juce-framework/JUCE.git third_party/JUCE
+  ```
+- O CMake não está no PATH por padrão; use o caminho completo (ou um Developer
+  PowerShell):
+
+```powershell
+$cmake = "C:\Program Files\Microsoft Visual Studio\18\Community\Common7\IDE\CommonExtensions\Microsoft\CMake\CMake\bin\cmake.exe"
+& $cmake --preset windows-vs2026
+& $cmake --build --preset windows-vs2026-release
+& ".\build\windows-vs2026\bin\Seis.exe"
+```
+
+- Prévia sem abrir janela:
+  `& ".\build\windows-vs2026\bin\Seis.exe" --render-preview preview.png 1760 940`
+- Autoteste do metrônomo (gera `metronome-selftest.txt` com os tempos
+  encontrados e a grade esperada, sem precisar de dispositivo de áudio):
+  `& ".\build\windows-vs2026\bin\Seis.exe" --metronome-selftest`
+- Build de Debug: `& $cmake --build --preset windows-vs2026-debug`.
+
+---
+
+## Como usar (fluxo típico)
+
+1. Conecte a interface, abra o **Seis**. O app reabre a última pasta de projeto
+   (ou `Documentos/Seis/Meu Projeto`) e restaura as pistas.
+2. Confira o dispositivo em **ÁUDIO**. No exemplo desta máquina: ASIO,
+   Universal Audio Volt, 44,1 kHz, 512 spf.
+3. Para gravar a primeira pista: clique em **GRAVAR** na pista desejada
+   (o botão acende em coral) e ajuste a fonte no badge ao lado do nome
+   (`IN1`/`IN2`/`IN1+2`). Pressione **REC** (ou `R`). Ajuste **ENTRADA** para
+   ouvir o nível de monitoração; os LEDs da pista e os VUs mostram a saída.
+   Pressione **STOP** ou **REC**/`R` para finalizar (o WAV é salvo em seguida).
+4. Para overdub: deixe a nova pista armada e pressione **PLAY** (ou `R` a partir
+   da posição desejada). As outras pistas tocam e a pista armada grava ao vivo
+   no ponto do playhead. Use o clique na waveform ou REW/FFW para posicionar.
+5. Ajuste a mixagem pelos knobs/faders; tudo é aplicado ao vivo e salvo no
+   `.rec`. **MUDO**/**SOLO** ajudam a isolar pistas.
+6. **EXPORTAR** gera `Mix/<projeto> (mix).wav`. Para apagar/importar áudio de uma
+   pista, clique com o **botão direito** no nome dela.
+
+> Com **MONITOR** ligado e caixas abertas pode haver realimentação; use fones ou
+> baixe o fader master.
+
+### Formato do `.rec` (exemplo resumido)
+
+```json
+{
+  "format": "SeisProject",
+  "schemaVersion": 1,
+  "name": "Meu Projeto",
+  "sampleRate": 44100.0,
+  "bitDepth": 24,
+  "channels": 2,
+  "master": { "eqHigh": 0.5, "eqMid": 0.5, "eqLow": 0.5,
+              "compThreshold": 0.3, "compMakeup": 0.4,
+              "saturation": 0.35, "fader": 0.72 },
+  "reverb": { "level": 0.4, "time": 0.55, "preDelay": 0.3, "tone": 0.6 },
+  "metronome": { "enabled": false, "bpm": 120.0, "volume": 0.8 },
+  "tracks": [
+    { "index": 1, "name": "VIOLÃO", "file": "Pista 1.wav",
+      "sampleRate": 44100.0, "bitDepth": 24, "channels": 2,
+      "durationSeconds": 4.0,
+      "parameters": { "inputGain": 0.5, "highPass": 0.0,
+                      "eqHigh": 0.5, "eqMid": 0.5, "eqLow": 0.5,
+                      "compAmount": 0.3, "reverbSend": 0.2, "pan": 0.5,
+                      "fader": 0.7, "mute": false, "solo": false,
+                      "inputSource": 0 } }
+  ]
+}
+```
+
+Valores são as posições normalizadas dos controles (0..1); o mapeamento para
+ganho/dB/Hz está em `Source/Audio/MixSettings.h`.
+
+---
+
+## Estrutura do código
+
+```
+CMakeLists.txt / CMakePresets.json   build JUCE + BinaryData (fontes Rubik e cliques)
+assets/
+  fonts/Rubik-{Regular,Medium,SemiBold}.ttf   embutidas via BinaryData
+  transport-sounds/click-{press,release}.wav  embutidos via BinaryData
+gravador-6-pistas-v3.html            referência visual original
+preview.png                          prévia renderizada pelo próprio app
+Source/
+  Main.cpp                           JUCEApplication, janela com proporção travada, --render-preview
+  MainComponent.h/.cpp               Stage 1760x940, timer 60 Hz, projeto, autosave, comandos, atalhos
+  AppInfo.h
+  Audio/
+    MixSettings.h                    structs normalizados + mapeamentos (trim, fader, dB, Hz...)
+    Parameters.h                     Parameters/TrackParameters com std::atomic (UI -> áudio)
+    MixProcessor.h/.cpp              6 channel strips + reverb + master (EQ, comp, saturação, limiter)
+    Metronome.h/.cpp                 metrônomo: agendamento por amostra na linha do tempo + clique sintetizado
+    TrackAudio.h/.cpp                buffer em chunks (16 384), leitura/escrita RT, resample, WAV load, picos
+    AudioEngine.h/.cpp               dispositivo (ASIO/WASAPI/DS), callback RT, transporte, captura, save em thread
+    Exporter.h/.cpp                  MixdownExporter: render offline pelo mesmo MixProcessor
+    ProjectState.h/.cpp              leitura/escrita do .rec (SeisProject)
+    Transport.h
+  UI/
+    Theme.h/.cpp                     paleta, Rubik embutida, textos e painéis
+    Widgets.h/.cpp                   Knob, Fader, LedMeter, GrLeds, StripButton, InlineName, InputBadge
+    TrackStrip.h/.cpp                uma pista (layout 163x862)
+    MasterStrip.h/.cpp               master sem legendas (172x664, abaixo do reverb)
+    ReverbPanel.h/.cpp               "Retorno do reverb" 2x2 (172x194) em cima do master
+    DeckPanel.h/.cpp                 ReelPanel, VuPanel, MonitorPanel, TransportButton e o deck 632x870
+    Toolbar.h/.cpp                   barra superior (projeto, status, METRÔNOMO + volume + LEDs de tempo + BPM, MONITOR/PROJETO/EXPORTAR/ÁUDIO)
+    LookAndFeel.h/.cpp               cores dos widgets JUCE (menus, editores, janela de áudio)
+    AudioSettingsWindow.h/.cpp       AudioDeviceSelectorComponent em janela própria
+```
+
+### Caminho de áudio em tempo real
+
+```
+entradas do dispositivo (até 2)
+   └─ pistas armadas: fonte IN1/IN2/IN1+2 → cópia crua para o buffer da pista (gravação)
+                                          → channel strip (trim → HP → EQ → comp → pan → fader → envio)
+   └─ demais pistas (tocando/gravando): buffer da pista no playhead → channel strip
+todas as pistas → soma no bus master + retorno do reverb (Freeverb com pré-delay e retorno)
+→ EQ master → compressor master → saturação → fader master → limiter −0,1 dBFS
+→ fades de 5 ms (início de play/rec) → mistura dos cliques (não gravados/exportados) → saída
+```
+
+- O callback faz `try-lock` de um `SpinLock` estrutural; operações da thread de
+  mensagem que alteram buffers (carregar/limpar/reamostrar) são raras e, se
+  colidirem, o callback simplesmente devolve silêncio naquele bloco.
+- **Mexer em knobs/faders durante o playback não disputa esse lock:** os picos
+  da waveform ficam em cache por pista (`computeTrackPeaks`, sem lock) e só
+  são reescaneados quando o áudio muda (carregar, gravar, importar, limpar,
+  mudar sample rate); girar um knob apenas recombina o cache (fader/mute/solo).
+  O crescimento dos buffers de gravação também é pré-alocado fora do lock
+  (`TrackAudio::allocateZeroedChunks`), e o callback só publica alguns
+  ponteiros — evitando quedas de bloco (cliques/engasgos) durante o uso.
+- Parâmetros são `std::atomic` (leitura de um snapshot por bloco); sem locks,
+  alocações ou chamadas virtuais no caminho de tempo real.
+- Medições (picos por pista/master, redução do compressor/limiter, pico de
+  entrada) são atômicas e decaem exponencialmente por bloco para os medidores.
+
+---
+
+## Verificação realizada (runtime real, ASIO Universal Audio Volt 44,1 kHz / 512)
+
+- Build **Release** com MSVC 14.52 / VS 2026 sem warnings no código do projeto.
+- `--render-preview 1760 940` comparado com o HTML (layout, cores, knobs,
+  carretéis, VUs, contador, waveform, botões).
+- **Gravação**: pista 1 armada (`IN1`) + REC por ~3 s → `Pista 1.wav` 24-bit
+  estéreo 44,1 kHz (884 736 bytes de dados, 3,344 s) e `.rec` com duração,
+  parâmetros e nome em UTF-8 ("Violão"); estado GRAVANDO, rolos girando,
+  botões PLAY/REC ativos, botões de arme desabilitados durante a gravação.
+- **Playback** com tons sintéticos (440/660 Hz na Pista 1 com 4 s; 330 Hz na
+  Pista 2 em 48 kHz com 2,5 s — reamostrada para 44,1 kHz): contador, playhead,
+  waveform geral, LEDs das pistas 1/2, LEDs do master, VUs e LEDs de GR
+  reagindo; PAUSE congela o contador e solta os medidores; PLAY após o fim
+  reinicia do zero; parada automática no fim da linha do tempo.
+- **Overdub**: pista 3 armada (`IN1`) gravando a partir de ~1,0 s com o
+  transporte pausado → `Pista 3.wav` com 3,843 s (silêncio até o playhead +
+  trecho gravado) e duração atualizada no `.rec`.
+- **Finalizar com Espaço** durante gravação: `Pista 4.wav` salva (1,788 s) e
+  transporte parado.
+- **Export**: `Mix/Meu Projeto (mix).wav` 24-bit estéreo 44,1 kHz com 4,000 s;
+  pico 0,766 / RMS 0,364 (mix processado com EQ/comp/saturação ativos e sem
+  clipping), enquanto os crus têm pico 0,350 / 0,250.
+- **Scrub**: segurar → leva o contador ao fim (02:50) e para no limite; clique
+  na waveform move o playhead (20% → 00:00:47). **STOP** volta a 00:00:00.
+- **Mute/Solo**: pista 2 muda com solo ativo em outra pista → saída silenciosa
+  (medidores zerados); ao desmutar com solo ativo continua silenciosa; sem solo
+  volta a tocar.
+- **Knobs/faders**: arrasto do fader da pista 1 (0,7 → 0,879) e do PAN
+  (0,5 → 0,649) refletidos no `.rec` após autosave.
+- **Rename**: duplo clique → editor com contorno azul; digitar "guitarra" +
+  Enter → "GUITARRA" no painel e no `.rec`.
+- **Context menu**: botão direito no nome → "Importar WAV para esta pista…" /
+  "Limpar pista"; confirmação moveu `Pista 2.wav` para `Backups/` e zerou a
+  duração no `.rec`.
+- **Cópias de segurança**: numa pasta de teste isolada (`--project-folder`),
+  regravar a pista 1 criou `Backups/Pista 1 anterior <data>.wav` com o áudio
+  original intacto (pico 0,300 / RMS 0,212) enquanto o novo `Pista 1.wav` ficou
+  com o trecho regravado; corromper o `.rec` e reabrir restaurou-o
+  automaticamente de `Backups/<projeto> (anterior).rec`; “Limpar pista” moveu o
+  WAV para `Backups/Pista 1 limpa <data>.wav` em vez de excluí-lo.
+- **Troca de projeto**: abrir outra pasta (via `last-project.txt`) carregou
+  `Projeto B` com `Pista 2.wav` e waveform correspondente.
+- **Configurações de áudio**: janela abre com ASIO/Universal Audio Volt,
+  canais, sample rate, buffer, Test, Control Panel e Reset Device; fechar volta
+  o foco à janela principal. `audio-device.xml` e `last-project.txt` são
+  gravados em `%APPDATA%\Seis`.
+- **Atalhos**: Espaço (play/pause e finalizar gravação), R (gravar) e ←/→
+  (scrub) testados com teclado real simulado.
+- **Metrônomo — autoteste offline** (`--metronome-selftest`, 48 kHz, blocos de
+  512): 120 BPM a 100% → 5 cliques em 0 / 0,5 / 1,0 / 1,5 / 2,0 s, com acento
+  nos tempos 0 e 4 (pico 0,3684 contra 0,2498); a 50% → picos pela metade
+  (0,1842 / 0,1249); a 0% → nenhum clique; 60 BPM a partir de 0,75 s → 2
+  cliques em 1,0 e 2,0 s; 180 BPM → 6 cliques a cada 0,3333 s; 300 BPM → 5
+  cliques a cada 0,2 s; desligado ou com transporte parado → nenhum clique;
+  todos os inícios a ≤ 6 amostras da grade (atraso de detecção do limiar).
+- **Metrônomo — interface e persistência**: botão METRÔNOMO acende em verde e
+  os LEDs de tempo piscam durante o PLAY (o 4º tempo apareceu verde no
+  instante esperado); “− 120 BPM +” aceitou cliques (+5), arrasto (+10) e
+  cliques (−2) → 133 BPM salvo no `.rec`; duplo clique voltou a 120 BPM;
+  mini knob de volume arrastado de 80% para ~50% (0,502 salvo em
+  `metronome.volume`, com “Volume do metronomo: 50%” na barra de status);
+  após fechar e reabrir, o botão voltou aceso e o BPM restaurado do `.rec`.
+- **Volume dos cliques do transporte**: ganho de 0,5× (−6 dB) aplicado na
+  mistura após o limiter (pico original de `click-press.wav` 0,621 → ~0,31;
+  `click-release.wav` 0,261 → ~0,13), sem afetar gravação, medidores ou export.
+
+## Limitações conhecidas / ideias futuras
+
+- Metrônomo fixo em **4/4** (acento no 1º tempo), sem subdivisões, contagem de
+  entrada (count-in) ou sons alternativos.
+
+- Não há undo/redo dentro do app: a sobrescrita de uma pista cria uma cópia da
+  versão anterior em `Backups/`, que precisa ser restaurada manualmente
+  (renomeando de volta para `Pista N.wav`).
+- A gravação fica em RAM até o STOP/REC (o WAV é escrito ao finalizar); não há
+  gravação contínua em disco, então um travamento durante a gravação perde o
+  trecho ainda não finalizado.
+- Sem loop, marcadores, metrônomo, automação, medidores por pista L/R
+  separados, pan law configurável ou compensação de latência de monitoração.
+- Sem ícone próprio/instalador/assinatura (o executável usa o ícone padrão).
+- Limite de ~93 minutos por pista (16 384 chunks de 16 384 amostras) e de 2
+  canais de entrada/saída pelo dispositivo.
+- A licença do JUCE (AGPLv3 ou comercial) e os termos do ASIO SDK da Steinberg
+  se aplicam à distribuição do executável.

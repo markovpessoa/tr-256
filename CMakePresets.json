@@ -1,0 +1,47 @@
+{
+  "version": 6,
+  "cmakeMinimumRequired": { "major": 3, "minor": 22, "patch": 0 },
+  "configurePresets": [
+    {
+      "name": "windows-vs2026",
+      "displayName": "Windows x64 - Visual Studio 2026 (MSVC)",
+      "description": "Requer Visual Studio 2026 com o workload 'Desenvolvimento para desktop com C++'.",
+      "generator": "Visual Studio 18 2026",
+      "architecture": "x64",
+      "binaryDir": "${sourceDir}/build/windows-vs2026"
+    },
+    {
+      "name": "windows-msvc-ninja",
+      "displayName": "Windows x64 - MSVC + Ninja",
+      "description": "Execute em um Developer PowerShell for VS 2026.",
+      "generator": "Ninja",
+      "binaryDir": "${sourceDir}/build/windows-msvc-ninja",
+      "cacheVariables": {
+        "CMAKE_BUILD_TYPE": "Release"
+      }
+    },
+    {
+      "name": "linux-release",
+      "displayName": "Linux x64 - Ninja (Release)",
+      "generator": "Ninja",
+      "binaryDir": "${sourceDir}/build/linux-release",
+      "cacheVariables": {
+        "CMAKE_BUILD_TYPE": "Release"
+      }
+    }
+  ],
+  "buildPresets": [
+    {
+      "name": "windows-vs2026-debug",
+      "configurePreset": "windows-vs2026",
+      "configuration": "Debug"
+    },
+    {
+      "name": "windows-vs2026-release",
+      "configurePreset": "windows-vs2026",
+      "configuration": "Release"
+    },
+    { "name": "windows-msvc-ninja", "configurePreset": "windows-msvc-ninja" },
+    { "name": "linux-release", "configurePreset": "linux-release" }
+  ]
+}

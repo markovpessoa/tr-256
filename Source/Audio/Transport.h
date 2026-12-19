@@ -1,0 +1,30 @@
+#pragma once
+
+#include <juce_core/juce_core.h>
+
+namespace seis
+{
+
+/** Transport modes of the 6-track tape machine. */
+enum class TransportState
+{
+    stopped,
+    playing,
+    paused,
+    recording
+};
+
+inline juce::String toString (TransportState state)
+{
+    switch (state)
+    {
+        case TransportState::stopped:   return "STOPPED";
+        case TransportState::playing:   return "PLAYING";
+        case TransportState::paused:    return "PAUSED";
+        case TransportState::recording: return "RECORDING";
+    }
+
+    return "STOPPED";
+}
+
+} // namespace seis

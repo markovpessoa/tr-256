@@ -1,0 +1,1337 @@
+#include "AudioEngine.h"
+
+#include <SeisData.h>
+
+#include <cmath>
+
+#include "ProjectState.h"
+
+namespace seis
+{
+
+namespace
+{
+    // The transport click sounds are mixed after the limiter; this trim lowers
+    // them by 6 dB relative to the original recordings embedded in the binary.
+    constexpr float transportClickGain = 0.5f;
+
+    /** Extra chunks needed to hold targetSamples in a track (0 if already big). */
+    int extraChunksFor (const TrackAudio& track, juce::int64 targetSamples) noexcept
+    {
+        const auto maxSamples = (juce::int64) TrackAudio::maxChunks * TrackAudio::chunkSamples;
+        const auto clamped = juce::jlimit ((juce::int64) 0, maxSamples,
+                                           juce::jmax ((juce::int64) 0, targetSamples));
+        const int desired = (int) ((clamped + TrackAudio::chunkSamples - 1) / TrackAudio::chunkSamples);
+        const int current = (int) (track.getCapacitySamples() / TrackAudio::chunkSamples);
+        return juce::jmax (0, desired - current);
+    }
+
+    bool decodeClickSound (const char* data, int size,
+                           juce::AudioBuffer<float>& destination,
+                           double& sampleRate)
+    {
+        if (data == nullptr || size <= 0)
+            return false;
+
+        auto stream = std::make_unique<juce::MemoryInputStream> (data, (size_t) size, false);
+        juce::WavAudioFormat wav;
+        std::unique_ptr<juce::AudioFormatReader> reader (wav.createReaderFor (stream.release(), true));
+
+        if (reader == nullptr || reader->lengthInSamples <= 0)
+            return false;
+
+        const int numSamples = (int) reader->lengthInSamples;
+        destination.setSize (2, numSamples);
+
+        if (! reader->read (&destination, 0, numSamples, 0, true, true))
+            return false;
+
+        sampleRate = reader->sampleRate > 0.0 ? reader->sampleRate : 44100.0;
+        return true;
+    }
+}
+
+// ---------------------------------------------------------------------------
+// Background WAV saver
+// ---------------------------------------------------------------------------
+
+class AudioEngine::SaveThread final : public juce::Thread
+{
+public:
+    SaveThread (AudioEngine& engineToUse, std::vector<int> tracksToSave, juce::File folder)
+        : juce::Thread ("Seis track saver"),
+          engine (engineToUse),
+          trackList (std::move (tracksToSave)),
+          destinationFolder (std::move (folder))
+    {
+    }
+
+    void run() override
+    {
+        bool ok = true;
+        juce::String message;
+
+        for (int track : trackList)
+        {
+            if (threadShouldExit())
+                break;
+
+            if (track < 0 || track >= numTracks)
+                continue;
+
+            if (engine.getTrackDurationSeconds (track) <= 0.0)
+                continue;
+
+            const auto file = destinationFolder.getChildFile ("Pista " + juce::String (track + 1) + ".wav");
+            juce::String error;
+
+            if (! engine.saveTrackToFile (track, file, error))
+            {
+                ok = false;
+                message = error.isNotEmpty() ? error
+                                             : ("Falha ao salvar a Pista " + juce::String (track + 1));
+                break;
+            }
+        }
+
+        engine.saveOk.store (ok, std::memory_order_relaxed);
+        engine.saveErrorMessage = message;
+        engine.saveDone.store (true, std::memory_order_release);
+        engine.savingActive.store (false, std::memory_order_release);
+    }
+
+private:
+    AudioEngine& engine;
+    std::vector<int> trackList;
+    juce::File destinationFolder;
+};
+
+// ---------------------------------------------------------------------------
+// Construction / device
+// ---------------------------------------------------------------------------
+
+AudioEngine::AudioEngine (Parameters& parametersToUse)
+    : parameters (parametersToUse)
+{
+    for (auto& armed : recordingArmed)
+        armed.store (false, std::memory_order_relaxed);
+
+    loadTransportSounds();
+    deviceManager.addChangeListener (this);
+    deviceManager.addAudioCallback (this);
+}
+
+AudioEngine::~AudioEngine()
+{
+    deviceManager.removeChangeListener (this);
+    deviceManager.removeAudioCallback (this);
+    close();
+}
+
+void AudioEngine::loadTransportSounds()
+{
+    decodeClickSound (seis::assets::clickpress_wav, seis::assets::clickpress_wavSize,
+                      pressSound.samples, pressSound.sampleRate);
+    decodeClickSound (seis::assets::clickrelease_wav, seis::assets::clickrelease_wavSize,
+                      releaseSound.samples, releaseSound.sampleRate);
+}
+
+void AudioEngine::playTransportSound (bool press) noexcept
+{
+    auto& sound = press ? pressSound : releaseSound;
+
+    if (sound.samples.getNumSamples() > 0)
+        sound.trigger.fetch_add (1, std::memory_order_release);
+}
+
+void AudioEngine::mixTransportSounds (float* left, float* right,
+                                      int numSamples, double deviceSampleRate) noexcept
+{
+    auto renderVoice = [&] (TransportSound& sound)
+    {
+        const auto pendingTrigger = sound.trigger.load (std::memory_order_acquire);
+
+        if (pendingTrigger != sound.seenTrigger)
+        {
+            sound.seenTrigger = pendingTrigger;
+            sound.position = 0.0;
+            sound.playing = sound.samples.getNumSamples() > 0;
+        }
+
+        if (! sound.playing)
+            return;
+
+        const int length = sound.samples.getNumSamples();
+
+        if (length < 2)
+        {
+            sound.playing = false;
+            return;
+        }
+
+        const auto* sourceLeft = sound.samples.getReadPointer (0);
+        const auto* sourceRight = sound.samples.getNumChannels() > 1
+                                      ? sound.samples.getReadPointer (1)
+                                      : sourceLeft;
+        const double rate = sound.sampleRate > 0.0 ? sound.sampleRate : 44100.0;
+        const double step = rate / juce::jmax (1.0, deviceSampleRate);
+        double position = sound.position;
+
+        for (int i = 0; i < numSamples; ++i)
+        {
+            const int index = (int) position;
+
+            if (index >= length - 1)
+            {
+                sound.playing = false;
+                break;
+            }
+
+            const float fraction = (float) (position - (double) index);
+            const float l = (sourceLeft[index] + (sourceLeft[index + 1] - sourceLeft[index]) * fraction)
+                            * transportClickGain;
+            const float r = (sourceRight[index] + (sourceRight[index + 1] - sourceRight[index]) * fraction)
+                            * transportClickGain;
+
+            left[i] = juce::jlimit (-1.0f, 1.0f, left[i] + l);
+            right[i] = juce::jlimit (-1.0f, 1.0f, right[i] + r);
+            position += step;
+        }
+
+        sound.position = position;
+    };
+
+    renderVoice (pressSound);
+    renderVoice (releaseSound);
+}
+
+juce::File AudioEngine::getDeviceStateFile() const
+{
+    return juce::File::getSpecialLocation (juce::File::userApplicationDataDirectory)
+               .getChildFile ("Seis")
+               .getChildFile ("audio-device.xml");
+}
+
+juce::String AudioEngine::open()
+{
+    suppressDeviceSave = true;
+    close();
+
+    juce::AudioDeviceManager::AudioDeviceSetup setup;
+    setup.sampleRate = 48000.0;
+    setup.bufferSize = 256;
+
+    // Stereo input, stereo output. The interface may expose 2 inputs (records
+    // stereo sources, IN 1+2) or only 1 (mono sources, IN 1).
+    setup.inputChannels.clear();
+    setup.inputChannels.setRange (0, 2, true);
+    setup.outputChannels.clear();
+    setup.outputChannels.setRange (0, 2, true);
+    setup.useDefaultInputChannels = false;
+    setup.useDefaultOutputChannels = false;
+
+    std::unique_ptr<juce::XmlElement> savedState;
+
+    if (auto stateFile = getDeviceStateFile(); stateFile.existsAsFile())
+        savedState = juce::XmlDocument::parse (stateFile);
+
+    const auto savedType = savedState != nullptr
+                               ? savedState->getStringAttribute ("deviceType")
+                               : juce::String();
+
+    const auto findType = [this] (const juce::String& name) -> juce::AudioIODeviceType*
+    {
+        if (name.isEmpty())
+            return nullptr;
+
+        const auto& types = deviceManager.getAvailableDeviceTypes();
+
+        for (auto* type : types)
+            if (type->getTypeName() == name)
+                return type;
+
+        for (auto* type : types)
+            if (type->getTypeName().startsWithIgnoreCase (name))
+                return type;
+
+        return nullptr;
+    };
+
+    const auto typeHasDevices = [] (juce::AudioIODeviceType* type)
+    {
+        return type != nullptr
+               && (! type->getDeviceNames (true).isEmpty()
+                   || ! type->getDeviceNames (false).isEmpty());
+    };
+
+    juce::String preferredType;
+
+    if (auto* type = findType (savedType))
+        preferredType = type->getTypeName();
+
+    // No saved driver yet: ASIO is preferred when a driver is installed.
+    if (preferredType.isEmpty())
+        if (auto* asio = findType ("ASIO"); typeHasDevices (asio))
+            preferredType = asio->getTypeName();
+
+    if (savedState != nullptr && preferredType.isNotEmpty())
+        savedState->setAttribute ("deviceType", preferredType);
+
+    const auto pickDeviceName = [] (const juce::StringArray& names,
+                                    const juce::String& savedName)
+    {
+        if (names.isEmpty())
+            return juce::String();
+
+        if (savedName.isNotEmpty())
+        {
+            for (const auto& name : names)
+                if (name.equalsIgnoreCase (savedName))
+                    return name;
+
+            for (const auto& name : names)
+                if (name.containsIgnoreCase (savedName) || savedName.containsIgnoreCase (name))
+                    return name;
+        }
+
+        // JUCE registers a generic "Steinberg built-in ASIO Driver"; prefer a
+        // real hardware driver when one is installed.
+        for (const auto& name : names)
+            if (! name.containsIgnoreCase ("steinberg built-in"))
+                return name;
+
+        return names[0];
+    };
+
+    const auto savedOutputName = savedState != nullptr
+                                     ? savedState->getStringAttribute ("audioOutputDeviceName")
+                                     : juce::String();
+    const auto savedInputName = savedState != nullptr
+                                    ? savedState->getStringAttribute ("audioInputDeviceName")
+                                    : juce::String();
+
+    const auto makeFallbackState = [&] () -> std::unique_ptr<juce::XmlElement>
+    {
+        auto* type = findType (preferredType);
+
+        if (! typeHasDevices (type))
+            return {};
+
+        const auto outputs = type->getDeviceNames (false);
+        const auto inputs = type->getDeviceNames (true);
+
+        const auto outputName = pickDeviceName (outputs, savedOutputName);
+        const auto inputName = inputs.contains (outputName, true)
+                                   ? outputName
+                                   : pickDeviceName (inputs, savedInputName);
+
+        auto state = std::make_unique<juce::XmlElement> ("DEVICESETUP");
+        state->setAttribute ("deviceType", type->getTypeName());
+        state->setAttribute ("audioOutputDeviceName", outputName);
+
+        if (inputName.isNotEmpty())
+            state->setAttribute ("audioInputDeviceName", inputName);
+
+        const bool sameInputDevice = inputName.isNotEmpty()
+                                     && savedInputName.isNotEmpty()
+                                     && inputName.equalsIgnoreCase (savedInputName);
+
+        if (sameInputDevice && savedState != nullptr
+            && savedState->hasAttribute ("audioDeviceInChans"))
+            state->setAttribute ("audioDeviceInChans",
+                                 savedState->getStringAttribute ("audioDeviceInChans"));
+
+        return state;
+    };
+
+    const auto isOpen = [this, &preferredType]
+    {
+        return deviceManager.getCurrentAudioDevice() != nullptr
+               && (preferredType.isEmpty()
+                   || deviceManager.getCurrentAudioDeviceType() == preferredType);
+    };
+
+    const auto openFallback = [&] (int inputs, int outputs) -> juce::String
+    {
+        deviceManager.closeAudioDevice();
+
+        auto fallback = makeFallbackState();
+
+        if (fallback == nullptr)
+            return preferredType.isNotEmpty()
+                       ? "Driver de audio indisponivel: " + preferredType
+                       : juce::String();
+
+        return deviceManager.initialise (inputs, outputs, fallback.get(), false);
+    };
+
+    juce::String error;
+
+    if (savedState != nullptr && preferredType.isNotEmpty())
+        error = deviceManager.initialise (2, 2, savedState.get(), false);
+
+    if (! isOpen())
+        error = openFallback (2, 2);
+
+    // ASIO drivers may take a moment to appear after boot; retry the same type
+    // before giving up so a cold start keeps the saved ASIO selection.
+    if (! isOpen() && preferredType == "ASIO")
+    {
+        for (int attempt = 0; attempt < 2 && ! isOpen(); ++attempt)
+        {
+            juce::Thread::sleep (350);
+            error = openFallback (2, 2);
+        }
+    }
+
+    if (! isOpen())
+        error = openFallback (1, 2);
+
+    if (! isOpen())
+        error = openFallback (0, 2);
+
+    if (! isOpen() && preferredType.isEmpty())
+    {
+        deviceManager.closeAudioDevice();
+        error = deviceManager.initialise (2, 2, nullptr, false, {}, &setup);
+    }
+
+    auto* device = deviceManager.getCurrentAudioDevice();
+
+    if (device == nullptr)
+    {
+        suppressDeviceSave = false;
+        return error.isNotEmpty() ? error : juce::String ("Nenhum dispositivo de audio disponivel");
+    }
+
+    online.store (true, std::memory_order_relaxed);
+    suppressDeviceSave = false;
+    saveDeviceState();
+    return {};
+}
+
+void AudioEngine::close()
+{
+    if (getTransportState() == TransportState::recording)
+        stop();
+
+    if (deviceManager.getCurrentAudioDevice() == nullptr && ! online.load (std::memory_order_relaxed))
+    {
+        if (saveThread != nullptr)
+            joinFinishedSaveThread();
+
+        return;
+    }
+
+    if (deviceManager.getCurrentAudioDevice() != nullptr)
+        saveDeviceState();
+
+    if (saveThread != nullptr)
+    {
+        saveThread->waitForThreadToExit (8000);
+        joinFinishedSaveThread();
+    }
+
+    deviceManager.closeAudioDevice();
+    online.store (false, std::memory_order_relaxed);
+    inputChannels.store (0, std::memory_order_relaxed);
+    transportState.store (TransportState::stopped, std::memory_order_relaxed);
+}
+
+void AudioEngine::saveDeviceState() const
+{
+    auto* device = deviceManager.getCurrentAudioDevice();
+
+    if (device == nullptr)
+        return;
+
+    const auto setup = deviceManager.getAudioDeviceSetup();
+
+    juce::XmlElement state ("DEVICESETUP");
+    state.setAttribute ("deviceType", deviceManager.getCurrentAudioDeviceType());
+    state.setAttribute ("audioOutputDeviceName", setup.outputDeviceName);
+    state.setAttribute ("audioInputDeviceName", setup.inputDeviceName);
+    state.setAttribute ("audioDeviceRate", device->getCurrentSampleRate());
+    state.setAttribute ("audioDeviceBufferSize", device->getCurrentBufferSizeSamples());
+
+    if (! setup.useDefaultInputChannels)
+        state.setAttribute ("audioDeviceInChans", setup.inputChannels.toString (2));
+
+    if (! setup.useDefaultOutputChannels)
+        state.setAttribute ("audioDeviceOutChans", setup.outputChannels.toString (2));
+
+    auto file = getDeviceStateFile();
+    file.getParentDirectory().createDirectory();
+    state.writeTo (file);
+}
+
+juce::String AudioEngine::getDeviceSummary() const
+{
+    auto* device = deviceManager.getCurrentAudioDevice();
+
+    if (device == nullptr)
+        return "Sem dispositivo de audio";
+
+    const auto inputs = device->getActiveInputChannels().countNumberOfSetBits();
+    const auto outputs = device->getActiveOutputChannels().countNumberOfSetBits();
+
+    return device->getTypeName()
+           + "   -   " + device->getName()
+           + "   -   " + juce::String (device->getCurrentSampleRate(), 0) + " Hz"
+           + "   -   " + juce::String (device->getCurrentBufferSizeSamples()) + " spf"
+           + "   -   " + juce::String (inputs) + " in / " + juce::String (outputs) + " out";
+}
+
+void AudioEngine::changeListenerCallback (juce::ChangeBroadcaster*)
+{
+    if (! suppressDeviceSave)
+        saveDeviceState();
+}
+
+// ---------------------------------------------------------------------------
+// Device lifecycle
+// ---------------------------------------------------------------------------
+
+void AudioEngine::audioDeviceAboutToStart (juce::AudioIODevice* device)
+{
+    online.store (true, std::memory_order_relaxed);
+
+    const int activeInputs = device->getActiveInputChannels().countNumberOfSetBits();
+    inputChannels.store (juce::jlimit (0, 2, activeInputs), std::memory_order_relaxed);
+
+    prepare (device->getCurrentSampleRate(), device->getCurrentBufferSizeSamples());
+}
+
+void AudioEngine::audioDeviceStopped()
+{
+    const auto previousState = transportState.load (std::memory_order_relaxed);
+
+    online.store (false, std::memory_order_relaxed);
+    inputChannels.store (0, std::memory_order_relaxed);
+    transportState.store (TransportState::stopped, std::memory_order_release);
+    fadeRequested.store (false, std::memory_order_relaxed);
+    fadeRemaining = 0;
+    masterPeakLeft.store (0.0f, std::memory_order_relaxed);
+    masterPeakRight.store (0.0f, std::memory_order_relaxed);
+
+    if (previousState == TransportState::recording)
+        recordingInterrupted.store (true, std::memory_order_release);
+}
+
+void AudioEngine::prepare (double newSampleRate, int newBlockSize)
+{
+    const double sr = newSampleRate > 1000.0 ? newSampleRate : 48000.0;
+    const int maxBlockSamples = juce::jmax (newBlockSize, 2048);
+
+    const juce::SpinLock::ScopedLockType lock (structuralLock);
+
+    sampleRate.store (sr, std::memory_order_relaxed);
+    blockSize.store (newBlockSize, std::memory_order_relaxed);
+
+    // Tracks always live at the device sample rate; resample if the device
+    // changed its rate (tracks were previously stored at the old rate).
+    for (auto& track : tracks)
+        if (track.hasAudio() && std::abs (track.getSampleRate() - sr) > 1.0)
+            track.resampleTo (sr);
+
+    sourceBuffer.setSize (numTracks * 2, maxBlockSamples, false, true, false);
+    sourceBuffer.clear();
+    outBuffer.setSize (2, maxBlockSamples, false, true, false);
+    outBuffer.clear();
+
+    mixProcessor.prepare (sr, maxBlockSamples);
+    metronome.prepare (sr);
+
+    for (auto* sound : { &pressSound, &releaseSound })
+    {
+        sound->seenTrigger = sound->trigger.load (std::memory_order_acquire);
+        sound->position = 0.0;
+        sound->playing = false;
+    }
+
+    fadeRemaining = 0;
+    fadeRequested.store (false, std::memory_order_relaxed);
+}
+
+// ---------------------------------------------------------------------------
+// Transport
+// ---------------------------------------------------------------------------
+
+double AudioEngine::takePendingSeek() noexcept
+{
+    if (seekPending.exchange (false, std::memory_order_acq_rel))
+    {
+        const double target = juce::jmax (0.0, seekTarget.load (std::memory_order_relaxed));
+        playheadSeconds.store (target, std::memory_order_relaxed);
+        return target;
+    }
+
+    return juce::jmax (0.0, playheadSeconds.load (std::memory_order_relaxed));
+}
+
+void AudioEngine::seekTo (double seconds)
+{
+    seekTarget.store (juce::jmax (0.0, seconds), std::memory_order_relaxed);
+    seekPending.store (true, std::memory_order_release);
+}
+
+double AudioEngine::getTrackDurationSeconds (int track) const noexcept
+{
+    if (track < 0 || track >= numTracks)
+        return 0.0;
+
+    return tracks[(size_t) track].getDurationSeconds();
+}
+
+double AudioEngine::getTimelineLengthSeconds() const noexcept
+{
+    double length = 0.0;
+
+    for (const auto& track : tracks)
+        length = juce::jmax (length, track.getDurationSeconds());
+
+    if (transportState.load (std::memory_order_relaxed) == TransportState::recording)
+        length = juce::jmax (length, playheadSeconds.load (std::memory_order_relaxed));
+
+    return length;
+}
+
+juce::String AudioEngine::play()
+{
+    if (! online.load (std::memory_order_relaxed))
+        return "Sem dispositivo";
+
+    const auto state = getTransportState();
+
+    if (state == TransportState::recording)
+        return "Gravando";
+
+    if (state == TransportState::playing)
+        return {};
+
+    const double timeline = getTimelineLengthSeconds();
+
+    if (timeline <= 0.0)
+        return "Sem audio gravado";
+
+    double position = takePendingSeek();
+
+    if (position >= timeline - 0.001 || position < 0.0)
+    {
+        seekTo (0.0);
+        position = 0.0;
+    }
+
+    autoStopped.store (false, std::memory_order_relaxed);
+    fadeRequested.store (true, std::memory_order_relaxed);
+    transportState.store (TransportState::playing, std::memory_order_release);
+    return {};
+}
+
+juce::String AudioEngine::pause()
+{
+    if (getTransportState() == TransportState::playing)
+        transportState.store (TransportState::paused, std::memory_order_release);
+
+    return {};
+}
+
+void AudioEngine::startRecordingLocked (double fromSeconds,
+                                        std::array<std::vector<std::unique_ptr<float[]>>, numTracks>& preallocated)
+{
+    const double sr = getSampleRate();
+
+    for (int t = 0; t < numTracks; ++t)
+    {
+        const bool armed = parameters.tracks[(size_t) t].armed.load (std::memory_order_relaxed);
+        recordingArmed[(size_t) t].store (armed, std::memory_order_relaxed);
+
+        if (armed)
+        {
+            auto& track = tracks[(size_t) t];
+            track.setSampleRate (sr);
+            // Chunks were allocated outside the lock: publishing them here is
+            // just a few pointer moves, so the callback never misses a block.
+            track.appendChunks (std::move (preallocated[(size_t) t]));
+        }
+    }
+
+    recordingStartSeconds = fromSeconds;
+    recordingOverflow.store (false, std::memory_order_relaxed);
+    autoStopped.store (false, std::memory_order_relaxed);
+
+    if (seekPending.exchange (false, std::memory_order_acq_rel))
+        playheadSeconds.store (juce::jmax (0.0, seekTarget.load (std::memory_order_relaxed)),
+                               std::memory_order_relaxed);
+
+    fadeRequested.store (true, std::memory_order_relaxed);
+    transportState.store (TransportState::recording, std::memory_order_release);
+}
+
+juce::String AudioEngine::toggleRecording()
+{
+    if (! online.load (std::memory_order_relaxed))
+        return "Sem dispositivo";
+
+    if (getTransportState() == TransportState::recording)
+        return stop();
+
+    if (isSavingTracks())
+        return "Aguarde o salvamento";
+
+    bool anyArmed = false;
+
+    for (int t = 0; t < numTracks; ++t)
+        anyArmed = anyArmed || parameters.tracks[(size_t) t].armed.load (std::memory_order_relaxed);
+
+    if (! anyArmed)
+        return "Arme uma pista";
+
+    const double position = takePendingSeek();
+
+    // Allocate the initial 30 s of headroom outside the audio lock; only the
+    // (cheap) publication of the already-zeroed chunks happens under the lock.
+    const double sr = getSampleRate();
+    const auto target = (juce::int64) std::llround (juce::jmax (0.0, position) * sr)
+                        + (juce::int64) std::llround (30.0 * sr);
+    std::array<std::vector<std::unique_ptr<float[]>>, numTracks> preallocated;
+
+    for (int t = 0; t < numTracks; ++t)
+        if (parameters.tracks[(size_t) t].armed.load (std::memory_order_relaxed))
+        {
+            const int extra = extraChunksFor (tracks[(size_t) t], target);
+
+            if (extra > 0)
+                preallocated[(size_t) t] = TrackAudio::allocateZeroedChunks (extra);
+        }
+
+    {
+        const juce::SpinLock::ScopedLockType lock (structuralLock);
+        startRecordingLocked (position, preallocated);
+    }
+
+    return {};
+}
+
+juce::String AudioEngine::stop()
+{
+    const auto previous = getTransportState();
+
+    if (previous == TransportState::stopped)
+    {
+        // STOP on an already stopped machine still rewinds the counter.
+        if (getPlayheadSeconds() != 0.0)
+            seekTo (0.0);
+
+        return {};
+    }
+
+    transportState.store (TransportState::stopped, std::memory_order_release);
+    autoStopped.store (false, std::memory_order_relaxed);
+    fadeRequested.store (false, std::memory_order_relaxed);
+
+    {
+        // Wait for any in-flight callback block so no more samples are written
+        // into the track buffers before the saver starts reading them.
+        const juce::SpinLock::ScopedLockType lock (structuralLock);
+    }
+
+    seekTarget.store (0.0, std::memory_order_relaxed);
+    seekPending.store (true, std::memory_order_release);
+    autoStopped.store (false, std::memory_order_release);
+
+    if (previous == TransportState::recording)
+        beginSaveOfArmedTracks();
+
+    return {};
+}
+
+juce::String AudioEngine::finishRecording()
+{
+    return stop();
+}
+
+void AudioEngine::finalizeInterruptedRecording()
+{
+    {
+        const juce::SpinLock::ScopedLockType lock (structuralLock);
+    }
+
+    beginSaveOfArmedTracks();
+}
+
+void AudioEngine::ensureRecordingHeadroom()
+{
+    if (getTransportState() != TransportState::recording)
+        return;
+
+    const double sr = getSampleRate();
+
+    double position = getPlayheadSeconds();
+    if (seekPending.load (std::memory_order_acquire))
+        position = juce::jmax (position, seekTarget.load (std::memory_order_relaxed));
+
+    const auto needed = (juce::int64) std::llround ((position + 12.0) * sr);
+    bool needsGrowth = false;
+
+    for (int t = 0; t < numTracks; ++t)
+        if (recordingArmed[(size_t) t].load (std::memory_order_relaxed)
+            && tracks[(size_t) t].getCapacitySamples() < needed)
+            needsGrowth = true;
+
+    if (! needsGrowth)
+        return;
+
+    // Allocate and zero the new chunks on this (message) thread without holding
+    // the audio lock; the callback only sees a few pointer moves under the lock.
+    const auto target = needed + (juce::int64) std::llround (20.0 * sr);
+    std::array<std::vector<std::unique_ptr<float[]>>, numTracks> pending;
+
+    for (int t = 0; t < numTracks; ++t)
+        if (recordingArmed[(size_t) t].load (std::memory_order_relaxed))
+        {
+            const int extra = extraChunksFor (tracks[(size_t) t], target);
+
+            if (extra > 0)
+                pending[(size_t) t] = TrackAudio::allocateZeroedChunks (extra);
+        }
+
+    const juce::SpinLock::ScopedLockType lock (structuralLock);
+
+    for (int t = 0; t < numTracks; ++t)
+        if (! pending[(size_t) t].empty())
+            tracks[(size_t) t].appendChunks (std::move (pending[(size_t) t]));
+}
+
+// ---------------------------------------------------------------------------
+// Audio callback
+// ---------------------------------------------------------------------------
+
+void AudioEngine::audioDeviceIOCallbackWithContext (const float* const* inputChannelData,
+                                                    int numInputChannels,
+                                                    float* const* outputChannelData,
+                                                    int numOutputChannels,
+                                                    int numSamples,
+                                                    const juce::AudioIODeviceCallbackContext&)
+{
+    const juce::ScopedNoDenormals noDenormals;
+
+    if (outputChannelData != nullptr)
+        for (int channel = 0; channel < numOutputChannels; ++channel)
+            if (outputChannelData[channel] != nullptr)
+                juce::FloatVectorOperations::clear (outputChannelData[channel], numSamples);
+
+    if (numSamples <= 0 || outputChannelData == nullptr || ! online.load (std::memory_order_relaxed))
+        return;
+
+    const int capacity = outBuffer.getNumSamples();
+
+    if (capacity <= 0)
+        return;
+
+    const int n = juce::jmin (numSamples, capacity);
+    auto* outL = outBuffer.getWritePointer (0);
+    auto* outR = outBuffer.getWritePointer (1);
+    juce::FloatVectorOperations::clear (outL, capacity);
+    juce::FloatVectorOperations::clear (outR, capacity);
+
+    const double sr = sampleRate.load (std::memory_order_relaxed) > 1000.0
+                          ? sampleRate.load (std::memory_order_relaxed)
+                          : 48000.0;
+
+    float peakL = 0.0f;
+    float peakR = 0.0f;
+    juce::int64 metronomeStartSample = 0;
+    bool metronomeTransportRunning = false;
+
+    {
+        const juce::SpinLock::ScopedTryLockType lock (structuralLock);
+
+        if (lock.isLocked())
+        {
+            const auto state = transportState.load (std::memory_order_acquire);
+            const MixSnapshot snapshot = parameters.snapshot();
+            const bool hasInput = numInputChannels > 0 && inputChannelData != nullptr
+                                  && inputChannelData[0] != nullptr;
+            const bool hasRight = hasInput && numInputChannels > 1 && inputChannelData[1] != nullptr;
+            const bool monitorOn = outputMonitoringEnabled.load (std::memory_order_relaxed);
+            const bool advancing = state == TransportState::playing || state == TransportState::recording;
+
+            // Raw input peak (pre anything) for telemetry.
+            float rawPeak = 0.0f;
+
+            if (hasInput)
+            {
+                const float* in0 = inputChannelData[0];
+                const float* in1 = hasRight ? inputChannelData[1] : nullptr;
+
+                for (int i = 0; i < n; ++i)
+                {
+                    rawPeak = juce::jmax (rawPeak, std::abs (in0[i]));
+
+                    if (in1 != nullptr)
+                        rawPeak = juce::jmax (rawPeak, std::abs (in1[i]));
+                }
+            }
+
+            inputPeak.store (rawPeak, std::memory_order_relaxed);
+
+            double current = playheadSeconds.load (std::memory_order_relaxed);
+
+            if (seekPending.exchange (false, std::memory_order_acq_rel))
+            {
+                current = seekTarget.load (std::memory_order_relaxed);
+                playheadSeconds.store (current, std::memory_order_relaxed);
+            }
+
+            current = juce::jmax (0.0, current);
+            const auto startSample = (juce::int64) std::llround (current * sr);
+            metronomeStartSample = startSample;
+            metronomeTransportRunning = advancing;
+
+            const float* srcL[numTracks];
+            const float* srcR[numTracks];
+
+            for (int t = 0; t < numTracks; ++t)
+            {
+                float* dstL = sourceBuffer.getWritePointer (t * 2);
+                float* dstR = sourceBuffer.getWritePointer (t * 2 + 1);
+                const TrackSettings& s = snapshot.tracks[t];
+                const bool armed = state == TransportState::recording
+                                       ? recordingArmed[(size_t) t].load (std::memory_order_relaxed)
+                                       : s.armed;
+
+                if (armed)
+                {
+                    if (hasInput)
+                    {
+                        const float* in0 = inputChannelData[0];
+                        const float* in1 = hasRight ? inputChannelData[1] : in0;
+                        const int source = s.inputSource;
+
+                        for (int i = 0; i < n; ++i)
+                        {
+                            if (source == 0)
+                            {
+                                const float v = in0[i];
+                                dstL[i] = v;
+                                dstR[i] = v;
+                            }
+                            else if (source == 1)
+                            {
+                                const float v = in1[i];
+                                dstL[i] = v;
+                                dstR[i] = v;
+                            }
+                            else
+                            {
+                                dstL[i] = in0[i];
+                                dstR[i] = in1[i];
+                            }
+                        }
+
+                        // Non-destructive raw capture: what is written to the
+                        // track WAV is the bare input, before trim/EQ/comp.
+                        if (state == TransportState::recording)
+                        {
+                            const int written = tracks[(size_t) t].writeBlock (startSample, dstL, dstR, n);
+
+                            if (written < n)
+                                recordingOverflow.store (true, std::memory_order_relaxed);
+                        }
+                    }
+                    else
+                    {
+                        juce::FloatVectorOperations::clear (dstL, n);
+                        juce::FloatVectorOperations::clear (dstR, n);
+                    }
+
+                    // MONITOR OUT gates only the live-input monitoring; the raw
+                    // capture above already happened.
+                    if (! monitorOn)
+                    {
+                        juce::FloatVectorOperations::clear (dstL, n);
+                        juce::FloatVectorOperations::clear (dstR, n);
+                    }
+                }
+                else if (advancing)
+                {
+                    tracks[(size_t) t].readBlock (startSample, dstL, dstR, n);
+                }
+                else
+                {
+                    juce::FloatVectorOperations::clear (dstL, n);
+                    juce::FloatVectorOperations::clear (dstR, n);
+                }
+
+                srcL[t] = dstL;
+                srcR[t] = dstR;
+            }
+
+            mixProcessor.processBlock (snapshot, srcL, srcR, outL, outR, n);
+
+            // Short fade-in when playback/recording starts.
+            if (advancing && fadeRequested.exchange (false, std::memory_order_acq_rel))
+            {
+                fadeTotal = juce::jmax (1, (int) std::lround (0.005 * sr));
+                fadeRemaining = fadeTotal;
+            }
+
+            if (fadeRemaining > 0)
+            {
+                for (int i = 0; i < n && fadeRemaining > 0; ++i)
+                {
+                    const float g = (float) (fadeTotal - fadeRemaining + 1) / (float) fadeTotal;
+                    outL[i] *= g;
+                    outR[i] *= g;
+                    --fadeRemaining;
+                }
+            }
+
+            if (advancing)
+            {
+                double next = current + (double) n / sr;
+
+                if (state == TransportState::playing)
+                {
+                    const double timeline = getTimelineLengthSeconds();
+
+                    if (timeline > 0.0 && next >= timeline - 1.0e-9)
+                    {
+                        next = timeline;
+                        transportState.store (TransportState::stopped, std::memory_order_release);
+                        autoStopped.store (true, std::memory_order_release);
+                        fadeRemaining = 0;
+                    }
+                }
+
+                playheadSeconds.store (next, std::memory_order_relaxed);
+            }
+            else if (state == TransportState::stopped || state == TransportState::paused)
+            {
+                fadeRemaining = 0;
+            }
+
+            for (int i = 0; i < n; ++i)
+            {
+                peakL = juce::jmax (peakL, std::abs (outL[i]));
+                peakR = juce::jmax (peakR, std::abs (outR[i]));
+            }
+        }
+    }
+
+    // The metronome is scheduled from the timeline playhead and mixed after the
+    // limiter together with the transport clicks: it is never written to the
+    // track WAVs, included in the meters or in the exported mix.
+    metronome.process (outL, outR, n, metronomeStartSample, metronomeTransportRunning,
+                       parameters.metronomeEnabled.load (std::memory_order_relaxed),
+                       parameters.metronomeBpm.load (std::memory_order_relaxed),
+                       parameters.metronomeVolume.load (std::memory_order_relaxed));
+
+    // Click sounds are mixed after the chain (never recorded or exported).
+    mixTransportSounds (outL, outR, n, sr);
+
+    const float heldLeft = masterPeakLeft.load (std::memory_order_relaxed) * 0.90f;
+    const float heldRight = masterPeakRight.load (std::memory_order_relaxed) * 0.90f;
+    masterPeakLeft.store (juce::jmax (peakL, heldLeft), std::memory_order_relaxed);
+    masterPeakRight.store (juce::jmax (peakR, heldRight), std::memory_order_relaxed);
+
+    if (numOutputChannels == 1 && outputChannelData[0] != nullptr)
+    {
+        auto* out = outputChannelData[0];
+
+        for (int i = 0; i < n; ++i)
+            out[i] = (outL[i] + outR[i]) * 0.5f;
+    }
+    else
+    {
+        for (int channel = 0; channel < numOutputChannels; ++channel)
+        {
+            if (outputChannelData[channel] == nullptr)
+                continue;
+
+            const auto* source = (channel % 2 == 0) ? outL : outR;
+            juce::FloatVectorOperations::copy (outputChannelData[channel], source, n);
+        }
+    }
+}
+
+// ---------------------------------------------------------------------------
+// Tracks
+// ---------------------------------------------------------------------------
+
+juce::File AudioEngine::wavFileForTrack (int track) const
+{
+    return projectFolder.getChildFile ("Pista " + juce::String (track + 1) + ".wav");
+}
+
+void AudioEngine::clearTrack (int track)
+{
+    if (track < 0 || track >= numTracks)
+        return;
+
+    TrackAudio old;
+
+    {
+        const juce::SpinLock::ScopedLockType lock (structuralLock);
+        tracks[(size_t) track].swapWith (old);
+    }
+}
+
+bool AudioEngine::loadTrack (int track, const juce::File& wavFile, juce::String& error)
+{
+    if (track < 0 || track >= numTracks)
+        return false;
+
+    if (getTransportState() == TransportState::recording)
+    {
+        error = "Pare a gravacao antes de importar audio";
+        return false;
+    }
+
+    TrackAudio loaded;
+
+    if (! loaded.loadWav (wavFile, getSampleRate(), error))
+        return false;
+
+    {
+        const juce::SpinLock::ScopedLockType lock (structuralLock);
+        loaded.swapWith (tracks[(size_t) track]);
+    }
+
+    return true;
+}
+
+void AudioEngine::readTrackBlock (int track, juce::int64 startSample, float* dstL, float* dstR, int numSamples)
+{
+    if (track < 0 || track >= numTracks)
+        return;
+
+    const juce::SpinLock::ScopedLockType lock (structuralLock);
+    tracks[(size_t) track].readBlock (startSample, dstL, dstR, numSamples);
+}
+
+void AudioEngine::readTracksBlock (juce::int64 startSample, float* const* dstL, float* const* dstR, int numSamples)
+{
+    const juce::SpinLock::ScopedLockType lock (structuralLock);
+
+    for (int t = 0; t < numTracks; ++t)
+        if (dstL[t] != nullptr && dstR[t] != nullptr)
+            tracks[(size_t) t].readBlock (startSample, dstL[t], dstR[t], numSamples);
+}
+
+void AudioEngine::computeTrackPeaks (int track, int numBins, double timelineSeconds,
+                                     std::vector<float>& outPeaks) const
+{
+    outPeaks.assign ((size_t) juce::jmax (1, numBins), 0.0f);
+
+    if (track < 0 || track >= numTracks || numBins <= 0 || timelineSeconds <= 0.0)
+        return;
+
+    const auto& ta = tracks[(size_t) track];
+
+    if (! ta.hasAudio())
+        return;
+
+    const double sr = sampleRate.load (std::memory_order_relaxed);
+    const double duration = ta.getDurationSeconds();
+
+    if (sr <= 1000.0 || duration <= 0.0)
+        return;
+
+    // Deliberately lock-free: while playing the callback only reads the chunks
+    // and this is never called during recording, so refreshing the waveform
+    // overview can never make the audio thread miss a block.
+    for (int bin = 0; bin < numBins; ++bin)
+    {
+        const double binStart = timelineSeconds * (double) bin / (double) numBins;
+
+        if (binStart >= duration)
+            break;
+
+        const double binEnd = timelineSeconds * (double) (bin + 1) / (double) numBins;
+        const auto start = (juce::int64) std::llround (binStart * sr);
+        const auto end = (juce::int64) std::llround (juce::jmin (binEnd, duration) * sr);
+
+        if (end <= start)
+            continue;
+
+        outPeaks[(size_t) bin] = juce::jlimit (0.0f, 1.0f, ta.peakInRange (start, end, 384));
+    }
+}
+
+// ---------------------------------------------------------------------------
+// Saving recorded tracks
+// ---------------------------------------------------------------------------
+
+bool AudioEngine::saveTrackToFile (int track, const juce::File& destination, juce::String& error) const
+{
+    const auto& ta = tracks[(size_t) track];
+    const auto length = ta.getLengthSamples();
+    const double sr = ta.getSampleRate() > 1000.0 ? ta.getSampleRate() : 48000.0;
+
+    if (length <= 0)
+    {
+        error = "Pista " + juce::String (track + 1) + " sem audio para salvar";
+        return false;
+    }
+
+    destination.getParentDirectory().createDirectory();
+
+    auto temp = destination.getSiblingFile (destination.getFileName() + ".tmp");
+    temp.deleteFile();
+
+    auto fileStream = std::make_unique<juce::FileOutputStream> (temp);
+
+    if (! fileStream->openedOk())
+    {
+        error = "Nao foi possivel criar: " + destination.getFileName();
+        return false;
+    }
+
+    std::unique_ptr<juce::OutputStream> stream = std::move (fileStream);
+
+    juce::WavAudioFormat wav;
+    const auto options = juce::AudioFormatWriterOptions{}
+                             .withSampleRate (sr)
+                             .withNumChannels (2)
+                             .withBitsPerSample (24);
+
+    auto writer = wav.createWriterFor (stream, options);
+
+    if (writer == nullptr)
+    {
+        error = "Nao foi possivel criar o WAV: " + destination.getFileName();
+        return false;
+    }
+
+    constexpr int writeChunk = 8192;
+    juce::AudioBuffer<float> buffer (2, writeChunk);
+    bool ok = true;
+
+    for (juce::int64 position = 0; position < length; position += writeChunk)
+    {
+        const int count = (int) juce::jmin ((juce::int64) writeChunk, length - position);
+
+        {
+            const juce::SpinLock::ScopedLockType lock (structuralLock);
+            ta.readBlock (position, buffer.getWritePointer (0), buffer.getWritePointer (1), count);
+        }
+
+        if (! writer->writeFromAudioSampleBuffer (buffer, 0, count))
+        {
+            ok = false;
+            error = "Falha ao escrever: " + destination.getFileName();
+            break;
+        }
+    }
+
+    if (ok)
+        writer->flush();
+
+    writer.reset();
+
+    if (! ok)
+    {
+        temp.deleteFile();
+        return false;
+    }
+
+    // Never lose the previous take: before replacing an existing track file,
+    // keep a copy of it in "<project>/Backups". If the copy fails the old WAV
+    // is left untouched.
+    if (destination.existsAsFile() && destination.getSize() > 0)
+    {
+        if (ProjectState::copyToBackups (destination, destination.getParentDirectory(), "anterior")
+                == juce::File())
+        {
+            temp.deleteFile();
+            error = "Nao foi possivel fazer backup de " + destination.getFileName() + " (nada foi alterado)";
+            return false;
+        }
+    }
+
+    if (destination.existsAsFile())
+        destination.deleteFile();
+
+    if (! temp.moveFileTo (destination))
+    {
+        error = "Nao foi possivel finalizar: " + destination.getFileName();
+        temp.deleteFile();
+        return false;
+    }
+
+    return true;
+}
+
+void AudioEngine::joinFinishedSaveThread()
+{
+    if (saveThread != nullptr)
+    {
+        saveThread->stopThread (2000);
+        saveThread.reset();
+    }
+
+    saveTrackList.clear();
+    saveDone.store (false, std::memory_order_relaxed);
+    savingActive.store (false, std::memory_order_release);
+}
+
+void AudioEngine::beginSaveOfArmedTracks()
+{
+    joinFinishedSaveThread();
+
+    std::vector<int> list;
+
+    for (int t = 0; t < numTracks; ++t)
+        if (recordingArmed[(size_t) t].load (std::memory_order_relaxed))
+            list.push_back (t);
+
+    if (list.empty())
+        return;
+
+    saveTrackList = list;
+    saveFolder = projectFolder;
+    saveErrorMessage.clear();
+    saveOk.store (true, std::memory_order_relaxed);
+    saveDone.store (false, std::memory_order_relaxed);
+    savingActive.store (true, std::memory_order_release);
+
+    saveThread = std::make_unique<SaveThread> (*this, list, projectFolder);
+    saveThread->startThread (juce::Thread::Priority::normal);
+}
+
+bool AudioEngine::waitForSaveToFinish (int milliseconds)
+{
+    const double deadline = juce::Time::getMillisecondCounterHiRes() + (double) milliseconds;
+
+    while (savingActive.load (std::memory_order_acquire) || (saveThread != nullptr && ! saveDone.load (std::memory_order_acquire)))
+    {
+        if (juce::Time::getMillisecondCounterHiRes() >= deadline)
+            return false;
+
+        juce::Thread::sleep (2);
+    }
+
+    return true;
+}
+
+bool AudioEngine::consumeSaveFinished (juce::String& message, std::vector<int>& savedTracks)
+{
+    savedTracks.clear();
+
+    if (saveThread == nullptr || ! saveDone.load (std::memory_order_acquire))
+        return false;
+
+    saveThread->stopThread (2000);
+    saveThread.reset();
+    savingActive.store (false, std::memory_order_release);
+
+    savedTracks = saveTrackList;
+    message = saveOk.load (std::memory_order_relaxed) ? juce::String() : saveErrorMessage;
+    saveTrackList.clear();
+    saveDone.store (false, std::memory_order_relaxed);
+    return true;
+}
+
+} // namespace seis

@@ -1,0 +1,193 @@
+#include "Exporter.h"
+
+#include <cmath>
+
+#include <juce_events/juce_events.h>
+
+#include "AudioEngine.h"
+
+namespace seis
+{
+
+namespace
+{
+    constexpr double exportFadeSeconds = 0.005;
+}
+
+MixdownExporter::MixdownExporter()
+    : juce::Thread ("Seis mixdown export")
+{
+}
+
+MixdownExporter::~MixdownExporter()
+{
+    signalThreadShouldExit();
+    stopThread (8000);
+    exporting.store (false, std::memory_order_relaxed);
+}
+
+bool MixdownExporter::begin (AudioEngine& engineToUse, const MixSnapshot& newSnapshot,
+                             const juce::File& destination)
+{
+    if (isThreadRunning() || exporting.load (std::memory_order_relaxed))
+        return false;
+
+    engine = &engineToUse;
+    snapshot = newSnapshot;
+    snapshot.clampToRanges();
+    destinationFile = destination;
+    timelineSeconds = engineToUse.getTimelineLengthSeconds();
+    sampleRate = engineToUse.getSampleRate();
+
+    if (timelineSeconds <= 0.0 || sampleRate <= 1000.0)
+        return false;
+
+    progress.store (0.0f, std::memory_order_relaxed);
+    exporting.store (true, std::memory_order_relaxed);
+
+    if (! startThread())
+    {
+        exporting.store (false, std::memory_order_relaxed);
+        return false;
+    }
+
+    return true;
+}
+
+void MixdownExporter::finish (Result result)
+{
+    exporting.store (false, std::memory_order_relaxed);
+
+    if (auto callback = onFinished)
+        juce::MessageManager::callAsync ([callback, result] { callback (result); });
+}
+
+void MixdownExporter::run()
+{
+    const juce::ScopedNoDenormals noDenormals;
+
+    if (engine == nullptr)
+    {
+        finish ({ false, "Motor de audio indisponivel.", {} });
+        return;
+    }
+
+    destinationFile.getParentDirectory().createDirectory();
+
+    auto fileStream = std::make_unique<juce::FileOutputStream> (destinationFile);
+
+    if (! fileStream->openedOk())
+    {
+        finish ({ false, "Nao foi possivel criar o arquivo de exportacao.", destinationFile });
+        return;
+    }
+
+    std::unique_ptr<juce::OutputStream> stream = std::move (fileStream);
+
+    juce::WavAudioFormat wav;
+    const auto options = juce::AudioFormatWriterOptions{}
+                             .withSampleRate (sampleRate)
+                             .withNumChannels (2)
+                             .withBitsPerSample (24);
+
+    auto writer = wav.createWriterFor (stream, options);
+
+    if (writer == nullptr)
+    {
+        destinationFile.deleteFile();
+        finish ({ false, "Nao foi possivel criar o WAV de saida.", destinationFile });
+        return;
+    }
+
+    constexpr int blockSize = 1024;
+    const auto totalSamples = juce::jmax ((juce::int64) 1, (juce::int64) std::llround (timelineSeconds * sampleRate));
+    const auto fadeSamples = juce::jmax (1, (int) std::lround (exportFadeSeconds * sampleRate));
+
+    MixProcessor processor;
+    processor.prepare (sampleRate, blockSize);
+
+    std::array<juce::AudioBuffer<float>, numTracks> trackBuffers;
+
+    for (auto& buffer : trackBuffers)
+        buffer.setSize (2, blockSize, false, true, false);
+
+    float* srcL[numTracks];
+    float* srcR[numTracks];
+
+    for (int t = 0; t < numTracks; ++t)
+    {
+        srcL[t] = trackBuffers[(size_t) t].getWritePointer (0);
+        srcR[t] = trackBuffers[(size_t) t].getWritePointer (1);
+    }
+
+    juce::AudioBuffer<float> outBuffer (2, blockSize);
+    auto* outL = outBuffer.getWritePointer (0);
+    auto* outR = outBuffer.getWritePointer (1);
+
+    bool writeOk = true;
+    juce::int64 position = 0;
+
+    while (position < totalSamples && ! threadShouldExit())
+    {
+        const int count = (int) juce::jmin ((juce::int64) blockSize, totalSamples - position);
+
+        for (auto& buffer : trackBuffers)
+            buffer.clear();
+
+        engine->readTracksBlock (position, srcL, srcR, count);
+        processor.processBlock (snapshot, srcL, srcR, outL, outR, count);
+
+        for (int i = 0; i < count; ++i)
+        {
+            const auto index = position + i;
+            float gain = 1.0f;
+
+            if (index < (juce::int64) fadeSamples)
+                gain = juce::jmin (gain, (float) (index + 1) / (float) fadeSamples);
+
+            const auto remaining = totalSamples - index;
+
+            if (remaining < (juce::int64) fadeSamples)
+                gain = juce::jmin (gain, (float) juce::jmax ((juce::int64) 0, remaining) / (float) fadeSamples);
+
+            if (gain < 1.0f)
+            {
+                outL[i] *= gain;
+                outR[i] *= gain;
+            }
+        }
+
+        if (! writer->writeFromAudioSampleBuffer (outBuffer, 0, count))
+        {
+            writeOk = false;
+            break;
+        }
+
+        position += count;
+        progress.store ((float) ((double) position / (double) totalSamples), std::memory_order_relaxed);
+    }
+
+    if (writeOk)
+        writer->flush();
+
+    writer.reset();
+
+    if (threadShouldExit())
+    {
+        destinationFile.deleteFile();
+        finish ({ false, "Exportacao cancelada.", {} });
+        return;
+    }
+
+    if (! writeOk || position < totalSamples)
+    {
+        destinationFile.deleteFile();
+        finish ({ false, "Falha ao escrever o arquivo de exportacao.", {} });
+        return;
+    }
+
+    progress.store (1.0f, std::memory_order_relaxed);
+    finish ({ true, {}, destinationFile });
+}
+
+} // namespace seis

@@ -1,0 +1,69 @@
+#pragma once
+
+#include <array>
+
+#include <juce_core/juce_core.h>
+
+#include "MixSettings.h"
+
+namespace seis
+{
+
+/** Per-track data stored in the project file. */
+struct TrackState
+{
+    juce::String name;
+    double durationSeconds { 0.0 };
+    TrackSettings settings;
+};
+
+/**
+    Non-destructive project state stored as "<pasta>.rec" (JSON) inside the
+    project folder, next to the raw track WAVs ("Pista 1.wav".."Pista 6.wav").
+*/
+struct ProjectState
+{
+    static constexpr int currentSchemaVersion = 1;
+
+    juce::String projectName;
+    double sampleRate { 48000.0 };
+    int bitDepth { 24 };
+    int channels { 2 };
+    std::array<TrackState, numTracks> tracks;
+    MasterSettings master;
+    ReverbSettings reverb;
+    bool metronomeEnabled { false };
+    float metronomeBpm { 120.0f };
+    float metronomeVolume { 0.8f };
+    juce::String createdAt;
+    juce::String modifiedAt;
+
+    static ProjectState defaultForFolder (const juce::File& folder);
+    static juce::File projectFileForFolder (const juce::File& folder);
+    static juce::File defaultProjectFolder();
+    static juce::File appDataFolder();
+    static juce::String defaultTrackName (int index);
+
+    juce::String toJson() const;
+    bool fromJson (const juce::String& json);
+    bool saveToFile (const juce::File& file) const;
+    bool loadFromFile (const juce::File& file);
+
+    /** "<projectFolder>/Backups" — safety copies live here. */
+    static juce::File backupsFolderFor (const juce::File& projectFolder);
+
+    /** Copies source into "<projectFolder>/Backups/<name> [tag] <timestamp>.<ext>"
+        and returns the new file (invalid File on failure). */
+    static juce::File copyToBackups (const juce::File& source, const juce::File& projectFolder,
+                                     const juce::String& tag = {});
+
+    /** Moves source into the Backups folder (same naming) and returns the new
+        file (invalid File on failure; the source is left untouched). */
+    static juce::File moveToBackups (const juce::File& source, const juce::File& projectFolder,
+                                     const juce::String& tag = {});
+
+    /** Rolling copy of the previous .rec kept in Backups. */
+    static juce::File previousProjectBackupFor (const juce::File& projectFile);
+};
+
+} // namespace seis

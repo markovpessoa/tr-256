@@ -1,0 +1,161 @@
+#pragma once
+
+#include <array>
+#include <memory>
+#include <vector>
+
+#include <juce_gui_basics/juce_gui_basics.h>
+
+#include "Audio/AudioEngine.h"
+#include "Audio/Exporter.h"
+#include "Audio/Parameters.h"
+#include "Audio/ProjectState.h"
+#include "UI/AudioSettingsWindow.h"
+#include "UI/DeckPanel.h"
+#include "UI/LookAndFeel.h"
+#include "UI/ReverbPanel.h"
+
+namespace seis
+{
+
+class Stage;
+
+/**
+    Root component: owns the parameters, the audio engine, the project and
+    the 1600x940 logical canvas (toolbar + the 1600x900 Seis panel), scaled
+    uniformly to the window with a locked aspect ratio.
+*/
+class MainComponent final : public juce::Component,
+                            private juce::Timer
+{
+public:
+    enum class Mode { live, preview };
+
+    /** Fixed logical canvas: the 40 px toolbar above + the 900 px panel. The
+        panel keeps the 900 px height of the original design and is wider
+        (1760 px) to give the tape/reels column more room. */
+    static constexpr int canvasWidth = 1760;
+    static constexpr int canvasHeight = 940;
+
+    explicit MainComponent (Mode mode = Mode::live,
+                            const juce::File& startupProjectFolder = juce::File());
+    ~MainComponent() override;
+
+    /** Puts the panel in its resting pose for --render-preview. */
+    void preparePreviewSnapshot();
+
+    double getPreferredAspectRatio() const noexcept
+    {
+        return (double) canvasWidth / (double) canvasHeight;
+    }
+
+    std::function<void()> onContentAspectChanged;
+
+    void paint (juce::Graphics&) override;
+    void resized() override;
+
+    bool keyPressed (const juce::KeyPress&) override;
+    bool keyStateChanged (bool isKeyDown) override;
+    void focusLost (FocusChangeType) override;
+
+private:
+    friend class Stage;
+
+    void timerCallback() override;
+
+    // ---- Transport callbacks (from the deck / toolbar) ---------------------
+    void handleTransportPress (TransportAction action);
+    void handleTransportRelease (TransportAction action);
+    void handleTogglePlay();
+    void handleToggleRecord();
+    void handleStop();
+    void seekToNormalised (double normalised);
+    void updateScrubDirection();
+    void releaseAllHeldInputs();
+    bool isEditingText() const;
+    void handleRecordingFinished();
+    void syncArmButtons (TransportState state);
+
+    // ---- Parameter callbacks ------------------------------------------------
+    void parametersChanged();
+    void reverbChanged();
+    void trackNameChanged (int index, const juce::String& name);
+    void trackContextMenu (int index);
+    void monitorToggled();
+    void metronomeToggled();
+    void metronomeBpmChanged (float bpm);
+    void metronomeVolumeChanged (float volume);
+
+    // ---- Project ------------------------------------------------------------
+    juce::File rememberedProjectFile() const;
+    juce::File readRememberedProjectFolder() const;
+    void rememberProject (const juce::File& folder);
+    void loadProject (const juce::File& folder, bool isInitial);
+    void saveProjectNow();
+    void syncUiFromParameters();
+    void updateProjectDurationsFromEngine();
+    void markProjectDirty();
+
+    // ---- Commands -----------------------------------------------------------
+    void chooseProjectFolder();
+    void exportMix();
+    void openAudioSettings();
+    void onAudioSettingsClosed();
+    void importWavIntoTrack (int track);
+    void clearTrackRequested (int track);
+    void handleSaveFinishedIfAny();
+    void refreshOverview (bool force);
+
+    Mode mode;
+
+    Parameters parameters;
+    AudioEngine engine;
+    SeisLookAndFeel lookAndFeel;
+    std::unique_ptr<Stage> stage;
+    std::unique_ptr<juce::TooltipWindow> tooltipWindow;
+
+    ProjectState project;
+    juce::File projectFolder;
+    juce::File projectFile;
+    bool rememberProjectFolder { true };
+
+    // ---- Timing / UI state --------------------------------------------------
+    static constexpr int overviewBins = 72;
+
+    double lastFrameMs { 0.0 };
+    double lastOverviewMs { 0.0 };
+    double lastChangeMs { 0.0 };
+    double lastDeviceCheckMs { 0.0 };
+    bool peaksDirty { true };
+    /** Cached pre-fader peak bins of each track; re-scanned only when track
+        audio/timeline changes, never on knob/fader moves (lock-free). */
+    bool rawPeaksDirty { true };
+    std::array<std::vector<float>, numTracks> trackRawPeaks;
+    bool projectDirty { false };
+    double rollingAccumMs { 0.0 };
+    float rollingPeak { 0.0f };
+    double overviewTimeline { -1.0 };
+    std::vector<float> mixPeaks;
+    TransportState previousState { TransportState::stopped };
+    double lastKnownSampleRate { 48000.0 };
+    juce::String lastDeviceSummary;
+
+    // ---- Held keys / buttons -------------------------------------------------
+    bool rewMouseHeld { false };
+    bool ffMouseHeld { false };
+    bool rewKeyHeld { false };
+    bool ffKeyHeld { false };
+    bool spaceKeyHeld { false };
+    bool rKeyHeld { false };
+    int scrubDirection { 0 };
+
+    // ---- Export / dialogs ------------------------------------------------------
+    std::unique_ptr<MixdownExporter> exporter;
+    bool exporting { false };
+    std::unique_ptr<AudioSettingsWindow> settingsWindow;
+    std::unique_ptr<juce::FileChooser> fileChooser;
+
+    JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (MainComponent)
+};
+
+} // namespace seis
