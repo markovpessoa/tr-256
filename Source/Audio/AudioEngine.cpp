@@ -509,6 +509,9 @@ void AudioEngine::audioDeviceStopped()
     online.store (false, std::memory_order_relaxed);
     inputChannels.store (0, std::memory_order_relaxed);
     transportState.store (TransportState::stopped, std::memory_order_release);
+    punchPreRollActive.store (false, std::memory_order_relaxed);
+    punchCaptureStarted.store (false, std::memory_order_relaxed);
+    punchPointSample.store (0, std::memory_order_relaxed);
     fadeRequested.store (false, std::memory_order_relaxed);
     fadeRemaining = 0;
     masterPeakLeft.store (0.0f, std::memory_order_relaxed);
@@ -575,6 +578,30 @@ void AudioEngine::seekTo (double seconds)
     seekPending.store (true, std::memory_order_release);
 }
 
+void AudioEngine::setPlaybackRange (double startSeconds, double endSeconds) noexcept
+{
+    playbackRangeStart.store (juce::jmax (0.0, startSeconds), std::memory_order_relaxed);
+    playbackRangeEnd.store (juce::jmax (0.0, endSeconds), std::memory_order_relaxed);
+}
+
+double AudioEngine::getEffectiveRangeStart (double timelineSeconds) const noexcept
+{
+    const double timeline = juce::jmax (0.0, timelineSeconds);
+    return juce::jlimit (0.0, timeline, playbackRangeStart.load (std::memory_order_relaxed));
+}
+
+double AudioEngine::getEffectiveRangeEnd (double timelineSeconds) const noexcept
+{
+    const double timeline = juce::jmax (0.0, timelineSeconds);
+    const double start = getEffectiveRangeStart (timeline);
+    const double end = playbackRangeEnd.load (std::memory_order_relaxed);
+
+    if (end <= 0.0)
+        return timeline;
+
+    return juce::jlimit (start, timeline, end);
+}
+
 double AudioEngine::getTrackDurationSeconds (int track) const noexcept
 {
     if (track < 0 || track >= numTracks)
@@ -616,10 +643,15 @@ juce::String AudioEngine::play()
 
     double position = takePendingSeek();
 
-    if (position >= timeline - 0.001 || position < 0.0)
+    // IN/OUT trim: start at IN when outside the audible range and wrap back
+    // to IN after OUT (playback stops at OUT in the audio callback).
+    const double rangeStart = getEffectiveRangeStart (timeline);
+    const double rangeEnd = getEffectiveRangeEnd (timeline);
+
+    if (position < rangeStart - 0.001 || position >= rangeEnd - 0.001)
     {
-        seekTo (0.0);
-        position = 0.0;
+        seekTo (rangeStart);
+        position = rangeStart;
     }
 
     autoStopped.store (false, std::memory_order_relaxed);
@@ -659,6 +691,9 @@ void AudioEngine::startRecordingLocked (double fromSeconds,
     recordingStartSeconds = fromSeconds;
     recordingOverflow.store (false, std::memory_order_relaxed);
     autoStopped.store (false, std::memory_order_relaxed);
+    punchPreRollActive.store (false, std::memory_order_relaxed);
+    punchCaptureStarted.store (false, std::memory_order_relaxed);
+    punchPointSample.store (0, std::memory_order_relaxed);
 
     if (seekPending.exchange (false, std::memory_order_acq_rel))
         playheadSeconds.store (juce::jmax (0.0, seekTarget.load (std::memory_order_relaxed)),
@@ -713,9 +748,70 @@ juce::String AudioEngine::toggleRecording()
     return {};
 }
 
+juce::String AudioEngine::beginPunchRecording (double punchPointSeconds)
+{
+    if (! online.load (std::memory_order_relaxed))
+        return "No device";
+
+    if (getTransportState() == TransportState::recording)
+        return "Recording";
+
+    if (isSavingTracks())
+        return "Wait for saving to finish";
+
+    bool anyArmed = false;
+
+    for (int t = 0; t < numTracks; ++t)
+        anyArmed = anyArmed || parameters.tracks[(size_t) t].armed.load (std::memory_order_relaxed);
+
+    if (! anyArmed)
+        return "Arm a track";
+
+    const double position = takePendingSeek();
+    const double sr = getSampleRate() > 1000.0 ? getSampleRate() : 48000.0;
+    const double punchPoint = juce::jmax (0.0, punchPointSeconds);
+    const double preRollEnd = juce::jmax (position, punchPoint);
+
+    // Allocate pre-roll + 30 s of capture headroom outside the audio lock so
+    // the callback never allocates or drops a block while punching in.
+    const auto target = (juce::int64) std::llround (preRollEnd * sr)
+                        + (juce::int64) std::llround (30.0 * sr);
+    std::array<std::vector<std::unique_ptr<float[]>>, numTracks> preallocated;
+
+    for (int t = 0; t < numTracks; ++t)
+        if (parameters.tracks[(size_t) t].armed.load (std::memory_order_relaxed))
+        {
+            const int extra = extraChunksFor (tracks[(size_t) t], target);
+
+            if (extra > 0)
+                preallocated[(size_t) t] = TrackAudio::allocateZeroedChunks (extra);
+        }
+
+    {
+        const juce::SpinLock::ScopedLockType lock (structuralLock);
+        startRecordingLocked (position, preallocated);
+
+        const auto punchSample = (juce::int64) std::llround (punchPoint * sr);
+        const auto positionSample = (juce::int64) std::llround (position * sr);
+        const bool preRoll = positionSample < punchSample;
+
+        punchPointSample.store (punchSample, std::memory_order_relaxed);
+        punchPreRollActive.store (preRoll, std::memory_order_relaxed);
+        punchCaptureStarted.store (! preRoll, std::memory_order_relaxed);
+    }
+
+    return {};
+}
+
 juce::String AudioEngine::stop()
 {
     const auto previous = getTransportState();
+    const bool wasPunchPreRoll = punchPreRollActive.load (std::memory_order_relaxed);
+    const bool hadPunchCapture = punchCaptureStarted.load (std::memory_order_relaxed);
+
+    punchPreRollActive.store (false, std::memory_order_relaxed);
+    punchCaptureStarted.store (false, std::memory_order_relaxed);
+    punchPointSample.store (0, std::memory_order_relaxed);
 
     if (previous == TransportState::stopped)
     {
@@ -740,7 +836,9 @@ juce::String AudioEngine::stop()
     seekPending.store (true, std::memory_order_release);
     autoStopped.store (false, std::memory_order_release);
 
-    if (previous == TransportState::recording)
+    // A punch that stopped during the pre-roll never captured anything: do
+    // not rewrite/save the armed tracks in that case.
+    if (previous == TransportState::recording && ! (wasPunchPreRoll && ! hadPunchCapture))
         beginSaveOfArmedTracks();
 
     return {};
@@ -885,9 +983,55 @@ void AudioEngine::audioDeviceIOCallbackWithContext (const float* const* inputCha
             }
 
             current = juce::jmax (0.0, current);
+
+            if (state == TransportState::playing)
+            {
+                const double timelineNow = getTimelineLengthSeconds();
+                const double rangeStart = getEffectiveRangeStart (timelineNow);
+                const double rangeEnd = getEffectiveRangeEnd (timelineNow);
+
+                if (timelineNow > 0.0 && rangeEnd > rangeStart)
+                {
+                    if (current < rangeStart - 1.0e-9)
+                    {
+                        current = rangeStart;
+                        playheadSeconds.store (current, std::memory_order_relaxed);
+                    }
+                    else if (current > rangeEnd + 1.0e-9)
+                    {
+                        current = rangeEnd;
+                        playheadSeconds.store (current, std::memory_order_relaxed);
+                    }
+                }
+            }
+
             const auto startSample = (juce::int64) std::llround (current * sr);
             metronomeStartSample = startSample;
             metronomeTransportRunning = advancing;
+
+            // Punch-in pre-roll: while the transport rolls toward the punch
+            // point, armed tracks keep playing their existing audio; capture
+            // starts sample-accurately at the punch point.
+            int captureOffset = 0;
+
+            if (state == TransportState::recording
+                && punchPreRollActive.load (std::memory_order_relaxed))
+            {
+                const auto punchSample = punchPointSample.load (std::memory_order_relaxed);
+                const auto blockEnd = startSample + n;
+
+                if (blockEnd <= punchSample)
+                {
+                    captureOffset = n;
+                }
+                else
+                {
+                    captureOffset = (int) juce::jlimit ((juce::int64) 0, (juce::int64) n,
+                                                        punchSample - startSample);
+                    punchPreRollActive.store (false, std::memory_order_release);
+                    punchCaptureStarted.store (true, std::memory_order_release);
+                }
+            }
 
             const float* srcL[numTracks];
             const float* srcR[numTracks];
@@ -903,55 +1047,78 @@ void AudioEngine::audioDeviceIOCallbackWithContext (const float* const* inputCha
 
                 if (armed)
                 {
-                    if (hasInput)
+                    int liveStart = 0;
+
+                    if (state == TransportState::recording)
                     {
-                        const float* in0 = inputChannelData[0];
-                        const float* in1 = hasRight ? inputChannelData[1] : in0;
-                        const int source = s.inputSource;
+                        liveStart = captureOffset;
 
-                        for (int i = 0; i < n; ++i)
-                        {
-                            if (source == 0)
-                            {
-                                const float v = in0[i];
-                                dstL[i] = v;
-                                dstR[i] = v;
-                            }
-                            else if (source == 1)
-                            {
-                                const float v = in1[i];
-                                dstL[i] = v;
-                                dstR[i] = v;
-                            }
-                            else
-                            {
-                                dstL[i] = in0[i];
-                                dstR[i] = in1[i];
-                            }
-                        }
-
-                        // Non-destructive raw capture: what is written to the
-                        // track WAV is the bare input, before trim/EQ/comp.
-                        if (state == TransportState::recording)
-                        {
-                            const int written = tracks[(size_t) t].writeBlock (startSample, dstL, dstR, n);
-
-                            if (written < n)
-                                recordingOverflow.store (true, std::memory_order_relaxed);
-                        }
-                    }
-                    else
-                    {
-                        juce::FloatVectorOperations::clear (dstL, n);
-                        juce::FloatVectorOperations::clear (dstR, n);
+                        // Pre-roll: play the existing audio of the armed track
+                        // up to the punch point before switching to live input.
+                        if (liveStart > 0)
+                            tracks[(size_t) t].readBlock (startSample, dstL, dstR, liveStart);
                     }
 
-                    // MONITOR OUT gates only the live-input monitoring; the raw
-                    // capture above already happened.
-                    if (! monitorOn)
+                    if (liveStart < n)
                     {
-                        juce::FloatVectorOperations::clear (dstL, n);
-                        juce::FloatVectorOperations::clear (dstR, n);
+                        const int liveCount = n - liveStart;
+
+                        if (hasInput)
+                        {
+                            const float* in0 = inputChannelData[0];
+                            const float* in1 = hasRight ? inputChannelData[1] : in0;
+                            const int source = s.inputSource;
+
+                            for (int i = liveStart; i < n; ++i)
+                            {
+                                if (source == 0)
+                                {
+                                    const float v = in0[i];
+                                    dstL[i] = v;
+                                    dstR[i] = v;
+                                }
+                                else if (source == 1)
+                                {
+                                    const float v = in1[i];
+                                    dstL[i] = v;
+                                    dstR[i] = v;
+                                }
+                                else
+                                {
+                                    dstL[i] = in0[i];
+                                    dstR[i] = in1[i];
+                                }
+                            }
+
+                            // Non-destructive raw capture: what is written to the
+                            // track WAV is the bare input, before trim/EQ/comp.
+                            // During punch-in pre-roll nothing is written until
+                            // the punch point.
+                            if (state == TransportState::recording)
+                            {
+                                const int written = tracks[(size_t) t].writeBlock (startSample + liveStart,
+                                                                                   dstL + liveStart,
+                                                                                   dstR + liveStart,
+                                                                                   liveCount);
+
+                                if (written < liveCount)
+                                    recordingOverflow.store (true, std::memory_order_relaxed);
+                            }
+                        }
+                        else
+                        {
+                            juce::FloatVectorOperations::clear (dstL + liveStart, liveCount);
+                            juce::FloatVectorOperations::clear (dstR + liveStart, liveCount);
+                        }
+
+                        // MONITOR gates only the live-input portion; the raw
+                        // capture above already happened and pre-roll audio
+                        // from the existing track is never gated.
+                        if (! monitorOn)
+                        {
+                            juce::FloatVectorOperations::clear (dstL + liveStart, liveCount);
+                            juce::FloatVectorOperations::clear (dstR + liveStart, liveCount);
+                        }
                     }
                 }
                 else if (advancing)
@@ -988,6 +1155,30 @@ void AudioEngine::audioDeviceIOCallbackWithContext (const float* const* inputCha
                 }
             }
 
+            // Short fade-out toward the end of the audible range (IN/OUT trim
+            // or timeline end) so stopping at OUT never clicks.
+            if (state == TransportState::playing)
+            {
+                constexpr double fadeOutSeconds = 0.005;
+                const double timelineNow = getTimelineLengthSeconds();
+                const double rangeEnd = getEffectiveRangeEnd (timelineNow);
+
+                if (timelineNow > 0.0 && rangeEnd - current < (double) n / sr)
+                {
+                    for (int i = 0; i < n; ++i)
+                    {
+                        const double remaining = rangeEnd - (current + (double) i / sr);
+
+                        if (remaining >= fadeOutSeconds)
+                            continue;
+
+                        const float g = (float) juce::jlimit (0.0, 1.0, remaining / fadeOutSeconds);
+                        outL[i] *= g;
+                        outR[i] *= g;
+                    }
+                }
+            }
+
             if (advancing)
             {
                 double next = current + (double) n / sr;
@@ -995,10 +1186,11 @@ void AudioEngine::audioDeviceIOCallbackWithContext (const float* const* inputCha
                 if (state == TransportState::playing)
                 {
                     const double timeline = getTimelineLengthSeconds();
+                    const double rangeEnd = getEffectiveRangeEnd (timeline);
 
-                    if (timeline > 0.0 && next >= timeline - 1.0e-9)
+                    if (timeline > 0.0 && next >= rangeEnd - 1.0e-9)
                     {
-                        next = timeline;
+                        next = rangeEnd;
                         transportState.store (TransportState::stopped, std::memory_order_release);
                         autoStopped.store (true, std::memory_order_release);
                         fadeRemaining = 0;

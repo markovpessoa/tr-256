@@ -63,11 +63,31 @@ public:
 
     void seekTo (double seconds);
 
+    /** Audible playback/export range (IN..OUT). end <= 0 means the timeline
+        end; start is clamped to the timeline and end to [start, timeline].
+        The raw track buffers are never modified. */
+    void setPlaybackRange (double startSeconds, double endSeconds) noexcept;
+    double getEffectiveRangeStart (double timelineSeconds) const noexcept;
+    double getEffectiveRangeEnd (double timelineSeconds) const noexcept;
+
     /** Returns an error/status message, or an empty string on success. */
     juce::String play();
     juce::String pause();
     juce::String stop();               // finalizes a recording and rewinds to 0
     juce::String toggleRecording();    // arm + REC starts, REC again stops
+    /** Punches in with the armed tracks: rolls the transport from the current
+        playhead, playing existing tracks, and starts capturing the raw input
+        only when reaching punchPointSeconds (sample-accurate). If already
+        at/after the punch point, capture starts immediately. */
+    juce::String beginPunchRecording (double punchPointSeconds);
+    bool isPunchPreRollActive() const noexcept
+    {
+        return punchPreRollActive.load (std::memory_order_relaxed);
+    }
+    bool isPunchCaptureStarted() const noexcept
+    {
+        return punchCaptureStarted.load (std::memory_order_relaxed);
+    }
     juce::String finishRecording();    // stops a recording, keeps playhead? (rewinds like stop)
 
     /** True once when playback reached the end of the timeline by itself. */
@@ -209,6 +229,15 @@ private:
 
     std::array<std::atomic<bool>, numTracks> recordingArmed {};
     double recordingStartSeconds { 0.0 };
+
+    // IN/OUT playback range (message thread writes, callback reads).
+    std::atomic<double> playbackRangeStart { 0.0 };
+    std::atomic<double> playbackRangeEnd { 0.0 };
+
+    // Punch-in pre-roll state shared with the audio callback.
+    std::atomic<bool> punchPreRollActive { false };
+    std::atomic<bool> punchCaptureStarted { false };
+    std::atomic<juce::int64> punchPointSample { 0 };
 
     std::atomic<float> masterPeakLeft { 0.0f };
     std::atomic<float> masterPeakRight { 0.0f };

@@ -74,6 +74,15 @@ private:
     bool isEditingText() const;
     void handleRecordingFinished();
     void syncArmButtons (TransportState state);
+    void setTrimInAtPlayhead();
+    void setTrimOutAtPlayhead();
+    void togglePunchIn();
+    void clearPunchMarker();
+    void applyTrimRangeToEngine();
+    void syncWaveformMarkers();
+    void updateMarkerUi();
+    double effectiveTrimStart (double timeline) const noexcept;
+    double effectiveTrimEnd (double timeline) const noexcept;
 
     // ---- Parameter callbacks ------------------------------------------------
     void parametersChanged();
@@ -136,6 +145,10 @@ private:
     double overviewTimeline { -1.0 };
     std::vector<float> mixPeaks;
     TransportState previousState { TransportState::stopped };
+    bool hasPunchInMarker { false };
+    bool punchInArmed { false };
+    double punchInSeconds { 0.0 };
+    bool punchPreRollActiveUi { false };
     double lastKnownSampleRate { 48000.0 };
     juce::String lastDeviceSummary;
 

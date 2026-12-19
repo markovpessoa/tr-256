@@ -27,7 +27,8 @@ MixdownExporter::~MixdownExporter()
 }
 
 bool MixdownExporter::begin (AudioEngine& engineToUse, const MixSnapshot& newSnapshot,
-                             const juce::File& destination)
+                             const juce::File& destination,
+                             double rangeStartSeconds, double rangeEndSeconds)
 {
     if (isThreadRunning() || exporting.load (std::memory_order_relaxed))
         return false;
@@ -36,11 +37,23 @@ bool MixdownExporter::begin (AudioEngine& engineToUse, const MixSnapshot& newSna
     snapshot = newSnapshot;
     snapshot.clampToRanges();
     destinationFile = destination;
-    timelineSeconds = engineToUse.getTimelineLengthSeconds();
+    const double projectTimeline = engineToUse.getTimelineLengthSeconds();
     sampleRate = engineToUse.getSampleRate();
 
-    if (timelineSeconds <= 0.0 || sampleRate <= 1000.0)
+    if (projectTimeline <= 0.0 || sampleRate <= 1000.0)
         return false;
+
+    // IN/OUT trim: render only the audible range (0 / <= 0 mean start / end).
+    const double start = juce::jlimit (0.0, projectTimeline, rangeStartSeconds);
+    const double end = rangeEndSeconds > 0.0
+                           ? juce::jlimit (start, projectTimeline, rangeEndSeconds)
+                           : projectTimeline;
+
+    if (end - start <= 0.001)
+        return false;
+
+    renderStartSeconds = start;
+    timelineSeconds = end - start;
 
     progress.store (0.0f, std::memory_order_relaxed);
     exporting.store (true, std::memory_order_relaxed);
@@ -126,6 +139,7 @@ void MixdownExporter::run()
 
     bool writeOk = true;
     juce::int64 position = 0;
+    const auto renderStartSample = (juce::int64) std::llround (renderStartSeconds * sampleRate);
 
     while (position < totalSamples && ! threadShouldExit())
     {
@@ -134,7 +148,7 @@ void MixdownExporter::run()
         for (auto& buffer : trackBuffers)
             buffer.clear();
 
-        engine->readTracksBlock (position, srcL, srcR, count);
+        engine->readTracksBlock (renderStartSample + position, srcL, srcR, count);
         processor.processBlock (snapshot, srcL, srcR, outL, outR, count);
 
         for (int i = 0; i < count; ++i)

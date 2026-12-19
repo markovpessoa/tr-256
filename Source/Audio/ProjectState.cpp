@@ -160,6 +160,8 @@ juce::String ProjectState::toJson() const
     o->setProperty ("channels", channels);
     o->setProperty ("createdAt", createdAt);
     o->setProperty ("modifiedAt", modifiedAt);
+    o->setProperty ("trimStart", trimStartSeconds);
+    o->setProperty ("trimEnd", trimEndSeconds);
 
     juce::var masterVar (new juce::DynamicObject());
     auto* m = masterVar.getDynamicObject();
@@ -232,6 +234,8 @@ bool ProjectState::fromJson (const juce::String& json)
     channels = (int) readNumber (*o, "channels", 2);
     createdAt = readString (*o, "createdAt");
     modifiedAt = readString (*o, "modifiedAt");
+    trimStartSeconds = juce::jmax (0.0, readNumber (*o, "trimStart", 0.0));
+    trimEndSeconds = juce::jmax (0.0, readNumber (*o, "trimEnd", 0.0));
 
     // Defaults first (keeps anything absent from older files sane).
     for (int t = 0; t < numTracks; ++t)

@@ -110,15 +110,50 @@ a 1 brilhante; damping do Freeverb), no painel **em cima do master**.
     seus faders) e linha de playhead; **clique na waveform posiciona o
     playhead**;
   - gravando: envelope rolante do sinal de saída.
-- **Transporte**: REW, STOP, PLAY (play/pause), FFW e REC.
+- **Transporte**: REW, STOP, PLAY (play/pause), FFW e REC, seguidos à direita
+  pelos botões de marcador **IN**, **OUT** e **PUNCH** (mesma fileira, 74 px de
+  altura; as cinco teclas ficam com ~85 px cada).
   - **REW/FFW** são contínuos enquanto segurados (mouse ou setas), a 10× a
     velocidade real, limitados a 0 e ao fim da linha do tempo; ignorados
     durante a gravação.
   - **STOP** para e volta o contador para 0.
   - **PLAY** alterna play/pause (em PAUSE a monitoração das entradas armadas
-    continua ativa) e para automaticamente no fim da linha do tempo.
+    continua ativa) e para automaticamente no fim da linha do tempo (ou no OUT
+    quando há trim).
   - **REC** inicia/termina a gravação (precisa de ao menos uma pista armada) e
     finaliza e salva as pistas gravadas.
+
+### IN / OUT (trim) e Punch-in
+
+- **IN / OUT**: botões na fileira de transporte marcam o início e o fim
+  audíveis no ponto atual do playhead (precisam de linha do tempo com áudio;
+  não durante gravação/exportação; intervalo mínimo de 20 ms). Os marcadores
+  aparecem na waveform como linhas **coral** com bandeirinhas e rótulos
+  `IN`/`OUT`; as áreas fora do intervalo ficam escurecidas. Durante o PLAY, o
+  playhead começa no **IN** (se estiver antes ou depois do OUT) e para no
+  **OUT**; clicar/arrastar na waveform ou fazer scrub com o transporte rodando
+  fica limitado ao intervalo (parado é possível posicionar livremente para
+  marcar). O **EXPORTAR** renderiza somente o intervalo IN..OUT (com fades de
+  5 ms nas bordas) — os WAVs crus nunca são cortados. Os valores
+  (`trimStart`/`trimEnd`, em segundos; `0` = início/fim da linha do tempo)
+  ficam no `.rec` e são aplicados ao abrir o projeto.
+- **PUNCH-IN**: o botão **PUNCH** arma/desarma um marcador de punch-in no ponto
+  atual do playhead (linha e bandeira **laranja** com rótulo `PUNCH` na
+  waveform; só funciona com áudio na linha do tempo). Com o PUNCH armado e ao
+  menos uma pista armada, pressionar **REC** (ou `R`) inicia a gravação em
+  **pré-roll**: o transporte começa a tocar do playhead atual com as pistas
+  existentes (inclusive as armadas, que tocam o áudio antigo) e a captura crua
+  das pistas armadas só começa **exatamente no ponto de punch**, de forma
+  precisa em amostras. Se o playhead já estiver no/after do ponto, a captura
+  começa na hora. O status mostra `Punch pre-roll...` (verde) durante o
+  pré-roll e `Recording` (coral) quando a captura começa; a waveform sai da
+  visão geral e entra no modo rolante nesse momento. Parar com REC/STOP antes
+  de alcançar o punch não grava nem reescreve nenhum WAV. Depois do ponto de
+  punch, o comportamento é o overdub normal: as pistas armadas capturam a
+  entrada crua dali até parar (o trecho anterior ao punch e o trecho depois da
+  parada permanecem intactos), e o WAV antigo é copiado para `Backups/` antes
+  de ser substituído. O PUNCH continua armado até ser desligado ou até trocar
+  de projeto.
 - **Sons de clique** dos botões (`click-press.wav` / `click-release.wav`
   embutidos) misturados após o limiter com **atenuação de 6 dB** (ganho 0,5×)
   em relação aos arquivos originais, para ficarem mais discretos; não entram na
@@ -208,12 +243,13 @@ a 1 brilhante; damping do Freeverb), no painel **em cima do master**.
 
 ### Exportação (mixdown)
 
-- **EXPORTAR** renderiza a linha do tempo inteira (todas as pistas audíveis,
-  com mute/solo, cadeias de pista, reverb, EQ/compressor/saturação/fader/limiter
-  do master) em `Mix/<projeto> (mix).wav`, **24-bit estéreo**, na taxa do
-  dispositivo, em thread própria, com progresso no botão e fades de 5 ms nas
-  pontas. Os WAVs crus nunca são alterados. Nomes existentes recebem sufixo
-  numérico (`(mix) 2.wav` etc.).
+- **EXPORT** renderiza a linha do tempo (ou somente o intervalo **IN..OUT**,
+  quando o trim está marcado) com todas as pistas audíveis, mute/solo, cadeias
+  de pista, reverb, EQ/compressor/saturação/fader/limiter do master) em
+  `Mix/<projeto> (mix).wav`, **24-bit estéreo**, na taxa do dispositivo, em
+  thread própria, com progresso no botão e fades de 5 ms nas pontas. Os WAVs
+  crus nunca são alterados. Nomes existentes recebem sufixo numérico
+  (`(mix) 2.wav` etc.).
 
 ### Áudio, dispositivo e monitoração
 
@@ -327,6 +363,8 @@ $cmake = "C:\Program Files\Microsoft Visual Studio\18\Community\Common7\IDE\Comm
               "saturation": 0.35, "fader": 0.72 },
   "reverb": { "level": 0.4, "time": 0.55, "preDelay": 0.3, "tone": 0.6 },
   "metronome": { "enabled": false, "bpm": 120.0, "volume": 0.8 },
+  "trimStart": 0.0,
+  "trimEnd": 0.0,
   "tracks": [
     { "index": 1, "name": "VIOLÃO", "file": "Pista 1.wav",
       "sampleRate": 44100.0, "bitDepth": 24, "channels": 2,
@@ -356,7 +394,7 @@ gravador-6-pistas-v3.html            referência visual original
 preview.png                          prévia renderizada pelo próprio app
 Source/
   Main.cpp                           JUCEApplication, janela com proporção travada, --render-preview
-  MainComponent.h/.cpp               Stage 1760x1056, timer 60 Hz, projeto, autosave, comandos, atalhos
+  MainComponent.h/.cpp               Stage 1760x1056, timer 60 Hz, projeto, autosave, comandos, atalhos, IN/OUT/PUNCH
   AppInfo.h
   Audio/
     MixSettings.h                    structs normalizados + mapeamentos (trim, fader, dB, Hz...)
@@ -364,9 +402,9 @@ Source/
     MixProcessor.h/.cpp              6 channel strips + reverb + master (EQ, comp, saturação, limiter)
     Metronome.h/.cpp                 metrônomo: agendamento por amostra na linha do tempo + clique sintetizado
     TrackAudio.h/.cpp                buffer em chunks (16 384), leitura/escrita RT, resample, WAV load, picos
-    AudioEngine.h/.cpp               dispositivo (ASIO/WASAPI/DS), callback RT, transporte, captura, save em thread
-    Exporter.h/.cpp                  MixdownExporter: render offline pelo mesmo MixProcessor
-    ProjectState.h/.cpp              leitura/escrita do .rec (SeisProject)
+    AudioEngine.h/.cpp               dispositivo (ASIO/WASAPI/DS), callback RT, transporte, range IN/OUT, punch pré-roll, captura, save em thread
+    Exporter.h/.cpp                  MixdownExporter: render offline pelo mesmo MixProcessor (respeita IN/OUT)
+    ProjectState.h/.cpp              leitura/escrita do .rec (SeisProject, inclui trimStart/trimEnd)
     Transport.h
   UI/
     Theme.h/.cpp                     paleta, Rubik embutida, textos e painéis
@@ -374,8 +412,8 @@ Source/
     TrackStrip.h/.cpp                uma pista (layout 163x862)
     MasterStrip.h/.cpp               master sem legendas (172x664, abaixo do reverb)
     ReverbPanel.h/.cpp               "Retorno do reverb" 2x2 (172x194) em cima do master
-    DeckPanel.h/.cpp                 ReelPanel, VuPanel, CounterPanel, TransportButton e o deck 632x870
-    WaveformPanel.h/.cpp             container full-width da waveform (1728x104) abaixo de tudo
+    DeckPanel.h/.cpp                 ReelPanel, VuPanel, CounterPanel, TransportButton, MarkerButton (IN/OUT/PUNCH) e o deck 632x870
+    WaveformPanel.h/.cpp             container full-width da waveform (1728x104) com marcadores IN/OUT/PUNCH abaixo de tudo
     Toolbar.h/.cpp                   barra superior (projeto, status, METRÔNOMO + volume + LEDs de tempo + BPM, MONITOR/PROJETO/EXPORTAR/ÁUDIO)
     LookAndFeel.h/.cpp               cores dos widgets JUCE (menus, editores, janela de áudio)
     AudioSettingsWindow.h/.cpp       AudioDeviceSelectorComponent em janela própria
@@ -472,6 +510,16 @@ todas as pistas → soma no bus master + retorno do reverb (Freeverb com pré-de
   mini knob de volume arrastado de 80% para ~50% (0,502 salvo em
   `metronome.volume`, com “Volume do metronomo: 50%” na barra de status);
   após fechar e reabrir, o botão voltou aceso e o BPM restaurado do `.rec`.
+- **IN/OUT + Punch-in (verificado em pasta temporária isolada)**: com uma
+  pista de 4 s, IN e OUT marcaram ~0,966 s e ~1,964 s no `.rec`; o PLAY a partir
+  do OUT voltou ao IN, tocou dentro do intervalo e parou sozinho no OUT; a
+  exportação gerou um WAV de ~0,999 s (só o intervalo IN..OUT). Com uma pista
+  de 6 s, o PUNCH foi armado em ~2,95 s: um REC de pré-roll cancelado antes do
+  punch não alterou o WAV nem criou backup; no punch completo (pré-roll de
+  ~1,5 s até ~2,95 s + ~0,5 s de captura), o trecho 0..2,85 s ficou idêntico
+  ao original, o trecho capturado 3,05..3,45 s mudou (entrada praticamente
+  silenciosa no teste) e a cauda 3,75..6,0 s ficou idêntica, com duração 6,0 s
+  e o WAV anterior copiado para `Backups/`.
 - **Volume dos cliques do transporte**: ganho de 0,5× (−6 dB) aplicado na
   mistura após o limiter (pico original de `click-press.wav` 0,621 → ~0,31;
   `click-release.wav` 0,261 → ~0,13), sem afetar gravação, medidores ou export.
@@ -487,8 +535,10 @@ todas as pistas → soma no bus master + retorno do reverb (Freeverb com pré-de
 - A gravação fica em RAM até o STOP/REC (o WAV é escrito ao finalizar); não há
   gravação contínua em disco, então um travamento durante a gravação perde o
   trecho ainda não finalizado.
-- Sem loop, marcadores, metrônomo, automação, medidores por pista L/R
-  separados, pan law configurável ou compensação de latência de monitoração.
+- Sem loop, automação, medidores por pista L/R separados, pan law configurável
+  ou compensação de latência de monitoração. O punch-in é global (mesmo ponto
+  para todas as pistas armadas) e usa a sobrescrita em RAM existente do Seis,
+  sem versões `.punch` separadas.
 - Sem ícone próprio/instalador/assinatura (o executável usa o ícone padrão).
 - Limite de ~93 minutos por pista (16 384 chunks de 16 384 amostras) e de 2
   canais de entrada/saída pelo dispositivo.

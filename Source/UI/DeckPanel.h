@@ -73,6 +73,36 @@ private:
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (CounterPanel)
 };
 
+/** Square-ish plate key used for the timeline marker actions (IN, OUT and
+    PUNCH toggle) beside the transport keys. */
+class MarkerButton final : public juce::Component,
+                           public juce::SettableTooltipClient
+{
+public:
+    MarkerButton (const juce::String& text, juce::Colour accentColour);
+
+    void setActive (bool on);
+    void setMarkerEnabled (bool shouldEnable);
+
+    std::function<void()> onClick;
+
+    void paint (juce::Graphics&) override;
+    void mouseDown (const juce::MouseEvent&) override;
+    void mouseUp (const juce::MouseEvent&) override;
+    void mouseEnter (const juce::MouseEvent&) override { hover = true; repaint(); }
+    void mouseExit (const juce::MouseEvent&) override { hover = false; pressed = false; repaint(); }
+
+private:
+    juce::String label;
+    juce::Colour accent;
+    bool active { false };
+    bool enabled { true };
+    bool pressed { false };
+    bool hover { false };
+
+    JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (MarkerButton)
+};
+
 /** One of the five transport keys (REW/STOP/PLAY/FF/REC). */
 class TransportButton final : public juce::Component
 {
@@ -110,6 +140,8 @@ public:
     explicit DeckPanel (Parameters& parameters);
 
     void setCounterSeconds (double seconds);
+    void setPunchActive (bool active) { punchButton.setActive (active); }
+    void setMarkerButtonsEnabled (bool shouldEnable);
 
     void setVuPeaks (float leftPeak, float rightPeak) noexcept
     {
@@ -130,6 +162,12 @@ public:
     std::function<void (TransportAction)> onRelease;
     std::function<void (const juce::String&, juce::Colour)> onStatusFlash;
 
+    /** IN / OUT mark the trim range at the playhead; PUNCH toggles punch-in
+        arming at the playhead. */
+    std::function<void()> onMarkIn;
+    std::function<void()> onMarkOut;
+    std::function<void()> onPunchToggle;
+
     void resized() override;
 
 private:
@@ -145,6 +183,9 @@ private:
     TransportButton playButton;
     TransportButton ffButton;
     TransportButton recButton;
+    MarkerButton markInButton;
+    MarkerButton markOutButton;
+    MarkerButton punchButton;
 
     TransportState currentState { TransportState::stopped };
     float vuPeakLeft { 0.0f };

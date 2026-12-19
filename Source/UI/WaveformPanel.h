@@ -25,6 +25,12 @@ public:
     void setRollingMode (bool shouldRoll);
     void pushRollingPeak (float amplitude);
 
+    /** Normalised 0..1 audible trim range (IN/OUT). 0..1 = whole timeline. */
+    void setTrim (double startNormalised, double endNormalised);
+
+    /** Independent punch-in marker (0..1) drawn in orange over the waveform. */
+    void setPunchMarker (double normalisedPosition, bool visible);
+
     /** Click on the waveform brings the playhead to that position (0..1). */
     std::function<void (double)> onSeekRequested;
 
@@ -41,6 +47,10 @@ private:
     bool hasAudio { false };
     bool rollingMode { false };
     std::deque<float> rolling;
+    double trimStart { 0.0 };
+    double trimEnd { 1.0 };
+    double punchMarker { 0.0 };
+    bool punchMarkerVisible { false };
 
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (WaveformPanel)
 };

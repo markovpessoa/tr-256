@@ -12,6 +12,22 @@
 namespace seis
 {
 
+namespace
+{
+    juce::String formatMarkerTime (double seconds)
+    {
+        auto total = (long long) std::floor (juce::jmax (0.0, seconds) * 100.0 + 1.0e-6);
+        const int cs = (int) (total % 100);
+        total /= 100;
+        const int s = (int) (total % 60);
+        const int m = (int) juce::jlimit ((long long) 0, (long long) 99, total / 60);
+
+        return juce::String (m).paddedLeft ('0', 2) + ":"
+               + juce::String (s).paddedLeft ('0', 2) + ":"
+               + juce::String (cs).paddedLeft ('0', 2);
+    }
+}
+
 // ===========================================================================
 // Stage: fixed 1760 x 1056 logical canvas (toolbar + console panel +
 // full-width waveform container below all other elements)
@@ -60,6 +76,9 @@ public:
 
         deck.onPress = [this] (TransportAction action) { owner.handleTransportPress (action); };
         deck.onRelease = [this] (TransportAction action) { owner.handleTransportRelease (action); };
+        deck.onMarkIn = [this] { owner.setTrimInAtPlayhead(); };
+        deck.onMarkOut = [this] { owner.setTrimOutAtPlayhead(); };
+        deck.onPunchToggle = [this] { owner.togglePunchIn(); };
         waveform.onSeekRequested = [this] (double normalised) { owner.seekToNormalised (normalised); };
         reverbPanel.onReverbChanged = [this] { owner.reverbChanged(); };
         deck.onStatusFlash = [this] (const juce::String& text, juce::Colour colour)
@@ -546,7 +565,12 @@ void MainComponent::handleToggleRecord()
         return;
     }
 
-    const auto error = engine.toggleRecording();
+    juce::String error;
+
+    if (punchInArmed && hasPunchInMarker)
+        error = engine.beginPunchRecording (punchInSeconds);
+    else
+        error = engine.toggleRecording();
 
     if (error.isNotEmpty())
     {
@@ -554,9 +578,23 @@ void MainComponent::handleToggleRecord()
         return;
     }
 
-    stage->waveform.setRollingMode (true);
     rollingPeak = 0.0f;
     rollingAccumMs = 0.0;
+
+    if (engine.isPunchPreRollActive())
+    {
+        // Pre-roll plays the existing tracks toward the punch marker; the
+        // rolling capture waveform only starts when capture begins.
+        punchPreRollActiveUi = true;
+        stage->waveform.setRollingMode (false);
+        stage->toolbar.setStatus ("Punch pre-roll...", theme::colours::green);
+    }
+    else
+    {
+        punchPreRollActiveUi = false;
+        stage->waveform.setRollingMode (true);
+    }
+
     syncArmButtons (engine.getTransportState());
 }
 
@@ -585,12 +623,236 @@ void MainComponent::seekToNormalised (double normalised)
     if (timeline <= 0.0)
         return;
 
-    engine.seekTo (juce::jlimit (0.0, 1.0, normalised) * timeline);
+    double seconds = juce::jlimit (0.0, 1.0, normalised) * timeline;
+
+    // While rolling, the playhead stays inside the IN/OUT audible range; when
+    // stopped it can go anywhere so IN/OUT can be placed freely.
+    if (engine.getTransportState() == TransportState::playing)
+    {
+        const double start = engine.getEffectiveRangeStart (timeline);
+        const double end = engine.getEffectiveRangeEnd (timeline);
+        seconds = juce::jlimit (start, end, seconds);
+    }
+
+    engine.seekTo (seconds);
+}
+
+double MainComponent::effectiveTrimStart (double timeline) const noexcept
+{
+    timeline = juce::jmax (0.0, timeline);
+    return juce::jlimit (0.0, timeline, project.trimStartSeconds);
+}
+
+double MainComponent::effectiveTrimEnd (double timeline) const noexcept
+{
+    timeline = juce::jmax (0.0, timeline);
+    const double start = effectiveTrimStart (timeline);
+
+    if (project.trimEndSeconds <= 0.0)
+        return timeline;
+
+    return juce::jlimit (start, timeline, project.trimEndSeconds);
+}
+
+void MainComponent::applyTrimRangeToEngine()
+{
+    const double timeline = engine.getTimelineLengthSeconds();
+    double start = 0.0;
+    double end = 0.0;
+
+    if (timeline > 0.0)
+    {
+        start = effectiveTrimStart (timeline);
+        end = effectiveTrimEnd (timeline);
+
+        if (end <= start + 0.001)
+            end = 0.0;
+    }
+
+    engine.setPlaybackRange (start, end);
+
+    if (timeline > 0.0 && engine.getTransportState() == TransportState::playing)
+    {
+        const double upper = end > 0.0 ? end : timeline;
+        const double position = engine.getPlayheadSeconds();
+        const double clamped = juce::jlimit (start, upper, position);
+
+        if (std::abs (clamped - position) > 1.0e-6)
+            engine.seekTo (clamped);
+    }
+}
+
+void MainComponent::syncWaveformMarkers()
+{
+    const double timeline = engine.getTimelineLengthSeconds();
+
+    if (timeline > 0.0)
+    {
+        const double start = effectiveTrimStart (timeline);
+        const double end = effectiveTrimEnd (timeline);
+        stage->waveform.setTrim (start / timeline, end / timeline);
+
+        const bool showPunch = punchInArmed && hasPunchInMarker;
+        const double punchPos = showPunch
+                                    ? juce::jlimit (0.0, timeline, punchInSeconds) / timeline
+                                    : 0.0;
+        stage->waveform.setPunchMarker (punchPos, showPunch);
+    }
+    else
+    {
+        stage->waveform.setTrim (0.0, 1.0);
+        stage->waveform.setPunchMarker (0.0, false);
+    }
+}
+
+void MainComponent::updateMarkerUi()
+{
+    if (mode != Mode::live)
+    {
+        stage->deck.setMarkerButtonsEnabled (true);
+        stage->deck.setPunchActive (false);
+        return;
+    }
+
+    const auto state = engine.getTransportState();
+    const bool busy = exporting || engine.isSavingTracks() || state == TransportState::recording;
+
+    stage->deck.setMarkerButtonsEnabled (! busy);
+    stage->deck.setPunchActive (punchInArmed && hasPunchInMarker);
+}
+
+void MainComponent::setTrimInAtPlayhead()
+{
+    if (mode != Mode::live)
+        return;
+
+    if (exporting || engine.isSavingTracks() || engine.getTransportState() == TransportState::recording)
+    {
+        stage->toolbar.setStatus ("Stop before trimming", theme::colours::coral);
+        return;
+    }
+
+    const double timeline = engine.getTimelineLengthSeconds();
+    constexpr double minGap = 0.02;
+
+    if (timeline <= minGap)
+    {
+        stage->toolbar.setStatus ("No audio to trim", theme::colours::coral);
+        return;
+    }
+
+    const double position = engine.getPlayheadSeconds();
+    const double currentEnd = project.trimEndSeconds > 0.0
+                                  ? juce::jlimit (0.0, timeline, project.trimEndSeconds)
+                                  : timeline;
+    double start = juce::jlimit (0.0, timeline - minGap, position);
+    double end = currentEnd;
+
+    if (start > end - minGap)
+        end = juce::jmin (timeline, start + minGap);
+
+    project.trimStartSeconds = start < 1.0e-6 ? 0.0 : start;
+    project.trimEndSeconds = end >= timeline - 1.0e-6 ? 0.0 : end;
+
+    applyTrimRangeToEngine();
+    syncWaveformMarkers();
+    updateMarkerUi();
+    markProjectDirty();
+    stage->toolbar.setStatus ("IN set at " + formatMarkerTime (start), theme::colours::coral);
+}
+
+void MainComponent::setTrimOutAtPlayhead()
+{
+    if (mode != Mode::live)
+        return;
+
+    if (exporting || engine.isSavingTracks() || engine.getTransportState() == TransportState::recording)
+    {
+        stage->toolbar.setStatus ("Stop before trimming", theme::colours::coral);
+        return;
+    }
+
+    const double timeline = engine.getTimelineLengthSeconds();
+    constexpr double minGap = 0.02;
+
+    if (timeline <= minGap)
+    {
+        stage->toolbar.setStatus ("No audio to trim", theme::colours::coral);
+        return;
+    }
+
+    const double position = engine.getPlayheadSeconds();
+    double start = juce::jlimit (0.0, timeline - minGap, effectiveTrimStart (timeline));
+    const double end = juce::jlimit (start + minGap, timeline, juce::jmax (position, start + minGap));
+
+    project.trimStartSeconds = start;
+    project.trimEndSeconds = end >= timeline - 1.0e-6 ? 0.0 : end;
+
+    applyTrimRangeToEngine();
+    syncWaveformMarkers();
+    updateMarkerUi();
+    markProjectDirty();
+    stage->toolbar.setStatus ("OUT set at " + formatMarkerTime (end), theme::colours::coral);
+}
+
+void MainComponent::clearPunchMarker()
+{
+    hasPunchInMarker = false;
+    punchInArmed = false;
+    punchInSeconds = 0.0;
+    punchPreRollActiveUi = false;
+
+    if (stage != nullptr)
+    {
+        stage->waveform.setPunchMarker (0.0, false);
+        stage->deck.setPunchActive (false);
+    }
+}
+
+void MainComponent::togglePunchIn()
+{
+    if (mode != Mode::live)
+        return;
+
+    if (exporting || engine.isSavingTracks() || engine.getTransportState() == TransportState::recording)
+    {
+        stage->toolbar.setStatus ("Stop before punch-in", theme::colours::coral);
+        updateMarkerUi();
+        return;
+    }
+
+    if (! punchInArmed)
+    {
+        const double timeline = engine.getTimelineLengthSeconds();
+
+        if (timeline <= 0.001)
+        {
+            clearPunchMarker();
+            stage->toolbar.setStatus ("No audio for punch-in", theme::colours::coral);
+            updateMarkerUi();
+            return;
+        }
+
+        punchInSeconds = juce::jlimit (0.0, timeline, engine.getPlayheadSeconds());
+        hasPunchInMarker = true;
+        punchInArmed = true;
+        stage->toolbar.setStatus ("Punch-in set at " + formatMarkerTime (punchInSeconds),
+                                  theme::colours::orange);
+    }
+    else
+    {
+        clearPunchMarker();
+        stage->toolbar.setStatus ("Punch-in off", theme::colours::mute);
+    }
+
+    syncWaveformMarkers();
+    updateMarkerUi();
 }
 
 void MainComponent::handleRecordingFinished()
 {
     stage->waveform.setRollingMode (false);
+    punchPreRollActiveUi = false;
 
     for (auto& strip : stage->strips)
         strip->setArmEnabled (true);
@@ -600,6 +862,8 @@ void MainComponent::handleRecordingFinished()
     rawPeaksDirty = true;
     overviewTimeline = -1.0;
     lastOverviewMs = 0.0;
+    syncWaveformMarkers();
+    updateMarkerUi();
     markProjectDirty();
 }
 
@@ -834,6 +1098,10 @@ void MainComponent::loadProject (const juce::File& requested, bool isInitial)
     stage->waveform.setRollingMode (false);
     stage->deck.setCounterSeconds (0.0);
     stage->waveform.setOverview ({}, 0.0, false);
+    clearPunchMarker();
+    applyTrimRangeToEngine();
+    syncWaveformMarkers();
+    updateMarkerUi();
     syncArmButtons (TransportState::stopped);
     stage->toolbar.setMonitorOn (engine.outputMonitoringEnabled.load());
 
@@ -966,7 +1234,9 @@ void MainComponent::exportMix()
         return;
     }
 
-    if (engine.getTimelineLengthSeconds() <= 0.0)
+    const double timeline = engine.getTimelineLengthSeconds();
+
+    if (timeline <= 0.0 || effectiveTrimEnd (timeline) - effectiveTrimStart (timeline) <= 0.001)
     {
         stage->toolbar.setStatus ("Nothing to export", theme::colours::coral);
         return;
@@ -1019,7 +1289,8 @@ void MainComponent::exportMix()
         }
     };
 
-    if (exporter->begin (engine, parameters.snapshot(), destination))
+    if (exporter->begin (engine, parameters.snapshot(), destination,
+                         project.trimStartSeconds, project.trimEndSeconds))
     {
         exporting = true;
         stage->toolbar.setExportState (true, 0.0f);
@@ -1340,10 +1611,21 @@ void MainComponent::timerCallback()
 
         if (state == TransportState::recording)
         {
-            stage->waveform.setRollingMode (true);
             rollingPeak = 0.0f;
             rollingAccumMs = 0.0;
-            stage->toolbar.setStatus ("Recording", theme::colours::coral);
+
+            if (engine.isPunchPreRollActive())
+            {
+                punchPreRollActiveUi = true;
+                stage->waveform.setRollingMode (false);
+                stage->toolbar.setStatus ("Punch pre-roll...", theme::colours::green);
+            }
+            else
+            {
+                punchPreRollActiveUi = false;
+                stage->waveform.setRollingMode (true);
+                stage->toolbar.setStatus ("Recording", theme::colours::coral);
+            }
         }
         else if (state == TransportState::playing)
         {
@@ -1361,19 +1643,38 @@ void MainComponent::timerCallback()
         previousState = state;
     }
 
+    // Punch pre-roll reached the punch point: switch the waveform from the
+    // overview to the live rolling capture display.
+    if (state == TransportState::recording && punchPreRollActiveUi
+        && ! engine.isPunchPreRollActive())
+    {
+        punchPreRollActiveUi = false;
+        stage->waveform.setRollingMode (true);
+        rollingPeak = 0.0f;
+        rollingAccumMs = 0.0;
+        stage->toolbar.setStatus ("Recording", theme::colours::coral);
+    }
+    else if (state != TransportState::recording)
+    {
+        punchPreRollActiveUi = false;
+    }
+
     if (state == TransportState::recording)
     {
         engine.ensureRecordingHeadroom();
 
-        const float peak = juce::jmax (engine.getMasterPeakLeft(), engine.getMasterPeakRight());
-        rollingPeak = juce::jmax (rollingPeak, peak);
-        rollingAccumMs += dt * 1000.0;
-
-        if (rollingAccumMs >= 40.0)
+        if (! engine.isPunchPreRollActive())
         {
-            stage->waveform.pushRollingPeak (juce::jlimit (0.03f, 1.0f, rollingPeak * 2.2f));
-            rollingPeak = 0.0f;
-            rollingAccumMs = 0.0;
+            const float peak = juce::jmax (engine.getMasterPeakLeft(), engine.getMasterPeakRight());
+            rollingPeak = juce::jmax (rollingPeak, peak);
+            rollingAccumMs += dt * 1000.0;
+
+            if (rollingAccumMs >= 40.0)
+            {
+                stage->waveform.pushRollingPeak (juce::jlimit (0.03f, 1.0f, rollingPeak * 2.2f));
+                rollingPeak = 0.0f;
+                rollingAccumMs = 0.0;
+            }
         }
     }
 
@@ -1383,7 +1684,11 @@ void MainComponent::timerCallback()
     {
         const double timeline = engine.getTimelineLengthSeconds();
         const double position = engine.getPlayheadSeconds();
-        const double target = juce::jlimit (0.0, timeline, position + (double) scrubDirection * 10.0 * dt);
+        double target = juce::jlimit (0.0, timeline, position + (double) scrubDirection * 10.0 * dt);
+
+        if (state == TransportState::playing)
+            target = juce::jlimit (engine.getEffectiveRangeStart (timeline),
+                                   engine.getEffectiveRangeEnd (timeline), target);
 
         if (std::abs (target - position) > 1.0e-9)
             engine.seekTo (target);
@@ -1421,7 +1726,11 @@ void MainComponent::timerCallback()
         stage->toolbar.setBeatIndicator (metronomeActive, beatIndex, beatBrightness);
     }
 
-    if (state != TransportState::recording)
+    // While recording the rolling capture replaces the overview, except during
+    // punch-in pre-roll where the existing timeline overview keeps moving.
+    const bool rollingCapture = state == TransportState::recording && ! engine.isPunchPreRollActive();
+
+    if (! rollingCapture)
     {
         const double timeline = engine.getTimelineLengthSeconds();
 
@@ -1451,6 +1760,8 @@ void MainComponent::timerCallback()
     stage->master.setMeters (masterL, masterR, engine.getMasterReductionDb(), (float) dt);
     stage->deck.setVuPeaks (masterL, masterR);
     stage->deck.advance (dt, state, state == TransportState::recording ? 0.0 : (double) scrubDirection);
+    syncWaveformMarkers();
+    updateMarkerUi();
 
     // ---- Export progress ------------------------------------------------------
     if (exporting && exporter != nullptr)

@@ -35,6 +35,10 @@ struct ProjectState
     bool metronomeEnabled { false };
     float metronomeBpm { 120.0f };
     float metronomeVolume { 0.8f };
+    /** IN/OUT trim range in seconds (0 = timeline start/end). Playback and
+        export stay inside it; the raw track WAVs are never trimmed. */
+    double trimStartSeconds { 0.0 };
+    double trimEndSeconds { 0.0 };
     juce::String createdAt;
     juce::String modifiedAt;
 

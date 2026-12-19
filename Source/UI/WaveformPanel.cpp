@@ -35,6 +35,33 @@ void WaveformPanel::setRollingMode (bool shouldRoll)
     }
 }
 
+void WaveformPanel::setTrim (double startNormalised, double endNormalised)
+{
+    startNormalised = juce::jlimit (0.0, 1.0, startNormalised);
+    endNormalised = juce::jlimit (startNormalised, 1.0, endNormalised);
+
+    if (std::abs (startNormalised - trimStart) < 1.0e-6
+        && std::abs (endNormalised - trimEnd) < 1.0e-6)
+        return;
+
+    trimStart = startNormalised;
+    trimEnd = endNormalised;
+    repaint();
+}
+
+void WaveformPanel::setPunchMarker (double normalisedPosition, bool visible)
+{
+    normalisedPosition = juce::jlimit (0.0, 1.0, normalisedPosition);
+
+    if (visible == punchMarkerVisible
+        && std::abs (normalisedPosition - punchMarker) < 1.0e-6)
+        return;
+
+    punchMarker = normalisedPosition;
+    punchMarkerVisible = visible;
+    repaint();
+}
+
 void WaveformPanel::pushRollingPeak (float amplitude)
 {
     rolling.push_back (juce::jlimit (0.0f, 1.0f, amplitude));
@@ -78,39 +105,101 @@ void WaveformPanel::paint (juce::Graphics& g)
         // Empty state: a flat centre line instead of a row of dots.
         g.setColour (theme::colours::green.withAlpha (0.65f));
         g.fillRoundedRectangle (waveX, cy - 1.0f, waveW, 2.0f, 1.0f);
-        return;
+    }
+    else
+    {
+        // Traditional filled waveform: a symmetric envelope (top edge left to
+        // right, bottom edge right back to left) closed and filled with the
+        // accent colour, plus a thin brighter outline for crisp edges.
+        juce::Path shape;
+        const auto n = values.size();
+        const auto xAt = [waveX, waveW, n] (size_t i) -> float
+        {
+            return n > 1 ? waveX + (float) i / (float) (n - 1) * waveW : waveX + waveW * 0.5f;
+        };
+        const auto halfAt = [&values, ampScale] (size_t i) -> float
+        {
+            return juce::jmax (0.7f, juce::jlimit (0.02f, 1.0f, values[i]) * ampScale);
+        };
+
+        shape.startNewSubPath (xAt (0), cy - halfAt (0));
+
+        for (size_t i = 1; i < n; ++i)
+            shape.lineTo (xAt (i), cy - halfAt (i));
+
+        for (size_t i = n; i-- > 0;)
+            shape.lineTo (xAt (i), cy + halfAt (i));
+
+        shape.closeSubPath();
+
+        g.setColour (theme::colours::green.withAlpha (0.80f));
+        g.fillPath (shape);
+        g.setColour (theme::colours::green);
+        g.strokePath (shape, juce::PathStrokeType (1.1f,
+                                                   juce::PathStrokeType::curved,
+                                                   juce::PathStrokeType::rounded));
     }
 
-    // Traditional filled waveform: a symmetric envelope (top edge left to
-    // right, bottom edge right back to left) closed and filled with the accent
-    // colour, plus a thin brighter outline for crisp edges.
-    juce::Path shape;
-    const auto n = values.size();
-    const auto xAt = [waveX, waveW, n] (size_t i) -> float
+    // ---- IN / OUT trim range ------------------------------------------------
+    const float lineTop = waveY - 8.0f;
+    const float lineBottom = waveY + waveH + 8.0f;
+    const bool hasTrimIn = trimStart > 1.0e-6;
+    const bool hasTrimOut = trimEnd < 1.0 - 1.0e-6;
+    const float inX = waveX + (float) trimStart * waveW;
+    const float outX = waveX + (float) trimEnd * waveW;
+    const auto labelFont = theme::font (theme::Weight::medium, 9.0f, 0.08f);
+
     {
-        return n > 1 ? waveX + (float) i / (float) (n - 1) * waveW : waveX + waveW * 0.5f;
-    };
-    const auto halfAt = [&values, ampScale] (size_t i) -> float
-    {
-        return juce::jmax (0.7f, juce::jlimit (0.02f, 1.0f, values[i]) * ampScale);
-    };
+        juce::Graphics::ScopedSaveState state (g);
+        juce::Path clip;
+        clip.addRoundedRectangle (bounds.reduced (1.5f), 10.5f);
+        g.reduceClipRegion (clip);
 
-    shape.startNewSubPath (xAt (0), cy - halfAt (0));
+        if (hasTrimIn)
+        {
+            g.setColour (theme::colours::bg.withAlpha (0.78f));
+            g.fillRect (juce::Rectangle<float> (waveX, lineTop, inX - waveX, lineBottom - lineTop));
+            g.setColour (theme::colours::coral);
+            g.drawLine (inX, lineTop, inX, lineBottom, 1.6f);
 
-    for (size_t i = 1; i < n; ++i)
-        shape.lineTo (xAt (i), cy - halfAt (i));
+            juce::Path flag;
+            flag.addTriangle (inX, lineTop, inX + 8.0f, lineTop + 4.0f, inX, lineTop + 8.0f);
+            g.fillPath (flag);
+            theme::drawText (g, "IN", { inX + 5.0f, lineTop + 8.0f, 34.0f, 12.0f },
+                             juce::Justification::centredLeft, labelFont, theme::colours::coral);
+        }
 
-    for (size_t i = n; i-- > 0;)
-        shape.lineTo (xAt (i), cy + halfAt (i));
+        if (hasTrimOut)
+        {
+            g.setColour (theme::colours::bg.withAlpha (0.78f));
+            g.fillRect (juce::Rectangle<float> (outX, lineTop, waveX + waveW - outX, lineBottom - lineTop));
+            g.setColour (theme::colours::coral);
+            g.drawLine (outX, lineTop, outX, lineBottom, 1.6f);
 
-    shape.closeSubPath();
+            juce::Path flag;
+            flag.addTriangle (outX, lineTop, outX - 8.0f, lineTop + 4.0f, outX, lineTop + 8.0f);
+            g.fillPath (flag);
+            theme::drawText (g, "OUT", { outX - 41.0f, lineTop + 8.0f, 36.0f, 12.0f },
+                             juce::Justification::centredRight, labelFont, theme::colours::coral);
+        }
 
-    g.setColour (theme::colours::green.withAlpha (0.80f));
-    g.fillPath (shape);
-    g.setColour (theme::colours::green);
-    g.strokePath (shape, juce::PathStrokeType (1.1f,
-                                               juce::PathStrokeType::curved,
-                                               juce::PathStrokeType::rounded));
+        if (punchMarkerVisible)
+        {
+            const float punchX = waveX + (float) punchMarker * waveW;
+            const juce::Colour punchColour = juce::Colour (0xffffa53a);
+
+            g.setColour (punchColour.withAlpha (0.20f));
+            g.drawLine (punchX, lineTop, punchX, lineBottom, 4.0f);
+            g.setColour (punchColour);
+            g.drawLine (punchX, lineTop, punchX, lineBottom, 1.6f);
+
+            juce::Path flag;
+            flag.addTriangle (punchX, lineTop, punchX + 8.0f, lineTop + 4.0f, punchX, lineTop + 8.0f);
+            g.fillPath (flag);
+            theme::drawText (g, "PUNCH", { punchX + 5.0f, lineTop + 8.0f, 48.0f, 12.0f },
+                             juce::Justification::centredLeft, labelFont, punchColour);
+        }
+    }
 
     if (! rollingMode && hasAudio)
     {

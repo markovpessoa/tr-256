@@ -31,7 +31,10 @@ public:
     MixdownExporter();
     ~MixdownExporter() override;
 
-    bool begin (AudioEngine& engine, const MixSnapshot& snapshot, const juce::File& destination);
+    /** Renders the project timeline, or just [rangeStartSeconds, rangeEndSeconds]
+        when the IN/OUT trim is set (end <= 0 means the timeline end). */
+    bool begin (AudioEngine& engine, const MixSnapshot& snapshot, const juce::File& destination,
+                double rangeStartSeconds = 0.0, double rangeEndSeconds = 0.0);
 
     bool isExporting() const noexcept { return exporting.load (std::memory_order_relaxed); }
     float getProgress() const noexcept { return progress.load (std::memory_order_relaxed); }
@@ -46,6 +49,7 @@ private:
     MixSnapshot snapshot;
     juce::File destinationFile;
     double timelineSeconds { 0.0 };
+    double renderStartSeconds { 0.0 };
     double sampleRate { 48000.0 };
     std::atomic<bool> exporting { false };
     std::atomic<float> progress { 0.0f };
