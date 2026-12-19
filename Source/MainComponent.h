@@ -119,7 +119,7 @@ private:
     bool rememberProjectFolder { true };
 
     // ---- Timing / UI state --------------------------------------------------
-    static constexpr int overviewBins = 160;
+    static constexpr int overviewBins = 1024;
 
     double lastFrameMs { 0.0 };
     double lastOverviewMs { 0.0 };

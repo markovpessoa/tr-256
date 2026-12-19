@@ -1369,7 +1369,7 @@ void MainComponent::timerCallback()
         rollingPeak = juce::jmax (rollingPeak, peak);
         rollingAccumMs += dt * 1000.0;
 
-        if (rollingAccumMs >= 80.0)
+        if (rollingAccumMs >= 40.0)
         {
             stage->waveform.pushRollingPeak (juce::jlimit (0.03f, 1.0f, rollingPeak * 2.2f));
             rollingPeak = 0.0f;

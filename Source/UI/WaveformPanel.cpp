@@ -72,35 +72,51 @@ void WaveformPanel::paint (juce::Graphics& g)
     {
         values = overviewPeaks;
     }
-    else
+
+    if (values.size() < 2)
     {
-        values.assign (160, 0.04f);
+        // Empty state: a flat centre line instead of a row of dots.
+        g.setColour (theme::colours::green.withAlpha (0.65f));
+        g.fillRoundedRectangle (waveX, cy - 1.0f, waveW, 2.0f, 1.0f);
+        return;
     }
 
-    if (! values.empty())
+    // Traditional filled waveform: a symmetric envelope (top edge left to
+    // right, bottom edge right back to left) closed and filled with the accent
+    // colour, plus a thin brighter outline for crisp edges.
+    juce::Path shape;
+    const auto n = values.size();
+    const auto xAt = [waveX, waveW, n] (size_t i) -> float
     {
-        juce::Path wave;
-        const auto n = (float) values.size();
+        return n > 1 ? waveX + (float) i / (float) (n - 1) * waveW : waveX + waveW * 0.5f;
+    };
+    const auto halfAt = [&values, ampScale] (size_t i) -> float
+    {
+        return juce::jmax (0.7f, juce::jlimit (0.02f, 1.0f, values[i]) * ampScale);
+    };
 
-        for (size_t i = 0; i < values.size(); ++i)
-        {
-            const float x = waveX + ((float) i + 0.5f) * waveW / n;
-            const float half = juce::jmax (0.9f, juce::jlimit (0.02f, 1.0f, values[i]) * ampScale);
-            wave.startNewSubPath (x, cy - half);
-            wave.lineTo (x, cy + half);
-        }
+    shape.startNewSubPath (xAt (0), cy - halfAt (0));
 
-        g.setColour (theme::colours::green);
-        g.strokePath (wave, juce::PathStrokeType (2.0f,
-                                                  juce::PathStrokeType::curved,
-                                                  juce::PathStrokeType::rounded));
-    }
+    for (size_t i = 1; i < n; ++i)
+        shape.lineTo (xAt (i), cy - halfAt (i));
+
+    for (size_t i = n; i-- > 0;)
+        shape.lineTo (xAt (i), cy + halfAt (i));
+
+    shape.closeSubPath();
+
+    g.setColour (theme::colours::green.withAlpha (0.80f));
+    g.fillPath (shape);
+    g.setColour (theme::colours::green);
+    g.strokePath (shape, juce::PathStrokeType (1.1f,
+                                               juce::PathStrokeType::curved,
+                                               juce::PathStrokeType::rounded));
 
     if (! rollingMode && hasAudio)
     {
         const float px = waveX + juce::jlimit (0.0f, 1.0f, (float) playheadNormalised) * waveW;
-        g.setColour (theme::colours::green.withAlpha (0.55f));
-        g.drawLine (px, waveY - 3.0f, px, waveY + waveH + 3.0f, 1.8f);
+        g.setColour (theme::colours::text.withAlpha (0.85f));
+        g.drawLine (px, waveY - 4.0f, px, waveY + waveH + 4.0f, 1.8f);
     }
 }
 

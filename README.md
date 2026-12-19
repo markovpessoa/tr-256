@@ -99,9 +99,13 @@ a 1 brilhante; damping do Freeverb), no painel **em cima do master**.
 - **Waveform** agora fica num **container próprio de largura total**, **abaixo
   de todos os outros elementos** (canais, master e deck): painel de
   **1728 × 104 px** alinhado às bordas externas da fileira do console (margem de
-  15 px da janela), com a waveform de **70 px** de altura ocupando toda a
-  largura interna. Mostra 160 bins de visão geral (playhead em linha) ou o
-  envelope rolante de 120 amostras enquanto grava (~12,5 atualizações/s):
+  15 px da janela), com a waveform de **72 px** de altura ocupando toda a
+  largura interna. Desenho **tradicional**: envelope simétrico preenchido em
+  verde (contorno superior + inferior fechados, com contorno fino por cima)
+  em vez de traços verticais separados; sem áudio mostra uma linha central
+  fina. Mostra **1024 bins** de visão geral (playhead em linha clara) ou o
+  envelope rolante de **360 amostras** enquanto grava, amostrado a cada
+  **40 ms** (~25 atualizações/s, ~14,4 s de histórico):
   - parado/tocando/pausado: visão geral do mix (soma das pistas audíveis com
     seus faders) e linha de playhead; **clique na waveform posiciona o
     playhead**;
