@@ -60,8 +60,11 @@ Cada pista tem:
   console (6 canais + master de 172 px + deck de 632 px) preenche toda a
   largura interna de ponta a ponta, sem margens laterais sobrando — o deck
   maior dá espaço ao tape. O solo silencia as demais pistas.
-- **Fader** (0,7 ≈ unidade, 1,0 = +6 dB) e **medidor de LED** de 16 segmentos
-  (dois últimos em vermelho quando acesos), com pico pós-cadeia da pista.
+- **Fader** (0,7 ≈ unidade, 1,0 = +6 dB) com **polegar alto e estreito** de
+  **22 × 34 px** (~1,55 de altura/largura, proporção de um cap de fader de
+  console analógico tradicional) e três traços de pegada no centro, mais o
+  **medidor de LED** de 16 segmentos (dois últimos em vermelho quando acesos),
+  com pico pós-cadeia da pista.
 
 Master:
 

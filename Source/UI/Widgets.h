@@ -67,8 +67,9 @@ public:
     float getValue() const noexcept { return value; }
 
     static constexpr float preferredWidth = 46.0f;
-    static constexpr float thumbWidth = 32.0f;
-    static constexpr float thumbHeight = 22.0f;
+    // Classic analogue-console fader cap: tall and narrow (height/width ~1.55).
+    static constexpr float thumbWidth = 22.0f;
+    static constexpr float thumbHeight = 34.0f;
 
     std::function<void (float)> onValueChange;
 

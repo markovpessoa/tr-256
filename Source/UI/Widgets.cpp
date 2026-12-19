@@ -184,7 +184,8 @@ void Fader::paint (juce::Graphics& g)
     g.setColour (theme::colours::stroke2);
     g.fillRect (w * 0.5f - 1.0f, 0.0f, 2.0f, h);
 
-    // Thumb: a slightly taller cap with three short grip lines inside.
+    // Thumb: taller-than-wide cap (22 x 34 px) like an analogue console fader
+    // cap, with three short grip lines inside.
     const float travel = h - thumbHeight;
     const float cy = thumbHeight * 0.5f + (1.0f - value) * travel;
     const juce::Rectangle<float> thumb ((w - thumbWidth) * 0.5f, cy - thumbHeight * 0.5f,
@@ -197,7 +198,7 @@ void Fader::paint (juce::Graphics& g)
 
     const float lineWidth = 12.0f;
     const float lineThickness = 1.6f;
-    const float lineSpacing = 4.2f;
+    const float lineSpacing = 4.6f;
 
     g.setColour (accent.withAlpha (0.85f));
 
