@@ -9,11 +9,10 @@ namespace seis
 
 namespace
 {
-    // Monitor panel geometry (shared by DeckPanel::resized and MonitorPanel::paint).
-    constexpr float monitorCounterHeight = 68.0f;     // taller box for the bigger digits
-    constexpr float monitorCounterFontHeight = 64.0f; // bigger time counter
-    constexpr float monitorLabelHeight = 13.0f;
-    constexpr float monitorWaveHeight = 54.0f;
+    // Counter panel geometry (shared by DeckPanel::resized and CounterPanel::paint).
+    constexpr float counterHeight = 68.0f;     // taller box for the bigger digits
+    constexpr float counterFontHeight = 64.0f; // bigger time counter
+    constexpr float counterLabelHeight = 13.0f;
 
     juce::String formatCounter (double seconds)
     {
@@ -91,9 +90,9 @@ void ReelPanel::paint (juce::Graphics& g)
     const auto bounds = getLocalBounds().toFloat();
     theme::drawPanel (g, bounds, 12.0f, 1.5f);
 
-    // Two large reels of the same size (272 px each, 36 px gap), centred in the
+    // Two large reels of the same size (280 px each, 36 px gap), centred in the
     // wide tape panel.
-    constexpr float reelSize = 272.0f;
+    constexpr float reelSize = 280.0f;
     constexpr float reelGap = 36.0f;
     const float total = reelSize * 2.0f + reelGap;
     const float startX = bounds.getCentreX() - total * 0.5f;
@@ -180,10 +179,10 @@ void VuPanel::paint (juce::Graphics& g)
 }
 
 // ---------------------------------------------------------------------------
-// MonitorPanel
+// CounterPanel
 // ---------------------------------------------------------------------------
 
-void MonitorPanel::setCounterText (const juce::String& text)
+void CounterPanel::setCounterText (const juce::String& text)
 {
     if (counterText != text)
     {
@@ -192,111 +191,29 @@ void MonitorPanel::setCounterText (const juce::String& text)
     }
 }
 
-void MonitorPanel::setOverview (const std::vector<float>& peaks, double playheadPosition, bool hasAudioIn)
-{
-    const bool changed = overviewPeaks != peaks
-                         || std::abs (playheadPosition - playheadNormalised) > 0.0005
-                         || this->hasAudio != hasAudioIn;
-
-    overviewPeaks = peaks;
-    playheadNormalised = playheadPosition;
-    hasAudio = hasAudioIn;
-
-    if (changed)
-        repaint();
-}
-
-void MonitorPanel::setRollingMode (bool shouldRoll)
-{
-    if (rollingMode != shouldRoll)
-    {
-        rollingMode = shouldRoll;
-        rolling.clear();
-        repaint();
-    }
-}
-
-void MonitorPanel::pushRolling (float amplitude)
-{
-    rolling.push_back (juce::jlimit (0.0f, 1.0f, amplitude));
-
-    while (rolling.size() > 48)
-        rolling.pop_front();
-
-    repaint();
-}
-
-void MonitorPanel::paint (juce::Graphics& g)
+void CounterPanel::paint (juce::Graphics& g)
 {
     const auto bounds = getLocalBounds().toFloat();
     theme::drawPanel (g, bounds, 12.0f, 1.5f);
 
     const float contentX = 1.5f + 14.0f;
-    const float contentY = 1.5f + 14.0f;
     const float contentW = bounds.getWidth() - 3.0f - 28.0f;
+    const float blockH = counterHeight + 8.0f + counterLabelHeight;
+    const float contentY = (bounds.getHeight() - blockH) * 0.5f;
 
-    // Counter: bigger digits (56 px) in a taller 60 px box.
-    theme::drawText (g, counterText, { contentX, contentY, contentW, monitorCounterHeight },
+    // Counter: bigger digits (64 px) in a 68 px box, centred vertically
+    // together with the caption.
+    theme::drawText (g, counterText, { contentX, contentY, contentW, counterHeight },
                      juce::Justification::centred,
-                     theme::font (theme::Weight::medium, monitorCounterFontHeight, 0.06f),
+                     theme::font (theme::Weight::medium, counterFontHeight, 0.06f),
                      theme::colours::green);
 
     // Caption (small inside the counter block, margin-top 8).
     theme::drawText (g, utf8 ("CONTADOR DE FITA"),
-                     { contentX, contentY + monitorCounterHeight + 8.0f, contentW, monitorLabelHeight },
+                     { contentX, contentY + counterHeight + 8.0f, contentW, counterLabelHeight },
                      juce::Justification::centred,
                      theme::font (theme::Weight::medium, 10.5f, 0.10f),
                      theme::colours::mute);
-
-    // Wave area (40 px tall, bottom aligned, padding-bottom 12).
-    const float waveY = bounds.getHeight() - 1.5f - 12.0f - monitorWaveHeight;
-    const float waveX = contentX;
-    const float waveW = contentW;
-    const float waveH = monitorWaveHeight;
-    const float cy = waveY + waveH * 0.5f;
-    const float ampScale = (18.0f / 40.0f) * waveH;
-
-    std::vector<float> values;
-
-    if (rollingMode)
-    {
-        values.assign ((size_t) juce::jmax (0, 48 - (int) rolling.size()), 0.04f);
-        values.insert (values.end(), rolling.begin(), rolling.end());
-    }
-    else if (hasAudio && overviewPeaks.size() >= 2)
-    {
-        values = overviewPeaks;
-    }
-    else
-    {
-        values.assign (48, 0.04f);
-    }
-
-    if (! values.empty())
-    {
-        juce::Path wave;
-        const auto n = (float) values.size();
-
-        for (size_t i = 0; i < values.size(); ++i)
-        {
-            const float x = waveX + ((float) i + 0.5f) * waveW / n;
-            const float half = juce::jmax (0.9f, juce::jlimit (0.02f, 1.0f, values[i]) * ampScale);
-            wave.startNewSubPath (x, cy - half);
-            wave.lineTo (x, cy + half);
-        }
-
-        g.setColour (theme::colours::green);
-        g.strokePath (wave, juce::PathStrokeType (2.0f,
-                                                  juce::PathStrokeType::curved,
-                                                  juce::PathStrokeType::rounded));
-    }
-
-    if (! rollingMode && hasAudio)
-    {
-        const float px = waveX + juce::jlimit (0.0f, 1.0f, (float) playheadNormalised) * waveW;
-        g.setColour (theme::colours::green.withAlpha (0.55f));
-        g.drawLine (px, waveY - 2.0f, px, waveY + waveH + 2.0f, 1.5f);
-    }
 }
 
 // ---------------------------------------------------------------------------
@@ -465,7 +382,7 @@ DeckPanel::DeckPanel (Parameters& parameters)
     addAndMakeVisible (reels);
     addAndMakeVisible (vuLeft);
     addAndMakeVisible (vuRight);
-    addAndMakeVisible (monitor);
+    addAndMakeVisible (counter);
 
     for (auto* button : { &rewButton, &stopButton, &playButton, &ffButton, &recButton })
         addAndMakeVisible (*button);
@@ -485,12 +402,7 @@ DeckPanel::DeckPanel (Parameters& parameters)
 
 void DeckPanel::setCounterSeconds (double seconds)
 {
-    monitor.setCounterText (formatCounter (seconds));
-}
-
-void DeckPanel::setOverview (const std::vector<float>& peaks, double playheadNormalised, bool hasAudio)
-{
-    monitor.setOverview (peaks, playheadNormalised, hasAudio);
+    counter.setCounterText (formatCounter (seconds));
 }
 
 void DeckPanel::setHeld (TransportAction action, bool held)
@@ -547,46 +459,23 @@ void DeckPanel::advance (double dtSeconds, TransportState state, double scrubDir
     vuRight.setLevel (vuLevelRight);
 }
 
-void DeckPanel::mouseDown (const juce::MouseEvent& e)
-{
-    // The monitor panel ignores the mouse so clicks on the waveform reach the
-    // deck and can position the playhead.
-    const auto mon = monitor.getBounds();
-
-    if (! mon.contains (e.getPosition()))
-        return;
-
-    const float waveX = (float) mon.getX() + 1.5f + 14.0f;
-    const float waveW = (float) mon.getWidth() - 3.0f - 28.0f;
-    const float waveTop = (float) mon.getBottom() - 1.5f - 12.0f - 40.0f - 4.0f;
-
-    if (e.position.y < waveTop || waveW <= 1.0f)
-        return;
-
-    const double normalised = juce::jlimit (0.0, 1.0, (double) (e.position.x - waveX) / (double) waveW);
-
-    if (onSeekRequested != nullptr)
-        onSeekRequested (normalised);
-}
-
 void DeckPanel::resized()
 {
     const float W = (float) getWidth();
     const float H = (float) getHeight();
 
-    // The deck now holds four blocks (tape, VUs, monitor, transport): the
-    // reverb return moved above the master strip. Vertical gaps stay at the
-    // same 12 px used between the channels; the freed height went into an even
-    // taller tape panel, bigger VUs and a larger counter/waveform.
-    const float reelsH = 358.0f;
+    // The deck holds four blocks (tape, VUs, counter, transport): the reverb
+    // return lives above the master strip and the waveform moved out to its
+    // own full-width container below the console. Gaps stay at 12 px; the
+    // height freed by removing the waveform went into a taller tape panel
+    // (with bigger reels), a roomier counter panel and taller transport keys.
+    const float reelsH = 404.0f;
     const float vuH = 232.0f;
-    const float monH = 1.5f + 14.0f + monitorCounterHeight + 8.0f + monitorLabelHeight
-                       + 10.0f + monitorWaveHeight + 12.0f + 1.5f; // 182 px
-    const float transH = 62.0f;
+    const float counterH = 124.0f;
+    const float transH = 74.0f;
 
-    const float sum = reelsH + vuH + monH + transH;
-    const float gap = juce::jmax (8.0f, (H - sum) / 3.0f); // 12 px at H = 870
-
+    // 404 + 232 + 124 + 74 + 3 * 12 = 870 px (exact fit at H = 870).
+    const float gap = juce::jmax (8.0f, (H - reelsH - vuH - counterH - transH) / 3.0f);
     float y = 0.0f;
 
     reels.setBounds (0, 0, (int) W, (int) std::lround (reelsH));
@@ -597,8 +486,8 @@ void DeckPanel::resized()
     vuRight.setBounds (vuW + 10, (int) std::lround (y), (int) W - vuW - 10, (int) std::lround (vuH));
     y += vuH + gap;
 
-    monitor.setBounds (0, (int) std::lround (y), (int) W, (int) std::lround (monH));
-    y += monH + gap;
+    counter.setBounds (0, (int) std::lround (y), (int) W, (int) std::lround (counterH));
+    y += counterH + gap;
 
     const float buttonW = (W - 32.0f) / 5.0f;
     TransportButton* buttons[5] = { &rewButton, &stopButton, &playButton, &ffButton, &recButton };

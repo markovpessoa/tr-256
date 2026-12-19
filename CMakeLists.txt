@@ -59,6 +59,7 @@ set(SEIS_SOURCES
     Source/UI/Theme.cpp
     Source/UI/Toolbar.cpp
     Source/UI/TrackStrip.cpp
+    Source/UI/WaveformPanel.cpp
     Source/UI/Widgets.cpp)
 
 target_sources(Seis PRIVATE ${SEIS_SOURCES})

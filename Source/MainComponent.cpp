@@ -7,12 +7,14 @@
 #include "UI/Theme.h"
 #include "UI/Toolbar.h"
 #include "UI/TrackStrip.h"
+#include "UI/WaveformPanel.h"
 
 namespace seis
 {
 
 // ===========================================================================
-// Stage: fixed 1760 x 940 logical canvas (toolbar + the 1760 x 900 panel)
+// Stage: fixed 1760 x 1056 logical canvas (toolbar + console panel +
+// full-width waveform container below all other elements)
 // ===========================================================================
 
 class Stage final : public juce::Component
@@ -23,7 +25,8 @@ public:
           toolbar(),
           master (params),
           deck (params),
-          reverbPanel (params)
+          reverbPanel (params),
+          waveform()
     {
         for (int i = 0; i < numTracks; ++i)
             strips[(size_t) i] = std::make_unique<TrackStrip> (i, params);
@@ -32,6 +35,7 @@ public:
         addAndMakeVisible (master);
         addAndMakeVisible (deck);
         addAndMakeVisible (reverbPanel);
+        addAndMakeVisible (waveform);
 
         for (auto& strip : strips)
             addAndMakeVisible (*strip);
@@ -56,7 +60,7 @@ public:
 
         deck.onPress = [this] (TransportAction action) { owner.handleTransportPress (action); };
         deck.onRelease = [this] (TransportAction action) { owner.handleTransportRelease (action); };
-        deck.onSeekRequested = [this] (double normalised) { owner.seekToNormalised (normalised); };
+        waveform.onSeekRequested = [this] (double normalised) { owner.seekToNormalised (normalised); };
         reverbPanel.onReverbChanged = [this] { owner.reverbChanged(); };
         deck.onStatusFlash = [this] (const juce::String& text, juce::Colour colour)
         {
@@ -68,7 +72,8 @@ public:
     {
         g.fillAll (theme::colours::windowBackground);
 
-        const juce::Rectangle<float> unit (0.0f, 40.0f, (float) MainComponent::canvasWidth, 900.0f);
+        const juce::Rectangle<float> unit (0.0f, 40.0f, (float) MainComponent::canvasWidth,
+                                          (float) MainComponent::canvasHeight - 40.0f);
         g.setColour (theme::colours::bg);
         g.fillRoundedRectangle (unit, 14.0f);
 
@@ -80,12 +85,15 @@ public:
     {
         toolbar.setBounds (0, 2, MainComponent::canvasWidth, 36);
 
-        // Tighter frame: unit padding 14 (plus 1 px border) -> 15 px margins and a
-        // 1728 x 870 content area inside the 1760 x 900 panel.
+        // Tighter frame: unit padding 15 (plus 1 px border) -> 15 px margins and
+        // a 1728 x 870 row for the channels/master/deck. The waveform container
+        // sits below that row, spanning the full inner width (1728 px).
         const int contentX = 15;
         const int contentY = 40 + 15;
         const int contentH = 870;
         const float contentW = (float) MainComponent::canvasWidth - 2.0f - 30.0f;
+        constexpr int panelGap = 12;
+        constexpr int waveformHeight = 104;
 
         // Slim channels (140 px) packed with tight 12 px gaps and the master
         // (172 px); the deck takes the remaining width (632 px) so the console
@@ -110,7 +118,6 @@ public:
 
         const int masterX = (int) std::lround (x);
         constexpr int reverbHeight = 194;
-        constexpr int panelGap = 12;
 
         // Reverb return sits on top of the master strip, aligned with the top of
         // the channels; the master strip takes the remaining height below it.
@@ -119,6 +126,11 @@ public:
                           contentH - reverbHeight - panelGap);
         x += masterWidth + gap;
         deck.setBounds ((int) std::lround (x), contentY, (int) std::lround (deckWidth), contentH);
+
+        // Full-width waveform container below the whole console, aligned with
+        // the outer edges of the channel/master/deck row.
+        waveform.setBounds (contentX, contentY + contentH + panelGap,
+                            (int) std::lround (contentW), waveformHeight);
     }
 
     MainComponent& owner;
@@ -127,6 +139,7 @@ public:
     MasterStrip master;
     DeckPanel deck;
     ReverbPanel reverbPanel;
+    WaveformPanel waveform;
 };
 
 // ===========================================================================
@@ -228,7 +241,7 @@ MainComponent::~MainComponent()
 void MainComponent::preparePreviewSnapshot()
 {
     stage->deck.setCounterSeconds (0.0);
-    stage->deck.setOverview ({}, 0.0, false);
+    stage->waveform.setOverview ({}, 0.0, false);
     stage->deck.setVuPeaks (0.0f, 0.0f);
     stage->deck.advance (0.016, TransportState::stopped, 0.0);
 
@@ -540,7 +553,7 @@ void MainComponent::handleToggleRecord()
         return;
     }
 
-    stage->deck.setRollingMode (true);
+    stage->waveform.setRollingMode (true);
     rollingPeak = 0.0f;
     rollingAccumMs = 0.0;
     syncArmButtons (engine.getTransportState());
@@ -576,7 +589,7 @@ void MainComponent::seekToNormalised (double normalised)
 
 void MainComponent::handleRecordingFinished()
 {
-    stage->deck.setRollingMode (false);
+    stage->waveform.setRollingMode (false);
 
     for (auto& strip : stage->strips)
         strip->setArmEnabled (true);
@@ -817,9 +830,9 @@ void MainComponent::loadProject (const juce::File& requested, bool isInitial)
 
     syncUiFromParameters();
     stage->toolbar.setProjectName (project.projectName);
-    stage->deck.setRollingMode (false);
+    stage->waveform.setRollingMode (false);
     stage->deck.setCounterSeconds (0.0);
-    stage->deck.setOverview ({}, 0.0, false);
+    stage->waveform.setOverview ({}, 0.0, false);
     syncArmButtons (TransportState::stopped);
     stage->toolbar.setMonitorOn (engine.outputMonitoringEnabled.load());
 
@@ -1236,7 +1249,7 @@ void MainComponent::refreshOverview (bool force)
         overviewTimeline = 0.0;
         peaksDirty = false;
         rawPeaksDirty = false;
-        stage->deck.setOverview (mixPeaks, 0.0, false);
+        stage->waveform.setOverview (mixPeaks, 0.0, false);
         return;
     }
 
@@ -1283,7 +1296,7 @@ void MainComponent::refreshOverview (bool force)
 
     overviewTimeline = timeline;
     peaksDirty = false;
-    stage->deck.setOverview (mixPeaks, engine.getPlayheadSeconds() / timeline, true);
+    stage->waveform.setOverview (mixPeaks, engine.getPlayheadSeconds() / timeline, true);
 }
 
 // ---------------------------------------------------------------------------
@@ -1326,7 +1339,7 @@ void MainComponent::timerCallback()
 
         if (state == TransportState::recording)
         {
-            stage->deck.setRollingMode (true);
+            stage->waveform.setRollingMode (true);
             rollingPeak = 0.0f;
             rollingAccumMs = 0.0;
             stage->toolbar.setStatus ("Gravando", theme::colours::coral);
@@ -1357,7 +1370,7 @@ void MainComponent::timerCallback()
 
         if (rollingAccumMs >= 80.0)
         {
-            stage->deck.pushRollingPeak (juce::jlimit (0.03f, 1.0f, rollingPeak * 2.2f));
+            stage->waveform.pushRollingPeak (juce::jlimit (0.03f, 1.0f, rollingPeak * 2.2f));
             rollingPeak = 0.0f;
             rollingAccumMs = 0.0;
         }
@@ -1421,9 +1434,9 @@ void MainComponent::timerCallback()
             refreshOverview (false);
 
         if (timeline > 0.0 && (int) mixPeaks.size() == overviewBins)
-            stage->deck.setOverview (mixPeaks, playhead / timeline, true);
+            stage->waveform.setOverview (mixPeaks, playhead / timeline, true);
         else
-            stage->deck.setOverview ({}, 0.0, false);
+            stage->waveform.setOverview ({}, 0.0, false);
     }
 
     // ---- Meters -------------------------------------------------------------

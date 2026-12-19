@@ -139,7 +139,7 @@ public:
         auto* content = new seis::MainComponent (seis::MainComponent::Mode::live, startupProjectFolder);
         setContentOwned (content, true);
         setResizable (true, false);
-        setResizeLimits (1024, 602, 3840, 2256);
+        setResizeLimits (1024, 615, 3840, 2304);
         updateConstrainerAspect();
 
         int frameW = 0;
@@ -154,8 +154,8 @@ public:
             }
         }
 
-        // Logical canvas: the window is wider now (1760 x 940) so the tape /
-        // reels column has more room. Opens at scale 0.9 (1584 x 846 content).
+        // Logical canvas: 1760 x 1056 (console 870 px row + full-width 104 px
+        // waveform container below it). Opens at scale 0.9 (1584 x 950 content).
         constexpr double canvasW = (double) seis::MainComponent::canvasWidth;
         constexpr double canvasH = (double) seis::MainComponent::canvasHeight;
         double scale = 0.9;
@@ -205,7 +205,7 @@ private:
             return;
 
         const double contentAspect = content->getPreferredAspectRatio();
-        const double referenceHeight = getHeight() > 0 ? (double) getHeight() : 846.0;
+        const double referenceHeight = getHeight() > 0 ? (double) getHeight() : 950.0;
         const double referenceWidth = referenceHeight * contentAspect;
 
         double frameWidth = 0.0;

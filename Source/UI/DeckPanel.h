@@ -1,9 +1,6 @@
 #pragma once
 
-#include <array>
-#include <deque>
 #include <functional>
-#include <vector>
 
 #include <juce_gui_basics/juce_gui_basics.h>
 
@@ -60,29 +57,20 @@ private:
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (VuPanel)
 };
 
-/** Counter + waveform strip. Shows the mix overview with a playhead, or a
-    rolling envelope while recording. */
-class MonitorPanel final : public juce::Component
+/** Tape counter panel (MM:SS:CS digits + caption). The waveform moved out to
+    its own full-width container below the whole console. */
+class CounterPanel final : public juce::Component
 {
 public:
-    MonitorPanel() { setInterceptsMouseClicks (false, false); }
+    CounterPanel() { setInterceptsMouseClicks (false, false); }
 
     void setCounterText (const juce::String& text);
-    void setOverview (const std::vector<float>& peaks, double playheadPosition, bool hasAudio);
-    void setRollingMode (bool shouldRoll);
-    void pushRolling (float amplitude);
-
     void paint (juce::Graphics&) override;
 
 private:
     juce::String counterText { "00:00:00" };
-    std::vector<float> overviewPeaks;
-    double playheadNormalised { 0.0 };
-    bool hasAudio { false };
-    bool rollingMode { false };
-    std::deque<float> rolling;
 
-    JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (MonitorPanel)
+    JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (CounterPanel)
 };
 
 /** One of the five transport keys (REW/STOP/PLAY/FF/REC). */
@@ -112,18 +100,16 @@ private:
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (TransportButton)
 };
 
-/** Right-hand deck column: tape reels, VU meters, counter/waveform and the
-    transport keys. (The reverb return panel now lives above the master strip,
-    and the old status row was moved to the toolbar.) */
+/** Right-hand deck column: tape reels, VU meters, tape counter and the
+    transport keys. (The reverb return panel lives above the master strip;
+    the old status row was moved to the toolbar; the waveform now has its own
+    full-width container below the whole console.) */
 class DeckPanel final : public juce::Component
 {
 public:
     explicit DeckPanel (Parameters& parameters);
 
     void setCounterSeconds (double seconds);
-    void setOverview (const std::vector<float>& peaks, double playheadNormalised, bool hasAudio);
-    void setRollingMode (bool shouldRoll) { monitor.setRollingMode (shouldRoll); }
-    void pushRollingPeak (float amplitude) { monitor.pushRolling (amplitude); }
 
     void setVuPeaks (float leftPeak, float rightPeak) noexcept
     {
@@ -143,11 +129,8 @@ public:
     std::function<void (TransportAction)> onPress;
     std::function<void (TransportAction)> onRelease;
     std::function<void (const juce::String&, juce::Colour)> onStatusFlash;
-    /** Click on the waveform brings the playhead to that position (0..1). */
-    std::function<void (double)> onSeekRequested;
 
     void resized() override;
-    void mouseDown (const juce::MouseEvent&) override;
 
 private:
     Parameters& params;
@@ -155,7 +138,7 @@ private:
     ReelPanel reels;
     VuPanel vuLeft;
     VuPanel vuRight;
-    MonitorPanel monitor;
+    CounterPanel counter;
 
     TransportButton rewButton;
     TransportButton stopButton;

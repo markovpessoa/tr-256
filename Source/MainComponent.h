@@ -31,11 +31,10 @@ class MainComponent final : public juce::Component,
 public:
     enum class Mode { live, preview };
 
-    /** Fixed logical canvas: the 40 px toolbar above + the 900 px panel. The
-        panel keeps the 900 px height of the original design and is wider
-        (1760 px) to give the tape/reels column more room. */
+    /** Fixed logical canvas: the 40 px toolbar above + the console panel +
+        the full-width waveform container at the bottom. */
     static constexpr int canvasWidth = 1760;
-    static constexpr int canvasHeight = 940;
+    static constexpr int canvasHeight = 1056;
 
     explicit MainComponent (Mode mode = Mode::live,
                             const juce::File& startupProjectFolder = juce::File());
@@ -120,7 +119,7 @@ private:
     bool rememberProjectFolder { true };
 
     // ---- Timing / UI state --------------------------------------------------
-    static constexpr int overviewBins = 72;
+    static constexpr int overviewBins = 160;
 
     double lastFrameMs { 0.0 };
     double lastOverviewMs { 0.0 };

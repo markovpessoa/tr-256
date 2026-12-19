@@ -84,23 +84,28 @@ a 1 brilhante; damping do Freeverb), no painel **em cima do master**.
 ### Deck e transporte
 
 - **Carretéis animados** em vetor no tape **maior**: dois rolos do mesmo
-  tamanho, **272 px** cada (36 px entre eles), num painel de **358 px de altura
+  tamanho, **280 px** cada (36 px entre eles), num painel de **404 px de altura
   por 632 px de largura** que é a primeira coisa do deck — sem título e sem
   linha de status acima —, ficando **alinhado ao topo dos canais** e à mesma
-  margem de 15 px. O deck tem quatro blocos (tape, VUs, contador/waveform e
-  transporte) com vãos verticais de **12 px**, iguais aos vãos entre os canais.
+  margem de 15 px. O deck tem quatro blocos (tape, VUs, contador e transporte)
+  com vãos verticais de **12 px**, iguais aos vãos entre os canais.
   Os rolos giram juntos em PLAY/REC e acompanham REW/FFW com aceleração e
   desaceleração suaves.
 - **VUs L/R** circulares com agulha e ballistics (ataque rápido, retorno lento),
   em painéis de 232 px de altura com arcos grandes.
 - **Contador** `MM:SS:CS` (minutos:segundos:centésimos) em fonte grande
-  (**64 px**, caixa de 68 px de altura) e **waveform** de 54 px
-  (painel do monitor com 182 px de altura):
+  (**64 px**, caixa de 68 px de altura) num painel próprio de **124 px** de
+  altura (sem a waveform).
+- **Waveform** agora fica num **container próprio de largura total**, **abaixo
+  de todos os outros elementos** (canais, master e deck): painel de
+  **1728 × 104 px** alinhado às bordas externas da fileira do console (margem de
+  15 px da janela), com a waveform de **70 px** de altura ocupando toda a
+  largura interna. Mostra 160 bins de visão geral (playhead em linha) ou o
+  envelope rolante de 120 amostras enquanto grava (~12,5 atualizações/s):
   - parado/tocando/pausado: visão geral do mix (soma das pistas audíveis com
     seus faders) e linha de playhead; **clique na waveform posiciona o
     playhead**;
-  - gravando: envelope rolante do sinal de saída atualizado a ~12,5 vezes por
-    segundo.
+  - gravando: envelope rolante do sinal de saída.
 - **Transporte**: REW, STOP, PLAY (play/pause), FFW e REC.
   - **REW/FFW** são contínuos enquanto segurados (mouse ou setas), a 10× a
     velocidade real, limitados a 0 e ao fim da linha do tempo; ignorados
@@ -230,12 +235,12 @@ a 1 brilhante; damping do Freeverb), no painel **em cima do master**.
 
 ### Interface
 
-- Canvas lógico fixo de **1760 × 940** (barra de comandos de 40 px + painel de
-  **1760 × 900**: a altura e o miolo 1600×900 do HTML mais 160 px extras à
-  direita que vão para a coluna do deck/rolo de fita, agora com 632 px), escalado
-  uniformemente para a janela; proporção 1760:940 travada no redimensionamento.
-- Janela mais larga: abre em ~**1584×846** de conteúdo (escala 0,9), limitada à
-  área útil da tela.
+- Canvas lógico fixo de **1760 × 1056**: barra de comandos de 40 px + painel do
+  console (fileira de 1728 × 870 px com canais, master e deck) + o container
+  full-width da waveform (1728 × 104 px, 12 px abaixo da fileira), com margem
+  interna de 15 px; proporção 1760:1056 travada no redimensionamento.
+- Janela: abre em ~**1584×950** de conteúdo (escala 0,9), limitada à área útil
+  da tela.
 - `Seis.exe --render-preview saida.png [largura altura]` gera a prévia
   off-screen (usada para QA visual e para o `preview.png`).
 - `Seis.exe --project-folder "D:\pasta\do\projeto"` abre uma pasta de projeto
@@ -265,7 +270,7 @@ $cmake = "C:\Program Files\Microsoft Visual Studio\18\Community\Common7\IDE\Comm
 ```
 
 - Prévia sem abrir janela:
-  `& ".\build\windows-vs2026\bin\Seis.exe" --render-preview preview.png 1760 940`
+  `& ".\build\windows-vs2026\bin\Seis.exe" --render-preview preview.png 1760 1056`
 - Autoteste do metrônomo (gera `metronome-selftest.txt` com os tempos
   encontrados e a grade esperada, sem precisar de dispositivo de áudio):
   `& ".\build\windows-vs2026\bin\Seis.exe" --metronome-selftest`
@@ -339,7 +344,7 @@ gravador-6-pistas-v3.html            referência visual original
 preview.png                          prévia renderizada pelo próprio app
 Source/
   Main.cpp                           JUCEApplication, janela com proporção travada, --render-preview
-  MainComponent.h/.cpp               Stage 1760x940, timer 60 Hz, projeto, autosave, comandos, atalhos
+  MainComponent.h/.cpp               Stage 1760x1056, timer 60 Hz, projeto, autosave, comandos, atalhos
   AppInfo.h
   Audio/
     MixSettings.h                    structs normalizados + mapeamentos (trim, fader, dB, Hz...)
@@ -357,7 +362,8 @@ Source/
     TrackStrip.h/.cpp                uma pista (layout 163x862)
     MasterStrip.h/.cpp               master sem legendas (172x664, abaixo do reverb)
     ReverbPanel.h/.cpp               "Retorno do reverb" 2x2 (172x194) em cima do master
-    DeckPanel.h/.cpp                 ReelPanel, VuPanel, MonitorPanel, TransportButton e o deck 632x870
+    DeckPanel.h/.cpp                 ReelPanel, VuPanel, CounterPanel, TransportButton e o deck 632x870
+    WaveformPanel.h/.cpp             container full-width da waveform (1728x104) abaixo de tudo
     Toolbar.h/.cpp                   barra superior (projeto, status, METRÔNOMO + volume + LEDs de tempo + BPM, MONITOR/PROJETO/EXPORTAR/ÁUDIO)
     LookAndFeel.h/.cpp               cores dos widgets JUCE (menus, editores, janela de áudio)
     AudioSettingsWindow.h/.cpp       AudioDeviceSelectorComponent em janela própria
@@ -395,7 +401,7 @@ todas as pistas → soma no bus master + retorno do reverb (Freeverb com pré-de
 ## Verificação realizada (runtime real, ASIO Universal Audio Volt 44,1 kHz / 512)
 
 - Build **Release** com MSVC 14.52 / VS 2026 sem warnings no código do projeto.
-- `--render-preview 1760 940` comparado com o HTML (layout, cores, knobs,
+- `--render-preview 1760 1056` comparado com o HTML (layout, cores, knobs,
   carretéis, VUs, contador, waveform, botões).
 - **Gravação**: pista 1 armada (`IN1`) + REC por ~3 s → `Pista 1.wav` 24-bit
   estéreo 44,1 kHz (884 736 bytes de dados, 3,344 s) e `.rec` com duração,
