@@ -60,9 +60,18 @@ public:
     void setClipLanes (std::vector<ClipLane> newLanes);
     void setClipEditingEnabled (bool shouldEnable);
 
-    /** Called when a clip side is dragged inward; new bounds are already
-        clamped to shrink the clip. */
+    /** Called when a clip side is dragged; new bounds are already clamped to
+        the clip's original full range. */
     std::function<void (int trackIndex, int clipIndex, double newStart, double newEnd)> onClipTrimmed;
+    /** Called when the selected clip is deleted (context menu or Delete key). */
+    std::function<void (int trackIndex, int clipIndex)> onClipDeleteRequested;
+
+    /** Deletes the selected clip (if any) and returns true when handled. */
+    bool deleteSelectedClip();
+    bool hasSelectedClip() const noexcept
+    {
+        return selectedLane >= 0 && selectedClip >= 0;
+    }
 
     /** Click/drag on the waveform brings the playhead to that position (0..1). */
     std::function<void (double)> onSeekRequested;
@@ -89,6 +98,7 @@ private:
     void seekFromPosition (juce::Point<float> position);
     bool findClipEdgeAt (juce::Point<float> position, int& laneIndex, int& clipIndex,
                          bool& leftEdge) const;
+    bool findClipAt (juce::Point<float> position, int& laneIndex, int& clipIndex) const;
     juce::Rectangle<float> clipRectFor (int laneIndex, int clipIndex, bool applyDrag) const;
     void drawClipLanes (juce::Graphics& g, float waveX, float waveW) const;
     bool seeking { false };
@@ -103,6 +113,8 @@ private:
     int hoverLane { -1 };
     int hoverClip { -1 };
     bool hoverLeftEdge { false };
+    int selectedLane { -1 };
+    int selectedClip { -1 };
     std::vector<ClipLane> clipLanes;
     bool clipEditingEnabled { true };
     static constexpr float waveHeight = 64.0f;

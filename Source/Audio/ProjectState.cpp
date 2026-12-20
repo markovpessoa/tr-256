@@ -308,6 +308,7 @@ bool ProjectState::fromJson (const juce::String& json)
                     track.settings = readTrackSettings (*p, track.settings);
 
                 track.clips.clear();
+                track.hasClipsData = item->hasProperty ("clips");
 
                 if (const auto* clipsArray = item->getProperty ("clips").getArray())
                 {

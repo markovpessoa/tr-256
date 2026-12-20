@@ -18,6 +18,9 @@ struct TrackState
     double durationSeconds { 0.0 };
     TrackSettings settings;
     std::vector<TrackClip> clips;
+    /** True when the .rec already contained a "clips" array (even if empty);
+        legacy projects without it get a full-length base clip on load. */
+    bool hasClipsData { false };
 };
 
 /**

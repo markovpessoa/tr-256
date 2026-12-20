@@ -87,7 +87,41 @@ void WaveformPanel::setClipLanes (std::vector<ClipLane> newLanes)
     dragClip = -1;
     hoverLane = -1;
     hoverClip = -1;
+    selectedLane = -1;
+    selectedClip = -1;
     repaint();
+}
+
+bool WaveformPanel::deleteSelectedClip()
+{
+    if (! clipEditingEnabled || selectedLane < 0 || selectedLane >= (int) clipLanes.size())
+        return false;
+
+    auto& lane = clipLanes[(size_t) selectedLane];
+
+    if (selectedClip < 0 || selectedClip >= (int) lane.clips.size())
+        return false;
+
+    const int trackIndex = lane.trackIndex;
+    const int clipIndex = selectedClip;
+    const int laneIndex = selectedLane;
+
+    selectedLane = -1;
+    selectedClip = -1;
+    hoverLane = -1;
+    hoverClip = -1;
+    draggingClip = false;
+    lane.clips.erase (lane.clips.begin() + clipIndex);
+
+    if (lane.clips.empty())
+        clipLanes.erase (clipLanes.begin() + laneIndex);
+
+    repaint();
+
+    if (onClipDeleteRequested != nullptr)
+        onClipDeleteRequested (trackIndex, clipIndex);
+
+    return true;
 }
 
 void WaveformPanel::setClipEditingEnabled (bool shouldEnable)
@@ -104,9 +138,36 @@ void WaveformPanel::setClipEditingEnabled (bool shouldEnable)
         dragClip = -1;
         hoverLane = -1;
         hoverClip = -1;
+        selectedLane = -1;
+        selectedClip = -1;
         setMouseCursor (juce::MouseCursor::PointingHandCursor);
         repaint();
     }
+}
+
+bool WaveformPanel::findClipAt (juce::Point<float> position, int& laneIndex, int& clipIndex) const
+{
+    if (clipLanes.empty() || timelineSeconds <= 0.0)
+        return false;
+
+    for (int li = 0; li < (int) clipLanes.size(); ++li)
+    {
+        const auto& lane = clipLanes[(size_t) li];
+
+        for (int ci = 0; ci < (int) lane.clips.size(); ++ci)
+        {
+            const auto rect = clipRectFor (li, ci, false);
+
+            if (rect.contains (position))
+            {
+                laneIndex = li;
+                clipIndex = ci;
+                return true;
+            }
+        }
+    }
+
+    return false;
 }
 
 juce::Rectangle<float> WaveformPanel::clipRectFor (int laneIndex, int clipIndex, bool applyDrag) const
@@ -213,11 +274,13 @@ void WaveformPanel::drawClipLanes (juce::Graphics& g, float waveX, float waveW) 
             const float radius = juce::jmin (8.0f, rect.getHeight() * 0.28f);
             const bool isDragged = draggingClip && li == dragLane && ci == dragClip;
             const bool isHovered = hoverLane == li && hoverClip == ci;
+            const bool isSelected = selectedLane == li && selectedClip == ci;
 
-            g.setColour (lane.colour.withAlpha (isDragged ? 0.18f : 0.11f));
+            g.setColour (lane.colour.withAlpha (isDragged || isSelected ? 0.18f : 0.11f));
             g.fillRoundedRectangle (rect, radius);
-            g.setColour (lane.colour.withAlpha (isDragged || isHovered ? 1.0f : 0.85f));
-            g.drawRoundedRectangle (rect, radius, isDragged || isHovered ? 2.0f : 1.6f);
+            g.setColour (lane.colour.withAlpha (isDragged || isHovered || isSelected ? 1.0f : 0.85f));
+            g.drawRoundedRectangle (rect, radius,
+                                    isSelected ? 2.4f : (isDragged || isHovered ? 2.0f : 1.6f));
 
             if (rect.getHeight() >= 18.0f && rect.getWidth() >= 22.0f)
             {
@@ -589,14 +652,68 @@ void WaveformPanel::seekFromPosition (juce::Point<float> position)
 
 void WaveformPanel::mouseDown (const juce::MouseEvent& e)
 {
+    if (e.mods.isPopupMenu())
+    {
+        int lane = -1;
+        int clip = -1;
+
+        if (clipEditingEnabled && findClipAt (e.position, lane, clip))
+        {
+            selectedLane = lane;
+            selectedClip = clip;
+            repaint();
+
+            juce::PopupMenu menu;
+            menu.addItem (1, "Delete clip");
+            juce::Component::SafePointer<WaveformPanel> safe (this);
+            menu.showMenuAsync (juce::PopupMenu::Options()
+                                    .withTargetComponent (this)
+                                    .withMousePosition(),
+                                [safe] (int result)
+                                {
+                                    if (safe != nullptr && result == 1)
+                                        safe->deleteSelectedClip();
+                                });
+        }
+        else
+        {
+            selectedLane = -1;
+            selectedClip = -1;
+            repaint();
+        }
+
+        return;
+    }
+
     if (clipEditingEnabled && ! clipLanes.empty())
     {
+        int bodyLane = -1;
+        int bodyClip = -1;
+
+        if (findClipAt (e.position, bodyLane, bodyClip))
+        {
+            if (selectedLane != bodyLane || selectedClip != bodyClip)
+            {
+                selectedLane = bodyLane;
+                selectedClip = bodyClip;
+                repaint();
+            }
+        }
+        else if (selectedLane != -1 || selectedClip != -1)
+        {
+            selectedLane = -1;
+            selectedClip = -1;
+            repaint();
+        }
+
         int lane = -1;
         int clip = -1;
         bool left = false;
 
         if (findClipEdgeAt (e.position, lane, clip, left))
         {
+            selectedLane = lane;
+            selectedClip = clip;
             draggingClip = true;
             seeking = false;
             dragLane = lane;
@@ -609,6 +726,12 @@ void WaveformPanel::mouseDown (const juce::MouseEvent& e)
             repaint();
             return;
         }
+    }
+    else if (selectedLane != -1 || selectedClip != -1)
+    {
+        selectedLane = -1;
+        selectedClip = -1;
+        repaint();
     }
 
     seeking = true;

@@ -182,6 +182,10 @@ public:
         {
             owner.handleClipTrimmed (trackIndex, clipIndex, newStart, newEnd);
         };
+        waveform.onClipDeleteRequested = [this] (int trackIndex, int clipIndex)
+        {
+            owner.handleClipDeleted (trackIndex, clipIndex);
+        };
         waveform.onSeekRequested = [this] (double normalised) { owner.seekToNormalised (normalised); };
         waveform.onSeekScrubChanged = [this] (bool active)
         {
@@ -379,6 +383,12 @@ bool MainComponent::keyPressed (const juce::KeyPress& key)
         return false;
 
     const int code = key.getKeyCode();
+
+    if (code == juce::KeyPress::deleteKey || code == juce::KeyPress::backspaceKey)
+    {
+        if (stage != nullptr && stage->waveform.deleteSelectedClip())
+            return true;
+    }
 
     if (code == juce::KeyPress::spaceKey)
     {
@@ -714,6 +724,7 @@ void MainComponent::handleToggleRecord()
         if (clips.empty() && durationsBefore[(size_t) t] > 1.0e-4)
         {
             clips.emplace_back (0.0, durationsBefore[(size_t) t]);
+            project.tracks[(size_t) t].hasClipsData = true;
             engine.setTrackClips (t, clips);
         }
     }
@@ -1165,6 +1176,34 @@ void MainComponent::handleClipTrimmed (int trackIndex, int clipIndex, double new
                               theme::colours::mute);
 }
 
+void MainComponent::handleClipDeleted (int trackIndex, int clipIndex)
+{
+    if (mode != Mode::live || exporting || engine.isSavingTracks()
+        || engine.getTransportState() == TransportState::recording)
+        return;
+
+    if (trackIndex < 0 || trackIndex >= numTracks)
+        return;
+
+    auto& clips = project.tracks[(size_t) trackIndex].clips;
+
+    if (clipIndex < 0 || clipIndex >= (int) clips.size())
+        return;
+
+    clips.erase (clips.begin() + clipIndex);
+    engine.setTrackClips (trackIndex, clips);
+
+    peaksDirty = true;
+    rawPeaksDirty = true;
+    overviewTimeline = -1.0;
+    lastOverviewMs = 0.0;
+    markProjectDirty();
+    saveProjectNow();
+
+    stage->toolbar.setStatus ("Clip deleted on Track " + juce::String (trackIndex + 1),
+                              theme::colours::mute);
+}
+
 void MainComponent::syncClipOverlay (TransportState state)
 {
     std::vector<WaveformPanel::ClipLane> lanes;
@@ -1175,18 +1214,6 @@ void MainComponent::syncClipOverlay (TransportState state)
             continue;
 
         auto& clips = project.tracks[(size_t) t].clips;
-
-        if (clips.empty())
-        {
-            const double duration = engine.getTrackDurationSeconds (t);
-
-            if (duration > 1.0e-4)
-            {
-                clips.emplace_back (0.0, duration);
-                engine.setTrackClips (t, clips);
-                markProjectDirty();
-            }
-        }
 
         if (clips.empty())
             continue;
@@ -1432,10 +1459,19 @@ void MainComponent::loadProject (const juce::File& requested, bool isInitial)
         auto& clips = project.tracks[(size_t) t].clips;
         const double duration = engine.getTrackDurationSeconds (t);
 
-        if (clips.empty() && duration > 1.0e-4)
-            clips.emplace_back (0.0, duration);
+        if (! project.tracks[(size_t) t].hasClipsData)
+        {
+            clips.clear();
+
+            if (duration > 1.0e-4)
+                clips.emplace_back (0.0, duration);
+
+            project.tracks[(size_t) t].hasClipsData = true;
+        }
         else if (clips.empty() && duration <= 1.0e-4)
-            project.tracks[(size_t) t].clips.clear();
+        {
+            clips.clear();
+        }
 
         engine.setTrackClips (t, clips);
     }
@@ -1750,6 +1786,7 @@ void MainComponent::importWavIntoTrack (int track)
         if (importedDuration > 1.0e-4)
             safe->project.tracks[(size_t) track].clips.emplace_back (0.0, importedDuration);
 
+        safe->project.tracks[(size_t) track].hasClipsData = true;
         safe->engine.setTrackClips (track, safe->project.tracks[(size_t) track].clips);
         safe->peaksDirty = true;
         safe->rawPeaksDirty = true;
@@ -1813,6 +1850,7 @@ void MainComponent::clearTrackRequested (int track)
 
         safe->engine.clearTrack (track);
         safe->project.tracks[(size_t) track].clips.clear();
+        safe->project.tracks[(size_t) track].hasClipsData = true;
         safe->engine.setTrackClips (track, {});
         safe->updateProjectDurationsFromEngine();
         safe->peaksDirty = true;

@@ -208,6 +208,13 @@ a 1 brilhante; damping do Freeverb), no painel **em cima do master**.
   trecho fora dos clipes fica em silêncio e pode ser restaurado arrastando a
   lateral de volta (um clipe não ultrapassa seu intervalo original nem o áudio
   sobrescrito por uma gravação posterior).
+- **Deletar clipe**: no modo de clipes (Solo), clique num clipe para selecioná-lo
+  (contorno mais grosso) e pressione **Delete** ou **Backspace**, ou clique com
+  o **botão direito** sobre o clipe e escolha **Delete clip** no menu de
+  contexto. O clipe é removido da pista (o áudio bruto continua guardado na
+  pista, mas a região deixa de tocar/exportar e some dos picos), o `.rec` é
+  salvo imediatamente e o WAV não é alterado; apagar todos os clipes deixa a
+  pista em silêncio.
 - Os clipes são recriados ao abrir o projeto; projetos antigos sem `"clips"`
   ganham um clipe base `0..duração` automaticamente. A edição de bordas fica
   desabilitada durante REC/exportação/salvamento.
@@ -618,6 +625,9 @@ todas as pistas → soma no bus master + retorno do reverb (Freeverb com pré-de
   `full 2..5`, e arrastar a mesma borda de volta até 5,0 s restaurou o clipe
   para `[2..5]`. O hash do WAV permaneceu idêntico antes/depois dos dois
   ajustes (corte não destrutivo) e o `.rec` foi atualizado a cada arraste.
+  Selecionar o clipe do meio e pressionar Delete removeu-o (`.rec` passou a
+  `[0..2] [5..10]`, WAV inalterado); o botão direito sobre um clipe abriu o
+  menu com a opção `Delete clip`.
 - **Volume dos cliques do transporte**: ganho de 0,5× (−6 dB) aplicado na
   mistura após o limiter (pico original de `click-press.wav` 0,621 → ~0,31;
   `click-release.wav` 0,261 → ~0,13), sem afetar gravação, medidores ou export.

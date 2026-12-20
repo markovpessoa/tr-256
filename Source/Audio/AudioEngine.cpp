@@ -960,9 +960,6 @@ void AudioEngine::applyTrackClipGate (int track, juce::int64 startSample, float*
 
     const auto& clips = trackClips[(size_t) track];
 
-    if (clips.empty())
-        return;
-
     auto zeroRange = [dstL, dstR, numSamples, skipStart, skipEnd] (int from, int to)
     {
         from = juce::jlimit (0, numSamples, from);
@@ -1637,12 +1634,6 @@ void AudioEngine::computeTrackPeaks (int track, int numBins, double timelineSeco
 
         if (end <= start)
             continue;
-
-        if (clips.empty())
-        {
-            outPeaks[(size_t) bin] = juce::jlimit (0.0f, 1.0f, ta.peakInRange (start, end, 384));
-            continue;
-        }
 
         float peak = 0.0f;
 
