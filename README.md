@@ -39,8 +39,9 @@ Cada pista tem:
 - **Knobs 3D**: os oito knobs da pista são renderizados no painel Blender em
   zigue-zague (INPUT, HPF, HIGH, MID, LOW, COMP, REVERB e PAN, com as legendas
   em inglês já assadas no render). Sobre cada knob, o JUCE desenha somente um
-  **ponteiro cinza-claro** (`#c9ccd6`) que gira conforme o
-  valor; arrastar para cima/baixo (140 px = faixa completa), roda do mouse e
+  **traço curto cinza** (`#aeb4c3`) apenas na borda externa do knob (sem ir até
+  o centro) que gira conforme o valor; arrastar para cima/baixo (140 px = faixa
+  completa), roda do mouse e
   duplo clique (reset) continuam funcionando. Os **LEDs de GR** (4 pontos) ficam
   entre o knob PAN e o topo do fader.
 - **Nome/entrada**: o nome editável (até 18 caracteres, maiúsculas) e o badge
@@ -59,7 +60,7 @@ Master:
 
 - A coluna central do painel 3D traz o **Reverb** no topo (LEVEL, TIME,
   PRE-DELAY, TONE — 171 × 211 px lógicos, knobs assados com ponteiros
-  cinza-claro) e abaixo o **Master** (171 × 656 px) com EQ de 3 bandas (HIGH, MID,
+  traços cinza na borda) e abaixo o **Master** (171 × 656 px) com EQ de 3 bandas (HIGH, MID,
   LOW), compressor (COMP), saturação (SAT), fader master e dois medidores de
   LED à esquerda do trilho. O compressor do master continua tendo **Limiar**
   (0 a −40 dB) e **GAIN** (makeup 0 a +12 dB): como o render 3D tem um único
@@ -82,13 +83,17 @@ a 1 brilhante; damping do Freeverb), no painel **em cima do master**.
 - **VUs L/R**: as escalas impressas e o texto “VU” vêm do render 3D; o JUCE
   desenha apenas as **agulhas coral** com ballistics (ataque rápido, retorno
   lento), pivotando perto da base de cada vidro (288 × 200 px lógicos cada).
-- **Contador** `MM:SS:CS`: dígitos verdes grandes (fonte ~86 px) desenhados na
-  janela preta do deck renderizada (596 × 142 px lógicos), sem legenda.
+- **Contador** `MM:SS:CS`: dígitos em **laranja** usando a fonte digital
+  embutida **`Digital Display`** (`digital_display/Digital Display.ttf`, copiada
+  para `assets/fonts/DigitalDisplay.ttf`), dimensionados para caber e
+  centralizados na janela preta do deck renderizada (596 × 142 px lógicos), com
+  um leve brilho laranja ao redor dos segmentos; sem legenda.
 - **Waveform**: fica na **tela preta de largura total** já embutida na base do
   painel 3D (1660 × 80 px lógicos, abaixo dos canais/master/deck), sem moldura
   própria, com a waveform **verticalmente centralizada no visor** (42 px de
   altura no centro da tela). Desenho tradicional: envelope simétrico preenchido
-  em verde, com contorno fino; sem áudio mostra uma linha central fina. Mostra
+  em **laranja**, com contorno fino; sem áudio mostra uma linha central fina
+  laranja. Mostra
   **1024 bins** de visão geral (playhead em linha clara) ou o envelope rolante
   de **360 amostras** enquanto grava, amostrado a cada **40 ms** (~25
   atualizações/s, ~14,4 s de histórico):
@@ -382,9 +387,10 @@ ganho/dB/Hz está em `Source/Audio/MixSettings.h`.
 CMakeLists.txt / CMakePresets.json   build JUCE + BinaryData (fontes Rubik, cliques e arte 3D)
 assets/
   fonts/Rubik-{Regular,Medium,SemiBold}.ttf   embutidas via BinaryData
+  fonts/DigitalDisplay.ttf            fonte digital do contador (de digital_display/, embutida via BinaryData)
   transport-sounds/click-{press,release}.wav  embutidos via BinaryData
   ui3d/faceplate.png                 faceplate 3D do Blender (1765x1033, recorte do export_ui)
-  ui3d/fader.png                     cap 3D do fader (49x70, alpha)
+  ui3d/fader.png                     cap 3D do fader (51x73, de export_ui/Fader/Fader.png com alfa)
   ui3d/{rew,stop,play,pause,ffw,rec}_{inactive,pressed,active}.png  estados das teclas 3D
 export_ui/                            export do Blender (referência: background_completo.png, coordenadas, areas_clique.svg, estados dos botões)
 gravador-6-pistas-v3.html            referência visual original

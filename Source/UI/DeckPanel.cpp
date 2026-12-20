@@ -141,11 +141,35 @@ void CounterPanel::setCounterText (const juce::String& text)
 void CounterPanel::paint (juce::Graphics& g)
 {
     const auto bounds = getLocalBounds().toFloat();
+    const juce::Colour orange = theme::colours::orange;
 
-    theme::drawText (g, counterText, bounds.reduced (10.0f, 14.0f),
-                     juce::Justification::centred,
-                     theme::font (theme::Weight::medium, 86.0f, 0.08f),
-                     theme::colours::green);
+    // Digital Display 7-segment font sized to fit the baked black window and
+    // centred using the glyph bounds; soft orange glow like an LCD panel.
+    const juce::String referenceText ("88:88:88");
+    const auto referenceFont = theme::displayFont (100.0f);
+    const auto referenceBounds = juce::GlyphArrangement::getStringBounds (referenceFont, referenceText);
+    const float referenceW = juce::jmax (1.0f, referenceBounds.getWidth());
+    const float referenceH = juce::jmax (1.0f, referenceBounds.getHeight());
+    const float fontHeight = 100.0f * juce::jmin ((bounds.getWidth() * 0.84f) / referenceW,
+                                                 (bounds.getHeight() * 0.70f) / referenceH);
+
+    juce::GlyphArrangement arrangement;
+    arrangement.addLineOfText (theme::displayFont (fontHeight), counterText, 0.0f, 0.0f);
+    const auto layout = arrangement.getBoundingBox (0, -1, true);
+    arrangement.moveRangeOfGlyphs (0, -1,
+                                   bounds.getCentreX() - layout.getCentreX(),
+                                   bounds.getCentreY() - layout.getCentreY());
+
+    juce::Path textPath;
+    arrangement.createPath (textPath);
+
+    juce::DropShadow outerGlow (orange.withAlpha (0.20f), 6, { 0, 0 });
+    outerGlow.drawForPath (g, textPath);
+    juce::DropShadow innerGlow (orange.withAlpha (0.32f), 2, { 0, 0 });
+    innerGlow.drawForPath (g, textPath);
+
+    g.setColour (orange);
+    arrangement.draw (g);
 }
 
 // ---------------------------------------------------------------------------

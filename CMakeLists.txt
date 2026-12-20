@@ -39,6 +39,7 @@ juce_add_binary_data(SeisData
         assets/fonts/Rubik-Regular.ttf
         assets/fonts/Rubik-Medium.ttf
         assets/fonts/Rubik-SemiBold.ttf
+        assets/fonts/DigitalDisplay.ttf
         assets/transport-sounds/click-press.wav
         assets/transport-sounds/click-release.wav
         assets/ui3d/faceplate.png

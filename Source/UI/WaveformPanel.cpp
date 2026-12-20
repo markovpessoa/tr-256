@@ -156,7 +156,7 @@ void WaveformPanel::paint (juce::Graphics& g)
     if (values.size() < 2)
     {
         // Empty state: a flat centre line instead of a row of dots.
-        g.setColour (theme::colours::green.withAlpha (0.65f));
+        g.setColour (theme::colours::orange.withAlpha (0.65f));
         g.fillRoundedRectangle (waveX, cy - 1.0f, waveW, 2.0f, 1.0f);
     }
     else
@@ -185,9 +185,9 @@ void WaveformPanel::paint (juce::Graphics& g)
 
         shape.closeSubPath();
 
-        g.setColour (theme::colours::green.withAlpha (0.80f));
+        g.setColour (theme::colours::orange.withAlpha (0.80f));
         g.fillPath (shape);
-        g.setColour (theme::colours::green);
+        g.setColour (theme::colours::orange);
         g.strokePath (shape, juce::PathStrokeType (1.1f,
                                                    juce::PathStrokeType::curved,
                                                    juce::PathStrokeType::rounded));

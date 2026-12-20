@@ -33,6 +33,14 @@ juce::Font font (Weight weight, float height, float tracking)
                            .withKerningFactor (tracking));
 }
 
+juce::Font displayFont (float height)
+{
+    static const juce::Typeface::Ptr digital = juce::Typeface::createSystemTypefaceFor (
+        seis::assets::DigitalDisplay_ttf, (size_t) seis::assets::DigitalDisplay_ttfSize);
+
+    return juce::Font (juce::FontOptions (digital).withHeight (height));
+}
+
 float textWidth (const juce::Font& f, const juce::String& text)
 {
     return juce::GlyphArrangement::getStringWidth (f, text);

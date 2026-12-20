@@ -37,6 +37,9 @@ enum class Weight { regular, medium, semibold };
 /** Rubik (embedded TTF) with optional tracking (CSS letter-spacing / em). */
 juce::Font font (Weight weight, float height, float tracking = 0.0f);
 
+/** Digital Display (embedded 7-segment style TTF) used by the tape counter. */
+juce::Font displayFont (float height);
+
 float textWidth (const juce::Font& f, const juce::String& text);
 
 void drawText (juce::Graphics& g,

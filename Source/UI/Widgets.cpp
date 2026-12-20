@@ -87,12 +87,12 @@ void Knob::paint (juce::Graphics& g)
 
         const float pa = (-135.0f + value * 270.0f) * juce::MathConstants<float>::pi / 180.0f;
         juce::Path pointer;
-        pointer.startNewSubPath (cx + std::sin (pa) * d * 0.07f, cy - std::cos (pa) * d * 0.07f);
-        pointer.lineTo (cx + std::sin (pa) * d * 0.29f, cy - std::cos (pa) * d * 0.29f);
+        pointer.startNewSubPath (cx + std::sin (pa) * d * 0.18f, cy - std::cos (pa) * d * 0.18f);
+        pointer.lineTo (cx + std::sin (pa) * d * 0.30f, cy - std::cos (pa) * d * 0.30f);
         g.setColour (juce::Colours::black.withAlpha (0.60f));
-        g.strokePath (pointer, juce::PathStrokeType (4.6f, juce::PathStrokeType::curved,
+        g.strokePath (pointer, juce::PathStrokeType (4.4f, juce::PathStrokeType::curved,
                                                      juce::PathStrokeType::rounded));
-        g.setColour (juce::Colour (0xffc9ccd6));
+        g.setColour (juce::Colour (0xffaeb4c3));
         g.strokePath (pointer, juce::PathStrokeType (2.5f, juce::PathStrokeType::curved,
                                                      juce::PathStrokeType::rounded));
 
@@ -113,22 +113,21 @@ void Knob::paint (juce::Graphics& g)
         const float cy = b.getCentreY();
         const float d = juce::jmin (b.getWidth(), b.getHeight());
         const float pa = (-135.0f + value * 270.0f) * juce::MathConstants<float>::pi / 180.0f;
-        const float rInner = d * 0.07f;
-        const float rOuter = d * 0.31f;
+        const float rInner = d * 0.20f;
+        const float rOuter = d * 0.32f;
 
         juce::Path pointer;
         pointer.startNewSubPath (cx + std::sin (pa) * rInner, cy - std::cos (pa) * rInner);
         pointer.lineTo (cx + std::sin (pa) * rOuter, cy - std::cos (pa) * rOuter);
 
         g.setColour (juce::Colours::black.withAlpha (0.60f));
-        g.strokePath (pointer, juce::PathStrokeType (5.0f,
+        g.strokePath (pointer, juce::PathStrokeType (4.8f,
                                                      juce::PathStrokeType::curved,
                                                      juce::PathStrokeType::rounded));
-        g.setColour (juce::Colour (0xffc9ccd6));
-        g.strokePath (pointer, juce::PathStrokeType (2.8f,
+        g.setColour (juce::Colour (0xffaeb4c3));
+        g.strokePath (pointer, juce::PathStrokeType (3.0f,
                                                      juce::PathStrokeType::curved,
                                                      juce::PathStrokeType::rounded));
-        g.fillEllipse (juce::Rectangle<float> (d * 0.11f, d * 0.11f).withCentre ({ cx, cy }));
         return;
     }
 
