@@ -9,7 +9,7 @@ VUs, contador, waveform, transporte e retorno de reverb.
 
 ![Interface do Seis](preview.png)
 
-A interface usa um **skin 3D** gerado no **Blender** (`export_ui/background_completo.png`, 1831×1080; recorte 1765×1033 embutido em `assets/ui3d/faceplate.png`): o painel 3D renderizado é a base visual — os pixels RGB do recorte são **idênticos** aos da imagem original — e o JUCE desenha por cima apenas as partes vivas: ponteiros coloridos dos knobs, cap 3D do fader, agulhas dos VUs, dígitos do contador, carretéis girando (recorte circular rotacionado do próprio render), realce vetorial dos botões de transporte (as teclas inativas ficam exatamente como no render original), medidores de LED, arme/M/S, nomes/entrada e a waveform. A barra de comandos superior continua em vetor (Rubik) e o desenho usa reamostragem de alta qualidade quando a janela é redimensionada.
+A interface usa um **skin 3D** gerado no **Blender** (`export_ui/background_completo.png`, 1831×1080; recorte 1765×1033 embutido em `assets/ui3d/faceplate.png`): o painel 3D renderizado é a base visual — os pixels RGB do recorte são **idênticos** aos da imagem original — e o JUCE desenha por cima apenas as partes vivas: ponteiros coloridos dos knobs, cap 3D do fader (`export_ui/Fader/Fader.png`), agulhas dos VUs, dígitos do contador, carretéis girando (recorte circular rotacionado do próprio render), os bitmaps de estado dos botões de transporte (`export_ui/<BOTÃO>/*.png`, alinhados pixel a pixel), medidores de LED, arme/M/S, nomes/entrada e a waveform. A barra de comandos superior continua em vetor (Rubik) e o desenho usa reamostragem de alta qualidade quando a janela é redimensionada.
 
 ---
 
@@ -47,11 +47,13 @@ Cada pista tem:
   `IN1`/`IN2`/`IN1+2` aparecem dentro da janela preta superior de cada canal
   (duplo clique renomeia; clique no badge alterna a fonte; botão direito abre o
   menu de contexto).
-- **Fader**: cap 3D renderizado (`export_ui/Fader/Fader_0162.png`, 49 × 70 px)
-  deslizando sobre o trilho assado no painel, com uma pequena linha colorida
-  central; 0,7 ≈ unidade, 1,0 = +6 dB. Ao lado esquerdo do trilho fica o
-  **medidor de LED** de 16 segmentos (dois últimos em vermelho quando acesos),
-  com pico pós-cadeia da pista.
+- **Fader**: cap 3D renderizado (`export_ui/Fader/Fader.png`, 51 × 73 px, fundo
+  recortado em alfa para integrar ao painel) deslizando sobre o trilho assado no
+  painel, sem overlay por cima do cap; o componente é centralizado na coluna de
+  pixels exata de cada trilho e o curso vertical acompanha a linha do trilho
+  (canais 724..919 px lógicos; master 727..924). 0,7 ≈ unidade, 1,0 = +6 dB. Ao
+  lado esquerdo do trilho fica o **medidor de LED** de 16 segmentos (dois
+  últimos em vermelho quando acesos), com pico pós-cadeia da pista.
 
 Master:
 
@@ -84,21 +86,21 @@ a 1 brilhante; damping do Freeverb), no painel **em cima do master**.
   janela preta do deck renderizada (596 × 142 px lógicos), sem legenda.
 - **Waveform**: fica na **tela preta de largura total** já embutida na base do
   painel 3D (1660 × 80 px lógicos, abaixo dos canais/master/deck), sem moldura
-  própria. Desenho tradicional: envelope simétrico preenchido em verde, com
-  contorno fino; sem áudio mostra uma linha central fina. Mostra **1024 bins**
-  de visão geral (playhead em linha clara) ou o envelope rolante de **360
-  amostras** enquanto grava, amostrado a cada **40 ms** (~25 atualizações/s,
-  ~14,4 s de histórico):
+  própria, com a waveform **verticalmente centralizada no visor** (42 px de
+  altura no centro da tela). Desenho tradicional: envelope simétrico preenchido
+  em verde, com contorno fino; sem áudio mostra uma linha central fina. Mostra
+  **1024 bins** de visão geral (playhead em linha clara) ou o envelope rolante
+  de **360 amostras** enquanto grava, amostrado a cada **40 ms** (~25
+  atualizações/s, ~14,4 s de histórico):
   - parado/tocando/pausado: visão geral do mix (soma das pistas audíveis com
     seus faders) e linha de playhead; **clique na waveform posiciona o
     playhead**;
   - gravando: envelope rolante do sinal de saída.
 - **Transporte**: seis teclas 3D na base do deck — REW, STOP (parar/rewind),
-  PLAY (play/pause), **PAUSE** (pausa/retoma), FFW e REC. As teclas em repouso
-  são os pixels originais do faceplate (sem sobreposição de bitmap); hover,
-  pressionado e ativo recebem apenas um realce/brilho vetorial translúcido
-  (verde no PLAY, laranja no PAUSE, coral no REC), preservando a nitidez do
-  render original.
+  PLAY (play/pause), **PAUSE** (pausa/retoma), FFW e REC. Cada estado
+  (inactive/pressed/active) usa diretamente o bitmap correspondente exportado
+  em `export_ui/<BOTÃO>/*.png`, colocado pixel a pixel sobre a tecla renderizada
+  (sem realces vetoriais por cima).
   - **REW/FFW** são contínuos enquanto segurados (mouse ou setas), a 10× a
     velocidade real, limitados a 0 e ao fim da linha do tempo; ignorados
     durante a gravação.

@@ -12,7 +12,8 @@ namespace
 
     float waveTopFor (float panelHeight)
     {
-        return panelHeight - 6.0f - 42.0f; // 32 px at H = 80 (below the corner buttons)
+        // Vertically centred inside the full-width display window.
+        return (panelHeight - 42.0f) * 0.5f; // 19 px at H = 80
     }
 }
 

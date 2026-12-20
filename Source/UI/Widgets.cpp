@@ -253,8 +253,8 @@ void Fader::paint (juce::Graphics& g)
         if (cap.isNull())
             return;
 
-        const float capW = (float) cap.getWidth();   // 49 px
-        const float capH = (float) cap.getHeight();  // 70 px
+        const float capW = (float) cap.getWidth();   // 51 px
+        const float capH = (float) cap.getHeight();  // 73 px
         const float travel = juce::jmax (1.0f, h - capH);
         const float cy = capH * 0.5f + (1.0f - value) * travel;
 
@@ -262,13 +262,6 @@ void Fader::paint (juce::Graphics& g)
         g.drawImageAt (cap,
                        juce::roundToInt ((w - capW) * 0.5f),
                        juce::roundToInt (cy - capH * 0.5f));
-
-        // Small coloured grip line on the 3D cap so the live position reads
-        // clearly against the dark faceplate.
-        g.setColour (accent.withAlpha (0.22f));
-        g.fillRoundedRectangle (w * 0.5f - 8.0f, cy - 2.5f, 16.0f, 5.0f, 2.5f);
-        g.setColour (accent);
-        g.fillRoundedRectangle (w * 0.5f - 6.0f, cy - 1.1f, 12.0f, 2.2f, 1.1f);
         return;
     }
 
@@ -316,7 +309,8 @@ void Fader::paint (juce::Graphics& g)
 
 float Fader::valueFromY (float y) const noexcept
 {
-    const float effectiveThumb = skin3D ? 70.0f : thumbHeight;
+    const float effectiveThumb = skin3D ? (float) juce::jmax (1, skin3d::faderCap().getHeight())
+                                        : thumbHeight;
     const float travel = juce::jmax (1.0f, (float) getHeight() - effectiveThumb);
     const float relative = (y - effectiveThumb * 0.5f) / travel;
     return clamp01 (1.0f - relative);

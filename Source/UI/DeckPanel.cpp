@@ -178,47 +178,27 @@ void TransportButton::setHeld (bool on)
 
 void TransportButton::paint (juce::Graphics& g)
 {
-    // The inactive 3D key is baked into the faceplate render; keep those crisp
-    // original pixels untouched and draw only a subtle live highlight when the
-    // key is hovered, pressed or active.
-    const bool isPressed = down || held;
-
-    if (! active && ! isPressed && ! isMouseOver (true))
-        return;
-
-    juce::Colour accent = theme::colours::blue;
+    // Use the exported button state bitmaps (inactive / pressed / active)
+    // directly, placed pixel-aligned over the baked keys.
+    skin3d::ButtonIcon icon = skin3d::ButtonIcon::stop;
 
     switch (action)
     {
-        case TransportAction::play:  accent = theme::colours::green; break;
-        case TransportAction::pause: accent = theme::colours::orange; break;
-        case TransportAction::rec:   accent = theme::colours::coral; break;
-        default:                     accent = theme::colours::blue; break;
+        case TransportAction::rew:   icon = skin3d::ButtonIcon::rew; break;
+        case TransportAction::stop:  icon = skin3d::ButtonIcon::stop; break;
+        case TransportAction::play:  icon = skin3d::ButtonIcon::play; break;
+        case TransportAction::pause: icon = skin3d::ButtonIcon::pause; break;
+        case TransportAction::ff:    icon = skin3d::ButtonIcon::ffw; break;
+        case TransportAction::rec:   icon = skin3d::ButtonIcon::rec; break;
     }
 
-    const juce::Rectangle<float> body (10.0f, 9.0f, 80.34f, 47.0f);
+    const auto& image = skin3d::buttonImage (icon, down || held, active);
 
-    if (active)
-    {
-        g.setColour (accent.withAlpha (0.16f));
-        g.fillRoundedRectangle (body, 5.0f);
-        g.setColour (accent.withAlpha (0.85f));
-        g.drawRoundedRectangle (body.reduced (0.5f), 5.0f, 1.4f);
-    }
-    else if (isPressed)
-    {
-        g.setColour (juce::Colours::white.withAlpha (0.11f));
-        g.fillRoundedRectangle (body, 5.0f);
-        g.setColour (juce::Colours::white.withAlpha (0.18f));
-        g.drawRoundedRectangle (body.reduced (0.5f), 5.0f, 1.2f);
-    }
-    else
-    {
-        g.setColour (juce::Colours::white.withAlpha (0.045f));
-        g.fillRoundedRectangle (body, 5.0f);
-        g.setColour (juce::Colours::white.withAlpha (0.12f));
-        g.drawRoundedRectangle (body.reduced (0.5f), 5.0f, 1.0f);
-    }
+    if (image.isNull())
+        return;
+
+    g.setImageResamplingQuality (juce::Graphics::highResamplingQuality);
+    g.drawImageAt (image, 0, 0, false);
 }
 
 void TransportButton::mouseDown (const juce::MouseEvent&)
@@ -357,10 +337,11 @@ void DeckPanel::resized()
     // Counter display: canvas x=1113..1709, y=734..876.
     counter.setBounds (16, 638, 596, 142);
 
-    // Transport keys: 100 x 70 crops from the 3D render.
+    // Transport keys: exported 100 x 70 bitmaps aligned pixel-exactly with the
+    // baked keys (offsets verified against the faceplate pixels).
     TransportButton* buttons[6] = { &rewButton, &stopButton, &playButton,
                                     &pauseButton, &ffButton, &recButton };
-    constexpr int buttonLeft[6] = { 12, 115, 219, 325, 430, 533 };
+    constexpr int buttonLeft[6] = { 11, 114, 218, 324, 429, 533 };
 
     for (int i = 0; i < 6; ++i)
         buttons[i]->setBounds (buttonLeft[i], 794, 100, 70);

@@ -169,7 +169,6 @@ void TrackStrip::setMeters (float peakLinear, float reductionDb, float dt)
 void TrackStrip::resized()
 {
     const float W = (float) getWidth();
-    const float cx = W * 0.5f;
 
     // ---- 3D faceplate skin ---------------------------------------------------
     // Everything visual (panel, knob bodies, printed labels, fader track) is
@@ -200,26 +199,27 @@ void TrackStrip::resized()
     for (const auto& spec : specs)
         placeKnob (*spec.knob, colCenterWorld + spec.dx, spec.worldZ);
 
-    // Fader / meter / arm-mute-solo area below the baked PAN label.
-    const float faderTopCanvas = skin3d::fromWorld (colCenterWorld, -0.456f).y;
-    const float faderBottomCanvas = skin3d::fromWorld (colCenterWorld, -1.029f).y;
-    const float faderTop = faderTopCanvas - (float) getY();
-    const float faderH = juce::jmax (120.0f, faderBottomCanvas - faderTopCanvas);
-    const float faderX = cx - 32.0f;
+    // Fader / meter / arm-mute-solo area below the baked PAN label. The fader
+    // is centred on the exact pixel column of the baked track line.
+    const float trackLocalX = skin3d::channelFaderCanvasX[juce::jlimit (0, 5, index)]
+                              - (float) getX();
+    const float faderTop = skin3d::channelFaderTopCanvasY - (float) getY();
+    const float faderH = skin3d::channelFaderBottomCanvasY - skin3d::channelFaderTopCanvasY;
+    const float faderX = trackLocalX - 32.0f;
 
     fader.setBounds (toRect (faderX, faderTop, 64.0f, faderH));
     meter.setBounds (toRect (faderX - 13.0f, faderTop, 8.0f, faderH));
 
     const float btnSize = MiniToggleButton::preferredSize;
     const float btnGap = 6.0f;
-    const float buttonsX = cx + 38.0f;
+    const float buttonsX = trackLocalX + 38.0f;
 
     armButton.setBounds (toRect (buttonsX, faderTop, btnSize, btnSize));
     muteButton.setBounds (toRect (buttonsX, faderTop + btnSize + btnGap, btnSize, btnSize));
     soloButton.setBounds (toRect (buttonsX, faderTop + 2.0f * (btnSize + btnGap), btnSize, btnSize));
 
     // Compressor gain-reduction LEDs between the PAN label and the fader top.
-    grLeds.setBounds (toRect (cx - 20.0f, faderTop - 27.0f, 40.0f, 6.0f));
+    grLeds.setBounds (toRect (trackLocalX - 20.0f, faderTop - 27.0f, 40.0f, 6.0f));
 
     // Name / input source inside the baked top display window.
     const float winX = 15.0f;

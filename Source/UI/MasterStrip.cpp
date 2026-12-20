@@ -105,13 +105,12 @@ void MasterStrip::resized()
     placeKnob (compThreshKnob, 0.500f, -0.022f, masterKnobBox);
     placeKnob (satKnob,        0.283f, -0.232f, masterKnobBox);
 
-    // Fader + two LED meters beside the baked track.
-    const float colCenterWorld = 0.3775f;
-    const float faderTopCanvas = skin3d::fromWorld (colCenterWorld, -0.464f).y;
-    const float faderBottomCanvas = skin3d::fromWorld (colCenterWorld, -1.043f).y;
-    const float faderTop = faderTopCanvas - (float) getY();
-    const float faderH = juce::jmax (120.0f, faderBottomCanvas - faderTopCanvas);
-    const float faderX = cx - 32.0f;
+    // Fader + two LED meters beside the baked track, centred on its exact
+    // pixel column.
+    const float trackLocalX = skin3d::masterFaderCanvasX - (float) getX();
+    const float faderTop = skin3d::masterFaderTopCanvasY - (float) getY();
+    const float faderH = skin3d::masterFaderBottomCanvasY - skin3d::masterFaderTopCanvasY;
+    const float faderX = trackLocalX - 32.0f;
 
     fader.setBounds (toIntRect (faderX, faderTop, 64.0f, faderH));
     meterL.setBounds (toIntRect (faderX - 18.0f, faderTop, 8.0f, faderH));

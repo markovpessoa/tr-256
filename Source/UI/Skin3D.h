@@ -59,6 +59,14 @@ constexpr float tapeWindowCanvasY = 114.0f;
 constexpr float tapeWindowWidth = 600.0f;
 constexpr float tapeWindowHeight = 360.0f;
 
+/** Exact centres of the baked fader tracks in logical canvas coordinates. */
+constexpr float channelFaderCanvasX[6] = { 113.5f, 260.5f, 408.5f, 556.5f, 703.5f, 851.5f };
+constexpr float channelFaderTopCanvasY = 724.0f;
+constexpr float channelFaderBottomCanvasY = 919.0f;
+constexpr float masterFaderCanvasX = 1007.5f;
+constexpr float masterFaderTopCanvasY = 727.0f;
+constexpr float masterFaderBottomCanvasY = 924.0f;
+
 // Embedded artwork (assets/ui3d).
 const juce::Image& faceplate();
 const juce::Image& faderCap();
