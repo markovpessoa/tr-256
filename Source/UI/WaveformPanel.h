@@ -49,9 +49,9 @@ public:
     void mouseDown (const juce::MouseEvent&) override;
 
 private:
-    static constexpr float waveHeight = 42.0f;
+    static constexpr float waveHeight = 64.0f;
     static constexpr int rollingCount = 360;
-    static constexpr float horizontalPadding = 12.0f;
+    static constexpr float horizontalPadding = 4.0f;
 
     std::vector<float> overviewPeaks;
     double playheadNormalised { 0.0 };

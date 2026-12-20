@@ -8,12 +8,13 @@ namespace seis
 namespace
 {
     // Content inset inside the full-width display window of the 3D deck.
-    constexpr float contentInset = 12.0f;
+    constexpr float contentInset = 4.0f;
 
-    float waveTopFor (float panelHeight)
+    float waveTopFor (float panelHeight, float waveHeight)
     {
-        // Vertically centred inside the full-width display window.
-        return (panelHeight - 42.0f) * 0.5f; // 19 px at H = 80
+        // Vertically centred inside the full-width display window, filling it
+        // with only a small margin.
+        return (panelHeight - waveHeight) * 0.5f;
     }
 }
 
@@ -131,7 +132,7 @@ void WaveformPanel::paint (juce::Graphics& g)
     const auto bounds = getLocalBounds().toFloat();
 
     const float waveX = contentInset;
-    const float waveY = waveTopFor (bounds.getHeight());
+    const float waveY = waveTopFor (bounds.getHeight(), waveHeight);
     const float waveW = bounds.getWidth() - 2.0f * contentInset;
     const float waveH = waveHeight;
 
@@ -263,7 +264,7 @@ void WaveformPanel::mouseDown (const juce::MouseEvent& e)
 {
     const float waveX = contentInset;
     const float waveW = (float) getWidth() - 2.0f * contentInset;
-    const float waveY = waveTopFor ((float) getHeight());
+    const float waveY = waveTopFor ((float) getHeight(), waveHeight);
 
     if (e.position.y < waveY - 6.0f || e.position.y > waveY + waveHeight + 6.0f || waveW <= 1.0f)
         return;

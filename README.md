@@ -97,8 +97,9 @@ a 1 brilhante; damping do Freeverb), no painel **em cima do master**.
   um leve brilho laranja ao redor dos segmentos; sem legenda.
 - **Waveform**: fica na **tela preta de largura total** já embutida na base do
   painel 3D (1698 × 81 px lógicos, abaixo dos canais/master/deck), sem moldura
-  própria, com a waveform **verticalmente centralizada no visor** (42 px de
-  altura no centro da tela). Desenho tradicional: envelope simétrico preenchido
+  própria, com a waveform **verticalmente centralizada no visor** ocupando
+  quase toda a altura (64 px dos 81 px do visor) e apenas 4 px de margem
+  lateral. Desenho tradicional: envelope simétrico preenchido
   em **laranja**, com contorno fino; sem áudio mostra uma linha central fina
   laranja. Mostra
   **1024 bins** de visão geral (playhead em linha clara) ou o envelope rolante
