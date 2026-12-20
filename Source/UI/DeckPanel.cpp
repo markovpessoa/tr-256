@@ -147,8 +147,8 @@ void CounterPanel::paint (juce::Graphics& g)
     const auto referenceBounds = juce::GlyphArrangement::getStringBounds (referenceFont, referenceText);
     const float referenceW = juce::jmax (1.0f, referenceBounds.getWidth());
     const float referenceH = juce::jmax (1.0f, referenceBounds.getHeight());
-    const float fontHeight = 100.0f * juce::jmin ((bounds.getWidth() * 0.84f) / referenceW,
-                                                 (bounds.getHeight() * 0.70f) / referenceH);
+    const float fontHeight = 100.0f * juce::jmin ((bounds.getWidth() * 0.76f) / referenceW,
+                                                 (bounds.getHeight() * 0.63f) / referenceH);
 
     juce::GlyphArrangement arrangement;
     arrangement.addLineOfText (theme::displayFont (fontHeight), counterText, 0.0f, 0.0f);
