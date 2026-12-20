@@ -68,16 +68,23 @@ void WaveformPanel::resized()
 
 void WaveformPanel::setOverview (const std::vector<float>& peaks, double playheadPosition, bool hasAudioIn)
 {
+    // Repaint when the playhead has moved at least ~1/4 pixel on screen. The
+    // stored position is only advanced when repainting, so slow movement on
+    // long timelines accumulates instead of being swallowed every tick.
+    const double width = (double) juce::jmax (1, getWidth());
+    const bool playheadMoved = std::abs (playheadPosition - playheadNormalised) * width >= 0.25;
     const bool changed = overviewPeaks != peaks
-                         || std::abs (playheadPosition - playheadNormalised) > 0.0005
+                         || playheadMoved
                          || hasAudio != hasAudioIn;
 
     overviewPeaks = peaks;
-    playheadNormalised = playheadPosition;
     hasAudio = hasAudioIn;
 
     if (changed)
+    {
+        playheadNormalised = playheadPosition;
         repaint();
+    }
 }
 
 void WaveformPanel::setRollingMode (bool shouldRoll)
