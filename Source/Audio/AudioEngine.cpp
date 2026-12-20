@@ -1335,7 +1335,11 @@ void AudioEngine::audioDeviceIOCallbackWithContext (const float* const* inputCha
                                                       n - liveEnd);
                     }
 
-                    const bool skipLive = state == TransportState::recording && liveEnd > liveStart;
+                    // Clip gating applies only to existing recorded audio
+                    // (pre-roll / punch-out tail); the live-input monitoring
+                    // portion must never be muted, even on tracks that have no
+                    // clips yet (never recorded).
+                    const bool skipLive = liveEnd > liveStart;
                     applyTrackClipGate (t, startSample, dstL, dstR, n,
                                         skipLive ? liveStart : 0,
                                         skipLive ? liveEnd : 0, sr);

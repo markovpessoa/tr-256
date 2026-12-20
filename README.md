@@ -214,7 +214,9 @@ a 1 brilhante; damping do Freeverb), no painel **em cima do master**.
   contexto. O clipe é removido da pista (o áudio bruto continua guardado na
   pista, mas a região deixa de tocar/exportar e some dos picos), o `.rec` é
   salvo imediatamente e o WAV não é alterado; apagar todos os clipes deixa a
-  pista em silêncio.
+  pista em silêncio. A **monitoração ao vivo** das pistas armadas (MONITOR)
+  não depende de clipes: o sinal de entrada continua passando mesmo em pistas
+  vazias/nunca gravadas; os clipes controlam apenas o áudio já gravado.
 - Os clipes são recriados ao abrir o projeto; projetos antigos sem `"clips"`
   ganham um clipe base `0..duração` automaticamente. A edição de bordas fica
   desabilitada durante REC/exportação/salvamento.
