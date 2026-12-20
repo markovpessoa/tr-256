@@ -63,6 +63,14 @@ public:
 
     void seekTo (double seconds);
 
+    /** While held (REW/FFW scrub during PLAY), fades the playback output and
+        the metronome smoothly to silence and back in on release, so hard
+        playhead jumps never produce clicks or chopped audio. */
+    void setScrubMuted (bool muted) noexcept
+    {
+        scrubMuteRequested.store (muted, std::memory_order_relaxed);
+    }
+
     /** Audible playback/export range (IN..OUT). end <= 0 means the timeline
         end; start is clamped to the timeline and end to [start, timeline].
         The raw track buffers are never modified. */
@@ -204,8 +212,9 @@ private:
     // thread holds it (only during load/clear/resample/headroom growth).
     mutable juce::SpinLock structuralLock;
 
-    juce::AudioBuffer<float> sourceBuffer; // numTracks*2 x maxBlock (work)
-    juce::AudioBuffer<float> outBuffer;    // 2 x maxBlock (work)
+    juce::AudioBuffer<float> sourceBuffer;     // numTracks*2 x maxBlock (work)
+    juce::AudioBuffer<float> outBuffer;        // 2 x maxBlock (work)
+    juce::AudioBuffer<float> metronomeBuffer;  // 2 x maxBlock (work)
 
     TransportSound pressSound;
     TransportSound releaseSound;
@@ -216,6 +225,8 @@ private:
     std::atomic<double> seekTarget { 0.0 };
     std::atomic<bool> seekPending { false };
     std::atomic<bool> fadeRequested { false };
+    std::atomic<bool> scrubMuteRequested { false };
+    float scrubFadeGain { 1.0f };
     int fadeRemaining { 0 };
     int fadeTotal { 1 };
     std::atomic<bool> autoStopped { false };

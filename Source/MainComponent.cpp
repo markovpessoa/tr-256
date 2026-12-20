@@ -420,6 +420,7 @@ void MainComponent::updateScrubDirection()
         ++direction;
 
     scrubDirection = direction;
+    engine.setScrubMuted (scrubDirection != 0);
 }
 
 void MainComponent::handleTransportPress (TransportAction action)

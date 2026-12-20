@@ -113,7 +113,10 @@ a 1 brilhante; damping do Freeverb), no painel **em cima do master**.
   (sem realces vetoriais por cima).
   - **REW/FFW** são contínuos enquanto segurados (mouse ou setas), a 10× a
     velocidade real, limitados a 0 e ao fim da linha do tempo; ignorados
-    durante a gravação.
+    durante a gravação. Durante o PLAY, segurar REW/FFW **silencia suavemente**
+    a reprodução e o metrônomo (fade de 6 ms; os saltos do playhead ficam
+    inaudíveis) e, ao soltar, o áudio volta com fade-in na nova posição; o
+    clique mecânico das teclas continua soando como retorno tátil.
   - **STOP** para e volta o contador para 0.
   - **PLAY** alterna play/pause; **PAUSE** pausa quando tocando e retoma quando
     pausado; PLAY para automaticamente no fim da linha do tempo (ou no OUT
@@ -271,8 +274,8 @@ a 1 brilhante; damping do Freeverb), no painel **em cima do master**.
 
 - **Espaço** — play/pause; durante a gravação, finaliza a gravação.
 - **R** — inicia/encerra a gravação (precisa de pista armada).
-- **← / →** — REW/FFW contínuos enquanto segurados (10×); ignorados durante a
-  gravação.
+- **← / →** — REW/FFW contínuos enquanto segurados (10×; silenciam a reprodução
+  durante o PLAY com fade); ignorados durante a gravação.
 - Atalhos são ignorados enquanto o nome de uma pista está sendo editado.
 
 ### Interface

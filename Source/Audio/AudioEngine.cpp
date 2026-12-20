@@ -514,6 +514,7 @@ void AudioEngine::audioDeviceStopped()
     punchPointSample.store (0, std::memory_order_relaxed);
     fadeRequested.store (false, std::memory_order_relaxed);
     fadeRemaining = 0;
+    scrubFadeGain = 1.0f;
     masterPeakLeft.store (0.0f, std::memory_order_relaxed);
     masterPeakRight.store (0.0f, std::memory_order_relaxed);
 
@@ -541,6 +542,8 @@ void AudioEngine::prepare (double newSampleRate, int newBlockSize)
     sourceBuffer.clear();
     outBuffer.setSize (2, maxBlockSamples, false, true, false);
     outBuffer.clear();
+    metronomeBuffer.setSize (2, maxBlockSamples, false, true, false);
+    metronomeBuffer.clear();
 
     mixProcessor.prepare (sr, maxBlockSamples);
     metronome.prepare (sr);
@@ -554,6 +557,7 @@ void AudioEngine::prepare (double newSampleRate, int newBlockSize)
 
     fadeRemaining = 0;
     fadeRequested.store (false, std::memory_order_relaxed);
+    scrubFadeGain = 1.0f;
 }
 
 // ---------------------------------------------------------------------------
@@ -941,6 +945,9 @@ void AudioEngine::audioDeviceIOCallbackWithContext (const float* const* inputCha
     float peakR = 0.0f;
     juce::int64 metronomeStartSample = 0;
     bool metronomeTransportRunning = false;
+    float scrubGainStart = 1.0f;
+    float scrubGainTarget = 1.0f;
+    float scrubGainStep = 0.0f;
 
     {
         const juce::SpinLock::ScopedTryLockType lock (structuralLock);
@@ -1204,8 +1211,25 @@ void AudioEngine::audioDeviceIOCallbackWithContext (const float* const* inputCha
                 fadeRemaining = 0;
             }
 
+            // While scrubbing (REW/FFW held during PLAY) fade the playback
+            // smoothly to silence; each hard playhead jump is then inaudible,
+            // and releasing the key fades back in at the final position.
+            const bool scrubSilenced = state == TransportState::playing
+                                       && scrubMuteRequested.load (std::memory_order_relaxed);
+            scrubGainStart = scrubFadeGain;
+            scrubGainTarget = scrubSilenced ? 0.0f : 1.0f;
+            scrubGainStep = 1.0f / juce::jmax (1.0f, 0.006f * (float) sr);
+
             for (int i = 0; i < n; ++i)
             {
+                if (scrubFadeGain < scrubGainTarget)
+                    scrubFadeGain = juce::jmin (scrubGainTarget, scrubFadeGain + scrubGainStep);
+                else if (scrubFadeGain > scrubGainTarget)
+                    scrubFadeGain = juce::jmax (scrubGainTarget, scrubFadeGain - scrubGainStep);
+
+                outL[i] *= scrubFadeGain;
+                outR[i] *= scrubFadeGain;
+
                 peakL = juce::jmax (peakL, std::abs (outL[i]));
                 peakR = juce::jmax (peakR, std::abs (outR[i]));
             }
@@ -1214,13 +1238,39 @@ void AudioEngine::audioDeviceIOCallbackWithContext (const float* const* inputCha
 
     // The metronome is scheduled from the timeline playhead and mixed after the
     // limiter together with the transport clicks: it is never written to the
-    // track WAVs, included in the meters or in the exported mix.
-    metronome.process (outL, outR, n, metronomeStartSample, metronomeTransportRunning,
+    // track WAVs, included in the meters or in the exported mix. It passes
+    // through the same scrub fade as the playback so REW/FFW searches are
+    // completely silent while held.
+    auto* metL = metronomeBuffer.getWritePointer (0);
+    auto* metR = metronomeBuffer.getWritePointer (1);
+    juce::FloatVectorOperations::clear (metL, n);
+    juce::FloatVectorOperations::clear (metR, n);
+
+    metronome.process (metL, metR, n, metronomeStartSample, metronomeTransportRunning,
                        parameters.metronomeEnabled.load (std::memory_order_relaxed),
                        parameters.metronomeBpm.load (std::memory_order_relaxed),
                        parameters.metronomeVolume.load (std::memory_order_relaxed));
 
-    // Click sounds are mixed after the chain (never recorded or exported).
+    {
+        float g = scrubGainStart;
+
+        for (int i = 0; i < n; ++i)
+        {
+            if (scrubGainStep > 0.0f)
+            {
+                if (g < scrubGainTarget)
+                    g = juce::jmin (scrubGainTarget, g + scrubGainStep);
+                else if (g > scrubGainTarget)
+                    g = juce::jmax (scrubGainTarget, g - scrubGainStep);
+            }
+
+            outL[i] = juce::jlimit (-1.0f, 1.0f, outL[i] + metL[i] * g);
+            outR[i] = juce::jlimit (-1.0f, 1.0f, outR[i] + metR[i] * g);
+        }
+    }
+
+    // Click sounds are mixed after the chain (never recorded or exported) and
+    // stay audible during REW/FFW as tactile transport feedback.
     mixTransportSounds (outL, outR, n, sr);
 
     const float heldLeft = masterPeakLeft.load (std::memory_order_relaxed) * 0.90f;
