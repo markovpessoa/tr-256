@@ -2,15 +2,16 @@
 
 #include <cmath>
 
+#include "Skin3D.h"
+
 namespace seis
 {
 
 namespace
 {
-    // Knobs staggered in two interleaved columns (zig-zag like an analogue
-    // console), now 64 px thanks to the shorter English captions; the faders
-    // keep their 240 px.
-    constexpr float knobDiameter = 64.0f;
+    // Knobs are baked into the 3D faceplate; the live component is a square
+    // hit/pointer box centred on the rendered knob.
+    constexpr float knobBox = 62.0f;
 
     juce::Rectangle<int> toRect (float x, float y, float w, float h)
     {
@@ -22,14 +23,14 @@ namespace
 TrackStrip::TrackStrip (int trackIndex, Parameters& parameters)
     : index (trackIndex),
       params (parameters),
-      inputKnob (utf8 ("Input"), theme::colours::blue, 0.5f, false, true, knobDiameter),
-      hpKnob ("HPF", theme::colours::blue, 0.0f, false, true, knobDiameter),
-      highKnob ("High", theme::colours::coral, 0.5f, false, true, knobDiameter),
-      midKnob ("Mid", theme::colours::coral, 0.5f, false, true, knobDiameter),
-      lowKnob ("Low", theme::colours::coral, 0.5f, false, true, knobDiameter),
-      compKnob ("Amount", theme::colours::green, 0.3f, false, true, knobDiameter),
-      reverbKnob ("Reverb", theme::colours::orange, 0.2f, false, true, knobDiameter),
-      panKnob ("Pan", theme::colours::blue, 0.5f, false, true, knobDiameter),
+      inputKnob ("Input", theme::colours::blue, 0.5f, false, true, 38.0f),
+      hpKnob ("HPF", theme::colours::blue, 0.0f, false, true, 38.0f),
+      highKnob ("High", theme::colours::coral, 0.5f, false, true, 38.0f),
+      midKnob ("Mid", theme::colours::coral, 0.5f, false, true, 38.0f),
+      lowKnob ("Low", theme::colours::coral, 0.5f, false, true, 38.0f),
+      compKnob ("Comp", theme::colours::green, 0.3f, false, true, 38.0f),
+      reverbKnob ("Reverb", theme::colours::orange, 0.2f, false, true, 38.0f),
+      panKnob ("Pan", theme::colours::blue, 0.5f, false, true, 38.0f),
       armButton (MiniButtonIcon::recordDot, theme::colours::coral),
       muteButton (MiniButtonIcon::letterM, theme::colours::blue),
       soloButton (MiniButtonIcon::letterS, theme::colours::orange),
@@ -41,6 +42,14 @@ TrackStrip::TrackStrip (int trackIndex, Parameters& parameters)
     armButton.setTooltip ("Record (arms the track)");
     muteButton.setTooltip ("Mute");
     soloButton.setTooltip ("Solo");
+
+    for (auto* knob : { &inputKnob, &hpKnob, &highKnob, &midKnob, &lowKnob, &compKnob, &reverbKnob, &panKnob })
+        knob->setSkin3D (true);
+
+    fader.setSkin3D (true);
+
+    nameLabel.setFont (theme::font (theme::Weight::semibold, 11.0f, 0.06f));
+    nameLabel.setColour (juce::Label::textColourId, theme::colours::green);
 
     addAndMakeVisible (nameLabel);
     addAndMakeVisible (inputBadge);
@@ -160,95 +169,81 @@ void TrackStrip::setMeters (float peakLinear, float reductionDb, float dt)
 void TrackStrip::resized()
 {
     const float W = (float) getWidth();
-    const float H = (float) getHeight();
     const float cx = W * 0.5f;
-    const float contentLeft = 12.0f;
-    const float contentRight = W - 12.0f;
-    const float faderH = 240.0f;
-    const float faderTop = H - 12.0f - faderH;
 
-    // ---- Head --------------------------------------------------------------
-    badgeArea = { contentLeft, 10.0f, 24.0f, 24.0f };
-    const float badgeW = InputBadge::preferredWidth();
-    inputBadge.setBounds (toRect (contentRight - badgeW, 10.0f + 3.0f, badgeW, 18.0f));
+    // ---- 3D faceplate skin ---------------------------------------------------
+    // Everything visual (panel, knob bodies, printed labels, fader track) is
+    // baked into the Blender render; the children are transparent hit/overlay
+    // controls positioned over the rendered controls.
+    const float colCenterWorld = -2.2625f + (float) index * 0.435f;
 
-    const float labelX = contentLeft + 24.0f + 6.0f;
-    nameLabel.setBounds (toRect (labelX, 10.0f, contentRight - badgeW - 4.0f - labelX, 24.0f));
-    headLineY = 10.0f + 35.0f - 1.0f - 0.5f;
-
-    // ---- Upper section: eight knobs in a zig-zag (two interleaved columns) --
-    // Input, High, Low and Reverb sit in the left column; HPF, Mid, Amount
-    // (+ GR LEDs) and Pan in the right column. Each knob is 64 px and the
-    // alternating pitch is 66 px, so the opposite-column knobs overlap in
-    // height but clear each other horizontally; the stack is centred between
-    // the head and the fader, saving vertical space compared with a single
-    // column of the same knob size.
-    const float upperTop = 10.0f + 35.0f;
-    const float knobRowH = inputKnob.getPreferredHeight(); // 64 + 2 + 13 = 79
-    const float knobD = inputKnob.getDiameter();            // 64
-    const float colOffset = 30.0f;
-    const float leftX = cx - colOffset;
-    const float rightX = cx + colOffset;
-    const float pitch = 66.0f;
-    const float ledsH = 6.0f;
-    const float stackH = 7.0f * pitch + knobRowH + 4.0f + ledsH;
-    const float firstTop = upperTop + juce::jmax (4.0f, (faderTop - upperTop - stackH) * 0.5f);
-
-    auto placeAt = [this] (Knob& knob, float centreX, float top)
+    auto placeKnob = [this] (Knob& knob, float worldX, float worldZ)
     {
-        knob.setBounds (toRect (centreX - knob.getPreferredWidth() * 0.5f, top,
-                                knob.getPreferredWidth(), knob.getPreferredHeight()));
+        const auto canvas = skin3d::fromWorld (worldX, worldZ);
+        knob.setBounds (toRect (canvas.x - (float) getX() - knobBox * 0.5f,
+                                canvas.y - (float) getY() - knobBox * 0.5f,
+                                knobBox, knobBox));
     };
 
-    Knob* zigZag[8] = { &inputKnob, &hpKnob, &highKnob, &midKnob,
-                        &lowKnob, &compKnob, &reverbKnob, &panKnob };
+    struct KnobSpec { Knob* knob; float dx; float worldZ; };
+    const KnobSpec specs[] = {
+        { &inputKnob,  -0.0875f, 1.10f },
+        { &hpKnob,      0.0825f, 0.91f },
+        { &highKnob,   -0.0875f, 0.72f },
+        { &midKnob,     0.0825f, 0.53f },
+        { &lowKnob,    -0.0875f, 0.34f },
+        { &compKnob,    0.0825f, 0.15f },
+        { &reverbKnob, -0.0875f, -0.04f },
+        { &panKnob,     0.0825f, -0.22f },
+    };
 
-    float quantTop = firstTop;
+    for (const auto& spec : specs)
+        placeKnob (*spec.knob, colCenterWorld + spec.dx, spec.worldZ);
 
-    for (int i = 0; i < 8; ++i)
-    {
-        const float colX = (i % 2 == 0) ? leftX : rightX;
-        const float top = firstTop + (float) i * pitch;
+    // Fader / meter / arm-mute-solo area below the baked PAN label.
+    const float faderTopCanvas = skin3d::fromWorld (colCenterWorld, -0.456f).y;
+    const float faderBottomCanvas = skin3d::fromWorld (colCenterWorld, -1.029f).y;
+    const float faderTop = faderTopCanvas - (float) getY();
+    const float faderH = juce::jmax (120.0f, faderBottomCanvas - faderTopCanvas);
+    const float faderX = cx - 32.0f;
 
-        placeAt (*zigZag[i], colX, top);
+    fader.setBounds (toRect (faderX, faderTop, 64.0f, faderH));
+    meter.setBounds (toRect (faderX - 13.0f, faderTop, 8.0f, faderH));
 
-        if (zigZag[i] == &compKnob)
-            quantTop = top;
-    }
-
-    // GR LEDs stay tucked right under the compressor knob, right column.
-    grLeds.setBounds (toRect (rightX - 20.0f, quantTop + knobD + 2.0f + 13.0f + 3.0f, 40.0f, ledsH));
-
-    // ---- Fader area: [meter] [fader] [● / M / S column] --------------------
     const float btnSize = MiniToggleButton::preferredSize;
     const float btnGap = 6.0f;
-    const float totalW = 8.0f + 10.0f + Fader::preferredWidth + 10.0f + btnSize;
-    const float x0 = cx - totalW * 0.5f;
-    const float faderX = x0 + 8.0f + 10.0f;
-    const float buttonsX = faderX + Fader::preferredWidth + 10.0f;
+    const float buttonsX = cx + 38.0f;
 
-    meter.setBounds (toRect (x0, faderTop, 8.0f, faderH));
-    fader.setBounds (toRect (faderX, faderTop, Fader::preferredWidth, faderH));
-
-    // The button column starts at the very top of the fader.
     armButton.setBounds (toRect (buttonsX, faderTop, btnSize, btnSize));
     muteButton.setBounds (toRect (buttonsX, faderTop + btnSize + btnGap, btnSize, btnSize));
     soloButton.setBounds (toRect (buttonsX, faderTop + 2.0f * (btnSize + btnGap), btnSize, btnSize));
+
+    // Compressor gain-reduction LEDs between the PAN label and the fader top.
+    grLeds.setBounds (toRect (cx - 20.0f, faderTop - 27.0f, 40.0f, 6.0f));
+
+    // Name / input source inside the baked top display window.
+    const float winX = 15.0f;
+    const float winY = 14.0f;
+    const float winH = 31.0f;
+    const float badgeW = InputBadge::preferredWidth();
+    const float badgeX = W - 18.0f - badgeW;
+    const float labelX = winX + 14.0f;
+
+    nameLabel.setBounds (toRect (labelX, winY, juce::jmax (20.0f, badgeX - 5.0f - labelX), winH));
+    inputBadge.setBounds (toRect (badgeX, winY + (winH - 18.0f) * 0.5f, badgeW, 18.0f));
+
+    badgeArea = { winX, winY, 12.0f, winH };
+    headLineY = 0.0f;
 }
 
 void TrackStrip::paint (juce::Graphics& g)
 {
-    theme::drawPanel (g, getLocalBounds().toFloat(), 12.0f, 1.5f);
-
-    // Head separator line.
-    g.setColour (theme::colours::stroke2);
-    g.fillRect (12.0f, headLineY, (float) getWidth() - 24.0f, 1.0f);
-
-    // Number badge (coral outline).
-    g.setColour (theme::colours::coral);
-    g.drawRoundedRectangle (badgeArea.reduced (0.75f), 7.0f, 1.5f);
-    theme::drawText (g, juce::String (index + 1), badgeArea, juce::Justification::centred,
-                     theme::font (theme::Weight::medium, 12.0f, 0.0f), theme::colours::coral);
+    // Channel number inside the baked display window (the 3D faceplate itself
+    // is painted once by Stage behind all strips).
+    theme::drawText (g, juce::String (index + 1), { 17.0f, 14.0f, 12.0f, 31.0f },
+                     juce::Justification::centred,
+                     theme::font (theme::Weight::semibold, 11.0f, 0.0f),
+                     theme::colours::green.withAlpha (0.75f));
 }
 
 } // namespace seis

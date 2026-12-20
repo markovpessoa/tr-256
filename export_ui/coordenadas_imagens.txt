@@ -1,0 +1,38 @@
+=== POSICIONAMENTO DAS IMAGENS (RENDER REGIONS) ===
+Resolucao Base: 1831x1080 px | Origem (0,0): Topo-Esquerdo
+
+Elemento: REW
+  Tipo: Sequencia/Estados (3 imagens)
+  Pasta: REW/
+  Arquivos: REW_inactive.png, REW_pressed.png, REW_active.png
+  Bounds: X=2182, Y=860, Largura=100, Altura=70
+----------------------------------------
+Elemento: STOP
+  Tipo: Sequencia/Estados (3 imagens)
+  Pasta: STOP/
+  Arquivos: STOP_inactive.png, STOP_pressed.png, STOP_active.png
+  Bounds: X=2285, Y=860, Largura=100, Altura=70
+----------------------------------------
+Elemento: PLAY
+  Tipo: Sequencia/Estados (3 imagens)
+  Pasta: PLAY/
+  Arquivos: PLAY_inactive.png, PLAY_pressed.png, PLAY_active.png
+  Bounds: X=2389, Y=860, Largura=100, Altura=70
+----------------------------------------
+Elemento: PAUSE
+  Tipo: Sequencia/Estados (3 imagens)
+  Pasta: PAUSE/
+  Arquivos: PAUSE_inactive.png, PAUSE_pressed.png, PAUSE_active.png
+  Bounds: X=2495, Y=860, Largura=100, Altura=70
+----------------------------------------
+Elemento: FFW
+  Tipo: Sequencia/Estados (3 imagens)
+  Pasta: FFW/
+  Arquivos: FFW_inactive.png, FFW_pressed.png, FFW_active.png
+  Bounds: X=2600, Y=860, Largura=100, Altura=70
+----------------------------------------
+Elemento: REC
+  Tipo: Sequencia/Estados (3 imagens)
+  Pasta: REC/
+  Arquivos: REC_inactive.png, REC_pressed.png, REC_active.png
+  Bounds: X=2704, Y=860, Largura=100, Altura=70

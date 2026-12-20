@@ -2,6 +2,8 @@
 
 #include <cmath>
 
+#include "Skin3D.h"
+
 #include <juce_audio_basics/juce_audio_basics.h>
 
 #include "../Audio/MixSettings.h"
@@ -54,6 +56,82 @@ void Knob::setValue (float newValue, bool notify)
 
 void Knob::paint (juce::Graphics& g)
 {
+    if (skin3D && skinOwnHead)
+    {
+        // Small virtual 3D knob for controls that are not present on the
+        // Blender faceplate (e.g. master compressor makeup "Gain").
+        const auto b = getLocalBounds().toFloat();
+        const float d = juce::jmin (b.getWidth(), b.getHeight() - 13.0f);
+        const float cx = b.getCentreX();
+        const float cy = b.getY() + d * 0.5f;
+        const float r = d * 0.36f;
+
+        juce::Path ticks;
+        for (int i = 0; i < 11; ++i)
+        {
+            const float a = (float) (-135 + i * 27) * juce::MathConstants<float>::pi / 180.0f;
+            ticks.startNewSubPath (cx + std::sin (a) * d * 0.44f, cy - std::cos (a) * d * 0.44f);
+            ticks.lineTo (cx + std::sin (a) * d * 0.50f, cy - std::cos (a) * d * 0.50f);
+        }
+        g.setColour (theme::colours::tick);
+        g.strokePath (ticks, juce::PathStrokeType (1.2f));
+
+        juce::ColourGradient grad (juce::Colour (0xff3a3c45), cx - r * 0.35f, cy - r * 0.45f,
+                                    juce::Colour (0xff15161b), cx + r * 0.45f, cy + r * 0.55f, true);
+        g.setColour (juce::Colour (0xff1c1d22));
+        g.fillEllipse (juce::Rectangle<float> (d * 0.76f, d * 0.76f).withCentre ({ cx, cy }));
+        g.setGradientFill (grad);
+        g.fillEllipse (juce::Rectangle<float> (d * 0.70f, d * 0.70f).withCentre ({ cx, cy }));
+        g.setColour (juce::Colours::black.withAlpha (0.55f));
+        g.drawEllipse (juce::Rectangle<float> (d * 0.76f, d * 0.76f).withCentre ({ cx, cy }), 1.2f);
+
+        const float pa = (-135.0f + value * 270.0f) * juce::MathConstants<float>::pi / 180.0f;
+        juce::Path pointer;
+        pointer.startNewSubPath (cx + std::sin (pa) * d * 0.07f, cy - std::cos (pa) * d * 0.07f);
+        pointer.lineTo (cx + std::sin (pa) * d * 0.29f, cy - std::cos (pa) * d * 0.29f);
+        g.setColour (juce::Colours::black.withAlpha (0.55f));
+        g.strokePath (pointer, juce::PathStrokeType (4.6f, juce::PathStrokeType::curved,
+                                                     juce::PathStrokeType::rounded));
+        g.setColour (accent);
+        g.strokePath (pointer, juce::PathStrokeType (2.5f, juce::PathStrokeType::curved,
+                                                     juce::PathStrokeType::rounded));
+
+        theme::drawText (g, caption,
+                         { 0.0f, b.getY() + d + 1.0f, b.getWidth(), 12.0f },
+                         juce::Justification::centred,
+                         theme::font (theme::Weight::medium, 8.5f, 0.06f),
+                         theme::colours::mute);
+        return;
+    }
+
+    if (skin3D)
+    {
+        // The 3D knob is baked into the Blender faceplate; draw only a bright
+        // coloured pointer from the centre following the live value.
+        const auto b = getLocalBounds().toFloat();
+        const float cx = b.getCentreX();
+        const float cy = b.getCentreY();
+        const float d = juce::jmin (b.getWidth(), b.getHeight());
+        const float pa = (-135.0f + value * 270.0f) * juce::MathConstants<float>::pi / 180.0f;
+        const float rInner = d * 0.07f;
+        const float rOuter = d * 0.31f;
+
+        juce::Path pointer;
+        pointer.startNewSubPath (cx + std::sin (pa) * rInner, cy - std::cos (pa) * rInner);
+        pointer.lineTo (cx + std::sin (pa) * rOuter, cy - std::cos (pa) * rOuter);
+
+        g.setColour (juce::Colours::black.withAlpha (0.55f));
+        g.strokePath (pointer, juce::PathStrokeType (5.0f,
+                                                     juce::PathStrokeType::curved,
+                                                     juce::PathStrokeType::rounded));
+        g.setColour (accent);
+        g.strokePath (pointer, juce::PathStrokeType (2.8f,
+                                                     juce::PathStrokeType::curved,
+                                                     juce::PathStrokeType::rounded));
+        g.fillEllipse (juce::Rectangle<float> (d * 0.11f, d * 0.11f).withCentre ({ cx, cy }));
+        return;
+    }
+
     const float d = diameter;
     const float ox = (getWidth() - d) * 0.5f;
     const float oy = showCaption ? 0.0f : (getHeight() - d) * 0.5f;
@@ -168,6 +246,31 @@ void Fader::paint (juce::Graphics& g)
     const float w = (float) getWidth();
     const float h = (float) getHeight();
 
+    if (skin3D)
+    {
+        const auto& cap = skin3d::faderCap();
+
+        if (cap.isNull())
+            return;
+
+        const float capW = (float) cap.getWidth();   // 49 px
+        const float capH = (float) cap.getHeight();  // 70 px
+        const float travel = juce::jmax (1.0f, h - capH);
+        const float cy = capH * 0.5f + (1.0f - value) * travel;
+
+        g.drawImageAt (cap,
+                       juce::roundToInt ((w - capW) * 0.5f),
+                       juce::roundToInt (cy - capH * 0.5f));
+
+        // Small coloured grip line on the 3D cap so the live position reads
+        // clearly against the dark faceplate.
+        g.setColour (accent.withAlpha (0.22f));
+        g.fillRoundedRectangle (w * 0.5f - 8.0f, cy - 2.5f, 16.0f, 5.0f, 2.5f);
+        g.setColour (accent);
+        g.fillRoundedRectangle (w * 0.5f - 6.0f, cy - 1.1f, 12.0f, 2.2f, 1.1f);
+        return;
+    }
+
     if (h <= thumbHeight || w < thumbWidth)
         return;
 
@@ -212,8 +315,9 @@ void Fader::paint (juce::Graphics& g)
 
 float Fader::valueFromY (float y) const noexcept
 {
-    const float travel = juce::jmax (1.0f, (float) getHeight() - thumbHeight);
-    const float relative = (y - thumbHeight * 0.5f) / travel;
+    const float effectiveThumb = skin3D ? 70.0f : thumbHeight;
+    const float travel = juce::jmax (1.0f, (float) getHeight() - effectiveThumb);
+    const float relative = (y - effectiveThumb * 0.5f) / travel;
     return clamp01 (1.0f - relative);
 }
 
@@ -479,8 +583,8 @@ void MarkerButton::setMarkerEnabled (bool shouldEnable)
 void MarkerButton::paint (juce::Graphics& g)
 {
     const float h = (float) getHeight();
-    const bool compact = h < 32.0f;
-    const float radius = compact ? 6.0f : 8.0f;
+    const bool compact = h < 26.0f;
+    const float radius = compact ? 4.5f : 6.0f;
     const auto area = getLocalBounds().toFloat().reduced (0.75f);
     const float alpha = enabled ? 1.0f : 0.38f;
 
@@ -509,7 +613,7 @@ void MarkerButton::paint (juce::Graphics& g)
 
     theme::drawText (g, label, { 0.0f, 0.0f, (float) getWidth(), h },
                      juce::Justification::centred,
-                     theme::font (theme::Weight::medium, compact ? 9.5f : 10.5f, 0.07f),
+                     theme::font (theme::Weight::medium, compact ? 8.5f : 10.5f, 0.07f),
                      textColour.withMultipliedAlpha (alpha));
 }
 

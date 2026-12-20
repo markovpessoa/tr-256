@@ -9,9 +9,7 @@ VUs, contador, waveform, transporte e retorno de reverb.
 
 ![Interface do Seis](preview.png)
 
-O painel é desenhado vetorialmente em JUCE (não usa imagens de fundo): knobs,
-faders, medidores de LED, VUs, carretéis e botões são componentes próprios
-seguindo as cores, proporções e a tipografia Rubik do HTML.
+A interface usa um **skin 3D** gerado no **Blender** (`export_ui/background_completo.png`, 1831×1080; recorte 1765×1033 embutido em `assets/ui3d/faceplate.png`): o painel 3D renderizado é a base visual e o JUCE desenha por cima apenas as partes vivas — ponteiros coloridos dos knobs, cap 3D do fader, agulhas dos VUs, dígitos do contador, carretéis girando (recorte circular rotacionado do próprio render), botões de transporte com os estados renderizados (`export_ui/<BOTÃO>/*.png`), medidores de LED, arme/M/S, nomes/entrada e a waveform. A barra de comandos superior continua em vetor (Rubik).
 
 ---
 
@@ -34,48 +32,39 @@ Cada pista tem:
   quatro LEDs mostram a redução de ganho (0,5 / 1,5 / 3 / 6 dB).
 - **ENVIOS**: **REVERB** (envio pós-fader para o barramento global) e **PAN**
   (equal-power em pista mono; balanço em pista estéreo).
-- **GRAVAR**, **MUDO** e **SOLO** agora são **botões quadrados pequenos**
-  (22 × 22 px) numa coluna vertical ao lado direito do fader, **alinhada ao
-  topo do fader**: bolinha coral
-  para **GRAVAR** (arma a pista; preenchida quando armada), **M** azul para
-  **MUDO** e **S** laranja para **SOLO**. O espaço que as antigas fileiras de
-  botões ocupavam foi devolvido à parte de cima. Os knobs (todos) têm
-  **64 px** de diâmetro (eram 38 px no layout inicial; os canais subiram de
-  54 → 58 → 64 e o master/reverb de 58 → 64). Os faders das pistas voltaram a
-  **240 px** de altura (master com 180 px para acomodar os knobs maiores) e o
-  espaço entre knob e legenda é de 2 px. Os knobs não desenham mais o arco
-  colorido externo de valor: ficam só as marcas (ticks), o anel e o ponteiro
-  colorido. As legendas **EQ**, **COMPRESSOR** e **ENVIOS** foram removidas.
-  As legendas curtas dos knobs agora estão em **inglês**, para economizar
-  espaço: **INPUT, HPF, HIGH, MID, LOW, AMOUNT** (+ LEDs de GR), **REVERB,
-  PAN** nas pistas; **HIGH, MID, LOW, THRESH, GAIN, SAT** no master; **LEVEL,
-  TIME, PRE-DELAY, TONE** no retorno do reverb. Os oito knobs da pista ficam em
-  **zigue-zague (zig-zag), em duas colunas intercaladas** como nos consoles
-  analógicos — Input/High/Low/Reverb à esquerda e HPF/Mid/Amount (+ LEDs de
-  GR)/Pan à direita, com passo vertical de **66 px**, colunas a ±30 px do
-  centro e knobs de 64 px. O empilhamento em duas colunas economiza espaço
-  vertical e liberou altura para knobs maiores e faders mais longos. Os canais
-  têm **140 px** de largura e ficam
-  empacotados com **vãos de 12 px**; a unidade usa margem interna de 15 px e o
-  console (6 canais + master de 172 px + deck de 632 px) preenche toda a
-  largura interna de ponta a ponta, sem margens laterais sobrando — o deck
-  maior dá espaço ao tape. O solo silencia as demais pistas.
-- **Fader** (0,7 ≈ unidade, 1,0 = +6 dB) com **polegar alto e estreito** de
-  **22 × 34 px** (~1,55 de altura/largura, proporção de um cap de fader de
-  console analógico tradicional) e três traços de pegada no centro, mais o
+- **GRAVAR**, **MUDO** e **SOLO** são botões quadrados pequenos (22 × 22 px)
+  numa coluna à direita do fader: bolinha coral para **GRAVAR** (arma a pista;
+  preenchida quando armada), **M** azul para **MUDO** e **S** laranja para
+  **SOLO**.
+- **Knobs 3D**: os oito knobs da pista são renderizados no painel Blender em
+  zigue-zague (INPUT, HPF, HIGH, MID, LOW, COMP, REVERB e PAN, com as legendas
+  em inglês já assadas no render). Sobre cada knob, o JUCE desenha somente um
+  **ponteiro colorido** vivo (azul/coral/verde/laranja) que gira conforme o
+  valor; arrastar para cima/baixo (140 px = faixa completa), roda do mouse e
+  duplo clique (reset) continuam funcionando. Os **LEDs de GR** (4 pontos) ficam
+  entre o knob PAN e o topo do fader.
+- **Nome/entrada**: o nome editável (até 18 caracteres, maiúsculas) e o badge
+  `IN1`/`IN2`/`IN1+2` aparecem dentro da janela preta superior de cada canal
+  (duplo clique renomeia; clique no badge alterna a fonte; botão direito abre o
+  menu de contexto).
+- **Fader**: cap 3D renderizado (`export_ui/Fader/Fader_0162.png`, 49 × 70 px)
+  deslizando sobre o trilho assado no painel, com uma pequena linha colorida
+  central; 0,7 ≈ unidade, 1,0 = +6 dB. Ao lado esquerdo do trilho fica o
   **medidor de LED** de 16 segmentos (dois últimos em vermelho quando acesos),
   com pico pós-cadeia da pista.
 
 Master:
 
-- Sem as antigas legendas EQ/COMPRESSOR/FITA: a coluna do master traz o painel
-  **REVERB RETURN** no topo (grade 2×2: Level/Time e Pre-delay/Tone,
-  172×194 px), alinhado ao topo dos canais, e logo abaixo o strip **MASTER**
-  (172×664 px) com **EQ** de 3 bandas (High/Mid/Low), **Compressor**
-  com **THRESH** (0 a −40 dB), **GAIN** (makeup 0 a +12 dB) e LEDs de GR,
-  **FITA** (saturação suave em `tanh`, 0 = bypass a 1), **fader master**, dois
-  medidores de LED largos e **limiter** fixo em −0,1 dBFS (ataque instantâneo,
-  release de 80 ms).
+- A coluna central do painel 3D traz o **Reverb** no topo (LEVEL, TIME,
+  PRE-DELAY, TONE — 171 × 211 px lógicos, knobs assados com ponteiros laranja
+  vivos) e abaixo o **Master** (171 × 656 px) com EQ de 3 bandas (HIGH, MID,
+  LOW), compressor (COMP), saturação (SAT), fader master e dois medidores de
+  LED à esquerda do trilho. O compressor do master continua tendo **Limiar**
+  (0 a −40 dB) e **GAIN** (makeup 0 a +12 dB): como o render 3D tem um único
+  knob COMP, o **GAIN** é desenhado como um knob virtual 3D pequeno (com anel
+  de ticks e legenda `GAIN`) na coluna direita, logo abaixo de COMP; os LEDs
+  de GR do master ficam entre SAT e o topo do fader. O **limiter** é fixo em
+  −0,1 dBFS (ataque instantâneo, release de 80 ms).
 
 Retorno do reverb (global): **NÍVEL** (`LEVEL`), **TEMPO** (`TIME`, tamanho),
 **PRÉ-DELAY** (`PRE-DELAY`, 0 a 80 ms no sinal wet) e **TOM** (`TONE`, 0 escuro
@@ -83,47 +72,43 @@ a 1 brilhante; damping do Freeverb), no painel **em cima do master**.
 
 ### Deck e transporte
 
-- **Carretéis animados** em vetor no tape: dois rolos do mesmo tamanho,
-  **280 px** cada (36 px entre eles), num painel de **384 px de altura por
-  632 px de largura** que é a primeira coisa do deck — sem título e sem linha
-  de status acima —, ficando **alinhado ao topo dos canais** e à mesma margem
-  de 15 px. O deck tem quatro blocos (tape, VUs, contador e transporte) com
-  vãos verticais de **12 px**, iguais aos vãos entre os canais.
-  Os rolos giram juntos em PLAY/REC e acompanham REW/FFW com aceleração e
-  desaceleração suaves.
-- **VUs L/R** (legendas `LEFT`/`RIGHT`) circulares com agulha e ballistics
-  (ataque rápido, retorno lento), em painéis de **220 px** de altura.
-- **Contador** `MM:SS:CS` (minutos:segundos:centésimos) em fonte grande
-  (**64 px**, caixa de 68 px de altura) num painel próprio de **156 px** de
-  altura, sem legenda e sem a waveform (os dígitos ficam centralizados).
-- **Waveform** agora fica num **container próprio de largura total**, **abaixo
-  de todos os outros elementos** (canais, master e deck): painel de
-  **1728 × 104 px** alinhado às bordas externas da fileira do console (margem de
-  15 px da janela), com a waveform de **58 px** de altura ocupando toda a
-  largura interna (posicionada abaixo da faixa dos botões de marcador no canto
-  superior direito). Desenho **tradicional**: envelope simétrico preenchido em
-  verde (contorno superior + inferior fechados, com contorno fino por cima)
-  em vez de traços verticais separados; sem áudio mostra uma linha central
-  fina. Mostra **1024 bins** de visão geral (playhead em linha clara) ou o
-  envelope rolante de **360 amostras** enquanto grava, amostrado a cada
-  **40 ms** (~25 atualizações/s, ~14,4 s de histórico):
+- **Carretéis animados** no tape 3D: os dois rolos renderizados no painel
+  (glass 600 × 360 px lógicos) giram juntos em PLAY/REC e acompanham REW/FFW
+  com aceleração/desaceleração suaves — cada rolo é um **recorte circular do
+  próprio faceplate** rotacionado em tempo real em torno do seu centro (os
+  cubos metálicos e as janelas do rolo giram de verdade).
+- **VUs L/R**: as escalas impressas e o texto “VU” vêm do render 3D; o JUCE
+  desenha apenas as **agulhas coral** com ballistics (ataque rápido, retorno
+  lento), pivotando perto da base de cada vidro (288 × 200 px lógicos cada).
+- **Contador** `MM:SS:CS`: dígitos verdes grandes (fonte ~86 px) desenhados na
+  janela preta do deck renderizada (596 × 142 px lógicos), sem legenda.
+- **Waveform**: fica na **tela preta de largura total** já embutida na base do
+  painel 3D (1660 × 80 px lógicos, abaixo dos canais/master/deck), sem moldura
+  própria. Desenho tradicional: envelope simétrico preenchido em verde, com
+  contorno fino; sem áudio mostra uma linha central fina. Mostra **1024 bins**
+  de visão geral (playhead em linha clara) ou o envelope rolante de **360
+  amostras** enquanto grava, amostrado a cada **40 ms** (~25 atualizações/s,
+  ~14,4 s de histórico):
   - parado/tocando/pausado: visão geral do mix (soma das pistas audíveis com
     seus faders) e linha de playhead; **clique na waveform posiciona o
     playhead**;
   - gravando: envelope rolante do sinal de saída.
-- **Transporte**: REW, STOP, PLAY (play/pause), FFW e REC (cinco teclas
-  ocupando a largura toda do deck). Os botões de marcador **IN**, **OUT** e
-  **PUNCH** ficam no **canto superior direito do container da waveform**
-  (compactos: 22 px de altura, alinhados à direita).
+- **Transporte**: seis teclas 3D na base do deck — REW, STOP (parar/rewind),
+  PLAY (play/pause), **PAUSE** (pausa/retoma), FFW e REC. Cada estado
+  (inactive/pressed/active) usa a imagem renderizada correspondente em
+  `export_ui/<BOTÃO>/*.png`.
   - **REW/FFW** são contínuos enquanto segurados (mouse ou setas), a 10× a
     velocidade real, limitados a 0 e ao fim da linha do tempo; ignorados
     durante a gravação.
   - **STOP** para e volta o contador para 0.
-  - **PLAY** alterna play/pause (em PAUSE a monitoração das entradas armadas
-    continua ativa) e para automaticamente no fim da linha do tempo (ou no OUT
+  - **PLAY** alterna play/pause; **PAUSE** pausa quando tocando e retoma quando
+    pausado; PLAY para automaticamente no fim da linha do tempo (ou no OUT
     quando há trim).
   - **REC** inicia/termina a gravação (precisa de ao menos uma pista armada) e
     finaliza e salva as pistas gravadas.
+- **IN / OUT / PUNCH**: botões compactos (18 px de altura) no **canto superior
+  direito da tela da waveform**; os marcadores IN/OUT/PUNCH são desenhados
+  sobre a waveform.
 
 ### IN / OUT (trim) e Punch-in
 
@@ -286,11 +271,12 @@ a 1 brilhante; damping do Freeverb), no painel **em cima do master**.
   (`My Project`; `Guitar`, `Vocals`, `Bass`, `Drums`, `Keys`, `Extra`). Nomes
   de arquivos/pastas do projeto continuam os mesmos para compatibilidade
   (`Pista N.wav`, `Backups/`, `Mix/`, `.rec`).
-- Canvas lógico fixo de **1760 × 1056**: barra de comandos de 40 px + painel do
-  console (fileira de 1728 × 870 px com canais, master e deck) + o container
-  full-width da waveform (1728 × 104 px, 12 px abaixo da fileira), com margem
-  interna de 15 px; proporção 1760:1056 travada no redimensionamento.
-- Janela: abre em ~**1584×950** de conteúdo (escala 0,9), limitada à área útil
+- Canvas lógico fixo de **1765 × 1073**: barra de comandos de 40 px + faceplate
+  3D do Blender (1765 × 1033 px nativos, recortado de `export_ui/background_completo.png`
+  em `assets/ui3d/faceplate.png`). A tela preta full-width da waveform já faz
+  parte da base do painel 3D (1660 × 80 px lógicos); proporção 1765:1073
+  travada no redimensionamento.
+- Janela: abre em ~**1588×966** de conteúdo (escala 0,9), limitada à área útil
   da tela.
 - `Seis.exe --render-preview saida.png [largura altura]` gera a prévia
   off-screen (usada para QA visual e para o `preview.png`).
@@ -321,7 +307,7 @@ $cmake = "C:\Program Files\Microsoft Visual Studio\18\Community\Common7\IDE\Comm
 ```
 
 - Prévia sem abrir janela:
-  `& ".\build\windows-vs2026\bin\Seis.exe" --render-preview preview.png 1760 1056`
+  `& ".\build\windows-vs2026\bin\Seis.exe" --render-preview preview.png 1765 1073`
 - Autoteste do metrônomo (gera `metronome-selftest.txt` com os tempos
   encontrados e a grade esperada, sem precisar de dispositivo de áudio):
   `& ".\build\windows-vs2026\bin\Seis.exe" --metronome-selftest`
@@ -389,15 +375,19 @@ ganho/dB/Hz está em `Source/Audio/MixSettings.h`.
 ## Estrutura do código
 
 ```
-CMakeLists.txt / CMakePresets.json   build JUCE + BinaryData (fontes Rubik e cliques)
+CMakeLists.txt / CMakePresets.json   build JUCE + BinaryData (fontes Rubik, cliques e arte 3D)
 assets/
   fonts/Rubik-{Regular,Medium,SemiBold}.ttf   embutidas via BinaryData
   transport-sounds/click-{press,release}.wav  embutidos via BinaryData
+  ui3d/faceplate.png                 faceplate 3D do Blender (1765x1033, recorte do export_ui)
+  ui3d/fader.png                     cap 3D do fader (49x70, alpha)
+  ui3d/{rew,stop,play,pause,ffw,rec}_{inactive,pressed,active}.png  estados das teclas 3D
+export_ui/                            export do Blender (referência: background_completo.png, coordenadas, areas_clique.svg, estados dos botões)
 gravador-6-pistas-v3.html            referência visual original
 preview.png                          prévia renderizada pelo próprio app
 Source/
   Main.cpp                           JUCEApplication, janela com proporção travada, --render-preview
-  MainComponent.h/.cpp               Stage 1760x1056, timer 60 Hz, projeto, autosave, comandos, atalhos, IN/OUT/PUNCH
+  MainComponent.h/.cpp               Stage 1765x1073, timer 60 Hz, projeto, autosave, comandos, atalhos, IN/OUT/PUNCH
   AppInfo.h
   Audio/
     MixSettings.h                    structs normalizados + mapeamentos (trim, fader, dB, Hz...)
@@ -411,12 +401,13 @@ Source/
     Transport.h
   UI/
     Theme.h/.cpp                     paleta, Rubik embutida, textos e painéis
-    Widgets.h/.cpp                   Knob, Fader, LedMeter, GrLeds, MarkerButton, MiniToggleButton, InlineName, InputBadge
-    TrackStrip.h/.cpp                uma pista (layout 163x862)
-    MasterStrip.h/.cpp               master sem legendas (172x664, abaixo do reverb)
-    ReverbPanel.h/.cpp               "Retorno do reverb" 2x2 (172x194) em cima do master
-    DeckPanel.h/.cpp                 ReelPanel, VuPanel, CounterPanel, TransportButton e o deck 632x870
-    WaveformPanel.h/.cpp             container full-width da waveform (1728x104) com botões IN/OUT/PUNCH no canto superior direito e marcadores
+    Skin3D.h/.cpp                    projeção câmera→canvas, regiões do layout 3D e carga das imagens embutidas (faceplate, cap, botões)
+    Widgets.h/.cpp                   Knob/Fader com skin 3D (ponteiro/cap), LedMeter, GrLeds, MarkerButton, MiniToggleButton, InlineName, InputBadge
+    TrackStrip.h/.cpp                overlay da pista sobre a coluna 3D (8 knobs em zigue-zague, fader, medidor, M/S/rec, nome/entrada)
+    MasterStrip.h/.cpp               overlay do master 3D (HIGH/MID/LOW/COMP/SAT + knob virtual GAIN, fader, 2 medidores, GR)
+    ReverbPanel.h/.cpp               overlay do reverb 3D (LEVEL/TIME/PRE-DELAY/TONE)
+    DeckPanel.h/.cpp                 ReelPanel (recorte circular rotacionado), VuPanel (agulha), CounterPanel (dígitos), TransportButton 3D (REW/STOP/PLAY/PAUSE/FFW/REC)
+    WaveformPanel.h/.cpp             tela preta full-width do painel 3D (1660x80) com waveform, marcadores e botões IN/OUT/PUNCH no canto superior direito
     Toolbar.h/.cpp                   barra superior (projeto, status, METRÔNOMO + volume + LEDs de tempo + BPM, MONITOR/PROJETO/EXPORTAR/ÁUDIO)
     LookAndFeel.h/.cpp               cores dos widgets JUCE (menus, editores, janela de áudio)
     AudioSettingsWindow.h/.cpp       AudioDeviceSelectorComponent em janela própria
@@ -454,8 +445,9 @@ todas as pistas → soma no bus master + retorno do reverb (Freeverb com pré-de
 ## Verificação realizada (runtime real, ASIO Universal Audio Volt 44,1 kHz / 512)
 
 - Build **Release** com MSVC 14.52 / VS 2026 sem warnings no código do projeto.
-- `--render-preview 1760 1056` comparado com o HTML (layout, cores, knobs,
-  carretéis, VUs, contador, waveform, botões).
+- `--render-preview 1765 1073` comparado com o render 3D do Blender (layout,
+  faceplate, knobs/ponteiros, faders, carretéis, VUs, contador, waveform,
+  botões de transporte e marcadores).
 - **Gravação**: pista 1 armada (`IN1`) + REC por ~3 s → `Pista 1.wav` 24-bit
   estéreo 44,1 kHz (884 736 bytes de dados, 3,344 s) e `.rec` com duração,
   parâmetros e nome em UTF-8 ("Violão"); estado GRAVANDO, rolos girando,
@@ -513,6 +505,14 @@ todas as pistas → soma no bus master + retorno do reverb (Freeverb com pré-de
   mini knob de volume arrastado de 80% para ~50% (0,502 salvo em
   `metronome.volume`, com “Volume do metronomo: 50%” na barra de status);
   após fechar e reabrir, o botão voltou aceso e o BPM restaurado do `.rec`.
+- **Skin 3D (verificado ao vivo em pasta temporária isolada)**: drag no knob
+  INPUT da pista 1 (0,5 → 0,677), drag no fader (→ 0,676) e botão de arme
+  refletidos no `.rec` e nos overlays; PLAY, PAUSE e STOP funcionaram (contador,
+  status e botões com as imagens 3D); clique na waveform moveu o playhead para
+  ~1,99 s; botões IN/OUT/PUNCH na tela full-width marcaram 0,999 s / 2,000 s no
+  `.rec`. O faceplate vem de `export_ui/background_completo.png` (render 3D do
+  Blender, 1831×1080) recortado em `assets/ui3d/faceplate.png` (1765×1033) e os
+  overlays foram posicionados pela projeção da câmera do Blender.
 - **IN/OUT + Punch-in (verificado em pasta temporária isolada)**: com uma
   pista de 4 s, IN e OUT marcaram ~0,966 s e ~1,964 s no `.rec`; o PLAY a partir
   do OUT voltou ao IN, tocou dentro do intervalo e parou sozinho no OUT; a

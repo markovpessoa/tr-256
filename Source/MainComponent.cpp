@@ -4,6 +4,7 @@
 
 #include "UI/DeckPanel.h"
 #include "UI/MasterStrip.h"
+#include "UI/Skin3D.h"
 #include "UI/Theme.h"
 #include "UI/Toolbar.h"
 #include "UI/TrackStrip.h"
@@ -91,65 +92,26 @@ public:
     {
         g.fillAll (theme::colours::windowBackground);
 
-        const juce::Rectangle<float> unit (0.0f, 40.0f, (float) MainComponent::canvasWidth,
-                                          (float) MainComponent::canvasHeight - 40.0f);
-        g.setColour (theme::colours::bg);
-        g.fillRoundedRectangle (unit, 14.0f);
+        // Blender 3D faceplate (1765 x 1033) below the 40 px command toolbar.
+        const auto& faceplate = skin3d::faceplate();
 
-        g.setColour (theme::colours::stroke2);
-        g.drawRoundedRectangle (unit.reduced (0.5f), 14.0f, 1.0f);
+        if (! faceplate.isNull())
+            g.drawImageAt (faceplate, 0, (int) skin3d::toolbarHeight, false);
     }
 
     void resized() override
     {
         toolbar.setBounds (0, 2, MainComponent::canvasWidth, 36);
 
-        // Tighter frame: unit padding 15 (plus 1 px border) -> 15 px margins and
-        // a 1728 x 870 row for the channels/master/deck. The waveform container
-        // sits below that row, spanning the full inner width (1728 px).
-        const int contentX = 15;
-        const int contentY = 40 + 15;
-        const int contentH = 870;
-        const float contentW = (float) MainComponent::canvasWidth - 2.0f - 30.0f;
-        constexpr int panelGap = 12;
-        constexpr int waveformHeight = 104;
-
-        // Slim channels (140 px) packed with tight 12 px gaps and the master
-        // (172 px); the deck takes the remaining width (632 px) so the console
-        // fills the unit edge to edge — the extra window width goes to the
-        // tape/reels column.
-        constexpr float channelWidth = 140.0f;
-        constexpr float masterWidth = 172.0f;
-        constexpr float gap = 12.0f;
-        const float usedBeforeDeck = channelWidth * (float) numTracks
-                                     + gap * (float) (numTracks - 1)
-                                     + gap + masterWidth + gap;
-        const float deckWidth = contentW - usedBeforeDeck; // 632 px
-
-        float x = (float) contentX;
-
+        // 3D faceplate skin: the six strips, reverb/master column and deck are
+        // transparent overlay layers aligned to the baked Blender render.
         for (int i = 0; i < numTracks; ++i)
-        {
-            strips[(size_t) i]->setBounds ((int) std::lround (x), contentY,
-                                           (int) std::lround (channelWidth), contentH);
-            x += channelWidth + gap;
-        }
+            strips[(size_t) i]->setBounds (skin3d::stripBounds (i));
 
-        const int masterX = (int) std::lround (x);
-        constexpr int reverbHeight = 194;
-
-        // Reverb return sits on top of the master strip, aligned with the top of
-        // the channels; the master strip takes the remaining height below it.
-        reverbPanel.setBounds (masterX, contentY, (int) std::lround (masterWidth), reverbHeight);
-        master.setBounds (masterX, contentY + reverbHeight + panelGap, (int) std::lround (masterWidth),
-                          contentH - reverbHeight - panelGap);
-        x += masterWidth + gap;
-        deck.setBounds ((int) std::lround (x), contentY, (int) std::lround (deckWidth), contentH);
-
-        // Full-width waveform container below the whole console, aligned with
-        // the outer edges of the channel/master/deck row.
-        waveform.setBounds (contentX, contentY + contentH + panelGap,
-                            (int) std::lround (contentW), waveformHeight);
+        reverbPanel.setBounds (skin3d::reverbBounds());
+        master.setBounds (skin3d::masterBounds());
+        deck.setBounds (skin3d::deckBounds());
+        waveform.setBounds (skin3d::waveformBounds());
     }
 
     MainComponent& owner;
@@ -484,6 +446,23 @@ void MainComponent::handleTransportPress (TransportAction action)
             engine.playTransportSound (true);
             handleTogglePlay();
             break;
+
+        case TransportAction::pause:
+        {
+            engine.playTransportSound (true);
+            const auto state = engine.getTransportState();
+
+            if (state == TransportState::playing)
+            {
+                engine.pause();
+                stage->deck.flashStatus ("Paused", theme::colours::mute);
+            }
+            else if (state == TransportState::paused)
+            {
+                handleTogglePlay();
+            }
+            break;
+        }
 
         case TransportAction::rec:
             engine.playTransportSound (true);

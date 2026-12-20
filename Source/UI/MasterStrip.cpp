@@ -2,12 +2,14 @@
 
 #include <cmath>
 
+#include "Skin3D.h"
+
 namespace seis
 {
 
 namespace
 {
-    constexpr float masterKnobDiameter = 64.0f;
+    constexpr float masterKnobBox = 62.0f;
 
     juce::Rectangle<int> toIntRect (float x, float y, float w, float h)
     {
@@ -18,16 +20,23 @@ namespace
 
 MasterStrip::MasterStrip (Parameters& parameters)
     : params (parameters),
-      eqHighKnob ("High", theme::colours::coral, 0.5f, false, true, masterKnobDiameter),
-      eqMidKnob ("Mid", theme::colours::coral, 0.5f, false, true, masterKnobDiameter),
-      eqLowKnob ("Low", theme::colours::coral, 0.5f, false, true, masterKnobDiameter),
-      compThreshKnob ("Thresh", theme::colours::green, 0.3f, false, true, masterKnobDiameter),
-      compMakeupKnob ("Gain", theme::colours::green, 0.4f, false, true, masterKnobDiameter),
-      satKnob ("Sat", theme::colours::orange, 0.35f, false, true, masterKnobDiameter),
+      eqHighKnob ("High", theme::colours::coral, 0.5f, false, true, 38.0f),
+      eqMidKnob ("Mid", theme::colours::coral, 0.5f, false, true, 38.0f),
+      eqLowKnob ("Low", theme::colours::coral, 0.5f, false, true, 38.0f),
+      compThreshKnob ("Thresh", theme::colours::green, 0.3f, false, true, 38.0f),
+      compMakeupKnob ("Gain", theme::colours::green, 0.4f, false, true, 38.0f),
+      satKnob ("Sat", theme::colours::orange, 0.35f, false, true, 38.0f),
       meterL (true, 16),
       meterR (true, 16),
       fader (theme::colours::coral, 0.72f)
 {
+    for (auto* knob : { &eqHighKnob, &eqMidKnob, &eqLowKnob, &compThreshKnob,
+                        &compMakeupKnob, &satKnob })
+        knob->setSkin3D (true);
+
+    compMakeupKnob.setSkinOwnHead (true);
+    fader.setSkin3D (true);
+
     addAndMakeVisible (eqHighKnob);
     addAndMakeVisible (eqMidKnob);
     addAndMakeVisible (eqLowKnob);
@@ -77,81 +86,50 @@ void MasterStrip::setMeters (float peakLeft, float peakRight, float reductionDb,
 void MasterStrip::resized()
 {
     const float W = (float) getWidth();
-    const float H = (float) getHeight();
     const float cx = W * 0.5f;
-    const float contentLeft = 12.0f;
-    const float faderH = 180.0f;
-    const float faderTop = H - 12.0f - faderH;
 
-    badgeArea = { contentLeft, 10.0f, 24.0f, 24.0f };
-    headLineY = 10.0f + 35.0f - 1.0f - 0.5f;
-
-    // No group legends: the master strip is a clean stack of EQ knobs,
-    // compressor (Thresh + Gain + GR LEDs), tape saturation knob and the
-    // fader/meters, spread evenly over the height it receives below the
-    // reverb-return panel. The fader is 180 px so the 64 px knobs fit.
-    const float bigH = eqHighKnob.getPreferredHeight(); // 79 (64 + 2 + 13)
-    const float upperTop = 10.0f + 35.0f;
-    const float eqH = 3.0f * bigH + 2.0f * 2.0f;  // 241
-    const float compH = bigH + 4.0f + 6.0f;       // 89
-    const float fitaH = bigH;                     // 79
-    const float gap = juce::jmax (4.0f, (faderTop - upperTop - (eqH + compH + fitaH)) / 4.0f);
-
-    // ---- EQ (three stacked knobs) ------------------------------------------
-    float y = upperTop + gap;
-    float ky = y;
-
-    for (auto* knob : { &eqHighKnob, &eqMidKnob, &eqLowKnob })
+    // 3D faceplate skin: the master column (labels/knobs/fader track) is
+    // baked into the Blender render. Place transparent overlay controls over
+    // the rendered knobs and add a small virtual GAIN knob (compressor makeup).
+    auto placeKnob = [this] (Knob& knob, float worldX, float worldZ, float box)
     {
-        knob->setBounds (toIntRect (cx - knob->getPreferredWidth() * 0.5f, ky,
-                                    knob->getPreferredWidth(), knob->getPreferredHeight()));
-        ky += bigH + 2.0f;
-    }
+        const auto canvas = skin3d::fromWorld (worldX, worldZ);
+        knob.setBounds (toIntRect (canvas.x - (float) getX() - box * 0.5f,
+                                   canvas.y - (float) getY() - box * 0.5f,
+                                   box, box));
+    };
 
-    y += eqH + gap;
+    placeKnob (eqHighKnob,     0.283f,  0.538f, masterKnobBox);
+    placeKnob (eqMidKnob,      0.500f,  0.375f, masterKnobBox);
+    placeKnob (eqLowKnob,      0.283f,  0.175f, masterKnobBox);
+    placeKnob (compThreshKnob, 0.500f, -0.022f, masterKnobBox);
+    placeKnob (satKnob,        0.283f, -0.232f, masterKnobBox);
 
-    // ---- Compressor: Thresh + Gain + GR LEDs -------------------------------
-    {
-        const float gapKnobs = 8.0f;
-        const float total = compThreshKnob.getPreferredWidth() + gapKnobs + compMakeupKnob.getPreferredWidth();
-        float x = cx - total * 0.5f;
-        compThreshKnob.setBounds (toIntRect (x, y, compThreshKnob.getPreferredWidth(), compThreshKnob.getPreferredHeight()));
-        x += compThreshKnob.getPreferredWidth() + gapKnobs;
-        compMakeupKnob.setBounds (toIntRect (x, y, compMakeupKnob.getPreferredWidth(), compMakeupKnob.getPreferredHeight()));
-    }
+    // Fader + two LED meters beside the baked track.
+    const float colCenterWorld = 0.3775f;
+    const float faderTopCanvas = skin3d::fromWorld (colCenterWorld, -0.464f).y;
+    const float faderBottomCanvas = skin3d::fromWorld (colCenterWorld, -1.043f).y;
+    const float faderTop = faderTopCanvas - (float) getY();
+    const float faderH = juce::jmax (120.0f, faderBottomCanvas - faderTopCanvas);
+    const float faderX = cx - 32.0f;
 
-    grLeds.setBounds (toIntRect (cx - 20.0f, y + bigH + 4.0f, 40.0f, 6.0f));
+    fader.setBounds (toIntRect (faderX, faderTop, 64.0f, faderH));
+    meterL.setBounds (toIntRect (faderX - 18.0f, faderTop, 8.0f, faderH));
+    meterR.setBounds (toIntRect (faderX - 8.0f, faderTop, 8.0f, faderH));
 
-    y += compH + gap;
+    // Virtual GAIN knob in the free space at the lower right of the master
+    // column (COMP is at the right column above, SAT at the left).
+    compMakeupKnob.setBounds (toIntRect (cx + 19.0f, faderTop - 96.0f, 52.0f, 64.0f));
 
-    // ---- Fita (saturation) --------------------------------------------------
-    satKnob.setBounds (toIntRect (cx - satKnob.getPreferredWidth() * 0.5f, y,
-                                  satKnob.getPreferredWidth(), satKnob.getPreferredHeight()));
+    grLeds.setBounds (toIntRect (cx - 20.0f, faderTop - 25.0f, 40.0f, 6.0f));
 
-    // ---- Fader + wide meters (bottom aligned, margin-top: 0) --------------
-    const float totalW = 12.0f + 10.0f + 12.0f + 10.0f + Fader::preferredWidth;
-    const float x0 = cx - totalW * 0.5f;
-    meterL.setBounds (toIntRect (x0, faderTop, 12.0f, faderH));
-    meterR.setBounds (toIntRect (x0 + 22.0f, faderTop, 12.0f, faderH));
-    fader.setBounds (toIntRect (x0 + 44.0f, faderTop, Fader::preferredWidth, faderH));
+    badgeArea = {};
+    headLineY = 0.0f;
 }
 
-void MasterStrip::paint (juce::Graphics& g)
+void MasterStrip::paint (juce::Graphics&)
 {
-    theme::drawPanel (g, getLocalBounds().toFloat(), 12.0f, 1.5f);
-
-    g.setColour (theme::colours::stroke2);
-    g.fillRect (12.0f, headLineY, (float) getWidth() - 24.0f, 1.0f);
-
-    // "M" badge in blue.
-    g.setColour (theme::colours::blue);
-    g.drawRoundedRectangle (badgeArea.reduced (0.75f), 7.0f, 1.5f);
-    theme::drawText (g, "M", badgeArea, juce::Justification::centred,
-                     theme::font (theme::Weight::medium, 12.0f, 0.0f), theme::colours::blue);
-
-    theme::drawText (g, "MASTER", { 44.0f, 10.0f, (float) getWidth() - 56.0f, 24.0f },
-                     juce::Justification::centredLeft,
-                     theme::font (theme::Weight::semibold, 13.0f, 0.07f), theme::colours::text);
+    // Fully baked by the 3D faceplate; child overlays draw the live parts.
 }
 
 } // namespace seis

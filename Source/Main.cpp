@@ -139,7 +139,7 @@ public:
         auto* content = new seis::MainComponent (seis::MainComponent::Mode::live, startupProjectFolder);
         setContentOwned (content, true);
         setResizable (true, false);
-        setResizeLimits (1024, 615, 3840, 2304);
+        setResizeLimits (1024, 623, 3840, 2334);
         updateConstrainerAspect();
 
         int frameW = 0;
@@ -154,8 +154,8 @@ public:
             }
         }
 
-        // Logical canvas: 1760 x 1056 (console 870 px row + full-width 104 px
-        // waveform container below it). Opens at scale 0.9 (1584 x 950 content).
+        // Logical canvas: 1765 x 1073 (40 px command toolbar + the 1765 x 1033
+        // Blender 3D faceplate). Opens at scale 0.9 (1588 x 966 content).
         constexpr double canvasW = (double) seis::MainComponent::canvasWidth;
         constexpr double canvasH = (double) seis::MainComponent::canvasHeight;
         double scale = 0.9;
@@ -205,7 +205,7 @@ private:
             return;
 
         const double contentAspect = content->getPreferredAspectRatio();
-        const double referenceHeight = getHeight() > 0 ? (double) getHeight() : 950.0;
+        const double referenceHeight = getHeight() > 0 ? (double) getHeight() : 966.0;
         const double referenceWidth = referenceHeight * contentAspect;
 
         double frameWidth = 0.0;

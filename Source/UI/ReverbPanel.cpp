@@ -2,14 +2,15 @@
 
 #include <cmath>
 
-#include "Theme.h"
+#include "Skin3D.h"
 
 namespace seis
 {
 
 namespace
 {
-    constexpr float reverbKnobDiameter = 64.0f;
+    constexpr float reverbKnobDiameter = 38.0f;
+    constexpr float reverbKnobBox = 62.0f;
 }
 
 ReverbPanel::ReverbPanel (Parameters& parameters)
@@ -20,7 +21,10 @@ ReverbPanel::ReverbPanel (Parameters& parameters)
       toneKnob ("Tone", theme::colours::orange, 0.6f, false, true, reverbKnobDiameter)
 {
     for (auto* knob : { &levelKnob, &timeKnob, &preDelayKnob, &toneKnob })
+    {
+        knob->setSkin3D (true);
         addAndMakeVisible (*knob);
+    }
 
     levelKnob.onValueChange = [this] (float v)
     {
@@ -65,34 +69,27 @@ void ReverbPanel::syncFromParameters()
     toneKnob.setValue (params.reverbTone.load (std::memory_order_relaxed));
 }
 
-void ReverbPanel::paint (juce::Graphics& g)
+void ReverbPanel::paint (juce::Graphics&)
 {
-    theme::drawPanel (g, getLocalBounds().toFloat(), 12.0f, 1.5f);
-    theme::drawSectionTitle (g, titleArea, utf8 ("Reverb return"), theme::colours::orange);
+    // Fully baked by the 3D faceplate; the knob children draw live pointers.
 }
 
 void ReverbPanel::resized()
 {
-    const float W = (float) getWidth();
-    const float bigH = levelKnob.getPreferredHeight();
-
-    // Compact paddings so the 64 px knobs (2 x 2) fit in the 172 x 194 panel.
-    titleArea = { 1.5f + 14.0f, 1.5f + 6.0f, W - 31.0f, 13.0f };
-    const float row1Top = titleArea.getBottom() + 4.0f;
-
-    auto centerRow = [W] (Knob& a, Knob& b, float rowY)
+    auto placeKnob = [this] (Knob& knob, float worldX, float worldZ)
     {
-        const float total = a.getPreferredWidth() + 16.0f + b.getPreferredWidth();
-        float x = (W - total) * 0.5f;
-        a.setBounds ((int) std::lround (x), (int) std::lround (rowY),
-                     (int) std::lround (a.getPreferredWidth()), (int) std::lround (a.getPreferredHeight()));
-        x += a.getPreferredWidth() + 16.0f;
-        b.setBounds ((int) std::lround (x), (int) std::lround (rowY),
-                     (int) std::lround (b.getPreferredWidth()), (int) std::lround (b.getPreferredHeight()));
+        const auto canvas = skin3d::fromWorld (worldX, worldZ);
+        knob.setBounds ((int) std::lround (canvas.x - (float) getX() - reverbKnobBox * 0.5f),
+                        (int) std::lround (canvas.y - (float) getY() - reverbKnobBox * 0.5f),
+                        (int) std::lround (reverbKnobBox), (int) std::lround (reverbKnobBox));
     };
 
-    centerRow (levelKnob, timeKnob, row1Top);
-    centerRow (preDelayKnob, toneKnob, row1Top + bigH + 4.0f);
+    placeKnob (levelKnob,    0.273f, 1.187f);
+    placeKnob (timeKnob,     0.500f, 1.187f);
+    placeKnob (preDelayKnob, 0.273f, 0.951f);
+    placeKnob (toneKnob,     0.500f, 0.951f);
+
+    titleArea = {};
 }
 
 } // namespace seis

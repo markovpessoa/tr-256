@@ -4,15 +4,13 @@
 
 #include <juce_audio_basics/juce_audio_basics.h>
 
+#include "Skin3D.h"
+
 namespace seis
 {
 
 namespace
 {
-    // Counter panel geometry (shared by DeckPanel::resized and CounterPanel::paint).
-    constexpr float counterHeight = 68.0f;     // taller box for the bigger digits
-    constexpr float counterFontHeight = 64.0f; // bigger time counter
-
     juce::String formatCounter (double seconds)
     {
         auto total = (long long) std::floor (juce::jmax (0.0, seconds) * 100.0 + 1.0e-6);
@@ -33,7 +31,6 @@ namespace
 
 void ReelPanel::advance (double dtSeconds, TransportState state, double scrubDirection)
 {
-    // Both reels now have the same diameter and spin together.
     double target = 0.0;
 
     if (state == TransportState::playing || state == TransportState::recording)
@@ -54,51 +51,35 @@ void ReelPanel::advance (double dtSeconds, TransportState state, double scrubDir
     repaint();
 }
 
-void ReelPanel::drawReel (juce::Graphics& g, float cx, float cy, float size, double angleDeg) const
-{
-    juce::Graphics::ScopedSaveState state (g);
-    g.addTransform (juce::AffineTransform::scale (size / 100.0f)
-                        .rotated (juce::degreesToRadians ((float) angleDeg))
-                        .translated (cx, cy));
-
-    // Outer rim.
-    g.setColour (theme::colours::text);
-    g.drawEllipse (-46.0f, -46.0f, 92.0f, 92.0f, 2.5f);
-
-    // Hub (coral ring).
-    g.setColour (theme::colours::coral);
-    g.drawEllipse (-12.0f, -12.0f, 24.0f, 24.0f, 2.5f);
-
-    // Three spokes.
-    juce::Path spokes;
-    spokes.startNewSubPath (0.0f, -12.0f);
-    spokes.lineTo (0.0f, -30.0f);
-    spokes.startNewSubPath (10.4f, 6.0f);
-    spokes.lineTo (26.0f, 15.0f);
-    spokes.startNewSubPath (-10.4f, 6.0f);
-    spokes.lineTo (-26.0f, 15.0f);
-
-    g.setColour (theme::colours::text);
-    g.strokePath (spokes, juce::PathStrokeType (6.0f,
-                                                juce::PathStrokeType::curved,
-                                                juce::PathStrokeType::rounded));
-}
-
 void ReelPanel::paint (juce::Graphics& g)
 {
-    const auto bounds = getLocalBounds().toFloat();
-    theme::drawPanel (g, bounds, 12.0f, 1.5f);
+    const auto& image = skin3d::faceplate();
 
-    // Two large reels of the same size (280 px each, 36 px gap), centred in the
-    // wide tape panel.
-    constexpr float reelSize = 280.0f;
-    constexpr float reelGap = 36.0f;
-    const float total = reelSize * 2.0f + reelGap;
-    const float startX = bounds.getCentreX() - total * 0.5f;
-    const float cy = bounds.getCentreY();
+    if (image.isNull())
+        return;
 
-    drawReel (g, startX + reelSize * 0.5f, cy, reelSize, bigAngle);
-    drawReel (g, startX + reelSize + reelGap + reelSize * 0.5f, cy, reelSize, smallAngle);
+    constexpr float radius = 129.5f;
+    const float originX = skin3d::tapeWindowCanvasX;
+    const float originY = skin3d::tapeWindowCanvasY;
+
+    auto drawReelCrop = [&] (float canvasCx, float canvasCy, double angleDeg)
+    {
+        const float cx = canvasCx - originX;
+        const float cy = canvasCy - originY;
+
+        juce::Graphics::ScopedSaveState state (g);
+        juce::Path clip;
+        clip.addEllipse (cx - radius, cy - radius, radius * 2.0f, radius * 2.0f);
+        g.reduceClipRegion (clip);
+        g.addTransform (juce::AffineTransform::rotation (juce::degreesToRadians ((float) angleDeg), cx, cy));
+
+        // The faceplate image lives at canvas (0, 40); in ReelPanel local
+        // coordinates its top-left is (-originX, 40 - originY).
+        g.drawImageAt (image, -(int) originX, 40 - (int) originY, false);
+    };
+
+    drawReelCrop (skin3d::reelLeftCanvasX, skin3d::reelLeftCanvasY, bigAngle);
+    drawReelCrop (skin3d::reelRightCanvasX, skin3d::reelRightCanvasY, smallAngle);
 }
 
 // ---------------------------------------------------------------------------
@@ -106,75 +87,41 @@ void ReelPanel::paint (juce::Graphics& g)
 // ---------------------------------------------------------------------------
 
 VuPanel::VuPanel (const juce::String& captionText)
-    : caption (captionText.toUpperCase())
+    : level (0.0f)
 {
+    juce::ignoreUnused (captionText);
     setInterceptsMouseClicks (false, false);
 }
 
 void VuPanel::paint (juce::Graphics& g)
 {
     const auto bounds = getLocalBounds().toFloat();
-    theme::drawPanel (g, bounds, 12.0f, 1.5f);
 
-    // SVG viewBox 100 x 66 mapped into the padded content box. The scale is
-    // limited by both width and height (the deck is wider now), and the meter
-    // stays horizontally centred inside its panel.
-    const float sx = 1.5f + 8.0f;
-    const float sy = 1.5f + 10.0f;
-    const float sw = bounds.getWidth() - 3.0f - 16.0f;
-    const float availableH = bounds.getHeight() - (1.5f + 10.0f + 24.0f + 1.5f);
-
-    if (sw <= 10.0f || availableH <= 10.0f)
+    if (bounds.getWidth() < 10.0f || bounds.getHeight() < 10.0f)
         return;
 
-    const float scale = juce::jmin (sw / 100.0f, availableH / 66.0f);
-    const float centredX = sx + (sw - 100.0f * scale) * 0.5f;
+    // The printed scale and "VU" text are baked into the 3D faceplate; draw
+    // only the live needle pivoting near the bottom centre of each VU glass.
+    const float pivotX = bounds.getCentreX();
+    const float pivotY = bounds.getY() + bounds.getHeight() * 0.945f;
+    const float length = bounds.getHeight() * 0.77f;
+    const float angle = juce::degreesToRadians (-42.0f + juce::jlimit (0.0f, 1.0f, level) * 84.0f);
 
-    {
-        juce::Graphics::ScopedSaveState state (g);
-        g.addTransform (juce::AffineTransform::scale (scale).translated (centredX, sy));
+    const juce::Point<float> tip (pivotX + std::sin (angle) * length,
+                                  pivotY - std::cos (angle) * length);
 
-        const float deg = juce::MathConstants<float>::pi / 180.0f;
+    juce::Path needle;
+    needle.startNewSubPath (pivotX, pivotY);
+    needle.lineTo (tip);
 
-        // Main arc: radius 52 around (50, 72), from -40 to +40 deg.
-        juce::Path mainArc;
-        mainArc.addCentredArc (50.0f, 72.0f, 52.0f, 52.0f, 0.0f, -40.0f * deg, 40.0f * deg, true);
-        g.setColour (theme::colours::text);
-        g.strokePath (mainArc, juce::PathStrokeType (1.2f));
-
-        // Red zone: +20 to +40 deg.
-        juce::Path redArc;
-        redArc.addCentredArc (50.0f, 72.0f, 52.0f, 52.0f, 0.0f, 20.0f * deg, 40.0f * deg, true);
-        g.setColour (theme::colours::coral);
-        g.strokePath (redArc, juce::PathStrokeType (2.4f));
-
-        // Dashed tick arc at radius 46.
-        juce::Path tickArc;
-        tickArc.addCentredArc (50.0f, 72.0f, 46.0f, 46.0f, 0.0f, -40.0f * deg, 40.0f * deg, true);
-        const float dashes[] = { 0.6f, 5.8f };
-        juce::Path dashed;
-        juce::PathStrokeType (4.0f).createDashedStroke (dashed, tickArc, dashes, 2);
-        g.setColour (theme::colours::vuTicks);
-        g.fillPath (dashed);
-
-        // Needle: -40 deg at rest (left), +40 deg at 0 dBFS.
-        const float angle = (-40.0f + level * 80.0f) * deg;
-        juce::Graphics::ScopedSaveState needleState (g);
-        g.addTransform (juce::AffineTransform::rotation (angle, 50.0f, 72.0f));
-
-        juce::Path needle;
-        needle.startNewSubPath (50.0f, 72.0f);
-        needle.lineTo (50.0f, 28.0f);
-        g.setColour (theme::colours::coral);
-        g.strokePath (needle, juce::PathStrokeType (1.6f,
-                                                    juce::PathStrokeType::curved,
-                                                    juce::PathStrokeType::rounded));
-    }
-
-    theme::drawText (g, caption, { 12.0f, bounds.getBottom() - 8.0f - 13.0f, bounds.getWidth() - 24.0f, 13.0f },
-                     juce::Justification::centredLeft,
-                     theme::font (theme::Weight::medium, 10.5f, 0.08f),
-                     theme::colours::mute);
+    g.setColour (juce::Colours::black.withAlpha (0.55f));
+    g.strokePath (needle, juce::PathStrokeType (4.2f,
+                                                juce::PathStrokeType::curved,
+                                                juce::PathStrokeType::rounded));
+    g.setColour (theme::colours::coral);
+    g.strokePath (needle, juce::PathStrokeType (1.9f,
+                                                juce::PathStrokeType::curved,
+                                                juce::PathStrokeType::rounded));
 }
 
 // ---------------------------------------------------------------------------
@@ -193,17 +140,10 @@ void CounterPanel::setCounterText (const juce::String& text)
 void CounterPanel::paint (juce::Graphics& g)
 {
     const auto bounds = getLocalBounds().toFloat();
-    theme::drawPanel (g, bounds, 12.0f, 1.5f);
 
-    const float contentX = 1.5f + 14.0f;
-    const float contentW = bounds.getWidth() - 3.0f - 28.0f;
-    const float contentY = (bounds.getHeight() - counterHeight) * 0.5f;
-
-    // Counter: bigger digits (64 px) in a 68 px box, vertically centred in the
-    // panel (no caption: the strip below the console has its own waveform).
-    theme::drawText (g, counterText, { contentX, contentY, contentW, counterHeight },
+    theme::drawText (g, counterText, bounds.reduced (10.0f, 14.0f),
                      juce::Justification::centred,
-                     theme::font (theme::Weight::medium, counterFontHeight, 0.06f),
+                     theme::font (theme::Weight::medium, 86.0f, 0.08f),
                      theme::colours::green);
 }
 
@@ -237,102 +177,26 @@ void TransportButton::setHeld (bool on)
 
 void TransportButton::paint (juce::Graphics& g)
 {
-    const auto r = getLocalBounds().toFloat().reduced (0.75f);
-    const bool isRec = action == TransportAction::rec;
-    const bool isPlay = action == TransportAction::play;
-    const bool hover = isMouseOver (true);
-
-    juce::Colour fill = juce::Colours::transparentBlack;
-    juce::Colour border = theme::colours::stroke;
-
-    if (isPlay && active)
-    {
-        fill = theme::colours::green.withAlpha (0.12f);
-        border = theme::colours::green;
-    }
-    else if (isRec && active)
-    {
-        fill = theme::colours::coral.withAlpha (0.16f);
-        border = theme::colours::coral;
-    }
-    else if (hover || down || held)
-    {
-        border = theme::colours::mute;
-    }
-
-    if (! fill.isTransparent())
-    {
-        g.setColour (fill);
-        g.fillRoundedRectangle (r, 10.0f);
-    }
-
-    g.setColour (border);
-    g.drawRoundedRectangle (r, 10.0f, 1.5f);
-
-    // Icon: 24 x 24 viewBox rendered at 20 x 20, stroke 1.6, round joins.
-    const float cx = r.getCentreX();
-    const float cy = r.getCentreY();
-    const juce::Colour stroke = isRec ? theme::colours::coral : theme::colours::text;
-
-    juce::Graphics::ScopedSaveState state (g);
-    g.addTransform (juce::AffineTransform::scale (20.0f / 24.0f).translated (cx - 10.0f, cy - 10.0f));
-
-    if (action == TransportAction::stop)
-    {
-        g.setColour (stroke);
-        g.drawRoundedRectangle (6.0f, 6.0f, 12.0f, 12.0f, 1.0f, 1.6f);
-        return;
-    }
-
-    if (isRec)
-    {
-        g.setColour (stroke);
-        if (active)
-        {
-            g.fillEllipse (6.0f, 6.0f, 12.0f, 12.0f);
-        }
-        else
-        {
-            g.drawEllipse (6.0f, 6.0f, 12.0f, 12.0f, 1.6f);
-        }
-
-        return;
-    }
-
-    juce::Path icon;
-
-    auto triangle = [&icon] (float x1, float y1, float x2, float y2, float x3, float y3)
-    {
-        icon.startNewSubPath (x1, y1);
-        icon.lineTo (x2, y2);
-        icon.lineTo (x3, y3);
-        icon.closeSubPath();
-    };
+    skin3d::ButtonIcon icon = skin3d::ButtonIcon::stop;
 
     switch (action)
     {
-        case TransportAction::rew:
-            triangle (11.0f, 7.0f, 11.0f, 17.0f, 3.0f, 12.0f);
-            triangle (21.0f, 7.0f, 21.0f, 17.0f, 13.0f, 12.0f);
-            break;
-
-        case TransportAction::ff:
-            triangle (13.0f, 7.0f, 13.0f, 17.0f, 21.0f, 12.0f);
-            triangle (3.0f, 7.0f, 3.0f, 17.0f, 11.0f, 12.0f);
-            break;
-
-        case TransportAction::play:
-            triangle (8.0f, 5.0f, 8.0f, 19.0f, 19.0f, 12.0f);
-            break;
-
-        default:
-            break;
+        case TransportAction::rew:   icon = skin3d::ButtonIcon::rew; break;
+        case TransportAction::stop:  icon = skin3d::ButtonIcon::stop; break;
+        case TransportAction::play:  icon = skin3d::ButtonIcon::play; break;
+        case TransportAction::pause: icon = skin3d::ButtonIcon::pause; break;
+        case TransportAction::ff:    icon = skin3d::ButtonIcon::ffw; break;
+        case TransportAction::rec:   icon = skin3d::ButtonIcon::rec; break;
     }
 
-    g.setColour (stroke);
-    g.strokePath (icon, juce::PathStrokeType (1.6f,
-                                              juce::PathStrokeType::curved,
-                                              juce::PathStrokeType::rounded));
+    const auto& image = skin3d::buttonImage (icon, down || held, active);
+
+    if (image.isNull())
+        return;
+
+    const auto r = getLocalBounds();
+    g.drawImage (image, r.getX(), r.getY(), r.getWidth(), r.getHeight(),
+                 0, 0, image.getWidth(), image.getHeight(), false);
 }
 
 void TransportButton::mouseDown (const juce::MouseEvent&)
@@ -362,20 +226,23 @@ void TransportButton::mouseUp (const juce::MouseEvent&)
 
 DeckPanel::DeckPanel (Parameters& parameters)
     : params (parameters),
-      vuLeft ("Left"),
-      vuRight ("Right"),
+      vuLeft (""),
+      vuRight (""),
       rewButton (TransportAction::rew),
       stopButton (TransportAction::stop),
       playButton (TransportAction::play),
+      pauseButton (TransportAction::pause),
       ffButton (TransportAction::ff),
       recButton (TransportAction::rec)
 {
+    juce::ignoreUnused (this->params);
+
     addAndMakeVisible (reels);
     addAndMakeVisible (vuLeft);
     addAndMakeVisible (vuRight);
     addAndMakeVisible (counter);
 
-    for (auto* button : { &rewButton, &stopButton, &playButton, &ffButton, &recButton })
+    for (auto* button : { &rewButton, &stopButton, &playButton, &pauseButton, &ffButton, &recButton })
         addAndMakeVisible (*button);
 
     auto wire = [this] (TransportButton& button, TransportAction action)
@@ -387,6 +254,7 @@ DeckPanel::DeckPanel (Parameters& parameters)
     wire (rewButton, TransportAction::rew);
     wire (stopButton, TransportAction::stop);
     wire (playButton, TransportAction::play);
+    wire (pauseButton, TransportAction::pause);
     wire (ffButton, TransportAction::ff);
     wire (recButton, TransportAction::rec);
 }
@@ -400,11 +268,12 @@ void DeckPanel::setHeld (TransportAction action, bool held)
 {
     switch (action)
     {
-        case TransportAction::rew:  rewButton.setHeld (held); break;
-        case TransportAction::ff:   ffButton.setHeld (held); break;
-        case TransportAction::stop: stopButton.setHeld (held); break;
-        case TransportAction::play: playButton.setHeld (held); break;
-        case TransportAction::rec:  recButton.setHeld (held); break;
+        case TransportAction::rew:   rewButton.setHeld (held); break;
+        case TransportAction::stop:  stopButton.setHeld (held); break;
+        case TransportAction::play:  playButton.setHeld (held); break;
+        case TransportAction::pause: pauseButton.setHeld (held); break;
+        case TransportAction::ff:    ffButton.setHeld (held); break;
+        case TransportAction::rec:   recButton.setHeld (held); break;
     }
 }
 
@@ -420,6 +289,7 @@ void DeckPanel::advance (double dtSeconds, TransportState state, double scrubDir
     {
         currentState = state;
         playButton.setActive (state == TransportState::playing || state == TransportState::recording);
+        pauseButton.setActive (state == TransportState::paused);
         recButton.setActive (state == TransportState::recording);
     }
 
@@ -452,44 +322,26 @@ void DeckPanel::advance (double dtSeconds, TransportState state, double scrubDir
 
 void DeckPanel::resized()
 {
-    const float W = (float) getWidth();
-    const float H = (float) getHeight();
+    // 3D faceplate skin: children are positioned over the baked glass windows
+    // (tape, VUs, display and transport keys), in local deck coordinates
+    // (DeckPanel canvas origin = 1097, 96).
+    reels.setBounds (14, 18, 600, 360);
 
-    // The deck holds four blocks (tape, VUs, counter, transport): the reverb
-    // return lives above the master strip and the waveform moved out to its
-    // own full-width container below the console. Gaps stay at 12 px; the
-    // tape panel and VUs got a bit shorter, giving the counter panel (no
-    // caption now) more height.
-    const float reelsH = 384.0f;
-    const float vuH = 220.0f;
-    const float counterH = 156.0f;
-    const float transH = 74.0f;
+    // VU glass panels: canvas x=1111..1399 (left) and 1423..1711 (right),
+    // canvas y=504..704.
+    vuLeft.setBounds (14, 408, 288, 200);
+    vuRight.setBounds (326, 408, 288, 200);
 
-    // 384 + 220 + 156 + 74 + 3 * 12 = 870 px (exact fit at H = 870).
-    const float gap = juce::jmax (8.0f, (H - reelsH - vuH - counterH - transH) / 3.0f);
-    float y = 0.0f;
+    // Counter display: canvas x=1113..1709, y=734..876.
+    counter.setBounds (16, 638, 596, 142);
 
-    reels.setBounds (0, 0, (int) W, (int) std::lround (reelsH));
-    y += reelsH + gap;
+    // Transport keys: 100 x 70 crops from the 3D render.
+    TransportButton* buttons[6] = { &rewButton, &stopButton, &playButton,
+                                    &pauseButton, &ffButton, &recButton };
+    constexpr int buttonLeft[6] = { 12, 115, 219, 325, 430, 533 };
 
-    const int vuW = (int) std::floor ((W - 10.0f) * 0.5f);
-    vuLeft.setBounds (0, (int) std::lround (y), vuW, (int) std::lround (vuH));
-    vuRight.setBounds (vuW + 10, (int) std::lround (y), (int) W - vuW - 10, (int) std::lround (vuH));
-    y += vuH + gap;
-
-    counter.setBounds (0, (int) std::lround (y), (int) W, (int) std::lround (counterH));
-    y += counterH + gap;
-
-    // Five transport keys across the full deck width.
-    const float keyGap = 8.0f;
-    const float buttonW = (W - 4.0f * keyGap) / 5.0f;
-    TransportButton* buttons[5] = { &rewButton, &stopButton, &playButton, &ffButton, &recButton };
-
-    for (int i = 0; i < 5; ++i)
-        buttons[i]->setBounds ((int) std::lround ((float) i * (buttonW + keyGap)),
-                               (int) std::lround (y),
-                               (int) std::lround (buttonW),
-                               (int) std::lround (transH));
+    for (int i = 0; i < 6; ++i)
+        buttons[i]->setBounds (buttonLeft[i], 794, 100, 70);
 }
 
 } // namespace seis

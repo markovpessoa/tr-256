@@ -32,6 +32,14 @@ public:
     float getPreferredHeight() const noexcept { return showCaption ? diameter + 2.0f + 13.0f : diameter; }
     float getDiameter() const noexcept { return diameter; }
 
+    /** 3D faceplate skin: the knob artwork is baked into the Blender render,
+        so the component only draws the live coloured pointer on top. */
+    void setSkin3D (bool on) { skin3D = on; repaint(); }
+
+    /** With setSkin3D(true): draws a complete small virtual 3D knob + caption
+        (used for controls that have no baked knob in the render). */
+    void setSkinOwnHead (bool on) { skinOwnHead = on; repaint(); }
+
     std::function<void (float)> onValueChange;
 
     void paint (juce::Graphics&) override;
@@ -48,6 +56,8 @@ private:
     float defaultValue;
     float diameter;
     bool showCaption { true };
+    bool skin3D { false };
+    bool skinOwnHead { false };
     float preferredWidth { 40.0f };
     bool dragging { false };
     float dragStartY { 0.0f };
@@ -65,6 +75,10 @@ public:
 
     void setValue (float newValue, bool notify = false);
     float getValue() const noexcept { return value; }
+
+    /** 3D faceplate skin: draws the rendered cap image moving along the baked
+        track (with a small coloured grip line) instead of the vector cap. */
+    void setSkin3D (bool on) { skin3D = on; repaint(); }
 
     static constexpr float preferredWidth = 46.0f;
     // Classic analogue-console fader cap: tall and narrow (height/width ~1.55).
@@ -88,6 +102,7 @@ private:
     float value;
     float defaultValue;
     bool dragging { false };
+    bool skin3D { false };
 
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (Fader)
 };

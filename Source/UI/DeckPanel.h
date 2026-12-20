@@ -11,9 +11,9 @@
 namespace seis
 {
 
-enum class TransportAction { rew, stop, play, ff, rec };
+enum class TransportAction { rew, stop, play, pause, ff, rec };
 
-/** Tape reels panel (vector SVG look-alike) with eased spin animation. */
+/** Spinning reels drawn by rotating circular crops of the 3D faceplate. */
 class ReelPanel final : public juce::Component
 {
 public:
@@ -23,8 +23,6 @@ public:
     void paint (juce::Graphics&) override;
 
 private:
-    void drawReel (juce::Graphics& g, float cx, float cy, float size, double angleDeg) const;
-
     double bigAngle { 0.0 };
     double smallAngle { 0.0 };
     double bigVelocity { 0.0 };
@@ -33,7 +31,7 @@ private:
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (ReelPanel)
 };
 
-/** VU meter: printed arc, red zone, dashed ticks and a coral needle. */
+/** VU needle overlay over the baked 3D VU faces. */
 class VuPanel final : public juce::Component
 {
 public:
@@ -51,14 +49,12 @@ public:
     void paint (juce::Graphics&) override;
 
 private:
-    juce::String caption;
     float level { 0.0f };
 
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (VuPanel)
 };
 
-/** Tape counter panel (MM:SS:CS digits + caption). The waveform moved out to
-    its own full-width container below the whole console. */
+/** Tape counter digits drawn on the baked black display window. */
 class CounterPanel final : public juce::Component
 {
 public:
@@ -73,7 +69,7 @@ private:
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (CounterPanel)
 };
 
-/** One of the five transport keys (REW/STOP/PLAY/FF/REC). */
+/** One of the six 3D transport keys (REW/STOP/PLAY/PAUSE/FFW/REC). */
 class TransportButton final : public juce::Component
 {
 public:
@@ -101,9 +97,7 @@ private:
 };
 
 /** Right-hand deck column: tape reels, VU meters, tape counter and the
-    transport keys. (The reverb return panel lives above the master strip;
-    the old status row was moved to the toolbar; the waveform now has its own
-    full-width container below the whole console.) */
+    transport keys, all overlaid on the Blender 3D faceplate. */
 class DeckPanel final : public juce::Component
 {
 public:
@@ -121,9 +115,6 @@ public:
     void advance (double dtSeconds, TransportState state, double scrubDirection);
     void setHeld (TransportAction action, bool held);
 
-    /** Shows a short transport/status message. The deck no longer paints a
-        status row (the reels panel is top-aligned with the channel strips),
-        so the deck forwards these messages to the toolbar. */
     void flashStatus (const juce::String& text, juce::Colour colour);
 
     std::function<void (TransportAction)> onPress;
@@ -143,6 +134,7 @@ private:
     TransportButton rewButton;
     TransportButton stopButton;
     TransportButton playButton;
+    TransportButton pauseButton;
     TransportButton ffButton;
     TransportButton recButton;
 

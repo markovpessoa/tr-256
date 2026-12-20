@@ -7,12 +7,12 @@ namespace seis
 
 namespace
 {
-    // Content box inside the rounded panel border (1.5 px border + 14 px padding).
-    constexpr float contentInset = 1.5f + 14.0f;
+    // Content inset inside the full-width display window of the 3D deck.
+    constexpr float contentInset = 12.0f;
 
     float waveTopFor (float panelHeight)
     {
-        return panelHeight - 10.0f - 58.0f; // 36 px at H = 104 (below the corner buttons)
+        return panelHeight - 6.0f - 42.0f; // 32 px at H = 80 (below the corner buttons)
     }
 }
 
@@ -44,15 +44,15 @@ void WaveformPanel::setMarkerButtonsEnabled (bool shouldEnable)
 
 void WaveformPanel::resized()
 {
-    // Compact marker buttons tucked into the top-right corner of the panel.
-    const float gap = 5.0f;
-    const float inW = 40.0f;
-    const float outW = 42.0f;
-    const float punchW = 56.0f;
+    // Compact marker buttons tucked into the top-right corner of the screen.
+    const float gap = 4.0f;
+    const float inW = 34.0f;
+    const float outW = 36.0f;
+    const float punchW = 48.0f;
     const float totalW = inW + gap + outW + gap + punchW;
-    const float btnH = 22.0f;
-    const float y = 6.0f;
-    float x = (float) getWidth() - 14.0f - totalW;
+    const float btnH = 18.0f;
+    const float y = 3.0f;
+    float x = (float) getWidth() - 8.0f - totalW;
 
     markInButton.setBounds ((int) std::lround (x), (int) std::lround (y),
                             (int) std::lround (inW), (int) std::lround (btnH));
@@ -128,7 +128,6 @@ void WaveformPanel::pushRollingPeak (float amplitude)
 void WaveformPanel::paint (juce::Graphics& g)
 {
     const auto bounds = getLocalBounds().toFloat();
-    theme::drawPanel (g, bounds, 12.0f, 1.5f);
 
     const float waveX = contentInset;
     const float waveY = waveTopFor (bounds.getHeight());
@@ -194,8 +193,8 @@ void WaveformPanel::paint (juce::Graphics& g)
     }
 
     // ---- IN / OUT trim range ------------------------------------------------
-    const float lineTop = waveY - 6.0f;
-    const float lineBottom = waveY + waveH + 6.0f;
+    const float lineTop = waveY - 5.0f;
+    const float lineBottom = waveY + waveH + 4.0f;
     const bool hasTrimIn = trimStart > 1.0e-6;
     const bool hasTrimOut = trimEnd < 1.0 - 1.0e-6;
     const float inX = waveX + (float) trimStart * waveW;
@@ -203,11 +202,8 @@ void WaveformPanel::paint (juce::Graphics& g)
     const auto labelFont = theme::font (theme::Weight::medium, 9.0f, 0.08f);
 
     {
-        juce::Graphics::ScopedSaveState state (g);
-        juce::Path clip;
-        clip.addRoundedRectangle (bounds.reduced (1.5f), 10.5f);
-        g.reduceClipRegion (clip);
-
+        // No frame here: the black glass display window is baked into the 3D
+        // faceplate behind this component.
         if (hasTrimIn)
         {
             g.setColour (theme::colours::bg.withAlpha (0.78f));

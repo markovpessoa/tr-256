@@ -40,7 +40,27 @@ juce_add_binary_data(SeisData
         assets/fonts/Rubik-Medium.ttf
         assets/fonts/Rubik-SemiBold.ttf
         assets/transport-sounds/click-press.wav
-        assets/transport-sounds/click-release.wav)
+        assets/transport-sounds/click-release.wav
+        assets/ui3d/faceplate.png
+        assets/ui3d/fader.png
+        assets/ui3d/rew_inactive.png
+        assets/ui3d/rew_pressed.png
+        assets/ui3d/rew_active.png
+        assets/ui3d/stop_inactive.png
+        assets/ui3d/stop_pressed.png
+        assets/ui3d/stop_active.png
+        assets/ui3d/play_inactive.png
+        assets/ui3d/play_pressed.png
+        assets/ui3d/play_active.png
+        assets/ui3d/pause_inactive.png
+        assets/ui3d/pause_pressed.png
+        assets/ui3d/pause_active.png
+        assets/ui3d/ffw_inactive.png
+        assets/ui3d/ffw_pressed.png
+        assets/ui3d/ffw_active.png
+        assets/ui3d/rec_inactive.png
+        assets/ui3d/rec_pressed.png
+        assets/ui3d/rec_active.png)
 
 set(SEIS_SOURCES
     Source/Main.cpp
@@ -56,6 +76,7 @@ set(SEIS_SOURCES
     Source/UI/LookAndFeel.cpp
     Source/UI/MasterStrip.cpp
     Source/UI/ReverbPanel.cpp
+    Source/UI/Skin3D.cpp
     Source/UI/Theme.cpp
     Source/UI/Toolbar.cpp
     Source/UI/TrackStrip.cpp
