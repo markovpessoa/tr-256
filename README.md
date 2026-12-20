@@ -111,6 +111,13 @@ a 1 brilhante; damping do Freeverb), no painel **em cima do master**.
     o playhead** (durante o PLAY o arraste faz fade/silencia a reprodução e o
     metrônomo, como o REW/FFW, para não gerar cliques);
   - gravando: envelope rolante do sinal de saída.
+  - **Grid de compassos**: o botão **GRID** no canto superior direito do visor
+    ativa/desativa um grid minimalista **só de compassos** (4/4 no BPM do
+    metrônomo, sem subdivisões de tempos): linhas verticais finas e discretas
+    em cinza-claro translúcido, sem rótulos, desenhadas atrás/sobre a visão
+    geral na posição temporal exata de cada compasso (ex.: 120 BPM = linhas a
+    cada 2 s). Desligado por padrão; acompanha mudanças de BPM e duração da
+    linha do tempo; fica oculto no modo rolante da gravação.
 - **Transporte**: seis teclas 3D na base do deck — REW, STOP (parar/rewind),
   PLAY (play/pause), **PAUSE** (pausa/retoma), FFW e REC. Cada estado
   (inactive/pressed/active) usa diretamente o bitmap correspondente exportado
@@ -128,9 +135,10 @@ a 1 brilhante; damping do Freeverb), no painel **em cima do master**.
     quando há trim).
   - **REC** inicia/termina a gravação (precisa de ao menos uma pista armada) e
     finaliza e salva as pistas gravadas.
-- **IN / OUT / PUNCH IN / PUNCH OUT**: botões compactos (18 px de altura) no
-  **canto superior direito da tela da waveform**; os marcadores IN, OUT,
-  PUNCH IN e PUNCH OUT são desenhados sobre a waveform.
+- **GRID / IN / OUT / PUNCH IN / PUNCH OUT**: botões compactos (18 px de
+  altura) no **canto superior direito da tela da waveform** — `GRID` ativa o
+  grid minimalista de compassos, `IN`/`OUT` marcam o trim, `PUNCH IN`/`PUNCH OUT`
+  armam os pontos de punch; os marcadores são desenhados sobre a waveform.
 
 ### IN / OUT (trim) e Punch-in / Punch-out
 
@@ -448,7 +456,7 @@ Source/
     MasterStrip.h/.cpp               overlay do master 3D (HIGH/MID/LOW/COMP/SAT, fader, 2 medidores, GR; sem knob GAIN)
     ReverbPanel.h/.cpp               overlay do reverb 3D (LEVEL/TIME/PRE-DELAY/TONE)
     DeckPanel.h/.cpp                 ReelPanel (quadros Tape_XXXX.png), VuPanel (agulha), CounterPanel (dígitos), TransportButton 3D (REW/STOP/PLAY/PAUSE/FFW/REC)
-    WaveformPanel.h/.cpp             tela preta full-width do painel 3D (1698x81) com waveform, marcadores e botões IN/OUT/PUNCH IN/PUNCH OUT no canto superior direito
+    WaveformPanel.h/.cpp             tela preta full-width do painel 3D (1698x81) com waveform, grid de compassos, marcadores e botões GRID/IN/OUT/PUNCH IN/PUNCH OUT no canto superior direito
     Toolbar.h/.cpp                   barra de comandos sobreposta à top-bar do render (projeto, status, METRÔNOMO + volume + LEDs de tempo + BPM, MONITOR/PROJETO/EXPORTAR/ÁUDIO)
     LookAndFeel.h/.cpp               cores dos widgets JUCE (menus, editores, janela de áudio)
     AudioSettingsWindow.h/.cpp       AudioDeviceSelectorComponent em janela própria

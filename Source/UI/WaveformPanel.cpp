@@ -19,25 +19,64 @@ namespace
 }
 
 WaveformPanel::WaveformPanel()
-    : markInButton ("IN", theme::colours::coral),
+    : gridButton ("GRID", theme::colours::orange),
+      markInButton ("IN", theme::colours::coral),
       markOutButton ("OUT", theme::colours::coral),
       punchButton ("PUNCH IN", theme::colours::orange),
       punchOutButton ("PUNCH OUT", theme::colours::orange)
 {
     setMouseCursor (juce::MouseCursor::PointingHandCursor);
 
-    for (auto* button : { &markInButton, &markOutButton, &punchButton, &punchOutButton })
+    for (auto* button : { &gridButton, &markInButton, &markOutButton, &punchButton, &punchOutButton })
         addAndMakeVisible (*button);
 
+    gridButton.setTooltip ("Show minimalist bar grid (4/4 at the metronome BPM)");
     markInButton.setTooltip ("Set IN (trim start) at the playhead");
     markOutButton.setTooltip ("Set OUT (trim end) at the playhead");
     punchButton.setTooltip ("Arm punch-in at the playhead: REC pre-rolls, then records from the punch-in point");
     punchOutButton.setTooltip ("Arm punch-out at the playhead: recording leaves REC automatically here and keeps playing");
 
+    gridButton.onClick = [this] { setGridEnabled (! gridEnabled); };
     markInButton.onClick = [this] { if (onMarkIn != nullptr) onMarkIn(); };
     markOutButton.onClick = [this] { if (onMarkOut != nullptr) onMarkOut(); };
     punchButton.onClick = [this] { if (onPunchToggle != nullptr) onPunchToggle(); };
     punchOutButton.onClick = [this] { if (onPunchOutToggle != nullptr) onPunchOutToggle(); };
+}
+
+void WaveformPanel::setGridEnabled (bool shouldShow)
+{
+    if (gridEnabled != shouldShow)
+    {
+        gridEnabled = shouldShow;
+        gridButton.setActive (gridEnabled);
+        repaint();
+    }
+}
+
+void WaveformPanel::setGridBpm (float bpm)
+{
+    bpm = juce::jlimit (30.0f, 300.0f, bpm);
+
+    if (std::abs (bpm - gridBpm) > 0.001f)
+    {
+        gridBpm = bpm;
+
+        if (gridEnabled)
+            repaint();
+    }
+}
+
+void WaveformPanel::setTimelineSeconds (double seconds)
+{
+    seconds = juce::jmax (0.0, seconds);
+
+    if (std::abs (seconds - timelineSeconds) > 1.0e-6)
+    {
+        timelineSeconds = seconds;
+
+        if (gridEnabled)
+            repaint();
+    }
 }
 
 void WaveformPanel::setMarkerButtonsEnabled (bool shouldEnable)
@@ -50,17 +89,22 @@ void WaveformPanel::setMarkerButtonsEnabled (bool shouldEnable)
 
 void WaveformPanel::resized()
 {
-    // Compact marker buttons tucked into the top-right corner of the screen.
+    // Compact marker/view buttons tucked into the top-right corner of the screen.
     const float gap = 4.0f;
+    const float gridW = 46.0f;
+    const float gridGap = 10.0f;
     const float inW = 34.0f;
     const float outW = 36.0f;
     const float punchInW = 62.0f;
     const float punchOutW = 70.0f;
-    const float totalW = inW + gap + outW + gap + punchInW + gap + punchOutW;
+    const float totalW = gridW + gridGap + inW + gap + outW + gap + punchInW + gap + punchOutW;
     const float btnH = 18.0f;
     const float y = 3.0f;
     float x = (float) getWidth() - 8.0f - totalW;
 
+    gridButton.setBounds ((int) std::lround (x), (int) std::lround (y),
+                          (int) std::lround (gridW), (int) std::lround (btnH));
+    x += gridW + gridGap;
     markInButton.setBounds ((int) std::lround (x), (int) std::lround (y),
                             (int) std::lround (inW), (int) std::lround (btnH));
     x += inW + gap;
@@ -220,6 +264,29 @@ void WaveformPanel::paint (juce::Graphics& g)
         g.strokePath (shape, juce::PathStrokeType (1.1f,
                                                    juce::PathStrokeType::curved,
                                                    juce::PathStrokeType::rounded));
+    }
+
+    // ---- Minimalist bar-only grid -------------------------------------------
+    if (gridEnabled && ! rollingMode && timelineSeconds > 0.0)
+    {
+        const double bpm = (double) juce::jlimit (30.0f, 300.0f, gridBpm);
+        const double barSeconds = 4.0 * 60.0 / bpm;
+        const int lastBar = (int) std::floor (timelineSeconds / barSeconds + 1.0e-9);
+        const float gridTop = 2.0f;
+        const float gridBottom = (float) getHeight() - 2.0f;
+
+        g.setColour (theme::colours::text.withAlpha (0.18f));
+
+        for (int bar = 0; bar <= lastBar; ++bar)
+        {
+            const double barTime = (double) bar * barSeconds;
+            const float x = waveX + (float) (barTime / timelineSeconds) * waveW;
+
+            if (x < waveX - 0.5f || x > waveX + waveW + 0.5f)
+                continue;
+
+            g.drawLine (x, gridTop, x, gridBottom, 1.0f);
+        }
     }
 
     // ---- IN / OUT trim range ------------------------------------------------

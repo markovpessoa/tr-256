@@ -704,6 +704,9 @@ void MainComponent::syncWaveformMarkers()
 {
     const double timeline = engine.getTimelineLengthSeconds();
 
+    stage->waveform.setTimelineSeconds (timeline);
+    stage->waveform.setGridBpm (parameters.metronomeBpm.load (std::memory_order_relaxed));
+
     if (timeline > 0.0)
     {
         const double start = effectiveTrimStart (timeline);

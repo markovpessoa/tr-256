@@ -36,6 +36,12 @@ public:
     /** Independent punch-out marker (0..1) drawn in orange over the waveform. */
     void setPunchOutMarker (double normalisedPosition, bool visible);
 
+    /** Minimalist bar-only grid (4/4 at the metronome BPM) in the visor. */
+    void setGridEnabled (bool shouldShow);
+    bool isGridEnabled() const noexcept { return gridEnabled; }
+    void setGridBpm (float bpm);
+    void setTimelineSeconds (double seconds);
+
     void setPunchActive (bool active) { punchButton.setActive (active); }
     void setPunchOutActive (bool active) { punchOutButton.setActive (active); }
     void setMarkerButtonsEnabled (bool shouldEnable);
@@ -77,7 +83,11 @@ private:
     bool punchMarkerVisible { false };
     double punchOutMarker { 0.0 };
     bool punchOutMarkerVisible { false };
+    bool gridEnabled { false };
+    float gridBpm { 120.0f };
+    double timelineSeconds { 0.0 };
 
+    MarkerButton gridButton;
     MarkerButton markInButton;
     MarkerButton markOutButton;
     MarkerButton punchButton;
