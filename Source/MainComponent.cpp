@@ -96,7 +96,10 @@ public:
         const auto& faceplate = skin3d::faceplate();
 
         if (! faceplate.isNull())
+        {
+            g.setImageResamplingQuality (juce::Graphics::highResamplingQuality);
             g.drawImageAt (faceplate, 0, (int) skin3d::toolbarHeight, false);
+        }
     }
 
     void resized() override

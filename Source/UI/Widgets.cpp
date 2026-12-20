@@ -258,6 +258,7 @@ void Fader::paint (juce::Graphics& g)
         const float travel = juce::jmax (1.0f, h - capH);
         const float cy = capH * 0.5f + (1.0f - value) * travel;
 
+        g.setImageResamplingQuality (juce::Graphics::highResamplingQuality);
         g.drawImageAt (cap,
                        juce::roundToInt ((w - capW) * 0.5f),
                        juce::roundToInt (cy - capH * 0.5f));

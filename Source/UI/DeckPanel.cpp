@@ -75,6 +75,7 @@ void ReelPanel::paint (juce::Graphics& g)
 
         // The faceplate image lives at canvas (0, 40); in ReelPanel local
         // coordinates its top-left is (-originX, 40 - originY).
+        g.setImageResamplingQuality (juce::Graphics::highResamplingQuality);
         g.drawImageAt (image, -(int) originX, 40 - (int) originY, false);
     };
 
@@ -177,26 +178,47 @@ void TransportButton::setHeld (bool on)
 
 void TransportButton::paint (juce::Graphics& g)
 {
-    skin3d::ButtonIcon icon = skin3d::ButtonIcon::stop;
+    // The inactive 3D key is baked into the faceplate render; keep those crisp
+    // original pixels untouched and draw only a subtle live highlight when the
+    // key is hovered, pressed or active.
+    const bool isPressed = down || held;
+
+    if (! active && ! isPressed && ! isMouseOver (true))
+        return;
+
+    juce::Colour accent = theme::colours::blue;
 
     switch (action)
     {
-        case TransportAction::rew:   icon = skin3d::ButtonIcon::rew; break;
-        case TransportAction::stop:  icon = skin3d::ButtonIcon::stop; break;
-        case TransportAction::play:  icon = skin3d::ButtonIcon::play; break;
-        case TransportAction::pause: icon = skin3d::ButtonIcon::pause; break;
-        case TransportAction::ff:    icon = skin3d::ButtonIcon::ffw; break;
-        case TransportAction::rec:   icon = skin3d::ButtonIcon::rec; break;
+        case TransportAction::play:  accent = theme::colours::green; break;
+        case TransportAction::pause: accent = theme::colours::orange; break;
+        case TransportAction::rec:   accent = theme::colours::coral; break;
+        default:                     accent = theme::colours::blue; break;
     }
 
-    const auto& image = skin3d::buttonImage (icon, down || held, active);
+    const juce::Rectangle<float> body (10.0f, 9.0f, 80.34f, 47.0f);
 
-    if (image.isNull())
-        return;
-
-    const auto r = getLocalBounds();
-    g.drawImage (image, r.getX(), r.getY(), r.getWidth(), r.getHeight(),
-                 0, 0, image.getWidth(), image.getHeight(), false);
+    if (active)
+    {
+        g.setColour (accent.withAlpha (0.16f));
+        g.fillRoundedRectangle (body, 5.0f);
+        g.setColour (accent.withAlpha (0.85f));
+        g.drawRoundedRectangle (body.reduced (0.5f), 5.0f, 1.4f);
+    }
+    else if (isPressed)
+    {
+        g.setColour (juce::Colours::white.withAlpha (0.11f));
+        g.fillRoundedRectangle (body, 5.0f);
+        g.setColour (juce::Colours::white.withAlpha (0.18f));
+        g.drawRoundedRectangle (body.reduced (0.5f), 5.0f, 1.2f);
+    }
+    else
+    {
+        g.setColour (juce::Colours::white.withAlpha (0.045f));
+        g.fillRoundedRectangle (body, 5.0f);
+        g.setColour (juce::Colours::white.withAlpha (0.12f));
+        g.drawRoundedRectangle (body.reduced (0.5f), 5.0f, 1.0f);
+    }
 }
 
 void TransportButton::mouseDown (const juce::MouseEvent&)

@@ -9,7 +9,7 @@ VUs, contador, waveform, transporte e retorno de reverb.
 
 ![Interface do Seis](preview.png)
 
-A interface usa um **skin 3D** gerado no **Blender** (`export_ui/background_completo.png`, 1831×1080; recorte 1765×1033 embutido em `assets/ui3d/faceplate.png`): o painel 3D renderizado é a base visual e o JUCE desenha por cima apenas as partes vivas — ponteiros coloridos dos knobs, cap 3D do fader, agulhas dos VUs, dígitos do contador, carretéis girando (recorte circular rotacionado do próprio render), botões de transporte com os estados renderizados (`export_ui/<BOTÃO>/*.png`), medidores de LED, arme/M/S, nomes/entrada e a waveform. A barra de comandos superior continua em vetor (Rubik).
+A interface usa um **skin 3D** gerado no **Blender** (`export_ui/background_completo.png`, 1831×1080; recorte 1765×1033 embutido em `assets/ui3d/faceplate.png`): o painel 3D renderizado é a base visual — os pixels RGB do recorte são **idênticos** aos da imagem original — e o JUCE desenha por cima apenas as partes vivas: ponteiros coloridos dos knobs, cap 3D do fader, agulhas dos VUs, dígitos do contador, carretéis girando (recorte circular rotacionado do próprio render), realce vetorial dos botões de transporte (as teclas inativas ficam exatamente como no render original), medidores de LED, arme/M/S, nomes/entrada e a waveform. A barra de comandos superior continua em vetor (Rubik) e o desenho usa reamostragem de alta qualidade quando a janela é redimensionada.
 
 ---
 
@@ -94,9 +94,11 @@ a 1 brilhante; damping do Freeverb), no painel **em cima do master**.
     playhead**;
   - gravando: envelope rolante do sinal de saída.
 - **Transporte**: seis teclas 3D na base do deck — REW, STOP (parar/rewind),
-  PLAY (play/pause), **PAUSE** (pausa/retoma), FFW e REC. Cada estado
-  (inactive/pressed/active) usa a imagem renderizada correspondente em
-  `export_ui/<BOTÃO>/*.png`.
+  PLAY (play/pause), **PAUSE** (pausa/retoma), FFW e REC. As teclas em repouso
+  são os pixels originais do faceplate (sem sobreposição de bitmap); hover,
+  pressionado e ativo recebem apenas um realce/brilho vetorial translúcido
+  (verde no PLAY, laranja no PAUSE, coral no REC), preservando a nitidez do
+  render original.
   - **REW/FFW** são contínuos enquanto segurados (mouse ou setas), a 10× a
     velocidade real, limitados a 0 e ao fim da linha do tempo; ignorados
     durante a gravação.
