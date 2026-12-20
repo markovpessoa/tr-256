@@ -21,8 +21,8 @@ Cada pista tem:
 
 - **Nome editável** (duplo clique no nome, até 18 caracteres; aplicado em
   maiúsculas; número e nome da pista em **laranja**) e **badge de fonte de
-  entrada** (`IN1`, `IN2`, `IN1+2`) — clique
-  para alternar de qual entrada do dispositivo a pista grava.
+  entrada** (`IN1`, `IN2`, `IN1+2`, `PIANO`) — clique
+  para alternar de qual entrada do dispositivo (ou do piano virtual) a pista grava.
 - **ENTRADA**: trim de 0 a +24 dB (0,5 = 0 dB). Como no Tape Recorder, o ganho
   **não** é impresso no WAV cru; vale para monitoração e exportação.
 - **HI-PASS** de 20 a 300 Hz (no mínimo = desligado).
@@ -46,9 +46,9 @@ Cada pista tem:
   duplo clique (reset) continuam funcionando. Os **LEDs de GR** (4 pontos) ficam
   entre o knob PAN e o topo do fader.
 - **Nome/entrada**: o nome editável (até 18 caracteres, maiúsculas) e o badge
-  `IN1`/`IN2`/`IN1+2` aparecem dentro da janela preta superior de cada canal
-  (duplo clique renomeia; clique no badge alterna a fonte; botão direito abre o
-  menu de contexto).
+  `IN1`/`IN2`/`IN1+2`/`PIANO` aparecem dentro da janela preta superior de cada
+  canal (duplo clique renomeia; clique no badge alterna a fonte; botão direito
+  abre o menu de contexto).
 - **Fader**: cap 3D renderizado (`export_ui/Fader/Fader_0162.png`, 51 × 73 px,
   já exportado com transparência/alfa) deslizando sobre o trilho escuro assado
   no painel, sem overlay por cima do cap; o componente é centralizado na
@@ -271,14 +271,51 @@ a 1 brilhante; damping do Freeverb), no painel **em cima do master**.
 - A gravação **sobrescreve** a partir do playhead, como fita: o trecho anterior
   ao ponto de início e o que estiver depois do ponto de parada são preservados
   na pista.
-- Fontes por pista: `IN1` (mono, entrada 1), `IN2` (mono, entrada 2) ou
-  `IN1+2` (estéreo). Por padrão as pistas alternam `IN1`/`IN2`, permitindo gravar
-  duas fontes mono simultaneamente (ex.: pistas 1 e 2 armadas).
+- Fontes por pista: `IN1` (mono, entrada 1), `IN2` (mono, entrada 2),
+  `IN1+2` (estéreo) ou `PIANO` (piano virtual estéreo alimentado pelo
+  controlador MIDI — veja abaixo). Por padrão as pistas alternam `IN1`/`IN2`,
+  permitindo gravar duas fontes mono simultaneamente (ex.: pistas 1 e 2
+  armadas). No `.rec`, `inputSource` vale `0`=IN1, `1`=IN2, `2`=IN1+2,
+  `3`=PIANO; valores antigos 0–2 continuam compatíveis.
 - Gravação em RAM em blocos de 16 384 amostras (o callback de áudio nunca
   aloca nem toca no disco); ao parar, um **thread de fundo** grava os WAVs
   (`Pista N.wav.tmp` → troca atômica) e o `.rec` é atualizado com as durações.
 - O contador/limite da linha do tempo é a maior duração entre as pistas (e a
   posição corrente enquanto grava).
+
+### Piano virtual (controlador MIDI USB → áudio)
+
+- O Seis traz um **piano polifônico simples embutido** (`VirtualPiano.h/.cpp`),
+  baseado em `juce::Synthesiser` com 20 vozes e síntese aditiva própria
+  (parciais harmônicos com decaimento natural por parcial, resposta à
+  velocidade, ataque curto e release rápido). Não usa VST3/AU/CLAP, SF2/SFZ,
+  samples externos nem plugins: o instrumento é uma **fonte de áudio interna**.
+- A entrada é um **controlador MIDI USB** aberto via `juce::MidiInput` (MIDI 1.0
+  comum: Note On/Off com velocity, sustain pedal CC64, All Notes Off/All Sound
+  Off; qualquer canal 1–16). As mensagens entram por `MidiMessageCollector` e
+  são drenadas por bloco no callback de áudio, sem locks/alocações de disco ou
+  rede no caminho de tempo real.
+- **AUDIO** ganhou a seção **MIDI INPUT**: seletor `Off` + dispositivos de
+  entrada MIDI disponíveis, botão **REFRESH** (re-escaneia portas e tenta
+  reabrir a selecionada), linha de status (`MIDI: <nome>`, `MIDI: off`,
+  `MIDI: no input device found`, `MIDI: not connected - <nome>` etc.) e um ponto
+  que fica **verde** quando mensagens MIDI estão chegando. Ao iniciar sem
+  escolha salva, o app abre automaticamente a primeira entrada MIDI disponível;
+  a escolha (inclusive `Off`) fica salva em `%APPDATA%\Seis\audio-device.xml`
+  (`midiInputEnabled`, `midiInputIdentifier`, `midiInputName`). A lista também
+  se atualiza enquanto a janela está aberta (conectar/desconectar controlador).
+- Para usar: clique no badge da pista até aparecer **`PIANO`**, arme a pista
+  (**GRAVAR**) e toque o controlador — o piano é monitorado ao vivo (com
+  **MONITOR** ligado) e gravado como **áudio PCM cru** normalmente. Como o
+  instrumento é renderizado em um buffer estéreo antes do loop das pistas,
+  monitoração, gravação, punch-in/out, overdub, clipes, knobs/faders, reverb,
+  exportação e backups funcionam sem nenhum caminho especial; o fluxo também
+  funciona quando o dispositivo de áudio não tem canais de entrada
+  (`hasInput == false`).
+- O piano é **global**: se mais de uma pista armada estiver com fonte `PIANO`,
+  todas recebem/gravam o mesmo sinal do instrumento (não há separação de
+  vozes por pista). Com `MONITOR` desligado, o piano continua sendo gravado nas
+  pistas armadas com fonte `PIANO`, mas não é monitorado ao vivo.
 
 ### Projeto e arquivos
 
@@ -320,9 +357,11 @@ a 1 brilhante; damping do Freeverb), no painel **em cima do master**.
 ### Áudio, dispositivo e monitoração
 
 - **ÁUDIO** abre a janela de configurações (driver, dispositivo, canais de
-  entrada/saída, sample rate, buffer). Drivers compilados: **ASIO**
-  (`JUCE_ASIO=1`), WASAPI e DirectSound; **ASIO é o preferido** quando há driver
-  instalado. Configuração salva em `%APPDATA%\Seis\audio-device.xml`.
+  entrada/saída, sample rate, buffer e, na seção inferior **MIDI INPUT**,
+  o seletor/status/REFRESH do controlador MIDI usado pela fonte `PIANO`).
+  Drivers compilados: **ASIO** (`JUCE_ASIO=1`), WASAPI e DirectSound; **ASIO é
+  o preferido** quando há driver instalado. Configuração (inclusive a escolha
+  de MIDI) salva em `%APPDATA%\Seis\audio-device.xml`.
 - Até 2 entradas e 2 saídas; com apenas 1 entrada o sinal é duplicado. Ao mudar
   o sample rate do dispositivo, as pistas carregadas são reamostradas para a
   nova taxa.
@@ -404,9 +443,13 @@ $cmake = "C:\Program Files\Microsoft Visual Studio\18\Community\Common7\IDE\Comm
    Universal Audio Volt, 44,1 kHz, 512 spf.
 3. Para gravar a primeira pista: clique em **GRAVAR** na pista desejada
    (o botão acende em coral) e ajuste a fonte no badge ao lado do nome
-   (`IN1`/`IN2`/`IN1+2`). Pressione **REC** (ou `R`). Ajuste **ENTRADA** para
-   ouvir o nível de monitoração; os LEDs da pista e os VUs mostram a saída.
+   (`IN1`/`IN2`/`IN1+2`/`PIANO`). Pressione **REC** (ou `R`). Ajuste **ENTRADA**
+   para ouvir o nível de monitoração; os LEDs da pista e os VUs mostram a saída.
    Pressione **STOP** ou **REC**/`R` para finalizar (o WAV é salvo em seguida).
+   Para tocar/gravar pelo controlador MIDI USB, escolha `PIANO` no badge,
+   confira o dispositivo em **AUDIO → MIDI INPUT** (ou deixe no automático) e
+   toque as teclas: o áudio do piano é monitorado e gravado como qualquer
+   outra entrada.
 4. Para overdub: deixe a nova pista armada e pressione **PLAY** (ou `R` a partir
    da posição desejada). As outras pistas tocam e a pista armada grava ao vivo
    no ponto do playhead. Use o clique na waveform ou REW/FFW para posicionar.
@@ -450,7 +493,8 @@ $cmake = "C:\Program Files\Microsoft Visual Studio\18\Community\Common7\IDE\Comm
 ```
 
 Valores são as posições normalizadas dos controles (0..1); o mapeamento para
-ganho/dB/Hz está em `Source/Audio/MixSettings.h`.
+ganho/dB/Hz está em `Source/Audio/MixSettings.h`. Em `inputSource`,
+`0`=IN1, `1`=IN2, `2`=IN1+2 (estéreo) e `3`=PIANO (piano virtual MIDI).
 
 ---
 
@@ -474,7 +518,7 @@ export_ui/                            export do Blender atualizado (background_c
 gravador-6-pistas-v3.html            referência visual original
 preview.png                          prévia renderizada pelo próprio app
 Source/
-  Main.cpp                           JUCEApplication, janela com proporção travada, --render-preview
+  Main.cpp                           JUCEApplication, janela com proporção travada, --render-preview, --metronome-selftest, --piano-selftest
   MainComponent.h/.cpp               Stage 1820x1080, timer 60 Hz, projeto, autosave, comandos, atalhos, IN/OUT/PUNCH IN/PUNCH OUT, clipes/Solo
   AppInfo.h
   Audio/
@@ -484,7 +528,8 @@ Source/
     Metronome.h/.cpp                 metrônomo: agendamento por amostra na linha do tempo + clique sintetizado
     Clip.h                           TrackClip (região de overdub em segundos)
     TrackAudio.h/.cpp                buffer em chunks (16 384), leitura/escrita RT, resample, WAV load, picos, clearRange
-    AudioEngine.h/.cpp               dispositivo (ASIO/WASAPI/DS), callback RT, transporte, range IN/OUT, punch-in pré-roll e punch-out por amostra, captura, clip trim/save, save em thread
+    VirtualPiano.h/.cpp              piano polifônico embutido (juce::Synthesiser + vozes aditivas, 20 vozes, sustain CC64, sem samples/plugins)
+    AudioEngine.h/.cpp               dispositivo (ASIO/WASAPI/DS), callback RT, MIDI In (MidiInput/MidiMessageCollector) e fonte PIANO, transporte, range IN/OUT, punch-in pré-roll e punch-out por amostra, captura, clip trim/save, save em thread
     Exporter.h/.cpp                  MixdownExporter: render offline pelo mesmo MixProcessor (respeita IN/OUT)
     ProjectState.h/.cpp              leitura/escrita do .rec (SeisProject, trimStart/trimEnd e clips)
     Transport.h
@@ -499,14 +544,17 @@ Source/
     WaveformPanel.h/.cpp             tela preta full-width do painel 3D (1698x81) com waveform, grid de compassos, faixas de clipes no Solo (arrastar laterais), marcadores e botões GRID/IN/OUT/PUNCH IN/PUNCH OUT no canto superior direito
     Toolbar.h/.cpp                   barra de comandos sobreposta à top-bar do render (projeto, status, METRÔNOMO + volume + LEDs de tempo + BPM, MONITOR/PROJETO/EXPORTAR/ÁUDIO)
     LookAndFeel.h/.cpp               cores dos widgets JUCE (menus, editores, janela de áudio)
-    AudioSettingsWindow.h/.cpp       AudioDeviceSelectorComponent em janela própria
+    AudioSettingsWindow.h/.cpp       AudioDeviceSelectorComponent + seletor/status/REFRESH de entrada MIDI (piano virtual) em janela própria
 ```
 
 ### Caminho de áudio em tempo real
 
 ```
+controlador MIDI USB → juce::MidiInput → MidiMessageCollector
+   → VirtualPiano (juce::Synthesiser, 20 vozes) → synthBuffer estéreo
 entradas do dispositivo (até 2)
-   └─ pistas armadas: fonte IN1/IN2/IN1+2 → cópia crua para o buffer da pista (gravação)
+   └─ pistas armadas: fonte IN1/IN2/IN1+2 ou PIANO (synthBuffer)
+                                          → cópia crua para o buffer da pista (gravação)
                                           → channel strip (trim → HP → EQ → comp → pan → fader → envio)
    └─ demais pistas (tocando/gravando): buffer da pista no playhead → channel strip
 todas as pistas → soma no bus master + retorno do reverb (Freeverb com pré-delay e retorno)
@@ -633,11 +681,41 @@ todas as pistas → soma no bus master + retorno do reverb (Freeverb com pré-de
 - **Volume dos cliques do transporte**: ganho de 0,5× (−6 dB) aplicado na
   mistura após o limiter (pico original de `click-press.wav` 0,621 → ~0,31;
   `click-release.wav` 0,261 → ~0,13), sem afetar gravação, medidores ou export.
+- **Piano virtual — autoteste offline** (`--piano-selftest`, 48 kHz, blocos de
+  256): nota C4 vel. 0,8 → pico 0,1841, silêncio antes da nota, release zerado
+  após 0,85 s, canais L/R idênticos e valores finitos; sustain CC64 manteve o
+  pico 0,1069 em 0,60..0,80 s após o Note Off e zerou após soltar o pedal;
+  velocity 0,25 → pico 0,0408 contra 0,2306 em velocity 0,95; acorde de 6 notas
+  somou vozes (pico 0,8623 vs. 0,1841 de uma nota) e liberou as vozes; 26 notas
+  simultâneas (mais que as 20 vozes) permaneceram finitas (pico 0,9545) e o
+  All Notes Off (CC123) zerou a cauda. Resultado `OVERALL: OK`.
+- **Piano virtual — ao vivo em pasta temporária isolada** (ASIO Universal Audio
+  Volt 44,1 kHz / 512, notas MIDI injetadas pelo callback de entrada): o badge
+  da pista 1 ciclou `IN1 → IN2 → IN1+2 → PIANO`; a janela **AUDIO** listou
+  `Off`, `Volt 2` e `Q Mini`, abriu `Volt 2` (status `MIDI: Volt 2`, ponto de
+  atividade), trocou para `Off` (`MIDI: off`, medidores zerados) e voltou para
+  `Volt 2`; a escolha ficou salva no `audio-device.xml`. Com a pista 1 vazia
+  armada em `PIANO`, o LED da pista acendeu com as notas ao vivo (monitoração
+  sem gravação prévia). Um REC de ~4,33 s gerou `Pista 1.wav` 24-bit estéreo
+  44,1 kHz com 190 976 quadros, pico 0,5185 / RMS 0,1056, sem clipping e com
+  os pulsos dos acordes visíveis na waveform; o `.rec` salvou `inputSource: 3`
+  e o clipe `[0..4.331]`. Ao reabrir o projeto, o badge voltou em `PIANO`, a
+  waveform e o projeto foram restaurados. O injetor temporário de MIDI foi
+  removido antes do commit e o build final foi recompilado e testado com o
+  autoteste e o preview.
 
 ## Limitações conhecidas / ideias futuras
 
 - Metrônomo fixo em **4/4** (acento no 1º tempo), sem subdivisões, contagem de
   entrada (count-in) ou sons alternativos.
+- O piano virtual é **um só instrumento global** de síntese simples (sem
+  samples, SoundFont/SFZ, plugins VST/AU/CLAP, MPE, MIDI 2.0 ou gravação de
+  eventos MIDI na timeline): aceita MIDI 1.0 canal comum (Note On/Off com
+  velocity, CC64 sustain e All Notes Off), não implementa pitch bend/aftertouch
+  nem separa vozes por pista — pistas armadas com fonte `PIANO` compartilham o
+  mesmo sinal. O controlador precisa ser MIDI USB/WinMM visível no Windows;
+  mudanças de porta são tratadas pelo botão **REFRESH** e pela atualização
+  automática da lista com a janela de áudio aberta.
 
 - Não há undo/redo dentro do app: a sobrescrita de uma pista pela gravação é
   destrutiva (uma cópia da versão anterior do WAV fica em `Backups/`, que

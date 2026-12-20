@@ -711,18 +711,19 @@ void InlineName::editorAboutToBeHidden (juce::TextEditor*)
 InputBadge::InputBadge()
 {
     setMouseCursor (juce::MouseCursor::PointingHandCursor);
-    setTooltip ("Record source: IN1, IN2 or IN1+2 (click to cycle)");
+    setTooltip ("Record source: IN1, IN2, IN1+2 or PIANO (MIDI virtual) (click to cycle)");
 }
 
 float InputBadge::preferredWidth()
 {
-    static const float w = theme::textWidth (theme::font (theme::Weight::medium, 9.0f, 0.04f), "IN1+2") + 8.0f;
+    static const float w = juce::jmax (theme::textWidth (theme::font (theme::Weight::medium, 9.0f, 0.04f), "IN1+2"),
+                                       theme::textWidth (theme::font (theme::Weight::medium, 9.0f, 0.04f), "PIANO")) + 8.0f;
     return std::ceil (w);
 }
 
 void InputBadge::setSource (int newSource)
 {
-    newSource = juce::jlimit (0, 2, newSource);
+    newSource = juce::jlimit (0, 3, newSource);
 
     if (source != newSource)
     {
@@ -745,7 +746,9 @@ void InputBadge::paint (juce::Graphics& g)
     g.setColour (blue.withAlpha (cycleEnabled ? 0.55f : 0.25f));
     g.drawRoundedRectangle (area, 5.0f, 1.0f);
 
-    const juce::String text = source == 0 ? "IN1" : (source == 1 ? "IN2" : "IN1+2");
+    const juce::String text = source == 0 ? "IN1"
+                                         : (source == 1 ? "IN2"
+                                                        : (source == 2 ? "IN1+2" : "PIANO"));
     theme::drawText (g, text, { 0.0f, 0.0f, (float) getWidth(), (float) getHeight() },
                      juce::Justification::centred,
                      theme::font (theme::Weight::medium, 9.0f, 0.04f),
@@ -772,7 +775,7 @@ void InputBadge::mouseUp (const juce::MouseEvent& e)
 
     if (wasPressed && juce::Rectangle<float> ((float) getWidth(), (float) getHeight()).contains (e.position))
     {
-        source = (source + 1) % 3;
+        source = (source + 1) % 4;
 
         if (onClick != nullptr)
             onClick();

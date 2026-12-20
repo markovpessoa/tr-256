@@ -8,6 +8,7 @@
 
 #include "AppInfo.h"
 #include "Audio/Metronome.h"
+#include "Audio/VirtualPiano.h"
 #include "MainComponent.h"
 #include "UI/Theme.h"
 
@@ -136,6 +137,207 @@ juce::String runMetronomeSelfTest()
     return report;
 }
 
+/** Offline check of the built-in virtual piano (no audio device needed):
+    note on/off, decay/release, velocity, sustain pedal (CC64), chord polyphony,
+    voice stealing and all-notes-off. Writes the measured peaks and OK/FAIL. */
+juce::String runPianoSelfTest()
+{
+    constexpr double sr = 48000.0;
+    constexpr int block = 256;
+
+    struct Event
+    {
+        double time;
+        juce::MidiMessage message;
+    };
+
+    using EventList = std::vector<Event>;
+
+    auto render = [&] (double seconds, EventList events,
+                       std::vector<float>& left, std::vector<float>& right)
+    {
+        std::stable_sort (events.begin(), events.end(),
+                          [] (const Event& a, const Event& b) { return a.time < b.time; });
+
+        const int total = (int) std::llround (seconds * sr);
+        left.assign ((size_t) total, 0.0f);
+        right.assign ((size_t) total, 0.0f);
+
+        seis::VirtualPiano piano;
+        piano.prepare (sr);
+        juce::AudioBuffer<float> buffer (2, block);
+
+        size_t next = 0;
+
+        for (int pos = 0; pos < total; pos += block)
+        {
+            const int n = std::min (block, total - pos);
+            juce::MidiBuffer midi;
+
+            while (next < events.size())
+            {
+                const int eventPos = (int) std::llround (events[next].time * sr);
+
+                if (eventPos >= pos + n)
+                    break;
+
+                midi.addEvent (events[next].message, juce::jlimit (0, n - 1, eventPos - pos));
+                ++next;
+            }
+
+            piano.renderNextBlock (buffer, midi, n);
+
+            for (int i = 0; i < n; ++i)
+            {
+                left[(size_t) (pos + i)] = buffer.getSample (0, i);
+                right[(size_t) (pos + i)] = buffer.getSample (1, i);
+            }
+        }
+    };
+
+    auto peakRange = [] (const std::vector<float>& x, double fromSeconds, double toSeconds)
+    {
+        const int from = juce::jlimit (0, (int) x.size(), (int) std::llround (fromSeconds * sr));
+        const int to = juce::jlimit (0, (int) x.size(), (int) std::llround (toSeconds * sr));
+        float peak = 0.0f;
+
+        for (int i = from; i < to; ++i)
+            peak = std::max (peak, std::abs (x[(size_t) i]));
+
+        return peak;
+    };
+
+    auto allFinite = [] (const std::vector<float>& x)
+    {
+        for (float v : x)
+            if (! std::isfinite (v))
+                return false;
+
+        return true;
+    };
+
+    auto channelDiff = [] (const std::vector<float>& a, const std::vector<float>& b)
+    {
+        float diff = 0.0f;
+
+        for (size_t i = 0; i < std::min (a.size(), b.size()); ++i)
+            diff = std::max (diff, std::abs (a[i] - b[i]));
+
+        return diff;
+    };
+
+    juce::String report;
+    report << "Seis virtual piano self-test (sr=" << sr << ", block=" << block << ")\n";
+
+    bool allOk = true;
+
+    auto check = [&] (const juce::String& label, bool ok, const juce::String& detail)
+    {
+        allOk = allOk && ok;
+        report << "  " << label << ": " << detail << " -> " << (ok ? "OK" : "FAIL") << "\n";
+    };
+
+    // 1) Basic note, attack, release and stereo center.
+    {
+        std::vector<float> l, r;
+        render (1.5, { { 0.05, juce::MidiMessage::noteOn (1, 60, 0.8f) },
+                       { 0.55, juce::MidiMessage::noteOff (1, 60) } }, l, r);
+        const float before = peakRange (l, 0.0, 0.04);
+        const float attack = peakRange (l, 0.05, 0.20);
+        const float tail = peakRange (l, 0.85, 1.5);
+        const float diff = channelDiff (l, r);
+
+        report << "\n[Note On/Off C4 vel 0.8]\n";
+        check ("silence before note", before < 1.0e-6f, "peak=" + juce::String (before, 6));
+        check ("note sounds", attack > 0.03f, "peak=" + juce::String (attack, 4));
+        check ("release tail ends", tail < 0.001f, "peak after 0.85 s=" + juce::String (tail, 6));
+        check ("finite + centered stereo", allFinite (l) && allFinite (r) && diff == 0.0f,
+               "L/R max diff=" + juce::String (diff, 7));
+    }
+
+    // 2) Sustain pedal (CC64) holds the note after Note Off; pedal up releases it.
+    {
+        std::vector<float> l, r;
+        render (1.7, { { 0.01, juce::MidiMessage::controllerEvent (1, 64, 127) },
+                       { 0.02, juce::MidiMessage::noteOn (1, 60, 0.8f) },
+                       { 0.25, juce::MidiMessage::noteOff (1, 60) },
+                       { 0.95, juce::MidiMessage::controllerEvent (1, 64, 0) } }, l, r);
+        const float held = peakRange (l, 0.60, 0.80);
+        const float released = peakRange (l, 1.40, 1.7);
+
+        report << "\n[Sustain pedal CC64]\n";
+        check ("held after Note Off while pedal down", held > 0.02f,
+               "peak 0.60..0.80 s=" + juce::String (held, 4));
+        check ("released after pedal up", released < 0.001f,
+               "peak 1.40..1.70 s=" + juce::String (released, 6));
+    }
+
+    // 3) Velocity response.
+    {
+        std::vector<float> softL, softR, hardL, hardR;
+        render (0.8, { { 0.05, juce::MidiMessage::noteOn (1, 60, 0.25f) } }, softL, softR);
+        render (0.8, { { 0.05, juce::MidiMessage::noteOn (1, 60, 0.95f) } }, hardL, hardR);
+        const float soft = peakRange (softL, 0.05, 0.8);
+        const float hard = peakRange (hardL, 0.05, 0.8);
+
+        report << "\n[Velocity response]\n";
+        check ("harder note is louder", hard > soft * 2.0f,
+               "vel 0.25 peak=" + juce::String (soft, 4)
+                   + ", vel 0.95 peak=" + juce::String (hard, 4));
+    }
+
+    // 4) Chord polyphony.
+    {
+        EventList events;
+        const int notes[] = { 48, 52, 55, 60, 64, 67 };
+
+        for (int note : notes)
+            events.push_back ({ 0.05, juce::MidiMessage::noteOn (1, note, 0.8f) });
+
+        for (int note : notes)
+            events.push_back ({ 0.60, juce::MidiMessage::noteOff (1, note) });
+
+        std::vector<float> l, r, singleL, singleR;
+        render (1.5, events, l, r);
+        render (1.5, { { 0.05, juce::MidiMessage::noteOn (1, 60, 0.8f) },
+                       { 0.60, juce::MidiMessage::noteOff (1, 60) } }, singleL, singleR);
+        const float chord = peakRange (l, 0.05, 0.60);
+        const float single = peakRange (singleL, 0.05, 0.60);
+        const float tail = peakRange (l, 0.95, 1.5);
+
+        report << "\n[Chord polyphony (6 notes)]\n";
+        check ("chord sums voices", chord > single * 1.5f,
+               "chord peak=" + juce::String (chord, 4)
+                   + " vs single=" + juce::String (single, 4));
+        check ("voices release + finite", tail < 0.001f && allFinite (l) && allFinite (r),
+               "tail peak=" + juce::String (tail, 6));
+    }
+
+    // 5) Voice stealing (more notes than the 20 voices) and All Notes Off (CC123).
+    {
+        EventList events;
+
+        for (int i = 0; i < 26; ++i)
+            events.push_back ({ 0.01 + 0.015 * (double) i,
+                                juce::MidiMessage::noteOn (1, 36 + i, 0.7f) });
+
+        events.push_back ({ 0.70, juce::MidiMessage::allNotesOff (1) });
+
+        std::vector<float> l, r;
+        render (1.2, events, l, r);
+        const float peak = peakRange (l, 0.0, 0.70);
+        const float tail = peakRange (l, 1.05, 1.2);
+
+        report << "\n[Voice stealing + All Notes Off]\n";
+        check ("26 simultaneous notes stay finite", allFinite (l) && allFinite (r) && peak > 0.05f,
+               "peak=" + juce::String (peak, 4));
+        check ("All Notes Off ends sound", tail < 0.001f, "tail peak=" + juce::String (tail, 6));
+    }
+
+    report << "\nOVERALL: " << (allOk ? "OK" : "FAIL") << "\n";
+    return report;
+}
+
 class MainWindow final : public juce::DocumentWindow
 {
 public:
@@ -257,6 +459,14 @@ public:
         {
             const auto file = juce::File::getCurrentWorkingDirectory().getChildFile ("metronome-selftest.txt");
             file.replaceWithText (runMetronomeSelfTest());
+            quit();
+            return;
+        }
+
+        if (arguments.contains ("--piano-selftest"))
+        {
+            const auto file = juce::File::getCurrentWorkingDirectory().getChildFile ("piano-selftest.txt");
+            file.replaceWithText (runPianoSelfTest());
             quit();
             return;
         }

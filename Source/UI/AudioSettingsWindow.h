@@ -8,21 +8,27 @@
 namespace seis
 {
 
+class AudioEngine;
+
 /**
     Non-modal audio settings window: driver, device, channels, sample rate and
-    buffer size through JUCE's AudioDeviceSelectorComponent, dressed in the
-    Seis palette.
+    buffer size through JUCE's AudioDeviceSelectorComponent, plus a MIDI input
+    selector for the built-in virtual piano (PIANO track source), dressed in
+    the Seis palette.
 */
 class AudioSettingsWindow final : public juce::DocumentWindow
 {
 public:
-    AudioSettingsWindow (juce::AudioDeviceManager& deviceManager,
+    AudioSettingsWindow (AudioEngine& engine,
                          juce::LookAndFeel& lookAndFeel,
                          std::function<void()> onClosed);
 
     ~AudioSettingsWindow() override;
 
     void closeButtonPressed() override;
+
+    /** Re-enumerates MIDI ports and refreshes the selector/status. */
+    void refreshMidiInputs();
 
 private:
     class Content;

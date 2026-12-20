@@ -117,6 +117,10 @@ AudioEngine::AudioEngine (Parameters& parametersToUse)
         armed.store (false, std::memory_order_relaxed);
 
     loadTransportSounds();
+    midiCollector.reset (48000.0);
+    midiCollector.ensureStorageAllocated (8192);
+    midiMessageBuffer.ensureSize (8192);
+    midiStatusText = "MIDI: off";
     deviceManager.addChangeListener (this);
     deviceManager.addAudioCallback (this);
 }
@@ -215,6 +219,7 @@ juce::File AudioEngine::getDeviceStateFile() const
 juce::String AudioEngine::open()
 {
     suppressDeviceSave = true;
+    loadMidiChoiceFromStateFile();
     close();
 
     juce::AudioDeviceManager::AudioDeviceSetup setup;
@@ -406,6 +411,7 @@ juce::String AudioEngine::open()
 
     online.store (true, std::memory_order_relaxed);
     suppressDeviceSave = false;
+    openSavedMidiInput();
     saveDeviceState();
     return {};
 }
@@ -414,6 +420,8 @@ void AudioEngine::close()
 {
     if (getTransportState() == TransportState::recording)
         stop();
+
+    closeMidiInput();
 
     if (deviceManager.getCurrentAudioDevice() == nullptr && ! online.load (std::memory_order_relaxed))
     {
@@ -460,6 +468,17 @@ void AudioEngine::saveDeviceState() const
     if (! setup.useDefaultOutputChannels)
         state.setAttribute ("audioDeviceOutChans", setup.outputChannels.toString (2));
 
+    state.setAttribute ("midiInputEnabled", midiSelectOff ? "0" : "1");
+
+    const auto& savedId = midiInput != nullptr ? midiInputIdentifier : midiSavedIdentifier;
+    const auto& savedName = midiInput != nullptr ? midiInputName : midiSavedName;
+
+    if (savedId.isNotEmpty())
+        state.setAttribute ("midiInputIdentifier", savedId);
+
+    if (savedName.isNotEmpty())
+        state.setAttribute ("midiInputName", savedName);
+
     auto file = getDeviceStateFile();
     file.getParentDirectory().createDirectory();
     state.writeTo (file);
@@ -486,6 +505,183 @@ void AudioEngine::changeListenerCallback (juce::ChangeBroadcaster*)
 {
     if (! suppressDeviceSave)
         saveDeviceState();
+}
+
+// ---------------------------------------------------------------------------
+// MIDI input and the built-in virtual piano
+// ---------------------------------------------------------------------------
+
+juce::Array<juce::MidiDeviceInfo> AudioEngine::getAvailableMidiInputs()
+{
+    return juce::MidiInput::getAvailableDevices();
+}
+
+void AudioEngine::loadMidiChoiceFromStateFile()
+{
+    midiSelectOff = false;
+    midiSavedIdentifier.clear();
+    midiSavedName.clear();
+
+    const auto stateFile = getDeviceStateFile();
+
+    if (! stateFile.existsAsFile())
+        return;
+
+    if (auto state = juce::XmlDocument::parse (stateFile))
+    {
+        if (state->hasAttribute ("midiInputEnabled"))
+            midiSelectOff = ! state->getBoolAttribute ("midiInputEnabled");
+
+        midiSavedIdentifier = state->getStringAttribute ("midiInputIdentifier");
+        midiSavedName = state->getStringAttribute ("midiInputName");
+    }
+}
+
+void AudioEngine::handleIncomingMidiMessage (juce::MidiInput*, const juce::MidiMessage& message)
+{
+    midiMessagesReceived.fetch_add (1, std::memory_order_relaxed);
+
+    juce::MidiMessage stamped (message);
+
+    if (stamped.getTimeStamp() <= 0.0)
+        stamped.setTimeStamp (juce::Time::getMillisecondCounterHiRes() * 0.001);
+
+    midiCollector.addMessageToQueue (stamped);
+}
+
+bool AudioEngine::openMidiDevice (const juce::MidiDeviceInfo& info)
+{
+    closeMidiInput();
+
+    auto device = juce::MidiInput::openDevice (info.identifier, this);
+
+    if (device == nullptr)
+        return false;
+
+    midiInput = std::move (device);
+    midiInputIdentifier = info.identifier;
+    midiInputName = info.name;
+    midiInput->start();
+    return true;
+}
+
+void AudioEngine::closeMidiInput()
+{
+    if (midiInput != nullptr)
+    {
+        midiInput->stop();
+        midiInput.reset();
+    }
+
+    midiInputIdentifier.clear();
+    midiInputName.clear();
+}
+
+void AudioEngine::openSavedMidiInput()
+{
+    closeMidiInput();
+
+    if (midiSelectOff)
+    {
+        midiStatusText = "MIDI: off";
+        return;
+    }
+
+    const auto devices = juce::MidiInput::getAvailableDevices();
+
+    if (devices.isEmpty())
+    {
+        midiStatusText = "MIDI: no input device found";
+        return;
+    }
+
+    int chosen = -1;
+
+    if (midiSavedIdentifier.isNotEmpty() || midiSavedName.isNotEmpty())
+    {
+        for (int i = 0; i < devices.size(); ++i)
+            if (devices.getReference (i).identifier == midiSavedIdentifier)
+                chosen = i;
+
+        if (chosen < 0 && midiSavedName.isNotEmpty())
+            for (int i = 0; i < devices.size(); ++i)
+                if (devices.getReference (i).name == midiSavedName)
+                    chosen = i;
+
+        if (chosen < 0)
+        {
+            const auto missing = midiSavedName.isNotEmpty() ? midiSavedName : midiSavedIdentifier;
+            midiStatusText = "MIDI: not connected - " + missing;
+            return;
+        }
+    }
+    else
+    {
+        chosen = 0;
+    }
+
+    const auto info = devices.getReference (chosen);
+    midiSavedIdentifier = info.identifier;
+    midiSavedName = info.name;
+
+    if (openMidiDevice (info))
+        midiStatusText = "MIDI: " + info.name;
+    else
+        midiStatusText = "MIDI: could not open " + info.name;
+}
+
+bool AudioEngine::setMidiInputDevice (const juce::String& identifier)
+{
+    if (identifier.isEmpty())
+    {
+        closeMidiInput();
+        midiSelectOff = true;
+        midiSavedIdentifier.clear();
+        midiSavedName.clear();
+        midiStatusText = "MIDI: off";
+        saveDeviceState();
+        return true;
+    }
+
+    const auto devices = juce::MidiInput::getAvailableDevices();
+
+    for (const auto& info : devices)
+    {
+        if (info.identifier != identifier)
+            continue;
+
+        midiSelectOff = false;
+        midiSavedIdentifier = info.identifier;
+        midiSavedName = info.name;
+
+        const bool opened = openMidiDevice (info);
+        midiStatusText = opened ? ("MIDI: " + info.name)
+                                : ("MIDI: could not open " + info.name);
+        saveDeviceState();
+        return opened;
+    }
+
+    midiStatusText = "MIDI: device not found";
+    return false;
+}
+
+void AudioEngine::refreshMidiInput()
+{
+    const auto devices = juce::MidiInput::getAvailableDevices();
+
+    if (midiInput != nullptr)
+    {
+        for (const auto& info : devices)
+        {
+            if (info.identifier == midiInputIdentifier)
+            {
+                midiStatusText = "MIDI: " + midiInputName;
+                return;
+            }
+        }
+    }
+
+    openSavedMidiInput();
 }
 
 // ---------------------------------------------------------------------------
@@ -546,6 +742,14 @@ void AudioEngine::prepare (double newSampleRate, int newBlockSize)
     outBuffer.clear();
     metronomeBuffer.setSize (2, maxBlockSamples, false, true, false);
     metronomeBuffer.clear();
+    synthBuffer.setSize (2, maxBlockSamples, false, true, false);
+    synthBuffer.clear();
+
+    midiMessageBuffer.clear();
+    midiMessageBuffer.ensureSize (8192);
+    midiCollector.ensureStorageAllocated (8192);
+    midiCollector.reset (sr);
+    virtualPiano.prepare (sr);
 
     mixProcessor.prepare (sr, maxBlockSamples);
     metronome.prepare (sr);
@@ -1108,6 +1312,13 @@ void AudioEngine::audioDeviceIOCallbackWithContext (const float* const* inputCha
             const bool monitorOn = outputMonitoringEnabled.load (std::memory_order_relaxed);
             const bool advancing = state == TransportState::playing || state == TransportState::recording;
 
+            // USB MIDI -> built-in piano, rendered live every block so it can
+            // be monitored/recorded like a microphone on tracks with source
+            // PIANO (3). The buffers were preallocated in prepare().
+            midiMessageBuffer.clear();
+            midiCollector.removeNextBlockOfMessages (midiMessageBuffer, n);
+            virtualPiano.renderNextBlock (synthBuffer, midiMessageBuffer, n);
+
             // Raw input peak (pre anything) for telemetry.
             float rawPeak = 0.0f;
 
@@ -1265,12 +1476,29 @@ void AudioEngine::audioDeviceIOCallbackWithContext (const float* const* inputCha
                     if (liveStart < liveEnd)
                     {
                         const int liveCount = liveEnd - liveStart;
+                        const int source = s.inputSource;
+                        bool hasLiveSignal = false;
 
-                        if (hasInput)
+                        if (source == 3)
+                        {
+                            // Built-in piano: stereo synth buffer, always
+                            // available even when the audio device has no
+                            // hardware input channels at all.
+                            const float* synthL = synthBuffer.getReadPointer (0);
+                            const float* synthR = synthBuffer.getReadPointer (1);
+
+                            for (int i = liveStart; i < liveEnd; ++i)
+                            {
+                                dstL[i] = synthL[i];
+                                dstR[i] = synthR[i];
+                            }
+
+                            hasLiveSignal = true;
+                        }
+                        else if (hasInput)
                         {
                             const float* in0 = inputChannelData[0];
                             const float* in1 = hasRight ? inputChannelData[1] : in0;
-                            const int source = s.inputSource;
 
                             for (int i = liveStart; i < liveEnd; ++i)
                             {
@@ -1293,6 +1521,11 @@ void AudioEngine::audioDeviceIOCallbackWithContext (const float* const* inputCha
                                 }
                             }
 
+                            hasLiveSignal = true;
+                        }
+
+                        if (hasLiveSignal)
+                        {
                             // Non-destructive raw capture: what is written to the
                             // track WAV is the bare input, before trim/EQ/comp.
                             // During punch-in pre-roll nothing is written until

@@ -1694,8 +1694,12 @@ void MainComponent::openAudioSettings()
 
     if (settingsWindow == nullptr)
     {
-        settingsWindow = std::make_unique<AudioSettingsWindow> (engine.getDeviceManager(), lookAndFeel,
+        settingsWindow = std::make_unique<AudioSettingsWindow> (engine, lookAndFeel,
                                                                 [this] { onAudioSettingsClosed(); });
+    }
+    else
+    {
+        settingsWindow->refreshMidiInputs();
     }
 
     settingsWindow->setVisible (true);

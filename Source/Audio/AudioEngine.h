@@ -13,6 +13,7 @@
 #include "Parameters.h"
 #include "TrackAudio.h"
 #include "Transport.h"
+#include "VirtualPiano.h"
 
 namespace seis
 {
@@ -21,8 +22,10 @@ namespace seis
     Owns the audio device and the real-time 6-track signal path.
 
     Signal flow in the audio callback:
-      armed tracks  -> live input (input 1, input 2 or 1+2) -> raw capture into
-                       the track RAM buffer (non-destructive) -> channel strip
+      USB MIDI      -> MidiMessageCollector -> VirtualPiano -> synthBuffer
+      armed tracks  -> live input (input 1, input 2, 1+2 or the built-in
+                       PIANO synth) -> raw capture into the track RAM buffer
+                       (non-destructive) -> channel strip
       other tracks  -> RAM buffer at the playhead -> channel strip
       all strips    -> master bus (+ reverb return) -> MixProcessor -> output
 
@@ -32,7 +35,8 @@ namespace seis
     lock-free Parameters, requests transport changes and polls telemetry.
 */
 class AudioEngine final : private juce::AudioIODeviceCallback,
-                          private juce::ChangeListener
+                          private juce::ChangeListener,
+                          private juce::MidiInputCallback
 {
 public:
     explicit AudioEngine (Parameters& parametersToUse);
@@ -200,6 +204,24 @@ public:
     /** Short mechanical click mixed after the limiter (not recorded/exported). */
     void playTransportSound (bool press) noexcept;
 
+    // ---- MIDI input (USB controller -> built-in virtual piano) ---------------
+    /** MIDI input ports currently visible to Windows (enumerated on demand). */
+    static juce::Array<juce::MidiDeviceInfo> getAvailableMidiInputs();
+    /** Identifier of the currently open MIDI input, or empty when off/none. */
+    juce::String getCurrentMidiInputIdentifier() const { return midiInputIdentifier; }
+    /** Human-readable MIDI status for the settings window. */
+    juce::String getMidiInputStatus() const { return midiStatusText; }
+    /** Selects a MIDI input by identifier (empty = Off). The choice is saved in
+        the audio device state file. Returns true when opened/off. */
+    bool setMidiInputDevice (const juce::String& identifier);
+    /** Re-enumerates MIDI devices and reopens the selected input if needed. */
+    void refreshMidiInput();
+    /** Number of MIDI messages received so far (for the activity indicator). */
+    juce::uint32 getMidiMessageCount() const noexcept
+    {
+        return midiMessagesReceived.load (std::memory_order_relaxed);
+    }
+
 private:
     // ---- AudioIODeviceCallback ----------------------------------------------
     void audioDeviceIOCallbackWithContext (const float* const* inputChannelData,
@@ -211,8 +233,14 @@ private:
     void audioDeviceAboutToStart (juce::AudioIODevice* device) override;
     void audioDeviceStopped() override;
     void changeListenerCallback (juce::ChangeBroadcaster* source) override;
+    void handleIncomingMidiMessage (juce::MidiInput* source,
+                                    const juce::MidiMessage& message) override;
 
     void prepare (double newSampleRate, int newBlockSize);
+    void loadMidiChoiceFromStateFile();
+    void openSavedMidiInput();
+    bool openMidiDevice (const juce::MidiDeviceInfo& info);
+    void closeMidiInput();
     void startRecordingLocked (double fromSeconds,
                                std::array<std::vector<std::unique_ptr<float[]>>, numTracks>& preallocated);
 
@@ -255,10 +283,27 @@ private:
     juce::AudioBuffer<float> sourceBuffer;     // numTracks*2 x maxBlock (work)
     juce::AudioBuffer<float> outBuffer;        // 2 x maxBlock (work)
     juce::AudioBuffer<float> metronomeBuffer;  // 2 x maxBlock (work)
+    juce::AudioBuffer<float> synthBuffer;      // 2 x maxBlock (virtual piano)
 
     TransportSound pressSound;
     TransportSound releaseSound;
     Metronome metronome;
+
+    // USB MIDI -> built-in virtual piano (PIANO input source).
+    juce::MidiMessageCollector midiCollector;
+    std::unique_ptr<juce::MidiInput> midiInput;
+    juce::MidiBuffer midiMessageBuffer;
+    VirtualPiano virtualPiano;
+    juce::String midiInputIdentifier;
+    juce::String midiInputName;
+    juce::String midiStatusText;
+    // Saved choice (audio-device.xml): Off only when the user explicitly chose
+    // Off; otherwise the saved identifier/name is reopened when present, or the
+    // first available input is opened on a fresh setup.
+    bool midiSelectOff { false };
+    juce::String midiSavedIdentifier;
+    juce::String midiSavedName;
+    std::atomic<juce::uint32> midiMessagesReceived { 0 };
 
     std::atomic<TransportState> transportState { TransportState::stopped };
     std::atomic<double> playheadSeconds { 0.0 };

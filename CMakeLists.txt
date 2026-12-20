@@ -96,6 +96,7 @@ set(SEIS_SOURCES
     Source/Audio/MixProcessor.cpp
     Source/Audio/ProjectState.cpp
     Source/Audio/TrackAudio.cpp
+    Source/Audio/VirtualPiano.cpp
     Source/UI/AudioSettingsWindow.cpp
     Source/UI/DeckPanel.cpp
     Source/UI/LookAndFeel.cpp
