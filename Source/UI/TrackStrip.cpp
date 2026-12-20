@@ -217,12 +217,12 @@ void TrackStrip::resized()
     grLeds.setBounds (toRect (trackLocalX - 20.0f, faderTop - 27.0f, 40.0f, 6.0f));
 
     // Name / input source inside the baked top display window.
-    const float winX = 15.0f;
+    const float winX = 14.0f;
     const float winY = 14.0f;
-    const float winH = 31.0f;
+    const float winH = 32.0f;
     const float badgeW = InputBadge::preferredWidth();
     const float badgeX = W - 18.0f - badgeW;
-    const float labelX = winX + 14.0f;
+    const float labelX = winX + 15.0f;
 
     nameLabel.setBounds (toRect (labelX, winY, juce::jmax (20.0f, badgeX - 5.0f - labelX), winH));
     inputBadge.setBounds (toRect (badgeX, winY + (winH - 18.0f) * 0.5f, badgeW, 18.0f));
@@ -235,7 +235,7 @@ void TrackStrip::paint (juce::Graphics& g)
 {
     // Channel number inside the baked display window (the 3D faceplate itself
     // is painted once by Stage behind all strips).
-    theme::drawText (g, juce::String (index + 1), { 17.0f, 14.0f, 12.0f, 31.0f },
+    theme::drawText (g, juce::String (index + 1), { 17.0f, 14.0f, 12.0f, 32.0f },
                      juce::Justification::centred,
                      theme::font (theme::Weight::semibold, 11.0f, 0.0f),
                      theme::colours::orange);

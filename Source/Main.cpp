@@ -153,7 +153,7 @@ public:
             setIcon (icon);
 
         setResizable (true, false);
-        setResizeLimits (1024, 611, 3840, 2291);
+        setResizeLimits (1024, 608, 3840, 2279);
         updateConstrainerAspect();
 
         int frameW = 0;
@@ -168,9 +168,9 @@ public:
             }
         }
 
-        // Logical canvas: 1765 x 1053 (the Blender 3D faceplate; its baked
-        // header bar carries the command toolbar). Opens at scale 0.8
-        // (1412 x 842 content).
+        // Logical canvas: 1820 x 1080 (the full Blender 3D background image;
+        // its baked header bar carries the command toolbar). Opens at scale 0.8
+        // (1456 x 864 content).
         constexpr double canvasW = (double) seis::MainComponent::canvasWidth;
         constexpr double canvasH = (double) seis::MainComponent::canvasHeight;
         double scale = 0.8;
@@ -220,7 +220,7 @@ private:
             return;
 
         const double contentAspect = content->getPreferredAspectRatio();
-        const double referenceHeight = getHeight() > 0 ? (double) getHeight() : 842.0;
+        const double referenceHeight = getHeight() > 0 ? (double) getHeight() : 864.0;
         const double referenceWidth = referenceHeight * contentAspect;
 
         double frameWidth = 0.0;

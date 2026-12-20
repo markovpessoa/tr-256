@@ -5,31 +5,19 @@
 namespace seis::skin3d
 {
 
-/** Logical canvas matches the cropped Blender faceplate (1765 x 1053).
-    The command toolbar is overlaid on the baked header bar (top-bar) of the
-    render instead of using a separate strip above the image. */
-constexpr float canvasWidth = 1765.0f;
-constexpr float canvasHeight = 1053.0f;
+/** Logical canvas matches the full exported background image (1820 x 1080):
+    the window aspect is locked to the image so it fills the window without
+    cropping or distortion. */
+constexpr float canvasWidth = 1820.0f;
+constexpr float canvasHeight = 1080.0f;
 
-/** Projection of the 3D faceplate plane from the Blender scene (frame 0,
-    camera lens 300 mm, 1831 x 1080 render) and crop offset of the exported
-    faceplate image (x = 33, y = 10, size 1765 x 1053). Canvas y = render y - 10. */
-constexpr float pxPerUnit = 339.42f;
-constexpr float renderCenterX = 915.5f;
-constexpr float renderCenterY = 540.0f;
-constexpr float cropX = 33.0f;
-constexpr float cropY = 10.0f;
-
-/** Logical canvas position of a channel strip column. */
+/** Logical canvas position of a channel strip column (from the updated
+    background panel dividers / track-name boxes). */
 inline juce::Rectangle<int> stripBounds (int trackIndex) noexcept
 {
-    const float leftWorld = -2.48f + (float) trackIndex * 0.435f;
-    const float rightWorld = leftWorld + 0.435f;
-
-    const float x0 = renderCenterX + leftWorld * pxPerUnit - cropX;
-    const float x1 = renderCenterX + rightWorld * pxPerUnit - cropX;
-
-    return { juce::roundToInt (x0), 56, juce::roundToInt (x1) - juce::roundToInt (x0), 867 };
+    static constexpr int channelCenters[6] = { 121, 273, 424, 576, 728, 879 };
+    const int center = channelCenters[juce::jlimit (0, 5, trackIndex)];
+    return { center - 76, 55, 152, 887 };
 }
 
 /** Canvas coordinates of the rendered control centres (export mapping). */
@@ -40,92 +28,85 @@ struct KnobCenter
 };
 
 /** Channel knobs in zigue-zague order: INPUT, HPF, HIGH, MID, LOW, COMP,
-    REVERB, PAN, converted from export_ui/areas_clique.svg (full render px
-    minus cropX/cropY). */
+    REVERB, PAN, from export_ui/areas_clique.svg. */
 inline constexpr KnobCenter channelKnobCenters[6][8] = {
     {
-        { 84.89f, 157.29f }, { 142.98f, 221.71f },
-        { 84.56f, 286.11f }, { 142.32f, 349.84f },
-        { 83.89f, 413.91f }, { 142.32f, 477.97f },
-        { 84.23f, 542.37f }, { 142.32f, 605.76f },
+        { 89.84f, 156.75f }, { 149.57f, 223.00f },
+        { 89.50f, 289.21f }, { 148.89f, 354.75f },
+        { 88.82f, 420.62f }, { 148.89f, 486.50f },
+        { 89.16f, 552.72f }, { 148.89f, 617.90f },
     },
     {
-        { 232.39f, 157.29f }, { 290.47f, 221.71f },
-        { 232.05f, 286.11f }, { 289.81f, 349.84f },
-        { 231.39f, 413.91f }, { 289.81f, 477.97f },
-        { 231.72f, 542.37f }, { 289.81f, 605.76f },
+        { 241.51f, 156.75f }, { 301.24f, 223.00f },
+        { 241.17f, 289.21f }, { 300.56f, 354.75f },
+        { 240.48f, 420.62f }, { 300.56f, 486.50f },
+        { 240.82f, 552.72f }, { 300.56f, 617.90f },
     },
     {
-        { 379.85f, 157.29f }, { 437.94f, 221.71f },
-        { 379.52f, 286.11f }, { 437.27f, 349.84f },
-        { 378.85f, 413.91f }, { 437.27f, 477.97f },
-        { 379.19f, 542.37f }, { 437.27f, 605.76f },
+        { 393.14f, 156.75f }, { 452.87f, 223.00f },
+        { 392.80f, 289.21f }, { 452.19f, 354.75f },
+        { 392.11f, 420.62f }, { 452.19f, 486.50f },
+        { 392.46f, 552.72f }, { 452.19f, 617.90f },
     },
     {
-        { 527.15f, 157.29f }, { 585.24f, 221.71f },
-        { 526.81f, 286.11f }, { 584.57f, 349.84f },
-        { 526.15f, 413.91f }, { 584.57f, 477.97f },
-        { 526.48f, 542.37f }, { 584.57f, 605.76f },
+        { 544.60f, 156.75f }, { 604.33f, 223.00f },
+        { 544.26f, 289.21f }, { 603.65f, 354.75f },
+        { 543.58f, 420.62f }, { 603.65f, 486.50f },
+        { 543.92f, 552.72f }, { 603.65f, 617.90f },
     },
     {
-        { 674.62f, 157.29f }, { 732.70f, 221.71f },
-        { 674.28f, 286.11f }, { 732.04f, 349.84f },
-        { 673.62f, 413.91f }, { 732.04f, 477.97f },
-        { 673.95f, 542.37f }, { 732.04f, 605.76f },
+        { 696.24f, 156.75f }, { 755.97f, 223.00f },
+        { 695.89f, 289.21f }, { 755.28f, 354.75f },
+        { 695.21f, 420.62f }, { 755.28f, 486.50f },
+        { 695.55f, 552.72f }, { 755.28f, 617.90f },
     },
     {
-        { 822.02f, 157.29f }, { 880.11f, 221.71f },
-        { 821.68f, 286.11f }, { 879.44f, 349.84f },
-        { 821.02f, 413.91f }, { 879.44f, 477.97f },
-        { 821.35f, 542.37f }, { 879.44f, 605.76f }
+        { 847.81f, 156.75f }, { 907.54f, 223.00f },
+        { 847.46f, 289.21f }, { 906.85f, 354.75f },
+        { 846.78f, 420.62f }, { 906.85f, 486.50f },
+        { 847.12f, 552.72f }, { 906.85f, 617.90f }
     }
 };
 
-inline constexpr KnobCenter reverbLevelCenter { 975.19f, 127.54f };
-inline constexpr KnobCenter reverbTimeCenter { 1052.13f, 127.54f };
-inline constexpr KnobCenter reverbPreDelayCenter { 975.19f, 207.39f };
-inline constexpr KnobCenter reverbToneCenter { 1052.13f, 207.39f };
+inline constexpr KnobCenter reverbLevelCenter { 1005.30f, 126.16f };
+inline constexpr KnobCenter reverbTimeCenter { 1084.42f, 126.16f };
+inline constexpr KnobCenter reverbPreDelayCenter { 1005.30f, 208.27f };
+inline constexpr KnobCenter reverbToneCenter { 1084.42f, 208.27f };
 
-inline constexpr KnobCenter masterHighCenter { 978.48f, 347.78f };
-inline constexpr KnobCenter masterMidCenter { 1051.85f, 402.97f };
-inline constexpr KnobCenter masterLowCenter { 978.44f, 470.65f };
-inline constexpr KnobCenter masterCompCenter { 1051.84f, 537.41f };
-inline constexpr KnobCenter masterSatCenter { 978.49f, 608.69f };
+inline constexpr KnobCenter masterHighCenter { 1008.70f, 352.62f };
+inline constexpr KnobCenter masterMidCenter { 1084.14f, 409.38f };
+inline constexpr KnobCenter masterLowCenter { 1008.65f, 478.97f };
+inline constexpr KnobCenter masterCompCenter { 1084.12f, 547.61f };
+inline constexpr KnobCenter masterSatCenter { 1008.70f, 620.91f };
 
-inline juce::Rectangle<int> reverbBounds() noexcept   { return { 926, 56, 171, 211 }; }
-inline juce::Rectangle<int> masterBounds() noexcept   { return { 926, 267, 171, 656 }; }
-inline juce::Rectangle<int> deckBounds() noexcept     { return { 1097, 56, 627, 867 }; }
-inline juce::Rectangle<int> waveformBounds() noexcept { return { 56, 938, 1652, 79 }; }
+inline juce::Rectangle<int> reverbBounds() noexcept   { return { 956, 55, 172, 214 }; }
+inline juce::Rectangle<int> masterBounds() noexcept   { return { 956, 269, 172, 673 }; }
+inline juce::Rectangle<int> deckBounds() noexcept     { return { 1100, 55, 690, 887 }; }
+inline juce::Rectangle<int> waveformBounds() noexcept { return { 61, 959, 1698, 81 }; }
 
 /** Baked title/header bar to the right of "Multitrack Tape Recorder"
     (export_ui/areas_clique.svg id="top-bar"), where the command toolbar is
-    overlaid: full render x=298.96..1747.68, y=25.87..59.75. */
-inline juce::Rectangle<int> topBarBounds() noexcept   { return { 266, 16, 1449, 34 }; }
+    overlaid. */
+inline juce::Rectangle<int> topBarBounds() noexcept   { return { 276, 11, 1490, 35 }; }
 
 /** Deck canvas origin (top-left) used by the deck children. */
-constexpr int deckCanvasX = 1097;
-constexpr int deckCanvasY = 56;
+constexpr int deckCanvasX = 1100;
+constexpr int deckCanvasY = 55;
 
-/** Reel centres/radii and baked tape window in logical canvas coordinates. */
-constexpr float reelLeftCanvasX = 1263.35f;
-constexpr float reelLeftCanvasY = 209.95f;
-constexpr float reelRightCanvasX = 1551.9f;
-constexpr float reelRightCanvasY = 208.6f;
-constexpr float reelRadius = 130.3f;
-constexpr float tapeWindowCanvasX = 1110.0f;
-constexpr float tapeWindowCanvasY = 70.0f;
-constexpr float tapeWindowWidth = 600.0f;
-constexpr float tapeWindowHeight = 367.0f;
+/** Baked tape window / exported Tape_XXXX.png frame bounds in canvas px. */
+constexpr float tapeWindowCanvasX = 1139.0f;
+constexpr float tapeWindowCanvasY = 61.0f;
+constexpr float tapeWindowWidth = 628.0f;
+constexpr float tapeWindowHeight = 391.0f;
 
 /** Exact centres of the baked fader tracks in logical canvas coordinates
-    (new export_ui/areas_clique.svg mapping, matching the dark grooves of the
-    updated background render). */
-constexpr float channelFaderCanvasX[6] = { 115.32f, 262.83f, 410.35f, 558.38f, 704.86f, 852.37f };
-constexpr float channelFaderTopCanvasY = 684.0f;
-constexpr float channelFaderBottomCanvasY = 879.0f;
-constexpr float masterFaderCanvasX = 1011.08f;
-constexpr float masterFaderTopCanvasY = 687.0f;
-constexpr float masterFaderBottomCanvasY = 884.0f;
+    (export_ui/areas_clique.svg, matching the dark grooves of the render). */
+constexpr float channelFaderCanvasX[6] = { 121.14f, 272.82f, 424.50f, 576.72f, 727.34f, 879.02f };
+constexpr float channelFaderTopCanvasY = 698.0f;
+constexpr float channelFaderBottomCanvasY = 899.0f;
+constexpr float masterFaderCanvasX = 1042.22f;
+constexpr float masterFaderTopCanvasY = 698.0f;
+constexpr float masterFaderBottomCanvasY = 899.0f;
 
 // Embedded artwork (assets/ui3d).
 const juce::Image& faceplate();
@@ -133,5 +114,10 @@ const juce::Image& faderCap();
 
 enum class ButtonIcon { rew, stop, play, pause, ffw, rec };
 const juce::Image& buttonImage (ButtonIcon icon, bool pressed, bool active);
+
+// Exported tape animation frames (assets/ui3d/tape/Tape_XXXX.png).
+int availableTapeFrameCount();
+int tapeLoopFrameCount();
+juce::Image tapeFrame (int frameNumber);
 
 } // namespace seis::skin3d

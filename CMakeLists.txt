@@ -68,6 +68,25 @@ juce_add_binary_data(SeisData
         assets/ui3d/rec_pressed.png
         assets/ui3d/rec_active.png)
 
+if(WIN32)
+    # Embed every available Tape_XXXX.png animation frame as RCDATA
+    # (resource id = 1000 + frame number, loaded by Skin3D::tapeFrame).
+    file(GLOB SEIS_TAPE_FRAMES CONFIGURE_DEPENDS
+        "${CMAKE_CURRENT_SOURCE_DIR}/assets/ui3d/tape/Tape_*.png")
+    list(SORT SEIS_TAPE_FRAMES)
+    set(SEIS_TAPE_RC "${CMAKE_CURRENT_BINARY_DIR}/seis_tape_resources.rc")
+    file(WRITE "${SEIS_TAPE_RC}" "// Generated from assets/ui3d/tape/Tape_*.png\n")
+    foreach(frame_file IN LISTS SEIS_TAPE_FRAMES)
+        get_filename_component(frame_name "${frame_file}" NAME_WE)
+        string(REGEX REPLACE "^Tape_0*" "" frame_number "${frame_name}")
+        if(frame_number STREQUAL "")
+            set(frame_number 0)
+        endif()
+        math(EXPR frame_id "1000 + ${frame_number}")
+        file(APPEND "${SEIS_TAPE_RC}" "${frame_id} RCDATA \"${frame_file}\"\n")
+    endforeach()
+endif()
+
 set(SEIS_SOURCES
     Source/Main.cpp
     Source/MainComponent.cpp
@@ -91,7 +110,7 @@ set(SEIS_SOURCES
 
 target_sources(Seis PRIVATE ${SEIS_SOURCES})
 if(WIN32)
-    target_sources(Seis PRIVATE assets/icon/Seis.rc)
+    target_sources(Seis PRIVATE assets/icon/Seis.rc "${SEIS_TAPE_RC}")
 endif()
 target_include_directories(Seis PRIVATE Source)
 

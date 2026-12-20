@@ -13,7 +13,7 @@ namespace seis
 
 enum class TransportAction { rew, stop, play, pause, ff, rec };
 
-/** Spinning reels drawn by rotating circular crops of the 3D faceplate. */
+/** Tape/reel animation drawn from the exported Tape_XXXX.png frame sequence. */
 class ReelPanel final : public juce::Component
 {
 public:
@@ -23,10 +23,9 @@ public:
     void paint (juce::Graphics&) override;
 
 private:
-    double bigAngle { 0.0 };
-    double smallAngle { 0.0 };
-    double bigVelocity { 0.0 };
-    double smallVelocity { 0.0 };
+    double framePosition { 0.0 };
+    double velocity { 0.0 };
+    int displayedFrame { 0 };
 
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (ReelPanel)
 };

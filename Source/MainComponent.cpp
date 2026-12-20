@@ -30,7 +30,7 @@ namespace
 }
 
 // ===========================================================================
-// Stage: fixed 1765 x 1053 logical canvas (console panel +
+// Stage: fixed 1820 x 1080 logical canvas (full background image +
 // full-width waveform container below all other elements)
 // ===========================================================================
 
@@ -92,8 +92,9 @@ public:
     {
         g.fillAll (theme::colours::windowBackground);
 
-        // Blender 3D faceplate (1765 x 1053) fills the whole logical canvas; the
-        // command toolbar is overlaid on its baked header bar (top-bar).
+        // Full Blender 3D background image (1820 x 1080) fills the whole logical
+        // canvas without cropping or distortion; the command toolbar is
+        // overlaid on its baked header bar (top-bar).
         const auto& faceplate = skin3d::faceplate();
 
         if (! faceplate.isNull())

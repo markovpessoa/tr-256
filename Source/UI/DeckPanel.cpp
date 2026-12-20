@@ -31,6 +31,11 @@ namespace
 
 void ReelPanel::advance (double dtSeconds, TransportState state, double scrubDirection)
 {
+    const int loopFrames = skin3d::tapeLoopFrameCount();
+
+    if (loopFrames <= 0)
+        return;
+
     double target = 0.0;
 
     if (state == TransportState::playing || state == TransportState::recording)
@@ -40,47 +45,37 @@ void ReelPanel::advance (double dtSeconds, TransportState state, double scrubDir
 
     const double dt = juce::jlimit (0.0, 0.1, dtSeconds);
     const double response = 1.0 - std::exp (-dt / 0.16);
-    bigVelocity += (target - bigVelocity) * response;
-    smallVelocity = bigVelocity;
+    velocity += (target - velocity) * response;
 
-    if (std::abs (target) < 0.001 && std::abs (bigVelocity) < 0.4)
-        bigVelocity = 0.0;
+    if (std::abs (target) < 0.001 && std::abs (velocity) < 0.4)
+        velocity = 0.0;
 
-    bigAngle = std::fmod (bigAngle + bigVelocity * dt + 3600.0, 360.0);
-    smallAngle = bigAngle;
-    repaint();
+    const int available = skin3d::availableTapeFrameCount();
+    const double framesPerTurn = available >= 138 ? (double) available : 138.0;
+    const double wrapped = std::fmod (framePosition
+                                          + velocity * dt * framesPerTurn / 360.0
+                                          + (double) loopFrames * 1000.0,
+                                      (double) loopFrames);
+    framePosition = wrapped < 0.0 ? wrapped + (double) loopFrames : wrapped;
+
+    const int frameIndex = juce::jlimit (0, loopFrames - 1, (int) std::floor (framePosition));
+
+    if (frameIndex != displayedFrame)
+    {
+        displayedFrame = frameIndex;
+        repaint();
+    }
 }
 
 void ReelPanel::paint (juce::Graphics& g)
 {
-    const auto& image = skin3d::faceplate();
+    const auto image = skin3d::tapeFrame (displayedFrame + 1);
 
     if (image.isNull())
         return;
 
-    constexpr float radius = 129.5f;
-    const float originX = skin3d::tapeWindowCanvasX;
-    const float originY = skin3d::tapeWindowCanvasY;
-
-    auto drawReelCrop = [&] (float canvasCx, float canvasCy, double angleDeg)
-    {
-        const float cx = canvasCx - originX;
-        const float cy = canvasCy - originY;
-
-        juce::Graphics::ScopedSaveState state (g);
-        juce::Path clip;
-        clip.addEllipse (cx - radius, cy - radius, radius * 2.0f, radius * 2.0f);
-        g.reduceClipRegion (clip);
-        g.addTransform (juce::AffineTransform::rotation (juce::degreesToRadians ((float) angleDeg), cx, cy));
-
-        // The faceplate image fills the canvas from (0, 0); in ReelPanel local
-        // coordinates its top-left is (-originX, -originY).
-        g.setImageResamplingQuality (juce::Graphics::highResamplingQuality);
-        g.drawImageAt (image, -(int) originX, -(int) originY, false);
-    };
-
-    drawReelCrop (skin3d::reelLeftCanvasX, skin3d::reelLeftCanvasY, bigAngle);
-    drawReelCrop (skin3d::reelRightCanvasX, skin3d::reelRightCanvasY, smallAngle);
+    g.setImageResamplingQuality (juce::Graphics::highResamplingQuality);
+    g.drawImageAt (image, 0, 0, false);
 }
 
 // ---------------------------------------------------------------------------
@@ -349,32 +344,32 @@ void DeckPanel::advance (double dtSeconds, TransportState state, double scrubDir
 void DeckPanel::resized()
 {
     // 3D faceplate skin: children are positioned over the baked glass windows
-    // (tape, VUs, display and transport keys), in local deck coordinates
-    // (DeckPanel canvas origin = 1097, 56), from the export mapping
+    // (tape frames, VUs, display and transport keys), in local deck coordinates
+    // (DeckPanel canvas origin = 1100, 55), from the new export mapping
     // (export_ui/areas_clique.svg and coordenadas_imagens.txt).
     reels.setBounds ((int) std::lround (skin3d::tapeWindowCanvasX) - skin3d::deckCanvasX,
                      (int) std::lround (skin3d::tapeWindowCanvasY) - skin3d::deckCanvasY,
                      (int) std::lround (skin3d::tapeWindowWidth),
                      (int) std::lround (skin3d::tapeWindowHeight));
 
-    // VU glass panels: canvas x=1110.85..1398.02 (left) and 1421.75..1708.92
-    // (right), canvas y=464.68..662.57.
-    vuLeft.setBounds (14, 409, 287, 198);
-    vuRight.setBounds (325, 409, 287, 198);
+    // VU glass panels: canvas x=1144.81..1440.09 (left) and 1464.50..1759.78
+    // (right), canvas y=472.83..676.32.
+    vuLeft.setBounds (45, 418, 295, 203);
+    vuRight.setBounds (365, 418, 295, 203);
 
-    // Counter display: canvas x=1113.45..1708.14, y=692.84..835.48.
-    counter.setBounds (16, 637, 595, 143);
+    // Counter display: canvas x=1147.48..1758.98, y=707.44..854.11.
+    counter.setBounds (47, 652, 612, 147);
 
     // Transport keys: exported state bitmaps aligned pixel-exactly with the
-    // baked keys in the updated faceplate (measured offsets; PLAY/REC bitmaps
-    // are 100 px wide because their left column is one pixel wider).
+    // baked keys in the new faceplate (measured offsets; widths are 102/103 px
+    // depending on the exported bitmap).
     TransportButton* buttons[6] = { &rewButton, &stopButton, &playButton,
                                     &pauseButton, &ffButton, &recButton };
-    constexpr int buttonLeft[6] = { 10, 112, 215, 321, 425, 527 };
-    constexpr int buttonWidth[6] = { 99, 99, 100, 99, 99, 100 };
+    constexpr int buttonLeft[6] = { 40, 146, 252, 360, 467, 573 };
+    constexpr int buttonWidth[6] = { 103, 102, 102, 103, 103, 102 };
 
     for (int i = 0; i < 6; ++i)
-        buttons[i]->setBounds (buttonLeft[i], 792, buttonWidth[i], 70);
+        buttons[i]->setBounds (buttonLeft[i], 812, buttonWidth[i], 71);
 }
 
 } // namespace seis
