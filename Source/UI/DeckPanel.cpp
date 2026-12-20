@@ -97,10 +97,12 @@ void VuPanel::paint (juce::Graphics& g)
         return;
 
     // The printed scale and "VU" text are baked into the 3D faceplate; draw
-    // only the live needle pivoting near the bottom centre of each VU glass.
-    const float pivotX = bounds.getCentreX();
-    const float pivotY = bounds.getY() + bounds.getHeight() * 0.945f;
-    const float length = bounds.getHeight() * 0.77f;
+    // only the live needle pivoting at the VU-center-L/R mapping point, with
+    // the radius reaching the printed scale arc.
+    const bool hasPivot = pivotLocal.x >= 0.0f && pivotLocal.y >= 0.0f;
+    const float pivotX = hasPivot ? pivotLocal.x : bounds.getCentreX();
+    const float pivotY = hasPivot ? pivotLocal.y : bounds.getY() + bounds.getHeight() * 0.945f;
+    const float length = skin3d::vuNeedleLength;
     const float angle = juce::degreesToRadians (-42.0f + juce::jlimit (0.0f, 1.0f, level) * 84.0f);
 
     const juce::Point<float> tip (pivotX + std::sin (angle) * length,
@@ -356,6 +358,11 @@ void DeckPanel::resized()
     // (right), canvas y=472.83..676.32.
     vuLeft.setBounds (45, 418, 295, 203);
     vuRight.setBounds (365, 418, 295, 203);
+
+    vuLeft.setPivot ({ skin3d::vuLeftCenter.x - (float) (skin3d::deckCanvasX + vuLeft.getX()),
+                       skin3d::vuLeftCenter.y - (float) (skin3d::deckCanvasY + vuLeft.getY()) });
+    vuRight.setPivot ({ skin3d::vuRightCenter.x - (float) (skin3d::deckCanvasX + vuRight.getX()),
+                        skin3d::vuRightCenter.y - (float) (skin3d::deckCanvasY + vuRight.getY()) });
 
     // Counter display: canvas x=1147.48..1758.98, y=707.44..854.11.
     counter.setBounds (47, 652, 612, 147);

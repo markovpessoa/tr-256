@@ -37,6 +37,7 @@ Elemento: REC
   Arquivos: REC_inactive.png, REC_pressed.png, REC_active.png
   Bounds: X=1673, Y=866, Largura=102, Altura=72
 ----------------------------------------
+
 Elemento: Tape
   Tipo: Sequencia/Estados (139 imagens)
   Pasta: Tape/

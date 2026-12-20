@@ -79,6 +79,18 @@ inline constexpr KnobCenter masterLowCenter { 1008.65f, 478.97f };
 inline constexpr KnobCenter masterCompCenter { 1084.12f, 547.61f };
 inline constexpr KnobCenter masterSatCenter { 1008.70f, 620.91f };
 
+/** VU needle pivots (export_ui/areas_clique.svg VU-center-L/R) and needle
+    radius to the printed scale arc. */
+struct VuCenter
+{
+    float x;
+    float y;
+};
+
+inline constexpr VuCenter vuLeftCenter { 1292.07f, 648.33f };
+inline constexpr VuCenter vuRightCenter { 1612.10f, 648.33f };
+constexpr float vuNeedleLength = 134.0f;
+
 inline juce::Rectangle<int> reverbBounds() noexcept   { return { 956, 55, 172, 214 }; }
 inline juce::Rectangle<int> masterBounds() noexcept   { return { 956, 269, 172, 673 }; }
 inline juce::Rectangle<int> deckBounds() noexcept     { return { 1100, 55, 690, 887 }; }

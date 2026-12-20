@@ -45,10 +45,13 @@ public:
         }
     }
 
+    void setPivot (juce::Point<float> localPivot) { pivotLocal = localPivot; repaint(); }
+
     void paint (juce::Graphics&) override;
 
 private:
     float level { 0.0f };
+    juce::Point<float> pivotLocal { -1.0f, -1.0f };
 
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (VuPanel)
 };

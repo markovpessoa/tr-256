@@ -89,7 +89,8 @@ a 1 brilhante; damping do Freeverb), no painel **em cima do master**.
   como fallback.
 - **VUs L/R**: as escalas impressas e o texto “VU” vêm do render 3D; o JUCE
   desenha apenas as **agulhas coral** com ballistics (ataque rápido, retorno
-  lento), pivotando perto da base de cada vidro (295 × 203 px lógicos cada).
+  lento), pivotando nos pontos `VU-center-L`/`VU-center-R` do mapeamento novo
+  (295 × 203 px lógicos cada).
 - **Contador** `MM:SS:CS`: dígitos em **laranja** usando a fonte digital
   embutida **`Digital Display`** (`digital_display/Digital Display.ttf`, copiada
   para `assets/fonts/DigitalDisplay.ttf`), dimensionados para caber e
