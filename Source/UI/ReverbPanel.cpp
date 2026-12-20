@@ -76,18 +76,17 @@ void ReverbPanel::paint (juce::Graphics&)
 
 void ReverbPanel::resized()
 {
-    auto placeKnob = [this] (Knob& knob, float worldX, float worldZ)
+    auto placeKnob = [this] (Knob& knob, const skin3d::KnobCenter& canvasCenter)
     {
-        const auto canvas = skin3d::fromWorld (worldX, worldZ);
-        knob.setBounds ((int) std::lround (canvas.x - (float) getX() - reverbKnobBox * 0.5f),
-                        (int) std::lround (canvas.y - (float) getY() - reverbKnobBox * 0.5f),
+        knob.setBounds ((int) std::lround (canvasCenter.x - (float) getX() - reverbKnobBox * 0.5f),
+                        (int) std::lround (canvasCenter.y - (float) getY() - reverbKnobBox * 0.5f),
                         (int) std::lround (reverbKnobBox), (int) std::lround (reverbKnobBox));
     };
 
-    placeKnob (levelKnob,    0.273f, 1.187f);
-    placeKnob (timeKnob,     0.500f, 1.187f);
-    placeKnob (preDelayKnob, 0.273f, 0.951f);
-    placeKnob (toneKnob,     0.500f, 0.951f);
+    placeKnob (levelKnob,    skin3d::reverbLevelCenter);
+    placeKnob (timeKnob,     skin3d::reverbTimeCenter);
+    placeKnob (preDelayKnob, skin3d::reverbPreDelayCenter);
+    placeKnob (toneKnob,     skin3d::reverbToneCenter);
 
     titleArea = {};
 }

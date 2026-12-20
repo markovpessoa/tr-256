@@ -9,7 +9,7 @@ VUs, contador, waveform, transporte e retorno de reverb.
 
 ![Interface do Seis](preview.png)
 
-A interface usa um **skin 3D** gerado no **Blender** (`export_ui/background_completo.png`, 1831×1080; recorte 1765×1033 embutido em `assets/ui3d/faceplate.png`): o painel 3D renderizado é a base visual — os pixels RGB do recorte são **idênticos** aos da imagem original — e o JUCE desenha por cima apenas as partes vivas: ponteiros cinza-claro dos knobs, cap 3D do fader (`export_ui/Fader/Fader.png`), agulhas dos VUs, dígitos do contador, carretéis girando (recorte circular rotacionado do próprio render), os bitmaps de estado dos botões de transporte (`export_ui/<BOTÃO>/*.png`, alinhados pixel a pixel), medidores de LED, arme/M/S, nomes/entrada e a waveform. A barra de comandos superior continua em vetor (Rubik) e o desenho usa reamostragem de alta qualidade quando a janela é redimensionada.
+A interface usa um **skin 3D** gerado no **Blender** (`export_ui/background_completo.png`, 1831×1080; recorte 1765×1053 embutido em `assets/ui3d/faceplate.png`, linhas x=33..1797 e y=10..1062): o painel 3D renderizado é a base visual — os pixels RGB do recorte são **idênticos** aos da imagem original — e o JUCE desenha por cima apenas as partes vivas: traços curtos cinza na borda dos knobs (posições vindas do `export_ui/areas_clique.svg`), cap 3D do fader (`export_ui/Fader/Fader.png`; o novo `Fader_0162.png` veio todo preto/fora do quadro e não é usado), agulhas dos VUs, dígitos do contador, carretéis girando (recorte circular rotacionado do próprio render), os bitmaps de estado dos botões de transporte (`export_ui/<BOTÃO>/*.png`, alinhados pixel a pixel conforme `coordenadas_imagens.txt` e medição do fundo), medidores de LED, arme/M/S, nomes/entrada e a waveform. A barra de comandos superior continua em vetor (Rubik) e o desenho usa reamostragem de alta qualidade quando a janela é redimensionada.
 
 ---
 
@@ -76,20 +76,20 @@ a 1 brilhante; damping do Freeverb), no painel **em cima do master**.
 ### Deck e transporte
 
 - **Carretéis animados** no tape 3D: os dois rolos renderizados no painel
-  (glass 600 × 360 px lógicos) giram juntos em PLAY/REC e acompanham REW/FFW
+  (glass 600 × 367 px lógicos) giram juntos em PLAY/REC e acompanham REW/FFW
   com aceleração/desaceleração suaves — cada rolo é um **recorte circular do
   próprio faceplate** rotacionado em tempo real em torno do seu centro (os
   cubos metálicos e as janelas do rolo giram de verdade).
 - **VUs L/R**: as escalas impressas e o texto “VU” vêm do render 3D; o JUCE
   desenha apenas as **agulhas coral** com ballistics (ataque rápido, retorno
-  lento), pivotando perto da base de cada vidro (288 × 200 px lógicos cada).
+  lento), pivotando perto da base de cada vidro (287 × 198 px lógicos cada).
 - **Contador** `MM:SS:CS`: dígitos em **laranja** usando a fonte digital
   embutida **`Digital Display`** (`digital_display/Digital Display.ttf`, copiada
   para `assets/fonts/DigitalDisplay.ttf`), dimensionados para caber e
-  centralizados na janela preta do deck renderizada (596 × 142 px lógicos), com
+  centralizados na janela preta do deck renderizada (595 × 143 px lógicos), com
   um leve brilho laranja ao redor dos segmentos; sem legenda.
 - **Waveform**: fica na **tela preta de largura total** já embutida na base do
-  painel 3D (1660 × 80 px lógicos, abaixo dos canais/master/deck), sem moldura
+  painel 3D (1652 × 79 px lógicos, abaixo dos canais/master/deck), sem moldura
   própria, com a waveform **verticalmente centralizada no visor** (42 px de
   altura no centro da tela). Desenho tradicional: envelope simétrico preenchido
   em **laranja**, com contorno fino; sem áudio mostra uma linha central fina
@@ -280,12 +280,12 @@ a 1 brilhante; damping do Freeverb), no painel **em cima do master**.
   (`My Project`; `Guitar`, `Vocals`, `Bass`, `Drums`, `Keys`, `Extra`). Nomes
   de arquivos/pastas do projeto continuam os mesmos para compatibilidade
   (`Pista N.wav`, `Backups/`, `Mix/`, `.rec`).
-- Canvas lógico fixo de **1765 × 1073**: barra de comandos de 40 px + faceplate
-  3D do Blender (1765 × 1033 px nativos, recortado de `export_ui/background_completo.png`
+- Canvas lógico fixo de **1765 × 1093**: barra de comandos de 40 px + faceplate
+  3D do Blender (1765 × 1053 px nativos, recortado de `export_ui/background_completo.png`
   em `assets/ui3d/faceplate.png`). A tela preta full-width da waveform já faz
-  parte da base do painel 3D (1660 × 80 px lógicos); proporção 1765:1073
+  parte da base do painel 3D (1652 × 79 px lógicos); proporção 1765:1093
   travada no redimensionamento.
-- Janela: abre em ~**1588×966** de conteúdo (escala 0,9), limitada à área útil
+- Janela: abre em ~**1588×984** de conteúdo (escala 0,9), limitada à área útil
   da tela.
 - `Seis.exe --render-preview saida.png [largura altura]` gera a prévia
   off-screen (usada para QA visual e para o `preview.png`).
@@ -316,7 +316,7 @@ $cmake = "C:\Program Files\Microsoft Visual Studio\18\Community\Common7\IDE\Comm
 ```
 
 - Prévia sem abrir janela:
-  `& ".\build\windows-vs2026\bin\Seis.exe" --render-preview preview.png 1765 1073`
+  `& ".\build\windows-vs2026\bin\Seis.exe" --render-preview preview.png 1765 1093`
 - Autoteste do metrônomo (gera `metronome-selftest.txt` com os tempos
   encontrados e a grade esperada, sem precisar de dispositivo de áudio):
   `& ".\build\windows-vs2026\bin\Seis.exe" --metronome-selftest`
@@ -389,15 +389,15 @@ assets/
   fonts/Rubik-{Regular,Medium,SemiBold}.ttf   embutidas via BinaryData
   fonts/DigitalDisplay.ttf            fonte digital do contador (de digital_display/, embutida via BinaryData)
   transport-sounds/click-{press,release}.wav  embutidos via BinaryData
-  ui3d/faceplate.png                 faceplate 3D do Blender (1765x1033, recorte do export_ui)
-  ui3d/fader.png                     cap 3D do fader (51x73, de export_ui/Fader/Fader.png com alfa)
+  ui3d/faceplate.png                 faceplate 3D do Blender (1765x1053, recorte do export_ui)
+  ui3d/fader.png                     cap 3D do fader (51x73, de export_ui/Fader/Fader.png com alfa; Fader_0162.png novo está todo preto)
   ui3d/{rew,stop,play,pause,ffw,rec}_{inactive,pressed,active}.png  estados das teclas 3D
-export_ui/                            export do Blender (referência: background_completo.png, coordenadas, areas_clique.svg, estados dos botões)
+export_ui/                            export do Blender atualizado (background_completo.png 1831x1080, coordenadas_imagens.txt, areas_clique.svg, Fader/, estados dos botões)
 gravador-6-pistas-v3.html            referência visual original
 preview.png                          prévia renderizada pelo próprio app
 Source/
   Main.cpp                           JUCEApplication, janela com proporção travada, --render-preview
-  MainComponent.h/.cpp               Stage 1765x1073, timer 60 Hz, projeto, autosave, comandos, atalhos, IN/OUT/PUNCH
+  MainComponent.h/.cpp               Stage 1765x1093, timer 60 Hz, projeto, autosave, comandos, atalhos, IN/OUT/PUNCH
   AppInfo.h
   Audio/
     MixSettings.h                    structs normalizados + mapeamentos (trim, fader, dB, Hz...)
@@ -455,7 +455,7 @@ todas as pistas → soma no bus master + retorno do reverb (Freeverb com pré-de
 ## Verificação realizada (runtime real, ASIO Universal Audio Volt 44,1 kHz / 512)
 
 - Build **Release** com MSVC 14.52 / VS 2026 sem warnings no código do projeto.
-- `--render-preview 1765 1073` comparado com o render 3D do Blender (layout,
+- `--render-preview 1765 1093` comparado com o render 3D do Blender (layout,
   faceplate, knobs/ponteiros, faders, carretéis, VUs, contador, waveform,
   botões de transporte e marcadores).
 - **Gravação**: pista 1 armada (`IN1`) + REC por ~3 s → `Pista 1.wav` 24-bit

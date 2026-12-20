@@ -92,7 +92,7 @@ public:
     {
         g.fillAll (theme::colours::windowBackground);
 
-        // Blender 3D faceplate (1765 x 1033) below the 40 px command toolbar.
+        // Blender 3D faceplate (1765 x 1053) below the 40 px command toolbar.
         const auto& faceplate = skin3d::faceplate();
 
         if (! faceplate.isNull())

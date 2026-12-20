@@ -91,19 +91,18 @@ void MasterStrip::resized()
     // 3D faceplate skin: the master column (labels/knobs/fader track) is
     // baked into the Blender render. Place transparent overlay controls over
     // the rendered knobs and add a small virtual GAIN knob (compressor makeup).
-    auto placeKnob = [this] (Knob& knob, float worldX, float worldZ, float box)
+    auto placeKnob = [this] (Knob& knob, const skin3d::KnobCenter& canvasCenter, float box)
     {
-        const auto canvas = skin3d::fromWorld (worldX, worldZ);
-        knob.setBounds (toIntRect (canvas.x - (float) getX() - box * 0.5f,
-                                   canvas.y - (float) getY() - box * 0.5f,
+        knob.setBounds (toIntRect (canvasCenter.x - (float) getX() - box * 0.5f,
+                                   canvasCenter.y - (float) getY() - box * 0.5f,
                                    box, box));
     };
 
-    placeKnob (eqHighKnob,     0.283f,  0.538f, masterKnobBox);
-    placeKnob (eqMidKnob,      0.500f,  0.375f, masterKnobBox);
-    placeKnob (eqLowKnob,      0.283f,  0.175f, masterKnobBox);
-    placeKnob (compThreshKnob, 0.500f, -0.022f, masterKnobBox);
-    placeKnob (satKnob,        0.283f, -0.232f, masterKnobBox);
+    placeKnob (eqHighKnob,     skin3d::masterHighCenter, masterKnobBox);
+    placeKnob (eqMidKnob,      skin3d::masterMidCenter,  masterKnobBox);
+    placeKnob (eqLowKnob,      skin3d::masterLowCenter,  masterKnobBox);
+    placeKnob (compThreshKnob, skin3d::masterCompCenter, masterKnobBox);
+    placeKnob (satKnob,        skin3d::masterSatCenter,  masterKnobBox);
 
     // Fader + two LED meters beside the baked track, centred on its exact
     // pixel column.

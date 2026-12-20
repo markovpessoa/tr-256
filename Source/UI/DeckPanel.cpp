@@ -350,25 +350,31 @@ void DeckPanel::resized()
 {
     // 3D faceplate skin: children are positioned over the baked glass windows
     // (tape, VUs, display and transport keys), in local deck coordinates
-    // (DeckPanel canvas origin = 1097, 96).
-    reels.setBounds (14, 18, 600, 360);
+    // (DeckPanel canvas origin = 1097, 96), updated from the new mapping
+    // (export_ui/areas_clique.svg and coordenadas_imagens.txt).
+    reels.setBounds ((int) std::lround (skin3d::tapeWindowCanvasX) - skin3d::deckCanvasX,
+                     (int) std::lround (skin3d::tapeWindowCanvasY) - skin3d::deckCanvasY,
+                     (int) std::lround (skin3d::tapeWindowWidth),
+                     (int) std::lround (skin3d::tapeWindowHeight));
 
-    // VU glass panels: canvas x=1111..1399 (left) and 1423..1711 (right),
-    // canvas y=504..704.
-    vuLeft.setBounds (14, 408, 288, 200);
-    vuRight.setBounds (326, 408, 288, 200);
+    // VU glass panels: canvas x=1110.85..1398.02 (left) and 1421.75..1708.92
+    // (right), canvas y=504.68..702.57.
+    vuLeft.setBounds (14, 409, 287, 198);
+    vuRight.setBounds (325, 409, 287, 198);
 
-    // Counter display: canvas x=1113..1709, y=734..876.
-    counter.setBounds (16, 638, 596, 142);
+    // Counter display: canvas x=1113.45..1708.14, y=732.84..875.48.
+    counter.setBounds (16, 637, 595, 143);
 
-    // Transport keys: exported 100 x 70 bitmaps aligned pixel-exactly with the
-    // baked keys (offsets verified against the faceplate pixels).
+    // Transport keys: exported state bitmaps aligned pixel-exactly with the
+    // baked keys in the updated faceplate (measured offsets; PLAY/REC bitmaps
+    // are 100 px wide because their left column is one pixel wider).
     TransportButton* buttons[6] = { &rewButton, &stopButton, &playButton,
                                     &pauseButton, &ffButton, &recButton };
-    constexpr int buttonLeft[6] = { 11, 114, 218, 324, 429, 533 };
+    constexpr int buttonLeft[6] = { 10, 112, 215, 321, 425, 527 };
+    constexpr int buttonWidth[6] = { 99, 99, 100, 99, 99, 100 };
 
     for (int i = 0; i < 6; ++i)
-        buttons[i]->setBounds (buttonLeft[i], 794, 100, 70);
+        buttons[i]->setBounds (buttonLeft[i], 792, buttonWidth[i], 70);
 }
 
 } // namespace seis

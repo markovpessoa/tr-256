@@ -1,6 +1,7 @@
 #include "TrackStrip.h"
 
 #include <cmath>
+#include <utility>
 
 #include "Skin3D.h"
 
@@ -174,30 +175,24 @@ void TrackStrip::resized()
     // Everything visual (panel, knob bodies, printed labels, fader track) is
     // baked into the Blender render; the children are transparent hit/overlay
     // controls positioned over the rendered controls.
-    const float colCenterWorld = -2.2625f + (float) index * 0.435f;
-
-    auto placeKnob = [this] (Knob& knob, float worldX, float worldZ)
+    auto placeKnob = [this] (Knob& knob, const skin3d::KnobCenter& canvasCenter)
     {
-        const auto canvas = skin3d::fromWorld (worldX, worldZ);
-        knob.setBounds (toRect (canvas.x - (float) getX() - knobBox * 0.5f,
-                                canvas.y - (float) getY() - knobBox * 0.5f,
+        knob.setBounds (toRect (canvasCenter.x - (float) getX() - knobBox * 0.5f,
+                                canvasCenter.y - (float) getY() - knobBox * 0.5f,
                                 knobBox, knobBox));
     };
 
-    struct KnobSpec { Knob* knob; float dx; float worldZ; };
-    const KnobSpec specs[] = {
-        { &inputKnob,  -0.0875f, 1.10f },
-        { &hpKnob,      0.0825f, 0.91f },
-        { &highKnob,   -0.0875f, 0.72f },
-        { &midKnob,     0.0825f, 0.53f },
-        { &lowKnob,    -0.0875f, 0.34f },
-        { &compKnob,    0.0825f, 0.15f },
-        { &reverbKnob, -0.0875f, -0.04f },
-        { &panKnob,     0.0825f, -0.22f },
+    // Knob order matches the SVG hitbox mapping: INPUT, HPF, HIGH, MID,
+    // LOW, COMP, REVERB, PAN.
+    const std::pair<Knob*, int> knobSlots[] = {
+        { &inputKnob, 0 }, { &hpKnob, 1 }, { &highKnob, 2 }, { &midKnob, 3 },
+        { &lowKnob, 4 }, { &compKnob, 5 }, { &reverbKnob, 6 }, { &panKnob, 7 },
     };
 
-    for (const auto& spec : specs)
-        placeKnob (*spec.knob, colCenterWorld + spec.dx, spec.worldZ);
+    const int channel = juce::jlimit (0, 5, index);
+
+    for (const auto& slot : knobSlots)
+        placeKnob (*slot.first, skin3d::channelKnobCenters[channel][slot.second]);
 
     // Fader / meter / arm-mute-solo area below the baked PAN label. The fader
     // is centred on the exact pixel column of the baked track line.
