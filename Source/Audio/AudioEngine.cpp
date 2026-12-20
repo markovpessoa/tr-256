@@ -705,6 +705,7 @@ void AudioEngine::audioDeviceStopped()
     online.store (false, std::memory_order_relaxed);
     inputChannels.store (0, std::memory_order_relaxed);
     transportState.store (TransportState::stopped, std::memory_order_release);
+    recordingLayered.store (false, std::memory_order_relaxed);
     punchPreRollActive.store (false, std::memory_order_relaxed);
     punchCaptureStarted.store (false, std::memory_order_relaxed);
     punchOutReached.store (false, std::memory_order_relaxed);
@@ -744,6 +745,8 @@ void AudioEngine::prepare (double newSampleRate, int newBlockSize)
     metronomeBuffer.clear();
     synthBuffer.setSize (2, maxBlockSamples, false, true, false);
     synthBuffer.clear();
+    inputScratch.setSize (2, maxBlockSamples, false, true, false);
+    inputScratch.clear();
 
     midiMessageBuffer.clear();
     midiMessageBuffer.ensureSize (8192);
@@ -903,6 +906,7 @@ void AudioEngine::startRecordingLocked (double fromSeconds,
     recordingCaptureEndSeconds.store (fromSeconds, std::memory_order_relaxed);
     recordingCaptureStarted.store (true, std::memory_order_relaxed);
     recordingOverflow.store (false, std::memory_order_relaxed);
+    recordingLayered.store (false, std::memory_order_relaxed);
     autoStopped.store (false, std::memory_order_relaxed);
     punchPreRollActive.store (false, std::memory_order_relaxed);
     punchCaptureStarted.store (false, std::memory_order_relaxed);
@@ -1010,6 +1014,10 @@ juce::String AudioEngine::beginPunchRecording (double punchPointSeconds, double 
         const auto positionSample = (juce::int64) std::llround (position * sr);
         const bool preRoll = positionSample < punchSample;
 
+        // Punch takes are layered: the existing audio underneath is kept and
+        // the new input is summed on top in the captured interval.
+        recordingLayered.store (true, std::memory_order_relaxed);
+
         const double captureStart = preRoll ? punchPoint : position;
         recordingCaptureStartSeconds.store (captureStart, std::memory_order_relaxed);
         recordingCaptureEndSeconds.store (captureStart, std::memory_order_relaxed);
@@ -1055,6 +1063,7 @@ juce::String AudioEngine::stop()
         // Wait for any in-flight callback block so no more samples are written
         // into the track buffers before the saver starts reading them.
         const juce::SpinLock::ScopedLockType lock (structuralLock);
+        recordingLayered.store (false, std::memory_order_relaxed);
     }
 
     seekTarget.store (0.0, std::memory_order_relaxed);
@@ -1089,6 +1098,7 @@ void AudioEngine::finalizePunchOutRecording()
         // Wait for any in-flight callback block so no more samples are written
         // into the track buffers before the saver starts reading them.
         juce::SpinLock::ScopedLockType lock (structuralLock);
+        recordingLayered.store (false, std::memory_order_relaxed);
     }
 
     beginSaveOfArmedTracks();
@@ -1466,116 +1476,227 @@ void AudioEngine::audioDeviceIOCallbackWithContext (const float* const* inputCha
 
                         if (punchOutMidBlock)
                             liveEnd = juce::jlimit (liveStart, n, punchOutOffset);
-
-                        // Pre-roll: play the existing audio of the armed track
-                        // up to the punch point before switching to live input.
-                        if (liveStart > 0)
-                            tracks[(size_t) t].readBlock (startSample, dstL, dstR, liveStart);
                     }
 
-                    if (liveStart < liveEnd)
+                    const bool layered = state == TransportState::recording
+                                         && recordingLayered.load (std::memory_order_relaxed);
+
+                    if (layered)
                     {
-                        const int liveCount = liveEnd - liveStart;
-                        const int source = s.inputSource;
-                        bool hasLiveSignal = false;
+                        // Non-destructive layered punch: the existing track
+                        // audio stays underneath and is mixed with the new
+                        // input instead of being overwritten.
+                        // 1) Read the existing (clip-gated) audio for the whole
+                        //    block: pre-roll, under the punch and after punch-out.
+                        tracks[(size_t) t].readBlock (startSample, dstL, dstR, n);
+                        applyTrackClipGate (t, startSample, dstL, dstR, n, 0, 0, sr);
 
-                        if (source == 3)
+                        // 2) Overlay the capture interval: monitor = old +
+                        //    input (input muted if MONITOR is off, old kept)
+                        //    and the raw buffer stores old + input.
+                        if (liveStart < liveEnd)
                         {
-                            // Built-in piano: stereo synth buffer, always
-                            // available even when the audio device has no
-                            // hardware input channels at all.
-                            const float* synthL = synthBuffer.getReadPointer (0);
-                            const float* synthR = synthBuffer.getReadPointer (1);
+                            const int liveCount = liveEnd - liveStart;
+                            const int source = s.inputSource;
+                            bool hasLiveSignal = false;
+                            float* scratchL = inputScratch.getWritePointer (0);
+                            float* scratchR = inputScratch.getWritePointer (1);
 
-                            for (int i = liveStart; i < liveEnd; ++i)
+                            if (source == 3)
                             {
-                                dstL[i] = synthL[i];
-                                dstR[i] = synthR[i];
+                                const float* synthL = synthBuffer.getReadPointer (0);
+                                const float* synthR = synthBuffer.getReadPointer (1);
+
+                                for (int i = liveStart; i < liveEnd; ++i)
+                                {
+                                    scratchL[i] = synthL[i];
+                                    scratchR[i] = synthR[i];
+                                }
+
+                                hasLiveSignal = true;
+                            }
+                            else if (hasInput)
+                            {
+                                const float* in0 = inputChannelData[0];
+                                const float* in1 = hasRight ? inputChannelData[1] : in0;
+
+                                for (int i = liveStart; i < liveEnd; ++i)
+                                {
+                                    if (source == 0)
+                                    {
+                                        scratchL[i] = in0[i];
+                                        scratchR[i] = in0[i];
+                                    }
+                                    else if (source == 1)
+                                    {
+                                        scratchL[i] = in1[i];
+                                        scratchR[i] = in1[i];
+                                    }
+                                    else
+                                    {
+                                        scratchL[i] = in0[i];
+                                        scratchR[i] = in1[i];
+                                    }
+                                }
+
+                                hasLiveSignal = true;
                             }
 
-                            hasLiveSignal = true;
-                        }
-                        else if (hasInput)
-                        {
-                            const float* in0 = inputChannelData[0];
-                            const float* in1 = hasRight ? inputChannelData[1] : in0;
-
-                            for (int i = liveStart; i < liveEnd; ++i)
+                            if (hasLiveSignal)
                             {
-                                if (source == 0)
+                                if (monitorOn)
                                 {
-                                    const float v = in0[i];
-                                    dstL[i] = v;
-                                    dstR[i] = v;
-                                }
-                                else if (source == 1)
-                                {
-                                    const float v = in1[i];
-                                    dstL[i] = v;
-                                    dstR[i] = v;
+                                    for (int i = liveStart; i < liveEnd; ++i)
+                                    {
+                                        dstL[i] += scratchL[i];
+                                        dstR[i] += scratchR[i];
+                                    }
+
+                                    // dst holds old (clip-gated) + live input.
+                                    const int written = tracks[(size_t) t].writeBlock (startSample + liveStart,
+                                                                                       dstL + liveStart,
+                                                                                       dstR + liveStart,
+                                                                                       liveCount);
+
+                                    if (written < liveCount)
+                                        recordingOverflow.store (true, std::memory_order_relaxed);
                                 }
                                 else
                                 {
-                                    dstL[i] = in0[i];
-                                    dstR[i] = in1[i];
+                                    // MONITOR off: keep the existing audio
+                                    // audible under the punch and mute only the
+                                    // live input in the monitor path; capture
+                                    // still stores old + input.
+                                    for (int i = liveStart; i < liveEnd; ++i)
+                                    {
+                                        scratchL[i] += dstL[i];
+                                        scratchR[i] += dstR[i];
+                                    }
+
+                                    const int written = tracks[(size_t) t].writeBlock (startSample + liveStart,
+                                                                                       scratchL + liveStart,
+                                                                                       scratchR + liveStart,
+                                                                                       liveCount);
+
+                                    if (written < liveCount)
+                                        recordingOverflow.store (true, std::memory_order_relaxed);
                                 }
                             }
-
-                            hasLiveSignal = true;
+                        }
+                    }
+                    else
+                    {
+                        if (state == TransportState::recording && liveStart > 0)
+                        {
+                            // Pre-roll: play the existing audio of the armed
+                            // track up to the punch point before live input.
+                            tracks[(size_t) t].readBlock (startSample, dstL, dstR, liveStart);
                         }
 
-                        if (hasLiveSignal)
+                        if (liveStart < liveEnd)
                         {
-                            // Non-destructive raw capture: what is written to the
-                            // track WAV is the bare input, before trim/EQ/comp.
-                            // During punch-in pre-roll nothing is written until
-                            // the punch point; after punch-out nothing is written.
-                            if (state == TransportState::recording)
-                            {
-                                const int written = tracks[(size_t) t].writeBlock (startSample + liveStart,
-                                                                                   dstL + liveStart,
-                                                                                   dstR + liveStart,
-                                                                                   liveCount);
+                            const int liveCount = liveEnd - liveStart;
+                            const int source = s.inputSource;
+                            bool hasLiveSignal = false;
 
-                                if (written < liveCount)
-                                    recordingOverflow.store (true, std::memory_order_relaxed);
+                            if (source == 3)
+                            {
+                                // Built-in piano: stereo synth buffer, always
+                                // available even when the audio device has no
+                                // hardware input channels at all.
+                                const float* synthL = synthBuffer.getReadPointer (0);
+                                const float* synthR = synthBuffer.getReadPointer (1);
+
+                                for (int i = liveStart; i < liveEnd; ++i)
+                                {
+                                    dstL[i] = synthL[i];
+                                    dstR[i] = synthR[i];
+                                }
+
+                                hasLiveSignal = true;
+                            }
+                            else if (hasInput)
+                            {
+                                const float* in0 = inputChannelData[0];
+                                const float* in1 = hasRight ? inputChannelData[1] : in0;
+
+                                for (int i = liveStart; i < liveEnd; ++i)
+                                {
+                                    if (source == 0)
+                                    {
+                                        const float v = in0[i];
+                                        dstL[i] = v;
+                                        dstR[i] = v;
+                                    }
+                                    else if (source == 1)
+                                    {
+                                        const float v = in1[i];
+                                        dstL[i] = v;
+                                        dstR[i] = v;
+                                    }
+                                    else
+                                    {
+                                        dstL[i] = in0[i];
+                                        dstR[i] = in1[i];
+                                    }
+                                }
+
+                                hasLiveSignal = true;
+                            }
+
+                            if (hasLiveSignal)
+                            {
+                                // Raw capture: what is written to the track WAV
+                                // is the bare input, before trim/EQ/comp. During
+                                // pre-roll nothing is written until the punch
+                                // point; after punch-out nothing is written.
+                                if (state == TransportState::recording)
+                                {
+                                    const int written = tracks[(size_t) t].writeBlock (startSample + liveStart,
+                                                                                       dstL + liveStart,
+                                                                                       dstR + liveStart,
+                                                                                       liveCount);
+
+                                    if (written < liveCount)
+                                        recordingOverflow.store (true, std::memory_order_relaxed);
+                                }
+                            }
+                            else
+                            {
+                                juce::FloatVectorOperations::clear (dstL + liveStart, liveCount);
+                                juce::FloatVectorOperations::clear (dstR + liveStart, liveCount);
+                            }
+
+                            // MONITOR gates only the live-input portion; the raw
+                            // capture above already happened and pre-roll audio
+                            // from the existing track is never gated.
+                            if (! monitorOn)
+                            {
+                                juce::FloatVectorOperations::clear (dstL + liveStart, liveCount);
+                                juce::FloatVectorOperations::clear (dstR + liveStart, liveCount);
                             }
                         }
-                        else
+
+                        if (state == TransportState::recording && liveEnd < n)
                         {
-                            juce::FloatVectorOperations::clear (dstL + liveStart, liveCount);
-                            juce::FloatVectorOperations::clear (dstR + liveStart, liveCount);
+                            // Punch-out reached inside this block: the remainder
+                            // plays the existing track audio (including the newly
+                            // recorded segment up to punch-out).
+                            tracks[(size_t) t].readBlock (startSample + liveEnd,
+                                                          dstL + liveEnd,
+                                                          dstR + liveEnd,
+                                                          n - liveEnd);
                         }
 
-                        // MONITOR gates only the live-input portion; the raw
-                        // capture above already happened and pre-roll audio
-                        // from the existing track is never gated.
-                        if (! monitorOn)
-                        {
-                            juce::FloatVectorOperations::clear (dstL + liveStart, liveCount);
-                            juce::FloatVectorOperations::clear (dstR + liveStart, liveCount);
-                        }
+                        // Clip gating applies only to existing recorded audio
+                        // (pre-roll / punch-out tail); the live-input monitoring
+                        // portion must never be muted, even on tracks that have no
+                        // clips yet (never recorded).
+                        const bool skipLive = liveEnd > liveStart;
+                        applyTrackClipGate (t, startSample, dstL, dstR, n,
+                                            skipLive ? liveStart : 0,
+                                            skipLive ? liveEnd : 0, sr);
                     }
-
-                    if (state == TransportState::recording && liveEnd < n)
-                    {
-                        // Punch-out reached inside this block: the remainder
-                        // plays the existing track audio (including the newly
-                        // recorded segment up to punch-out).
-                        tracks[(size_t) t].readBlock (startSample + liveEnd,
-                                                      dstL + liveEnd,
-                                                      dstR + liveEnd,
-                                                      n - liveEnd);
-                    }
-
-                    // Clip gating applies only to existing recorded audio
-                    // (pre-roll / punch-out tail); the live-input monitoring
-                    // portion must never be muted, even on tracks that have no
-                    // clips yet (never recorded).
-                    const bool skipLive = liveEnd > liveStart;
-                    applyTrackClipGate (t, startSample, dstL, dstR, n,
-                                        skipLive ? liveStart : 0,
-                                        skipLive ? liveEnd : 0, sr);
                 }
                 else if (advancing)
                 {

@@ -91,9 +91,12 @@ public:
     /** Punches in with the armed tracks: rolls the transport from the current
         playhead, playing existing tracks, and starts capturing the raw input
         only when reaching punchPointSeconds (sample-accurate). If already
-        at/after the punch point, capture starts immediately. When
-        punchOutSeconds > 0, capture stops sample-accurately there, the
-        transport switches back to PLAY and the armed tracks are finalized. */
+        at/after the punch point, capture starts immediately. Punch takes are
+        layered (non-destructive): the existing clip-gated audio underneath is
+        kept and the live input is summed on top, so old + new play/export
+        together. When punchOutSeconds > 0, capture stops sample-accurately
+        there, the transport switches back to PLAY and the armed tracks are
+        finalized. */
     juce::String beginPunchRecording (double punchPointSeconds, double punchOutSeconds = -1.0);
     bool isPunchPreRollActive() const noexcept
     {
@@ -284,6 +287,7 @@ private:
     juce::AudioBuffer<float> outBuffer;        // 2 x maxBlock (work)
     juce::AudioBuffer<float> metronomeBuffer;  // 2 x maxBlock (work)
     juce::AudioBuffer<float> synthBuffer;      // 2 x maxBlock (virtual piano)
+    juce::AudioBuffer<float> inputScratch;     // 2 x maxBlock (layered punch input)
 
     TransportSound pressSound;
     TransportSound releaseSound;
@@ -331,6 +335,10 @@ private:
     std::atomic<double> playbackRangeEnd { 0.0 };
 
     // Punch-in/out state shared with the audio callback.
+    // recordingLayered: set for beginPunchRecording() takes; the captured
+    // input is summed over the existing (clip-gated) track audio underneath
+    // instead of overwriting it, so old + new play/export together.
+    std::atomic<bool> recordingLayered { false };
     std::atomic<bool> punchPreRollActive { false };
     std::atomic<bool> punchCaptureStarted { false };
     std::atomic<bool> punchOutReached { false };

@@ -165,21 +165,25 @@ a 1 brilhante; damping do Freeverb), no painel **em cima do master**.
   o playhead já estiver no/depois do ponto, a captura começa na hora. O status
   mostra `Punch pre-roll...` (verde) durante o pré-roll e `Recording` (coral)
   quando a captura começa; a waveform sai da visão geral e entra no modo
-  rolante nesse momento. Parar com REC/STOP antes de alcançar o punch não grava
-  nem reescreve nenhum WAV. Sem punch-out, depois do ponto de punch-in o
-  comportamento é o overdub normal até parar (o trecho anterior ao punch e o
-  trecho depois da parada permanecem intactos), e o WAV antigo é copiado para
-  `Backups/` antes de ser substituído.
+  rolante nesse momento. A captura é **em camadas (não destrutiva)**: o áudio
+  existente embaixo do trecho capturado é mantido e a entrada nova é somada
+  por cima, de modo que o antigo continua tocando junto com o novo (e os dois
+  entram na mixagem/exportação). Parar com REC/STOP antes de alcançar o punch
+  não grava nem reescreve nenhum WAV. Sem punch-out, depois do ponto de
+  punch-in a captura em camadas continua até parar (o trecho anterior ao punch
+  e o trecho depois da parada permanecem intactos), e o WAV antigo é copiado
+  para `Backups/` antes de o novo WAV em camadas ser salvo.
 - **PUNCH-OUT**: o botão **PUNCH OUT** arma/desarma um marcador de punch-out no
   ponto atual do playhead (linha e bandeira **laranja** com rótulo `PUNCH OUT`,
   apontando para a esquerda; também exige áudio na linha do tempo). Pode ser
   usado junto com o PUNCH IN ou sozinho (nesse caso a captura começa na hora,
   no playhead atual). Com pelo menos uma pista armada, ao atingir o ponto de
   punch-out a captura é encerrada **exatamente na amostra do marcador**, as
-  pistas armadas voltam a tocar o áudio existente e o transporte continua em
-  **PLAY** (status `Punch-out - Playing` em laranja; depois `Track saved`). As
-  pistas gravadas são salvas automaticamente e o WAV anterior vai para
-  `Backups/`. O punch-out precisa ficar depois do punch-in/playhead; caso
+  pistas armadas voltam a tocar o áudio existente (já com a camada nova somada
+  até o punch-out) e o transporte continua em **PLAY** (status
+  `Punch-out - Playing` em laranja; depois `Track saved`). As pistas gravadas
+  são salvas automaticamente e o WAV anterior vai para `Backups/`. O punch-out
+  precisa ficar depois do punch-in/playhead; caso
   contrário o REC é recusado com aviso. Os marcadores PUNCH IN e PUNCH OUT
   continuam armados até serem desligados ou até trocar de projeto.
 
@@ -268,9 +272,21 @@ a 1 brilhante; damping do Freeverb), no painel **em cima do master**.
   pistas **armadas** gravam ao vivo a partir do playhead e as **demais tocam**
   suas faixas já gravadas através de suas cadeias — dá para gravar uma pista
   ouvindo as outras.
-- A gravação **sobrescreve** a partir do playhead, como fita: o trecho anterior
-  ao ponto de início e o que estiver depois do ponto de parada são preservados
-  na pista.
+- **REC normal (sem punch armado)** sobrescreve a partir do playhead, como
+  fita: o trecho anterior ao ponto de início e o que estiver depois do ponto de
+  parada são preservados na pista, e o WAV anterior é copiado para `Backups/`
+  antes de o novo ser salvo.
+- **Punch-in/punch-out em camadas (não destrutivo)**: quando o REC é iniciado
+  com **PUNCH IN** e/ou **PUNCH OUT** armados, o áudio existente embaixo do
+  trecho capturado **não é apagado**. A captura lê o áudio atual da pista (já
+  respeitando os clipes) e **soma** a entrada ao vivo por cima; o áudio antigo
+  continua tocando e o resultado misturado (antigo + novo) é o que toca,
+  aparece na waveform e é exportado. Com **MONITOR** desligado, o áudio
+  existente continua audível durante o punch e apenas a entrada ao vivo fica
+  muda na monitoração — a soma antigo + novo ainda é gravada. O WAV salvo passa
+  a conter essa mistura em camadas (o WAV anterior continua indo para
+  `Backups/`). Se a entrada durante o punch for silenciosa, o áudio antigo
+  permanece inalterado (somar zero não muda as amostras).
 - Fontes por pista: `IN1` (mono, entrada 1), `IN2` (mono, entrada 2),
   `IN1+2` (estéreo) ou `PIANO` (piano virtual estéreo alimentado pelo
   controlador MIDI — veja abaixo). Por padrão as pistas alternam `IN1`/`IN2`,
@@ -659,14 +675,35 @@ todas as pistas → soma no bus master + retorno do reverb (Freeverb com pré-de
   exportação gerou um WAV de ~0,999 s (só o intervalo IN..OUT). Com uma pista
   de 6 s, o PUNCH foi armado em ~2,95 s: um REC de pré-roll cancelado antes do
   punch não alterou o WAV nem criou backup; no punch completo (pré-roll de
-  ~1,5 s até ~2,95 s + ~0,5 s de captura), o trecho 0..2,85 s ficou idêntico
-  ao original, o trecho capturado 3,05..3,45 s mudou (entrada praticamente
-  silenciosa no teste) e a cauda 3,75..6,0 s ficou idêntica, com duração 6,0 s
-  e o WAV anterior copiado para `Backups/`. Com punch-in em 2,0 s e punch-out
+  ~1,5 s até ~2,95 s + ~0,5 s de captura), o trecho anterior ao punch e a cauda
+  ficaram intactos, com duração 6,0 s e o WAV anterior copiado para
+  `Backups/`. Com punch-in em 2,0 s e punch-out
   em 5,0 s numa pista de 10 s (REC a partir de 0,5 s), o status passou por
   `Punch pre-roll...`, `Recording`, `Punch-out - Playing` e `Track saved`: a
   captura terminou sozinha em 5,0 s, o transporte continuou tocando, o WAV
   manteve 10,0 s (24-bit) e o WAV anterior foi copiado para `Backups/`.
+- **Punch em camadas (não destrutivo) — verificado ao vivo em pastas temporárias
+  isoladas** (ASIO Universal Audio Volt 44,1 kHz / 512):
+  - *Entrada silenciosa (`PIANO` sem tocar)*: pista 1 com seno de 440 Hz / 10 s
+    (pico 0,35), punch-in em 2,0 s e punch-out em 5,0 s (REC a partir de ~0,5 s).
+    O WAV final 24-bit de 10,000 s manteve pico 0,34998 / RMS 0,24748 em
+    0..1,9 s, 2,05..4,95 s e 5,05..9,9 s — o trecho capturado **não virou
+    silêncio**; durante a captura o LED da pista e os VUs continuaram ativos
+    mostrando o áudio antigo; o `.rec` ficou com `inputSource: 3` e clipes
+    `[0..2] [2..5] [5..10]`, e `Backups/` guardou o WAV original.
+  - *Entrada com piano (notas C4/E4/G4 injetadas temporariamente pelo callback
+    MIDI)*: pista 1 com seno de 440 Hz / 10 s (pico 0,10), punch em 2..5 s. No
+    trecho 2,05..4,95 s o WAV final ficou com pico 0,5591 / RMS 0,1328 e
+    componente de 440 Hz medido em ~0,1004 (original 0,1000), enquanto
+    0..1,9 s e 5,05..9,9 s ficaram inalterados (pico 0,1000 / RMS 0,0707 /
+    440 Hz ~0,1000): o piano foi **somado por cima** do seno existente sem
+    apagá-lo. O injetor temporário foi removido antes do commit e o build final
+    foi recompilado e testado (autoteste, preview e testes ao vivo).
+  - *Entrada de hardware (`IN1`, interface em silêncio)*: pista 1 com seno de
+    440 Hz / 10 s (pico 0,20), punch em 2..5 s; o WAV final manteve pico 0,2000
+    / RMS 0,1414 / 440 Hz ~0,2000 nas três regiões (diferença máxima de pico
+    0,0001) e clipes `[0..2] [2..5] [5..10]`, confirmando que a fonte de
+    hardware também preserva o áudio existente.
 - **Clipes de overdub + Solo (verificado em pasta temporária isolada)**: com
   SOLO na pista 1, o visor mostrou o clipe base como retângulo arredondado;
   após um overdub com punch-in em 2,0 s e punch-out em 5,0 s, a pista passou a
@@ -717,19 +754,27 @@ todas as pistas → soma no bus master + retorno do reverb (Freeverb com pré-de
   mudanças de porta são tratadas pelo botão **REFRESH** e pela atualização
   automática da lista com a janela de áudio aberta.
 
-- Não há undo/redo dentro do app: a sobrescrita de uma pista pela gravação é
-  destrutiva (uma cópia da versão anterior do WAV fica em `Backups/`, que
-  precisa ser restaurada manualmente renomeando de volta para `Pista N.wav`).
-  O corte de clipes é não destrutivo e reversível dentro do intervalo original
-  do clipe; os clipes não podem crescer além desse intervalo nem sobre o áudio
-  sobrescrito por uma gravação posterior.
+- Não há undo/redo dentro do app: a sobrescrita de uma pista pelo **REC normal
+  (sem punch armado)** é destrutiva (uma cópia da versão anterior do WAV fica
+  em `Backups/`, que precisa ser restaurada manualmente renomeando de volta
+  para `Pista N.wav`). O **punch em camadas** não apaga o áudio existente — a
+  entrada nova é somada ao áudio atual (clip-gated) da pista no trecho
+  capturado e os dois tocam/exportam juntos —, mas as camadas não ficam
+  separadas em arquivos/lanes independentes: depois de salvo, o WAV contém a
+  mistura antigo + novo e não há como remover apenas a camada nova sem
+  restaurar o WAV anterior de `Backups/`. O corte de clipes é não destrutivo e
+  reversível dentro do intervalo original do clipe; os clipes não podem
+  crescer além desse intervalo nem sobre o áudio sobrescrito por uma gravação
+  posterior (num punch em camadas, apagar um clipe silencia toda a região
+  temporal correspondente, incluindo as camadas somadas ali).
 - A gravação fica em RAM até o STOP/REC (o WAV é escrito ao finalizar); não há
   gravação contínua em disco, então um travamento durante a gravação perde o
   trecho ainda não finalizado.
 - Sem loop, automação, medidores por pista L/R separados, pan law configurável
   ou compensação de latência de monitoração. O punch-in/punch-out é global
-  (mesmos pontos para todas as pistas armadas) e usa a sobrescrita em RAM
-  existente do Seis, sem versões `.punch` separadas.
+  (mesmos pontos para todas as pistas armadas) e usa o modo em camadas aditivo
+  em RAM existente do Seis (áudio antigo + entrada nova somados), sem versões
+  `.punch` ou lanes separadas.
 - Sem instalador/assinatura de código; o executável tem ícone próprio (carretel laranja, `assets/icon/seis.ico`, também definido como ícone da janela via `assets/icon/seisicon.png`).
 - Limite de ~93 minutos por pista (16 384 chunks de 16 384 amostras) e de 2
   canais de entrada/saída pelo dispositivo.
