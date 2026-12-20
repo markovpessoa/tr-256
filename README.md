@@ -9,7 +9,7 @@ VUs, contador, waveform, transporte e retorno de reverb.
 
 ![Interface do Seis](preview.png)
 
-A interface usa um **skin 3D** gerado no **Blender** (`export_ui/background_completo.png`, 1831×1080; recorte 1765×1033 embutido em `assets/ui3d/faceplate.png`): o painel 3D renderizado é a base visual — os pixels RGB do recorte são **idênticos** aos da imagem original — e o JUCE desenha por cima apenas as partes vivas: ponteiros coloridos dos knobs, cap 3D do fader (`export_ui/Fader/Fader.png`), agulhas dos VUs, dígitos do contador, carretéis girando (recorte circular rotacionado do próprio render), os bitmaps de estado dos botões de transporte (`export_ui/<BOTÃO>/*.png`, alinhados pixel a pixel), medidores de LED, arme/M/S, nomes/entrada e a waveform. A barra de comandos superior continua em vetor (Rubik) e o desenho usa reamostragem de alta qualidade quando a janela é redimensionada.
+A interface usa um **skin 3D** gerado no **Blender** (`export_ui/background_completo.png`, 1831×1080; recorte 1765×1033 embutido em `assets/ui3d/faceplate.png`): o painel 3D renderizado é a base visual — os pixels RGB do recorte são **idênticos** aos da imagem original — e o JUCE desenha por cima apenas as partes vivas: ponteiros cinza-claro dos knobs, cap 3D do fader (`export_ui/Fader/Fader.png`), agulhas dos VUs, dígitos do contador, carretéis girando (recorte circular rotacionado do próprio render), os bitmaps de estado dos botões de transporte (`export_ui/<BOTÃO>/*.png`, alinhados pixel a pixel), medidores de LED, arme/M/S, nomes/entrada e a waveform. A barra de comandos superior continua em vetor (Rubik) e o desenho usa reamostragem de alta qualidade quando a janela é redimensionada.
 
 ---
 
@@ -39,7 +39,7 @@ Cada pista tem:
 - **Knobs 3D**: os oito knobs da pista são renderizados no painel Blender em
   zigue-zague (INPUT, HPF, HIGH, MID, LOW, COMP, REVERB e PAN, com as legendas
   em inglês já assadas no render). Sobre cada knob, o JUCE desenha somente um
-  **ponteiro colorido** vivo (azul/coral/verde/laranja) que gira conforme o
+  **ponteiro cinza-claro** (`#c9ccd6`) que gira conforme o
   valor; arrastar para cima/baixo (140 px = faixa completa), roda do mouse e
   duplo clique (reset) continuam funcionando. Os **LEDs de GR** (4 pontos) ficam
   entre o knob PAN e o topo do fader.
@@ -58,8 +58,8 @@ Cada pista tem:
 Master:
 
 - A coluna central do painel 3D traz o **Reverb** no topo (LEVEL, TIME,
-  PRE-DELAY, TONE — 171 × 211 px lógicos, knobs assados com ponteiros laranja
-  vivos) e abaixo o **Master** (171 × 656 px) com EQ de 3 bandas (HIGH, MID,
+  PRE-DELAY, TONE — 171 × 211 px lógicos, knobs assados com ponteiros
+  cinza-claro) e abaixo o **Master** (171 × 656 px) com EQ de 3 bandas (HIGH, MID,
   LOW), compressor (COMP), saturação (SAT), fader master e dois medidores de
   LED à esquerda do trilho. O compressor do master continua tendo **Limiar**
   (0 a −40 dB) e **GAIN** (makeup 0 a +12 dB): como o render 3D tem um único

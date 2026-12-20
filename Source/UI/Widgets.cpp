@@ -89,10 +89,10 @@ void Knob::paint (juce::Graphics& g)
         juce::Path pointer;
         pointer.startNewSubPath (cx + std::sin (pa) * d * 0.07f, cy - std::cos (pa) * d * 0.07f);
         pointer.lineTo (cx + std::sin (pa) * d * 0.29f, cy - std::cos (pa) * d * 0.29f);
-        g.setColour (juce::Colours::black.withAlpha (0.55f));
+        g.setColour (juce::Colours::black.withAlpha (0.60f));
         g.strokePath (pointer, juce::PathStrokeType (4.6f, juce::PathStrokeType::curved,
                                                      juce::PathStrokeType::rounded));
-        g.setColour (accent);
+        g.setColour (juce::Colour (0xffc9ccd6));
         g.strokePath (pointer, juce::PathStrokeType (2.5f, juce::PathStrokeType::curved,
                                                      juce::PathStrokeType::rounded));
 
@@ -106,8 +106,8 @@ void Knob::paint (juce::Graphics& g)
 
     if (skin3D)
     {
-        // The 3D knob is baked into the Blender faceplate; draw only a bright
-        // coloured pointer from the centre following the live value.
+        // The 3D knob is baked into the Blender faceplate; draw only a light
+        // grey pointer from the centre following the live value.
         const auto b = getLocalBounds().toFloat();
         const float cx = b.getCentreX();
         const float cy = b.getCentreY();
@@ -120,11 +120,11 @@ void Knob::paint (juce::Graphics& g)
         pointer.startNewSubPath (cx + std::sin (pa) * rInner, cy - std::cos (pa) * rInner);
         pointer.lineTo (cx + std::sin (pa) * rOuter, cy - std::cos (pa) * rOuter);
 
-        g.setColour (juce::Colours::black.withAlpha (0.55f));
+        g.setColour (juce::Colours::black.withAlpha (0.60f));
         g.strokePath (pointer, juce::PathStrokeType (5.0f,
                                                      juce::PathStrokeType::curved,
                                                      juce::PathStrokeType::rounded));
-        g.setColour (accent);
+        g.setColour (juce::Colour (0xffc9ccd6));
         g.strokePath (pointer, juce::PathStrokeType (2.8f,
                                                      juce::PathStrokeType::curved,
                                                      juce::PathStrokeType::rounded));
