@@ -197,13 +197,17 @@ a 1 brilhante; damping do Freeverb), no painel **em cima do master**.
   uma pista estiver em solo, as pistas aparecem em faixas empilhadas no visor.
   Desligar o solo remove a visualização de clipes.
 - **Arrastar as laterais** de um clipe (perto da borda esquerda/direita; o
-  cursor vira ↔) **encolhe o clipe** para retirar partes indesejadas: a borda
-  esquerda só anda para a direita e a borda direita só anda para a esquerda,
-  com duração mínima de ~20 ms. O áudio removido é **zerado de verdade** na
-  pista (destrutivo, como cortar fita), o WAV atualizado é salvo em segundo
-  plano (o WAV anterior vai para `Backups/`) e os novos limites ficam no `.rec`
-  (`"clips": [{"start":..., "end":...}]`). A linha do tempo global não muda; o
-  trecho retirado fica em silêncio.
+  cursor vira ↔) aumenta ou diminui o clipe: arrastar para dentro retira
+  partes indesejadas e arrastar de volta para fora **restaura o áudio** até o
+  limite original do clipe (duração mínima de ~20 ms). A edição é **não
+  destrutiva**: o áudio original permanece na pista e apenas os limites do
+  clipe controlam o que toca/exporta/aparece nos picos; o WAV não é alterado ao
+  editar clipes. Os limites atuais e o intervalo original (`fullStart`/`fullEnd`)
+  ficam no `.rec` (`"clips": [{"start":..., "end":..., "fullStart":..., "fullEnd":...}]`,
+  salvos imediatamente a cada ajuste). A linha do tempo global não muda; o
+  trecho fora dos clipes fica em silêncio e pode ser restaurado arrastando a
+  lateral de volta (um clipe não ultrapassa seu intervalo original nem o áudio
+  sobrescrito por uma gravação posterior).
 - Os clipes são recriados ao abrir o projeto; projetos antigos sem `"clips"`
   ganham um clipe base `0..duração` automaticamente. A edição de bordas fica
   desabilitada durante REC/exportação/salvamento.
@@ -426,7 +430,7 @@ $cmake = "C:\Program Files\Microsoft Visual Studio\18\Community\Common7\IDE\Comm
     { "index": 1, "name": "VIOLÃO", "file": "Pista 1.wav",
       "sampleRate": 44100.0, "bitDepth": 24, "channels": 2,
       "durationSeconds": 4.0,
-      "clips": [ { "start": 0.0, "end": 4.0 } ],
+      "clips": [ { "start": 0.0, "end": 4.0, "fullStart": 0.0, "fullEnd": 4.0 } ],
       "parameters": { "inputGain": 0.5, "highPass": 0.0,
                       "eqHigh": 0.5, "eqMid": 0.5, "eqLow": 0.5,
                       "compAmount": 0.3, "reverbSend": 0.2, "pan": 0.5,
@@ -610,9 +614,10 @@ todas as pistas → soma no bus master + retorno do reverb (Freeverb com pré-de
   SOLO na pista 1, o visor mostrou o clipe base como retângulo arredondado;
   após um overdub com punch-in em 2,0 s e punch-out em 5,0 s, a pista passou a
   ter três clipes `[0..2] [2..5] [5..10]` no `.rec`; arrastar a borda direita
-  do clipe do meio até ~4,35 s e a borda esquerda do clipe seguinte até ~5,53 s
-  encolheu os clipes para `[0..2] [2..4.349] [5.534..10]`, salvou o WAV em
-  segundo plano e criou os backups em `Backups/`.
+  do clipe do meio até ~4,35 s encolheu-o para `[2..4.349]` mantendo
+  `full 2..5`, e arrastar a mesma borda de volta até 5,0 s restaurou o clipe
+  para `[2..5]`. O hash do WAV permaneceu idêntico antes/depois dos dois
+  ajustes (corte não destrutivo) e o `.rec` foi atualizado a cada arraste.
 - **Volume dos cliques do transporte**: ganho de 0,5× (−6 dB) aplicado na
   mistura após o limiter (pico original de `click-press.wav` 0,621 → ~0,31;
   `click-release.wav` 0,261 → ~0,13), sem afetar gravação, medidores ou export.
@@ -622,11 +627,12 @@ todas as pistas → soma no bus master + retorno do reverb (Freeverb com pré-de
 - Metrônomo fixo em **4/4** (acento no 1º tempo), sem subdivisões, contagem de
   entrada (count-in) ou sons alternativos.
 
-- Não há undo/redo dentro do app: a sobrescrita de uma pista e o corte de
-  clipes (arrastar as laterais zera o áudio removido) são destrutivos; uma
-  cópia da versão anterior do WAV fica em `Backups/`, que precisa ser
-  restaurada manualmente (renomeando de volta para `Pista N.wav`). As bordas
-  dos clipes só podem encolher (não estendem de volta o áudio já removido).
+- Não há undo/redo dentro do app: a sobrescrita de uma pista pela gravação é
+  destrutiva (uma cópia da versão anterior do WAV fica em `Backups/`, que
+  precisa ser restaurada manualmente renomeando de volta para `Pista N.wav`).
+  O corte de clipes é não destrutivo e reversível dentro do intervalo original
+  do clipe; os clipes não podem crescer além desse intervalo nem sobre o áudio
+  sobrescrito por uma gravação posterior.
 - A gravação fica em RAM até o STOP/REC (o WAV é escrito ao finalizar); não há
   gravação contínua em disco, então um travamento durante a gravação perde o
   trecho ainda não finalizado.

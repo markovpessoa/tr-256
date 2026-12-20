@@ -213,6 +213,8 @@ juce::String ProjectState::toJson() const
             auto* co = clipVar.getDynamicObject();
             co->setProperty ("start", clip.startSeconds);
             co->setProperty ("end", clip.endSeconds);
+            co->setProperty ("fullStart", clip.fullStartSeconds);
+            co->setProperty ("fullEnd", clip.fullEndSeconds);
             clipsArray.add (clipVar);
         }
 
@@ -313,11 +315,22 @@ bool ProjectState::fromJson (const juce::String& json)
                     {
                         if (const auto* co = clipValue.getDynamicObject())
                         {
-                            const double start = juce::jmax (0.0, readNumber (*co, "start", 0.0));
-                            const double end = readNumber (*co, "end", start);
+                            double start = juce::jmax (0.0, readNumber (*co, "start", 0.0));
+                            double end = readNumber (*co, "end", start);
+                            double fullStart = readNumber (*co, "fullStart", start);
+                            double fullEnd = readNumber (*co, "fullEnd", end);
+                            fullStart = juce::jmin (fullStart, start);
+                            fullEnd = juce::jmax (fullEnd, end);
 
                             if (end > start + 1.0e-5)
-                                track.clips.push_back ({ start, end });
+                            {
+                                TrackClip clip;
+                                clip.startSeconds = start;
+                                clip.endSeconds = end;
+                                clip.fullStartSeconds = juce::jmax (0.0, fullStart);
+                                clip.fullEndSeconds = fullEnd;
+                                track.clips.push_back (clip);
+                            }
                         }
                     }
                 }
@@ -335,6 +348,8 @@ bool ProjectState::fromJson (const juce::String& json)
                 for (auto clip : track.clips)
                 {
                     clip.startSeconds = juce::jmax (clip.startSeconds, lastEnd);
+                    clip.fullStartSeconds = juce::jmin (clip.fullStartSeconds, clip.startSeconds);
+                    clip.fullEndSeconds = juce::jmax (clip.fullEndSeconds, clip.endSeconds);
 
                     if (clip.endSeconds > clip.startSeconds + 1.0e-5)
                     {

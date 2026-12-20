@@ -627,9 +627,11 @@ void WaveformPanel::mouseDrag (const juce::MouseEvent& e)
             return;
 
         const auto& clip = clipLanes[(size_t) dragLane].clips[(size_t) dragClip];
-        const double clipLength = clip.endSeconds - clip.startSeconds;
+        const double fullStart = juce::jmax (0.0, clip.fullStartSeconds);
+        const double fullEnd = juce::jmin (timelineSeconds, clip.fullEndSeconds);
+        const double fullLength = fullEnd - fullStart;
 
-        if (clipLength <= 0.002)
+        if (fullLength <= 0.002)
             return;
 
         const float waveX = contentInset;
@@ -640,17 +642,17 @@ void WaveformPanel::mouseDrag (const juce::MouseEvent& e)
 
         const double t = juce::jlimit (0.0, 1.0, (double) (e.position.x - waveX) / (double) waveW)
                          * timelineSeconds;
-        const double minLength = juce::jmin (0.02, clipLength * 0.5);
+        const double minLength = juce::jmin (0.02, fullLength * 0.5);
 
         if (dragLeftEdge)
         {
-            dragNewStart = juce::jlimit (clip.startSeconds, clip.endSeconds - minLength, t);
+            dragNewStart = juce::jlimit (fullStart, clip.endSeconds - minLength, t);
             dragNewEnd = clip.endSeconds;
         }
         else
         {
             dragNewStart = clip.startSeconds;
-            dragNewEnd = juce::jlimit (clip.startSeconds + minLength, clip.endSeconds, t);
+            dragNewEnd = juce::jlimit (clip.startSeconds + minLength, fullEnd, t);
         }
 
         repaint();

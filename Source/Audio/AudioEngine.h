@@ -7,6 +7,7 @@
 
 #include <juce_audio_devices/juce_audio_devices.h>
 
+#include "Clip.h"
 #include "Metronome.h"
 #include "MixProcessor.h"
 #include "Parameters.h"
@@ -145,7 +146,11 @@ public:
         return recordingCaptureStarted.load (std::memory_order_relaxed);
     }
     bool wasTrackArmedInLastRecording (int track) const noexcept;
-    /** Zeroes a track region (destructive clip trim on the message thread). */
+    /** Updates the non-destructive clip regions of a track: playback, export
+        and peak scans only use audio inside the clips; the raw buffer keeps
+        the hidden audio so clips can be expanded back later. */
+    void setTrackClips (int track, const std::vector<TrackClip>& clips);
+    /** Zeroes a track region (utility on the message thread). */
     void silenceTrackRange (int track, double startSeconds, double endSeconds) noexcept;
     /** Saves an edited track asynchronously (previous WAV goes to Backups). */
     void saveEditedTrack (int track);
@@ -227,6 +232,8 @@ private:
 
     void loadTransportSounds();
     void mixTransportSounds (float* left, float* right, int numSamples, double deviceSampleRate) noexcept;
+    void applyTrackClipGate (int track, juce::int64 startSample, float* dstL, float* dstR,
+                             int numSamples, int skipStart, int skipEnd, double sr) const noexcept;
 
     class SaveThread;
     void beginSaveTracks (const std::vector<int>& list);
@@ -238,6 +245,7 @@ private:
     juce::AudioDeviceManager deviceManager;
     MixProcessor mixProcessor;
     std::array<TrackAudio, numTracks> tracks;
+    std::array<std::vector<TrackClip>, numTracks> trackClips;
 
     // Protects structural changes of the track buffers against the callback.
     // The callback uses a try-lock and simply outputs silence when the message

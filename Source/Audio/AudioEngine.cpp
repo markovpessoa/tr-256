@@ -943,6 +943,86 @@ bool AudioEngine::wasTrackArmedInLastRecording (int track) const noexcept
                && recordingArmed[(size_t) track].load (std::memory_order_relaxed);
 }
 
+void AudioEngine::setTrackClips (int track, const std::vector<TrackClip>& clips)
+{
+    if (track < 0 || track >= numTracks)
+        return;
+
+    const juce::SpinLock::ScopedLockType lock (structuralLock);
+    trackClips[(size_t) track] = clips;
+}
+
+void AudioEngine::applyTrackClipGate (int track, juce::int64 startSample, float* dstL, float* dstR,
+                                      int numSamples, int skipStart, int skipEnd, double sr) const noexcept
+{
+    if (numSamples <= 0 || dstL == nullptr || dstR == nullptr)
+        return;
+
+    const auto& clips = trackClips[(size_t) track];
+
+    if (clips.empty())
+        return;
+
+    auto zeroRange = [dstL, dstR, numSamples, skipStart, skipEnd] (int from, int to)
+    {
+        from = juce::jlimit (0, numSamples, from);
+        to = juce::jlimit (0, numSamples, to);
+
+        if (to <= from)
+            return;
+
+        auto zero = [dstL, dstR] (int a, int b)
+        {
+            if (b > a)
+            {
+                juce::FloatVectorOperations::clear (dstL + a, b - a);
+                juce::FloatVectorOperations::clear (dstR + a, b - a);
+            }
+        };
+
+        if (skipEnd > skipStart)
+        {
+            if (from < skipStart)
+                zero (from, juce::jmin (to, skipStart));
+
+            if (to > skipEnd)
+                zero (juce::jmax (from, skipEnd), to);
+        }
+        else
+        {
+            zero (from, to);
+        }
+    };
+
+    const auto blockEnd = startSample + numSamples;
+    int cursor = 0;
+
+    for (const auto& clip : clips)
+    {
+        if (clip.endSeconds <= clip.startSeconds)
+            continue;
+
+        const auto clipStart = (juce::int64) std::llround (clip.startSeconds * sr);
+        const auto clipEnd = (juce::int64) std::llround (clip.endSeconds * sr);
+
+        if (clipEnd <= startSample || clipStart >= blockEnd)
+            continue;
+
+        const int a = (int) juce::jlimit ((juce::int64) 0, (juce::int64) numSamples,
+                                          clipStart - startSample);
+        const int b = (int) juce::jlimit ((juce::int64) 0, (juce::int64) numSamples,
+                                          clipEnd - startSample);
+
+        if (a > cursor)
+            zeroRange (cursor, a);
+
+        cursor = juce::jmax (cursor, b);
+    }
+
+    if (cursor < numSamples)
+        zeroRange (cursor, numSamples);
+}
+
 void AudioEngine::silenceTrackRange (int track, double startSeconds, double endSeconds) noexcept
 {
     if (track < 0 || track >= numTracks)
@@ -1257,10 +1337,16 @@ void AudioEngine::audioDeviceIOCallbackWithContext (const float* const* inputCha
                                                       dstR + liveEnd,
                                                       n - liveEnd);
                     }
+
+                    const bool skipLive = state == TransportState::recording && liveEnd > liveStart;
+                    applyTrackClipGate (t, startSample, dstL, dstR, n,
+                                        skipLive ? liveStart : 0,
+                                        skipLive ? liveEnd : 0, sr);
                 }
                 else if (advancing)
                 {
                     tracks[(size_t) t].readBlock (startSample, dstL, dstR, n);
+                    applyTrackClipGate (t, startSample, dstL, dstR, n, 0, 0, sr);
                 }
                 else
                 {
@@ -1489,17 +1575,29 @@ void AudioEngine::readTrackBlock (int track, juce::int64 startSample, float* dst
     if (track < 0 || track >= numTracks)
         return;
 
+    const double sr = sampleRate.load (std::memory_order_relaxed) > 1000.0
+                          ? sampleRate.load (std::memory_order_relaxed)
+                          : 48000.0;
     const juce::SpinLock::ScopedLockType lock (structuralLock);
     tracks[(size_t) track].readBlock (startSample, dstL, dstR, numSamples);
+    applyTrackClipGate (track, startSample, dstL, dstR, numSamples, 0, 0, sr);
 }
 
 void AudioEngine::readTracksBlock (juce::int64 startSample, float* const* dstL, float* const* dstR, int numSamples)
 {
+    const double sr = sampleRate.load (std::memory_order_relaxed) > 1000.0
+                          ? sampleRate.load (std::memory_order_relaxed)
+                          : 48000.0;
     const juce::SpinLock::ScopedLockType lock (structuralLock);
 
     for (int t = 0; t < numTracks; ++t)
+    {
         if (dstL[t] != nullptr && dstR[t] != nullptr)
+        {
             tracks[(size_t) t].readBlock (startSample, dstL[t], dstR[t], numSamples);
+            applyTrackClipGate (t, startSample, dstL[t], dstR[t], numSamples, 0, 0, sr);
+        }
+    }
 }
 
 void AudioEngine::computeTrackPeaks (int track, int numBins, double timelineSeconds,
@@ -1524,6 +1622,8 @@ void AudioEngine::computeTrackPeaks (int track, int numBins, double timelineSeco
     // Deliberately lock-free: while playing the callback only reads the chunks
     // and this is never called during recording, so refreshing the waveform
     // overview can never make the audio thread miss a block.
+    const auto& clips = trackClips[(size_t) track];
+
     for (int bin = 0; bin < numBins; ++bin)
     {
         const double binStart = timelineSeconds * (double) bin / (double) numBins;
@@ -1538,7 +1638,29 @@ void AudioEngine::computeTrackPeaks (int track, int numBins, double timelineSeco
         if (end <= start)
             continue;
 
-        outPeaks[(size_t) bin] = juce::jlimit (0.0f, 1.0f, ta.peakInRange (start, end, 384));
+        if (clips.empty())
+        {
+            outPeaks[(size_t) bin] = juce::jlimit (0.0f, 1.0f, ta.peakInRange (start, end, 384));
+            continue;
+        }
+
+        float peak = 0.0f;
+
+        for (const auto& clip : clips)
+        {
+            if (clip.endSeconds <= clip.startSeconds)
+                continue;
+
+            const auto clipStart = (juce::int64) std::llround (clip.startSeconds * sr);
+            const auto clipEnd = (juce::int64) std::llround (clip.endSeconds * sr);
+            const auto from = juce::jmax (start, clipStart);
+            const auto to = juce::jmin (end, clipEnd);
+
+            if (to > from)
+                peak = juce::jmax (peak, ta.peakInRange (from, to, 384));
+        }
+
+        outPeaks[(size_t) bin] = juce::jlimit (0.0f, 1.0f, peak);
     }
 }
 
