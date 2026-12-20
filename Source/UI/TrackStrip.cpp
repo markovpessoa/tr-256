@@ -50,7 +50,7 @@ TrackStrip::TrackStrip (int trackIndex, Parameters& parameters)
     fader.setSkin3D (true);
 
     nameLabel.setFont (theme::font (theme::Weight::semibold, 11.0f, 0.06f));
-    nameLabel.setColour (juce::Label::textColourId, theme::colours::green);
+    nameLabel.setColour (juce::Label::textColourId, theme::colours::orange);
 
     addAndMakeVisible (nameLabel);
     addAndMakeVisible (inputBadge);
@@ -238,7 +238,7 @@ void TrackStrip::paint (juce::Graphics& g)
     theme::drawText (g, juce::String (index + 1), { 17.0f, 14.0f, 12.0f, 31.0f },
                      juce::Justification::centred,
                      theme::font (theme::Weight::semibold, 11.0f, 0.0f),
-                     theme::colours::green.withAlpha (0.75f));
+                     theme::colours::orange);
 }
 
 } // namespace seis

@@ -107,7 +107,7 @@ private:
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (Fader)
 };
 
-/** Segmented LED bar meter (16 segments, top two in coral when lit). */
+/** Segmented LED bar meter (16 orange segments, top two in a lighter orange when lit). */
 class LedMeter final : public juce::Component
 {
 public:

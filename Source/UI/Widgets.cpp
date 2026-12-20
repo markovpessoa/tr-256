@@ -389,12 +389,16 @@ void LedMeter::paint (juce::Graphics& g)
     const float segH = (h - gap * (float) (segments - 1)) / (float) segments;
     const int count = juce::jlimit (0, segments, (int) std::lround (lit));
 
+    const juce::Colour litColour = theme::colours::orange;
+    const juce::Colour peakColour = theme::colours::orange.interpolatedWith (juce::Colours::white, 0.28f);
+    const juce::Colour offColour = theme::colours::orange.withMultipliedBrightness (0.34f);
+
     for (int i = 0; i < segments; ++i)
     {
         const float y = h - (float) (i + 1) * segH - (float) i * gap;
         const bool on = i < count;
-        const juce::Colour colour = on ? (i >= segments - 2 ? theme::colours::coral : theme::colours::green)
-                                       : theme::colours::dim;
+        const juce::Colour colour = on ? (i >= segments - 2 ? peakColour : litColour)
+                                       : offColour;
         g.setColour (colour);
         g.fillRoundedRectangle (0.0f, y, w, segH, juce::jmin (2.0f, segH * 0.5f));
     }

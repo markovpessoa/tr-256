@@ -20,7 +20,8 @@ A interface usa um **skin 3D** gerado no **Blender** (`export_ui/background_comp
 Cada pista tem:
 
 - **Nome editável** (duplo clique no nome, até 18 caracteres; aplicado em
-  maiúsculas) e **badge de fonte de entrada** (`IN1`, `IN2`, `IN1+2`) — clique
+  maiúsculas; número e nome da pista em **laranja**) e **badge de fonte de
+  entrada** (`IN1`, `IN2`, `IN1+2`) — clique
   para alternar de qual entrada do dispositivo a pista grava.
 - **ENTRADA**: trim de 0 a +24 dB (0,5 = 0 dB). Como no Tape Recorder, o ganho
   **não** é impresso no WAV cru; vale para monitoração e exportação.
@@ -55,8 +56,10 @@ Cada pista tem:
   coluna de pixels exata de cada trilho (novo mapeamento do SVG/render) e o
   curso vertical acompanha o trilho (canais 684..879 px lógicos; master
   687..884). 0,7 ≈ unidade, 1,0 = +6 dB. Ao
-  lado esquerdo do trilho fica o **medidor de LED** de 16 segmentos (dois
-  últimos em vermelho quando acesos), com pico pós-cadeia da pista.
+  lado esquerdo do trilho fica o **medidor de LED** de 16 segmentos em
+  **laranja** (segmentos apagados em laranja escuro; os dois últimos acesos
+  em laranja mais claro), com pico pós-cadeia da pista. Os dois medidores do
+  master usam o mesmo esquema laranja.
 
 Master:
 
