@@ -260,19 +260,45 @@ void WaveformPanel::paint (juce::Graphics& g)
     }
 }
 
-void WaveformPanel::mouseDown (const juce::MouseEvent& e)
+void WaveformPanel::seekFromPosition (juce::Point<float> position)
 {
     const float waveX = contentInset;
     const float waveW = (float) getWidth() - 2.0f * contentInset;
-    const float waveY = waveTopFor ((float) getHeight(), waveHeight);
 
-    if (e.position.y < waveY - 6.0f || e.position.y > waveY + waveHeight + 6.0f || waveW <= 1.0f)
+    if (waveW <= 1.0f)
         return;
 
-    const double normalised = juce::jlimit (0.0, 1.0, (double) (e.position.x - waveX) / (double) waveW);
+    const double normalised = juce::jlimit (0.0, 1.0, (double) (position.x - waveX) / (double) waveW);
 
     if (onSeekRequested != nullptr)
         onSeekRequested (normalised);
+}
+
+void WaveformPanel::mouseDown (const juce::MouseEvent& e)
+{
+    seeking = true;
+
+    if (onSeekScrubChanged != nullptr)
+        onSeekScrubChanged (true);
+
+    seekFromPosition (e.position);
+}
+
+void WaveformPanel::mouseDrag (const juce::MouseEvent& e)
+{
+    if (seeking)
+        seekFromPosition (e.position);
+}
+
+void WaveformPanel::mouseUp (const juce::MouseEvent&)
+{
+    if (seeking)
+    {
+        seeking = false;
+
+        if (onSeekScrubChanged != nullptr)
+            onSeekScrubChanged (false);
+    }
 }
 
 } // namespace seis

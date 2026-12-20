@@ -160,6 +160,7 @@ private:
     bool ffKeyHeld { false };
     bool spaceKeyHeld { false };
     bool rKeyHeld { false };
+    bool waveformScrubHeld { false };
     int scrubDirection { 0 };
 
     // ---- Export / dialogs ------------------------------------------------------

@@ -107,8 +107,9 @@ a 1 brilhante; damping do Freeverb), no painel **em cima do master**.
   de **360 amostras** enquanto grava, amostrado a cada **40 ms** (~25
   atualizações/s, ~14,4 s de histórico):
   - parado/tocando/pausado: visão geral do mix (soma das pistas audíveis com
-    seus faders) e linha de playhead; **clique na waveform posiciona o
-    playhead**;
+    seus faders) e linha de playhead; **clique ou arraste na waveform posiciona
+    o playhead** (durante o PLAY o arraste faz fade/silencia a reprodução e o
+    metrônomo, como o REW/FFW, para não gerar cliques);
   - gravando: envelope rolante do sinal de saída.
 - **Transporte**: seis teclas 3D na base do deck — REW, STOP (parar/rewind),
   PLAY (play/pause), **PAUSE** (pausa/retoma), FFW e REC. Cada estado

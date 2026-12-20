@@ -35,8 +35,11 @@ public:
     void setPunchActive (bool active) { punchButton.setActive (active); }
     void setMarkerButtonsEnabled (bool shouldEnable);
 
-    /** Click on the waveform brings the playhead to that position (0..1). */
+    /** Click/drag on the waveform brings the playhead to that position (0..1). */
     std::function<void (double)> onSeekRequested;
+
+    /** True while the playhead is being dragged (used to fade playback). */
+    std::function<void (bool)> onSeekScrubChanged;
 
     /** IN / OUT mark the trim range at the playhead; PUNCH toggles punch-in
         arming at the playhead. */
@@ -47,8 +50,12 @@ public:
     void paint (juce::Graphics&) override;
     void resized() override;
     void mouseDown (const juce::MouseEvent&) override;
+    void mouseDrag (const juce::MouseEvent&) override;
+    void mouseUp (const juce::MouseEvent&) override;
 
 private:
+    void seekFromPosition (juce::Point<float> position);
+    bool seeking { false };
     static constexpr float waveHeight = 64.0f;
     static constexpr int rollingCount = 360;
     static constexpr float horizontalPadding = 4.0f;

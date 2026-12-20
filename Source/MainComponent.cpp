@@ -81,6 +81,11 @@ public:
         waveform.onMarkOut = [this] { owner.setTrimOutAtPlayhead(); };
         waveform.onPunchToggle = [this] { owner.togglePunchIn(); };
         waveform.onSeekRequested = [this] (double normalised) { owner.seekToNormalised (normalised); };
+        waveform.onSeekScrubChanged = [this] (bool active)
+        {
+            owner.waveformScrubHeld = active;
+            owner.updateScrubDirection();
+        };
         reverbPanel.onReverbChanged = [this] { owner.reverbChanged(); };
         deck.onStatusFlash = [this] (const juce::String& text, juce::Colour colour)
         {
@@ -403,6 +408,7 @@ void MainComponent::releaseAllHeldInputs()
 
     rewMouseHeld = false;
     ffMouseHeld = false;
+    waveformScrubHeld = false;
     updateScrubDirection();
 }
 
@@ -421,7 +427,7 @@ void MainComponent::updateScrubDirection()
         ++direction;
 
     scrubDirection = direction;
-    engine.setScrubMuted (scrubDirection != 0);
+    engine.setScrubMuted (scrubDirection != 0 || waveformScrubHeld);
 }
 
 void MainComponent::handleTransportPress (TransportAction action)
