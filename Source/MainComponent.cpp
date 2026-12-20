@@ -30,7 +30,7 @@ namespace
 }
 
 // ===========================================================================
-// Stage: fixed 1760 x 1056 logical canvas (toolbar + console panel +
+// Stage: fixed 1765 x 1053 logical canvas (console panel +
 // full-width waveform container below all other elements)
 // ===========================================================================
 
@@ -92,19 +92,20 @@ public:
     {
         g.fillAll (theme::colours::windowBackground);
 
-        // Blender 3D faceplate (1765 x 1053) below the 40 px command toolbar.
+        // Blender 3D faceplate (1765 x 1053) fills the whole logical canvas; the
+        // command toolbar is overlaid on its baked header bar (top-bar).
         const auto& faceplate = skin3d::faceplate();
 
         if (! faceplate.isNull())
         {
             g.setImageResamplingQuality (juce::Graphics::highResamplingQuality);
-            g.drawImageAt (faceplate, 0, (int) skin3d::toolbarHeight, false);
+            g.drawImageAt (faceplate, 0, 0, false);
         }
     }
 
     void resized() override
     {
-        toolbar.setBounds (0, 2, MainComponent::canvasWidth, 36);
+        toolbar.setBounds (skin3d::topBarBounds());
 
         // 3D faceplate skin: the six strips, reverb/master column and deck are
         // transparent overlay layers aligned to the baked Blender render.

@@ -139,7 +139,7 @@ public:
         auto* content = new seis::MainComponent (seis::MainComponent::Mode::live, startupProjectFolder);
         setContentOwned (content, true);
         setResizable (true, false);
-        setResizeLimits (1024, 634, 3840, 2378);
+        setResizeLimits (1024, 611, 3840, 2291);
         updateConstrainerAspect();
 
         int frameW = 0;
@@ -154,8 +154,9 @@ public:
             }
         }
 
-        // Logical canvas: 1765 x 1093 (40 px command toolbar + the 1765 x 1053
-        // Blender 3D faceplate). Opens at scale 0.9 (1588 x 984 content).
+        // Logical canvas: 1765 x 1053 (the Blender 3D faceplate; its baked
+        // header bar carries the command toolbar). Opens at scale 0.9
+        // (1588 x 948 content).
         constexpr double canvasW = (double) seis::MainComponent::canvasWidth;
         constexpr double canvasH = (double) seis::MainComponent::canvasHeight;
         double scale = 0.9;
@@ -205,7 +206,7 @@ private:
             return;
 
         const double contentAspect = content->getPreferredAspectRatio();
-        const double referenceHeight = getHeight() > 0 ? (double) getHeight() : 984.0;
+        const double referenceHeight = getHeight() > 0 ? (double) getHeight() : 948.0;
         const double referenceWidth = referenceHeight * contentAspect;
 
         double frameWidth = 0.0;

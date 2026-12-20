@@ -22,8 +22,9 @@ class Stage;
 
 /**
     Root component: owns the parameters, the audio engine, the project and
-    the 1765x1093 logical canvas (command toolbar + the Blender 3D faceplate),
-    scaled uniformly to the window with a locked aspect ratio.
+    the 1765x1053 logical canvas (Blender 3D faceplate, with the command
+    toolbar overlaid on its baked header bar), scaled uniformly to the window
+    with a locked aspect ratio.
 */
 class MainComponent final : public juce::Component,
                             private juce::Timer
@@ -31,10 +32,10 @@ class MainComponent final : public juce::Component,
 public:
     enum class Mode { live, preview };
 
-    /** Fixed logical canvas: 40 px command toolbar above + the Blender 3D
-        faceplate (1765 x 1053, including the full-width waveform display). */
+    /** Fixed logical canvas: the Blender 3D faceplate (1765 x 1053, including
+        the baked header bar and the full-width waveform display). */
     static constexpr int canvasWidth = 1765;
-    static constexpr int canvasHeight = 1093;
+    static constexpr int canvasHeight = 1053;
 
     explicit MainComponent (Mode mode = Mode::live,
                             const juce::File& startupProjectFolder = juce::File());

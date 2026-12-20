@@ -8,8 +8,8 @@
 namespace seis
 {
 
-/** Master strip: global 3-band EQ, compressor (Limiar + Ganho) with GR LEDs,
-    tape saturation, stereo LED meters and master fader. */
+/** Master strip: global 3-band EQ, compressor (Limiar) with GR LEDs, tape
+    saturation, stereo LED meters and master fader. */
 class MasterStrip final : public juce::Component
 {
 public:
@@ -32,7 +32,6 @@ private:
     Knob eqMidKnob;
     Knob eqLowKnob;
     Knob compThreshKnob;
-    Knob compMakeupKnob;
     Knob satKnob;
 
     GrLeds grLeds;

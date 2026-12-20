@@ -9,7 +9,7 @@ VUs, contador, waveform, transporte e retorno de reverb.
 
 ![Interface do Seis](preview.png)
 
-A interface usa um **skin 3D** gerado no **Blender** (`export_ui/background_completo.png`, 1831×1080; recorte 1765×1053 embutido em `assets/ui3d/faceplate.png`, linhas x=33..1797 e y=10..1062): o painel 3D renderizado é a base visual — os pixels RGB do recorte são **idênticos** aos da imagem original — e o JUCE desenha por cima apenas as partes vivas: traços curtos cinza na borda dos knobs (posições vindas do `export_ui/areas_clique.svg`), cap 3D do fader (`export_ui/Fader/Fader.png`; o novo `Fader_0162.png` veio todo preto/fora do quadro e não é usado), agulhas dos VUs, dígitos do contador, carretéis girando (recorte circular rotacionado do próprio render), os bitmaps de estado dos botões de transporte (`export_ui/<BOTÃO>/*.png`, alinhados pixel a pixel conforme `coordenadas_imagens.txt` e medição do fundo), medidores de LED, arme/M/S, nomes/entrada e a waveform. A barra de comandos superior continua em vetor (Rubik) e o desenho usa reamostragem de alta qualidade quando a janela é redimensionada.
+A interface usa um **skin 3D** gerado no **Blender** (`export_ui/background_completo.png`, 1831×1080; recorte 1765×1053 embutido em `assets/ui3d/faceplate.png`, linhas x=33..1797 e y=10..1062): o painel 3D renderizado é a base visual — os pixels RGB do recorte são **idênticos** aos da imagem original — e o JUCE desenha por cima apenas as partes vivas: traços curtos cinza na borda dos knobs (posições vindas do `export_ui/areas_clique.svg`), cap 3D do fader (`export_ui/Fader/Fader.png`; o novo `Fader_0162.png` veio todo preto/fora do quadro e não é usado) sobre os trilhos escuros do render novo, agulhas dos VUs, dígitos do contador, carretéis girando (recorte circular rotacionado do próprio render), os bitmaps de estado dos botões de transporte (`export_ui/<BOTÃO>/*.png`, alinhados pixel a pixel conforme `coordenadas_imagens.txt` e medição do fundo), medidores de LED, arme/M/S, nomes/entrada e a waveform. Os controles da barra superior (projeto/status, metrônomo, MONITOR/PROJECT/EXPORT/AUDIO) ficam em vetor (Rubik) **sobrepostos à barra de título já renderizada** (`top-bar`, à direita de “Multitrack Tape Recorder”), sem faixa extra acima da imagem; o desenho usa reamostragem de alta qualidade quando a janela é redimensionada.
 
 ---
 
@@ -49,10 +49,11 @@ Cada pista tem:
   (duplo clique renomeia; clique no badge alterna a fonte; botão direito abre o
   menu de contexto).
 - **Fader**: cap 3D renderizado (`export_ui/Fader/Fader.png`, 51 × 73 px, fundo
-  recortado em alfa para integrar ao painel) deslizando sobre o trilho assado no
-  painel, sem overlay por cima do cap; o componente é centralizado na coluna de
-  pixels exata de cada trilho e o curso vertical acompanha a linha do trilho
-  (canais 724..919 px lógicos; master 727..924). 0,7 ≈ unidade, 1,0 = +6 dB. Ao
+  recortado em alfa para integrar ao painel) deslizando sobre o trilho escuro
+  assado no painel, sem overlay por cima do cap; o componente é centralizado na
+  coluna de pixels exata de cada trilho (novo mapeamento do SVG/render) e o
+  curso vertical acompanha o trilho (canais 684..879 px lógicos; master
+  687..884). 0,7 ≈ unidade, 1,0 = +6 dB. Ao
   lado esquerdo do trilho fica o **medidor de LED** de 16 segmentos (dois
   últimos em vermelho quando acesos), com pico pós-cadeia da pista.
 
@@ -63,11 +64,11 @@ Master:
   traços cinza na borda) e abaixo o **Master** (171 × 656 px) com EQ de 3 bandas (HIGH, MID,
   LOW), compressor (COMP), saturação (SAT), fader master e dois medidores de
   LED à esquerda do trilho. O compressor do master continua tendo **Limiar**
-  (0 a −40 dB) e **GAIN** (makeup 0 a +12 dB): como o render 3D tem um único
-  knob COMP, o **GAIN** é desenhado como um knob virtual 3D pequeno (com anel
-  de ticks e legenda `GAIN`) na coluna direita, logo abaixo de COMP; os LEDs
-  de GR do master ficam entre SAT e o topo do fader. O **limiter** é fixo em
-  −0,1 dBFS (ataque instantâneo, release de 80 ms).
+  (0 a −40 dB) e o makeup salvo no projeto (0 a +12 dB) continua sendo
+  aplicado, mas o antigo knob virtual **GAIN** foi **removido da interface**
+  (o espaço abaixo de COMP ficou limpo, como no render); os LEDs de GR do
+  master ficam entre SAT e o topo do fader. O **limiter** é fixo em −0,1 dBFS
+  (ataque instantâneo, release de 80 ms).
 
 Retorno do reverb (global): **NÍVEL** (`LEVEL`), **TEMPO** (`TIME`, tamanho),
 **PRÉ-DELAY** (`PRE-DELAY`, 0 a 80 ms no sinal wet) e **TOM** (`TONE`, 0 escuro
@@ -280,12 +281,14 @@ a 1 brilhante; damping do Freeverb), no painel **em cima do master**.
   (`My Project`; `Guitar`, `Vocals`, `Bass`, `Drums`, `Keys`, `Extra`). Nomes
   de arquivos/pastas do projeto continuam os mesmos para compatibilidade
   (`Pista N.wav`, `Backups/`, `Mix/`, `.rec`).
-- Canvas lógico fixo de **1765 × 1093**: barra de comandos de 40 px + faceplate
-  3D do Blender (1765 × 1053 px nativos, recortado de `export_ui/background_completo.png`
-  em `assets/ui3d/faceplate.png`). A tela preta full-width da waveform já faz
-  parte da base do painel 3D (1652 × 79 px lógicos); proporção 1765:1093
-  travada no redimensionamento.
-- Janela: abre em ~**1588×984** de conteúdo (escala 0,9), limitada à área útil
+- Canvas lógico fixo de **1765 × 1053**: o próprio faceplate 3D do Blender
+  (1765 × 1053 px nativos, recortado de `export_ui/background_completo.png`
+  em `assets/ui3d/faceplate.png`, sem faixa extra acima da imagem). A tela
+  preta full-width da waveform já faz parte da base do painel 3D
+  (1652 × 79 px lógicos); a barra de comandos fica sobreposta à barra de
+  título renderizada (`top-bar`, à direita de “Multitrack Tape Recorder”) e a
+  proporção 1765:1053 fica travada no redimensionamento.
+- Janela: abre em ~**1588×948** de conteúdo (escala 0,9), limitada à área útil
   da tela.
 - `Seis.exe --render-preview saida.png [largura altura]` gera a prévia
   off-screen (usada para QA visual e para o `preview.png`).
@@ -316,7 +319,7 @@ $cmake = "C:\Program Files\Microsoft Visual Studio\18\Community\Common7\IDE\Comm
 ```
 
 - Prévia sem abrir janela:
-  `& ".\build\windows-vs2026\bin\Seis.exe" --render-preview preview.png 1765 1093`
+  `& ".\build\windows-vs2026\bin\Seis.exe" --render-preview preview.png 1765 1053`
 - Autoteste do metrônomo (gera `metronome-selftest.txt` com os tempos
   encontrados e a grade esperada, sem precisar de dispositivo de áudio):
   `& ".\build\windows-vs2026\bin\Seis.exe" --metronome-selftest`
@@ -397,7 +400,7 @@ gravador-6-pistas-v3.html            referência visual original
 preview.png                          prévia renderizada pelo próprio app
 Source/
   Main.cpp                           JUCEApplication, janela com proporção travada, --render-preview
-  MainComponent.h/.cpp               Stage 1765x1093, timer 60 Hz, projeto, autosave, comandos, atalhos, IN/OUT/PUNCH
+  MainComponent.h/.cpp               Stage 1765x1053, timer 60 Hz, projeto, autosave, comandos, atalhos, IN/OUT/PUNCH
   AppInfo.h
   Audio/
     MixSettings.h                    structs normalizados + mapeamentos (trim, fader, dB, Hz...)
@@ -414,11 +417,11 @@ Source/
     Skin3D.h/.cpp                    projeção câmera→canvas, regiões do layout 3D e carga das imagens embutidas (faceplate, cap, botões)
     Widgets.h/.cpp                   Knob/Fader com skin 3D (ponteiro/cap), LedMeter, GrLeds, MarkerButton, MiniToggleButton, InlineName, InputBadge
     TrackStrip.h/.cpp                overlay da pista sobre a coluna 3D (8 knobs em zigue-zague, fader, medidor, M/S/rec, nome/entrada)
-    MasterStrip.h/.cpp               overlay do master 3D (HIGH/MID/LOW/COMP/SAT + knob virtual GAIN, fader, 2 medidores, GR)
+    MasterStrip.h/.cpp               overlay do master 3D (HIGH/MID/LOW/COMP/SAT, fader, 2 medidores, GR; sem knob GAIN)
     ReverbPanel.h/.cpp               overlay do reverb 3D (LEVEL/TIME/PRE-DELAY/TONE)
     DeckPanel.h/.cpp                 ReelPanel (recorte circular rotacionado), VuPanel (agulha), CounterPanel (dígitos), TransportButton 3D (REW/STOP/PLAY/PAUSE/FFW/REC)
-    WaveformPanel.h/.cpp             tela preta full-width do painel 3D (1660x80) com waveform, marcadores e botões IN/OUT/PUNCH no canto superior direito
-    Toolbar.h/.cpp                   barra superior (projeto, status, METRÔNOMO + volume + LEDs de tempo + BPM, MONITOR/PROJETO/EXPORTAR/ÁUDIO)
+    WaveformPanel.h/.cpp             tela preta full-width do painel 3D (1652x79) com waveform, marcadores e botões IN/OUT/PUNCH no canto superior direito
+    Toolbar.h/.cpp                   barra de comandos sobreposta à top-bar do render (projeto, status, METRÔNOMO + volume + LEDs de tempo + BPM, MONITOR/PROJETO/EXPORTAR/ÁUDIO)
     LookAndFeel.h/.cpp               cores dos widgets JUCE (menus, editores, janela de áudio)
     AudioSettingsWindow.h/.cpp       AudioDeviceSelectorComponent em janela própria
 ```
@@ -455,7 +458,7 @@ todas as pistas → soma no bus master + retorno do reverb (Freeverb com pré-de
 ## Verificação realizada (runtime real, ASIO Universal Audio Volt 44,1 kHz / 512)
 
 - Build **Release** com MSVC 14.52 / VS 2026 sem warnings no código do projeto.
-- `--render-preview 1765 1093` comparado com o render 3D do Blender (layout,
+- `--render-preview 1765 1053` comparado com o render 3D do Blender (layout,
   faceplate, knobs/ponteiros, faders, carretéis, VUs, contador, waveform,
   botões de transporte e marcadores).
 - **Gravação**: pista 1 armada (`IN1`) + REC por ~3 s → `Pista 1.wav` 24-bit
@@ -521,8 +524,10 @@ todas as pistas → soma no bus master + retorno do reverb (Freeverb com pré-de
   status e botões com as imagens 3D); clique na waveform moveu o playhead para
   ~1,99 s; botões IN/OUT/PUNCH na tela full-width marcaram 0,999 s / 2,000 s no
   `.rec`. O faceplate vem de `export_ui/background_completo.png` (render 3D do
-  Blender, 1831×1080) recortado em `assets/ui3d/faceplate.png` (1765×1033) e os
-  overlays foram posicionados pela projeção da câmera do Blender.
+  Blender, 1831×1080) recortado em `assets/ui3d/faceplate.png` (1765×1053) e os
+  overlays são posicionados pelo mapeamento novo (`areas_clique.svg`,
+  `coordenadas_imagens.txt` e medição dos pixels do fundo); a barra de
+  comandos fica dentro da `top-bar` renderizada e o master não tem knob GAIN.
 - **IN/OUT + Punch-in (verificado em pasta temporária isolada)**: com uma
   pista de 4 s, IN e OUT marcaram ~0,966 s e ~1,964 s no `.rec`; o PLAY a partir
   do OUT voltou ao IN, tocou dentro do intervalo e parou sozinho no OUT; a

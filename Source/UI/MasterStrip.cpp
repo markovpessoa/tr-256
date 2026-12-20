@@ -24,24 +24,20 @@ MasterStrip::MasterStrip (Parameters& parameters)
       eqMidKnob ("Mid", theme::colours::coral, 0.5f, false, true, 38.0f),
       eqLowKnob ("Low", theme::colours::coral, 0.5f, false, true, 38.0f),
       compThreshKnob ("Thresh", theme::colours::green, 0.3f, false, true, 38.0f),
-      compMakeupKnob ("Gain", theme::colours::green, 0.4f, false, true, 38.0f),
       satKnob ("Sat", theme::colours::orange, 0.35f, false, true, 38.0f),
       meterL (true, 16),
       meterR (true, 16),
       fader (theme::colours::coral, 0.72f)
 {
-    for (auto* knob : { &eqHighKnob, &eqMidKnob, &eqLowKnob, &compThreshKnob,
-                        &compMakeupKnob, &satKnob })
+    for (auto* knob : { &eqHighKnob, &eqMidKnob, &eqLowKnob, &compThreshKnob, &satKnob })
         knob->setSkin3D (true);
 
-    compMakeupKnob.setSkinOwnHead (true);
     fader.setSkin3D (true);
 
     addAndMakeVisible (eqHighKnob);
     addAndMakeVisible (eqMidKnob);
     addAndMakeVisible (eqLowKnob);
     addAndMakeVisible (compThreshKnob);
-    addAndMakeVisible (compMakeupKnob);
     addAndMakeVisible (satKnob);
     addAndMakeVisible (grLeds);
     addAndMakeVisible (meterL);
@@ -52,7 +48,6 @@ MasterStrip::MasterStrip (Parameters& parameters)
     eqMidKnob.onValueChange = [this] (float v) { params.masterEqMid.store (v, std::memory_order_relaxed); notifyChanged(); };
     eqLowKnob.onValueChange = [this] (float v) { params.masterEqLow.store (v, std::memory_order_relaxed); notifyChanged(); };
     compThreshKnob.onValueChange = [this] (float v) { params.masterCompThresh.store (v, std::memory_order_relaxed); notifyChanged(); };
-    compMakeupKnob.onValueChange = [this] (float v) { params.masterCompMakeup.store (v, std::memory_order_relaxed); notifyChanged(); };
     satKnob.onValueChange = [this] (float v) { params.masterSaturation.store (v, std::memory_order_relaxed); notifyChanged(); };
     fader.onValueChange = [this] (float v) { params.masterFader.store (v, std::memory_order_relaxed); notifyChanged(); };
 
@@ -71,7 +66,6 @@ void MasterStrip::syncFromParameters()
     eqMidKnob.setValue (params.masterEqMid.load (std::memory_order_relaxed));
     eqLowKnob.setValue (params.masterEqLow.load (std::memory_order_relaxed));
     compThreshKnob.setValue (params.masterCompThresh.load (std::memory_order_relaxed));
-    compMakeupKnob.setValue (params.masterCompMakeup.load (std::memory_order_relaxed));
     satKnob.setValue (params.masterSaturation.load (std::memory_order_relaxed));
     fader.setValue (params.masterFader.load (std::memory_order_relaxed));
 }
@@ -90,7 +84,7 @@ void MasterStrip::resized()
 
     // 3D faceplate skin: the master column (labels/knobs/fader track) is
     // baked into the Blender render. Place transparent overlay controls over
-    // the rendered knobs and add a small virtual GAIN knob (compressor makeup).
+    // the rendered knobs (the old virtual GAIN knob was removed).
     auto placeKnob = [this] (Knob& knob, const skin3d::KnobCenter& canvasCenter, float box)
     {
         knob.setBounds (toIntRect (canvasCenter.x - (float) getX() - box * 0.5f,
@@ -114,10 +108,6 @@ void MasterStrip::resized()
     fader.setBounds (toIntRect (faderX, faderTop, 64.0f, faderH));
     meterL.setBounds (toIntRect (faderX - 18.0f, faderTop, 8.0f, faderH));
     meterR.setBounds (toIntRect (faderX - 8.0f, faderTop, 8.0f, faderH));
-
-    // Virtual GAIN knob in the free space at the lower right of the master
-    // column (COMP is at the right column above, SAT at the left).
-    compMakeupKnob.setBounds (toIntRect (cx + 19.0f, faderTop - 96.0f, 52.0f, 64.0f));
 
     grLeds.setBounds (toIntRect (cx - 20.0f, faderTop - 25.0f, 40.0f, 6.0f));
 

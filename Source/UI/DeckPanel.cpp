@@ -73,10 +73,10 @@ void ReelPanel::paint (juce::Graphics& g)
         g.reduceClipRegion (clip);
         g.addTransform (juce::AffineTransform::rotation (juce::degreesToRadians ((float) angleDeg), cx, cy));
 
-        // The faceplate image lives at canvas (0, 40); in ReelPanel local
-        // coordinates its top-left is (-originX, 40 - originY).
+        // The faceplate image fills the canvas from (0, 0); in ReelPanel local
+        // coordinates its top-left is (-originX, -originY).
         g.setImageResamplingQuality (juce::Graphics::highResamplingQuality);
-        g.drawImageAt (image, -(int) originX, 40 - (int) originY, false);
+        g.drawImageAt (image, -(int) originX, -(int) originY, false);
     };
 
     drawReelCrop (skin3d::reelLeftCanvasX, skin3d::reelLeftCanvasY, bigAngle);
@@ -350,7 +350,7 @@ void DeckPanel::resized()
 {
     // 3D faceplate skin: children are positioned over the baked glass windows
     // (tape, VUs, display and transport keys), in local deck coordinates
-    // (DeckPanel canvas origin = 1097, 96), updated from the new mapping
+    // (DeckPanel canvas origin = 1097, 56), from the export mapping
     // (export_ui/areas_clique.svg and coordenadas_imagens.txt).
     reels.setBounds ((int) std::lround (skin3d::tapeWindowCanvasX) - skin3d::deckCanvasX,
                      (int) std::lround (skin3d::tapeWindowCanvasY) - skin3d::deckCanvasY,
@@ -358,11 +358,11 @@ void DeckPanel::resized()
                      (int) std::lround (skin3d::tapeWindowHeight));
 
     // VU glass panels: canvas x=1110.85..1398.02 (left) and 1421.75..1708.92
-    // (right), canvas y=504.68..702.57.
+    // (right), canvas y=464.68..662.57.
     vuLeft.setBounds (14, 409, 287, 198);
     vuRight.setBounds (325, 409, 287, 198);
 
-    // Counter display: canvas x=1113.45..1708.14, y=732.84..875.48.
+    // Counter display: canvas x=1113.45..1708.14, y=692.84..835.48.
     counter.setBounds (16, 637, 595, 143);
 
     // Transport keys: exported state bitmaps aligned pixel-exactly with the

@@ -37,9 +37,3 @@ Elemento: REC
   Arquivos: REC_inactive.png, REC_pressed.png, REC_active.png
   Bounds: X=1658, Y=857, Largura=99, Altura=70
 ----------------------------------------
-Elemento: Fader
-  Tipo: Sequencia/Estados (1 imagens)
-  Pasta: Fader/
-  Arquivos: Fader_0162.png
-  Bounds: X=-594, Y=701, Largura=49, Altura=70
-----------------------------------------

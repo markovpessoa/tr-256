@@ -88,9 +88,11 @@ private:
 };
 
 /**
-    Top bar (above the 1600x900 panel): project name, status messages, the
-    metronome controls (toggle, beat dots, BPM) and the project / monitor /
-    export / audio commands that are not part of the original HTML panel.
+    Command bar overlaid on the baked header bar (top-bar) of the 3D faceplate,
+    to the right of the rendered "Multitrack Tape Recorder" title: project name,
+    status messages, the metronome controls (toggle, beat dots, BPM) and the
+    project / monitor / export / audio commands that are not part of the
+    original HTML panel.
 */
 class Toolbar final : public juce::Component
 {

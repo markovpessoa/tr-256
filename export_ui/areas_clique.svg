@@ -63,12 +63,12 @@
     <path id="UV-L" d="M 1427.63 672.57 L 1429.32 672.12 L 1430.56 670.88 L 1431.02 669.18 L 1431.02 478.07 L 1430.56 476.37 L 1429.32 475.13 L 1427.63 474.68 L 1147.24 474.68 L 1145.55 475.13 L 1144.31 476.37 L 1143.85 478.07 L 1143.85 669.18 L 1144.31 670.88 L 1145.55 672.12 L 1147.24 672.57 Z" fill="#ff0066" fill-opacity="0.3" stroke="#ff0066" stroke-width="2" />
     <path id="display-waveform" d="M 89.38 1023.54 L 89.84 1025.23 L 91.08 1026.47 L 92.77 1026.93 L 1737.75 1026.93 L 1739.44 1026.47 L 1740.68 1025.23 L 1741.14 1023.54 L 1741.14 951.11 L 1740.68 949.41 L 1739.44 948.17 L 1737.75 947.72 L 92.77 947.72 L 91.08 948.17 L 89.84 949.41 L 89.38 951.11 Z" fill="#ff0066" fill-opacity="0.3" stroke="#ff0066" stroke-width="2" />
     <path id="fader-ch1" d="M 130.49 686.62 L 130.49 898.1 L 166.15 898.1 L 166.15 686.62 Z" fill="#ff0066" fill-opacity="0.3" stroke="#ff0066" stroke-width="2" />
-    <path id="fader-ch2" d="M 276.97 686.62 L 276.97 898.1 L 312.63 898.1 L 312.63 686.62 Z" fill="#ff0066" fill-opacity="0.3" stroke="#ff0066" stroke-width="2" />
-    <path id="fader-ch3" d="M 423.45 686.62 L 423.45 898.1 L 459.11 898.1 L 459.11 686.62 Z" fill="#ff0066" fill-opacity="0.3" stroke="#ff0066" stroke-width="2" />
-    <path id="fader-ch4" d="M 569.93 686.62 L 569.93 898.1 L 605.59 898.1 L 605.59 686.62 Z" fill="#ff0066" fill-opacity="0.3" stroke="#ff0066" stroke-width="2" />
-    <path id="fader-ch5" d="M 716.41 686.62 L 716.41 898.1 L 752.07 898.1 L 752.07 686.62 Z" fill="#ff0066" fill-opacity="0.3" stroke="#ff0066" stroke-width="2" />
-    <path id="fader-ch6" d="M 862.89 686.62 L 862.89 898.1 L 898.55 898.1 L 898.55 686.62 Z" fill="#ff0066" fill-opacity="0.3" stroke="#ff0066" stroke-width="2" />
-    <path id="fader-Master" d="M 1023.15 686.62 L 1023.15 898.1 L 1058.81 898.1 L 1058.81 686.62 Z" fill="#ff0066" fill-opacity="0.3" stroke="#ff0066" stroke-width="2" />
+    <path id="fader-ch2" d="M 278.0 686.62 L 278.0 898.1 L 313.66 898.1 L 313.66 686.62 Z" fill="#ff0066" fill-opacity="0.3" stroke="#ff0066" stroke-width="2" />
+    <path id="fader-ch3" d="M 425.52 686.62 L 425.52 898.1 L 461.18 898.1 L 461.18 686.62 Z" fill="#ff0066" fill-opacity="0.3" stroke="#ff0066" stroke-width="2" />
+    <path id="fader-ch4" d="M 573.55 686.62 L 573.55 898.1 L 609.21 898.1 L 609.21 686.62 Z" fill="#ff0066" fill-opacity="0.3" stroke="#ff0066" stroke-width="2" />
+    <path id="fader-ch5" d="M 720.03 686.62 L 720.03 898.1 L 755.69 898.1 L 755.69 686.62 Z" fill="#ff0066" fill-opacity="0.3" stroke="#ff0066" stroke-width="2" />
+    <path id="fader-ch6" d="M 867.54 686.62 L 867.54 898.1 L 903.2 898.1 L 903.2 686.62 Z" fill="#ff0066" fill-opacity="0.3" stroke="#ff0066" stroke-width="2" />
+    <path id="fader-Master" d="M 1026.25 686.62 L 1026.25 898.1 L 1061.91 898.1 L 1061.91 686.62 Z" fill="#ff0066" fill-opacity="0.3" stroke="#ff0066" stroke-width="2" />
     <path id="UV-R" d="M 1738.53 672.57 L 1740.22 672.12 L 1741.46 670.88 L 1741.92 669.18 L 1741.92 478.07 L 1741.46 476.37 L 1740.22 475.13 L 1738.53 474.68 L 1458.14 474.68 L 1456.45 475.13 L 1455.21 476.37 L 1454.75 478.07 L 1454.75 669.18 L 1455.21 670.88 L 1456.45 672.12 L 1458.14 672.57 Z" fill="#ff0066" fill-opacity="0.3" stroke="#ff0066" stroke-width="2" />
     <path id="top-bar" d="M 298.96 25.87 L 298.96 59.75 L 1747.68 59.75 L 1747.68 25.87 Z" fill="#ff0066" fill-opacity="0.3" stroke="#ff0066" stroke-width="2" />
   </g>
