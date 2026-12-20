@@ -5,6 +5,10 @@ project(Seis
     DESCRIPTION "Seis - gravador de fita multipista de 6 pistas"
     LANGUAGES C CXX)
 
+if(WIN32)
+    enable_language(RC)
+endif()
+
 set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_CXX_EXTENSIONS OFF)
@@ -42,6 +46,7 @@ juce_add_binary_data(SeisData
         assets/fonts/DigitalDisplay.ttf
         assets/transport-sounds/click-press.wav
         assets/transport-sounds/click-release.wav
+        assets/icon/seisicon.png
         assets/ui3d/faceplate.png
         assets/ui3d/fader.png
         assets/ui3d/rew_inactive.png
@@ -85,6 +90,9 @@ set(SEIS_SOURCES
     Source/UI/Widgets.cpp)
 
 target_sources(Seis PRIVATE ${SEIS_SOURCES})
+if(WIN32)
+    target_sources(Seis PRIVATE assets/icon/Seis.rc)
+endif()
 target_include_directories(Seis PRIVATE Source)
 
 target_compile_features(Seis PRIVATE cxx_std_17)

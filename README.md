@@ -9,7 +9,7 @@ VUs, contador, waveform, transporte e retorno de reverb.
 
 ![Interface do Seis](preview.png)
 
-A interface usa um **skin 3D** gerado no **Blender** (`export_ui/background_completo.png`, 1831×1080; recorte 1765×1053 embutido em `assets/ui3d/faceplate.png`, linhas x=33..1797 e y=10..1062): o painel 3D renderizado é a base visual — os pixels RGB do recorte são **idênticos** aos da imagem original — e o JUCE desenha por cima apenas as partes vivas: traços curtos cinza na borda dos knobs (posições vindas do `export_ui/areas_clique.svg`), cap 3D do fader (`export_ui/Fader/Fader.png`; o novo `Fader_0162.png` veio todo preto/fora do quadro e não é usado) sobre os trilhos escuros do render novo, agulhas dos VUs, dígitos do contador, carretéis girando (recorte circular rotacionado do próprio render), os bitmaps de estado dos botões de transporte (`export_ui/<BOTÃO>/*.png`, alinhados pixel a pixel conforme `coordenadas_imagens.txt` e medição do fundo), medidores de LED, arme/M/S, nomes/entrada e a waveform. Os controles da barra superior (projeto/status, metrônomo, MONITOR/PROJECT/EXPORT/AUDIO) ficam em vetor (Rubik) **sobrepostos à barra de título já renderizada** (`top-bar`, à direita de “Multitrack Tape Recorder”), sem faixa extra acima da imagem; o desenho usa reamostragem de alta qualidade quando a janela é redimensionada.
+A interface usa um **skin 3D** gerado no **Blender** (`export_ui/background_completo.png`, 1831×1080; recorte 1765×1053 embutido em `assets/ui3d/faceplate.png`, linhas x=33..1797 e y=10..1062): o painel 3D renderizado é a base visual — os pixels RGB do recorte são **idênticos** aos da imagem original — e o JUCE desenha por cima apenas as partes vivas: traços curtos cinza na borda dos knobs (posições vindas do `export_ui/areas_clique.svg`), cap 3D do fader (`export_ui/Fader/Fader_0162.png`, novo render mascarado em alfa) sobre os trilhos escuros do render, agulhas dos VUs, dígitos do contador, carretéis girando (recorte circular rotacionado do próprio render), os bitmaps de estado dos botões de transporte (`export_ui/<BOTÃO>/*.png`, alinhados pixel a pixel conforme `coordenadas_imagens.txt` e medição do fundo), medidores de LED, arme/M/S, nomes/entrada e a waveform. Os controles da barra superior (projeto/status, metrônomo, MONITOR/PROJECT/EXPORT/AUDIO) ficam em vetor (Rubik) **sobrepostos à barra de título já renderizada** (`top-bar`, à direita de “Multitrack Tape Recorder”), sem faixa extra acima da imagem; o desenho usa reamostragem de alta qualidade quando a janela é redimensionada.
 
 ---
 
@@ -48,9 +48,10 @@ Cada pista tem:
   `IN1`/`IN2`/`IN1+2` aparecem dentro da janela preta superior de cada canal
   (duplo clique renomeia; clique no badge alterna a fonte; botão direito abre o
   menu de contexto).
-- **Fader**: cap 3D renderizado (`export_ui/Fader/Fader.png`, 51 × 73 px, fundo
-  recortado em alfa para integrar ao painel) deslizando sobre o trilho escuro
-  assado no painel, sem overlay por cima do cap; o componente é centralizado na
+- **Fader**: cap 3D renderizado (`export_ui/Fader/Fader_0162.png`, 51 × 73 px,
+  recortado em alfa apenas no retângulo do cap para integrar ao painel)
+  deslizando sobre o trilho escuro assado no painel, sem overlay por cima do
+  cap; o componente é centralizado na
   coluna de pixels exata de cada trilho (novo mapeamento do SVG/render) e o
   curso vertical acompanha o trilho (canais 684..879 px lógicos; master
   687..884). 0,7 ≈ unidade, 1,0 = +6 dB. Ao
@@ -387,13 +388,17 @@ ganho/dB/Hz está em `Source/Audio/MixSettings.h`.
 ## Estrutura do código
 
 ```
-CMakeLists.txt / CMakePresets.json   build JUCE + BinaryData (fontes Rubik, cliques e arte 3D)
+CMakeLists.txt / CMakePresets.json   build JUCE + BinaryData (fontes Rubik, cliques, ícone e arte 3D)
 assets/
   fonts/Rubik-{Regular,Medium,SemiBold}.ttf   embutidas via BinaryData
   fonts/DigitalDisplay.ttf            fonte digital do contador (de digital_display/, embutida via BinaryData)
   transport-sounds/click-{press,release}.wav  embutidos via BinaryData
+  icon/seisicon.png                   ícone do app (256x256, embutido via BinaryData e usado na janela)
+  icon/seis.ico                       ícone multi-resolução (16..256) embutido no executável via Seis.rc
+  icon/seisicon-1024.png              fonte rasterizada do ícone (1024x1024, carretel laranja sobre tile escuro)
+  icon/Seis.rc                        recurso Windows IDI_SEIS_ICON do executável/Explorer
   ui3d/faceplate.png                 faceplate 3D do Blender (1765x1053, recorte do export_ui)
-  ui3d/fader.png                     cap 3D do fader (51x73, de export_ui/Fader/Fader.png com alfa; Fader_0162.png novo está todo preto)
+  ui3d/fader.png                     cap 3D do fader (51x73, de export_ui/Fader/Fader_0162.png com alfa)
   ui3d/{rew,stop,play,pause,ffw,rec}_{inactive,pressed,active}.png  estados das teclas 3D
 export_ui/                            export do Blender atualizado (background_completo.png 1831x1080, coordenadas_imagens.txt, areas_clique.svg, Fader/, estados dos botões)
 gravador-6-pistas-v3.html            referência visual original
@@ -557,7 +562,7 @@ todas as pistas → soma no bus master + retorno do reverb (Freeverb com pré-de
   ou compensação de latência de monitoração. O punch-in é global (mesmo ponto
   para todas as pistas armadas) e usa a sobrescrita em RAM existente do Seis,
   sem versões `.punch` separadas.
-- Sem ícone próprio/instalador/assinatura (o executável usa o ícone padrão).
+- Sem instalador/assinatura de código; o executável tem ícone próprio (carretel laranja, `assets/icon/seis.ico`, também definido como ícone da janela via `assets/icon/seisicon.png`).
 - Limite de ~93 minutos por pista (16 384 chunks de 16 384 amostras) e de 2
   canais de entrada/saída pelo dispositivo.
 - A licença do JUCE (AGPLv3 ou comercial) e os termos do ASIO SDK da Steinberg

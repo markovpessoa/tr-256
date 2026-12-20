@@ -4,6 +4,8 @@
 
 #include <juce_gui_basics/juce_gui_basics.h>
 
+#include <SeisData.h>
+
 #include "AppInfo.h"
 #include "Audio/Metronome.h"
 #include "MainComponent.h"
@@ -11,6 +13,14 @@
 
 namespace
 {
+
+juce::Image loadAppIcon()
+{
+    juce::MemoryInputStream stream (seis::assets::seisicon_png,
+                                    (size_t) seis::assets::seisicon_pngSize, false);
+    juce::PNGImageFormat png;
+    return png.decodeImage (stream);
+}
 
 /** Offline check of the metronome scheduler/synth (no audio device needed).
     Writes the onsets found and compares them with the beat grid. */
@@ -138,6 +148,10 @@ public:
 
         auto* content = new seis::MainComponent (seis::MainComponent::Mode::live, startupProjectFolder);
         setContentOwned (content, true);
+
+        if (const auto icon = loadAppIcon(); icon.isValid())
+            setIcon (icon);
+
         setResizable (true, false);
         setResizeLimits (1024, 611, 3840, 2291);
         updateConstrainerAspect();
