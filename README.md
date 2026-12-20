@@ -182,6 +182,31 @@ a 1 brilhante; damping do Freeverb), no painel **em cima do master**.
   `Backups/`. O punch-out precisa ficar depois do punch-in/playhead; caso
   contrário o REC é recusado com aviso. Os marcadores PUNCH IN e PUNCH OUT
   continuam armados até serem desligados ou até trocar de projeto.
+
+### Clipes de overdub (Solo)
+
+- Cada gravação/overdub concluído em uma pista armada gera um **clipe** próprio
+  correspondente ao trecho efetivamente capturado (sem o pré-roll do punch-in e
+  terminando exatamente no punch-out, quando houver). Se a pista já tinha áudio,
+  o áudio anterior vira um clipe base que é dividido/aparado nas bordas do novo
+  trecho gravado, mantendo a lista de clipes ordenada e sem sobreposição.
+- Pressionar o botão **S** (**SOLO**) de uma pista ativa o **modo de clipes** no
+  visor de waveform: os clipes da(s) pista(s) em solo aparecem como
+  **retângulos de cantos arredondados** na posição temporal exata (preenchimento
+  translúcido + contorno na cor da pista e nome da pista no canto). Se mais de
+  uma pista estiver em solo, as pistas aparecem em faixas empilhadas no visor.
+  Desligar o solo remove a visualização de clipes.
+- **Arrastar as laterais** de um clipe (perto da borda esquerda/direita; o
+  cursor vira ↔) **encolhe o clipe** para retirar partes indesejadas: a borda
+  esquerda só anda para a direita e a borda direita só anda para a esquerda,
+  com duração mínima de ~20 ms. O áudio removido é **zerado de verdade** na
+  pista (destrutivo, como cortar fita), o WAV atualizado é salvo em segundo
+  plano (o WAV anterior vai para `Backups/`) e os novos limites ficam no `.rec`
+  (`"clips": [{"start":..., "end":...}]`). A linha do tempo global não muda; o
+  trecho retirado fica em silêncio.
+- Os clipes são recriados ao abrir o projeto; projetos antigos sem `"clips"`
+  ganham um clipe base `0..duração` automaticamente. A edição de bordas fica
+  desabilitada durante REC/exportação/salvamento.
 - **Sons de clique** dos botões (`click-press.wav` / `click-release.wav`
   embutidos) misturados após o limiter com **atenuação de 6 dB** (ganho 0,5×)
   em relação aos arquivos originais, para ficarem mais discretos; não entram na
@@ -249,7 +274,7 @@ a 1 brilhante; damping do Freeverb), no painel **em cima do master**.
   - `Pista 1.wav` … `Pista 6.wav` — capturas cruas 24-bit estéreo;
   - `<nome da pasta>.rec` — projeto JSON (formato `SeisProject`, schema 1) com
     nome, taxa, parâmetros de todas as pistas (knobs/pan/fader/mute/solo/fonte),
-    master, reverb, metrônomo e durações. Autosave ~0,8 s após cada alteração e
+    clipes de overdub (`clips`), master, reverb, metrônomo e durações. Autosave ~0,8 s após cada alteração e
     ao sair;
   - `Mix/<projeto> (mix).wav` — exportações;
   - `Backups/` — cópias de segurança automáticas:
@@ -401,6 +426,7 @@ $cmake = "C:\Program Files\Microsoft Visual Studio\18\Community\Common7\IDE\Comm
     { "index": 1, "name": "VIOLÃO", "file": "Pista 1.wav",
       "sampleRate": 44100.0, "bitDepth": 24, "channels": 2,
       "durationSeconds": 4.0,
+      "clips": [ { "start": 0.0, "end": 4.0 } ],
       "parameters": { "inputGain": 0.5, "highPass": 0.0,
                       "eqHigh": 0.5, "eqMid": 0.5, "eqLow": 0.5,
                       "compAmount": 0.3, "reverbSend": 0.2, "pan": 0.5,
@@ -436,17 +462,18 @@ gravador-6-pistas-v3.html            referência visual original
 preview.png                          prévia renderizada pelo próprio app
 Source/
   Main.cpp                           JUCEApplication, janela com proporção travada, --render-preview
-  MainComponent.h/.cpp               Stage 1820x1080, timer 60 Hz, projeto, autosave, comandos, atalhos, IN/OUT/PUNCH IN/PUNCH OUT
+  MainComponent.h/.cpp               Stage 1820x1080, timer 60 Hz, projeto, autosave, comandos, atalhos, IN/OUT/PUNCH IN/PUNCH OUT, clipes/Solo
   AppInfo.h
   Audio/
     MixSettings.h                    structs normalizados + mapeamentos (trim, fader, dB, Hz...)
     Parameters.h                     Parameters/TrackParameters com std::atomic (UI -> áudio)
     MixProcessor.h/.cpp              6 channel strips + reverb + master (EQ, comp, saturação, limiter)
     Metronome.h/.cpp                 metrônomo: agendamento por amostra na linha do tempo + clique sintetizado
-    TrackAudio.h/.cpp                buffer em chunks (16 384), leitura/escrita RT, resample, WAV load, picos
-    AudioEngine.h/.cpp               dispositivo (ASIO/WASAPI/DS), callback RT, transporte, range IN/OUT, punch-in pré-roll e punch-out por amostra, captura, save em thread
+    Clip.h                           TrackClip (região de overdub em segundos)
+    TrackAudio.h/.cpp                buffer em chunks (16 384), leitura/escrita RT, resample, WAV load, picos, clearRange
+    AudioEngine.h/.cpp               dispositivo (ASIO/WASAPI/DS), callback RT, transporte, range IN/OUT, punch-in pré-roll e punch-out por amostra, captura, clip trim/save, save em thread
     Exporter.h/.cpp                  MixdownExporter: render offline pelo mesmo MixProcessor (respeita IN/OUT)
-    ProjectState.h/.cpp              leitura/escrita do .rec (SeisProject, inclui trimStart/trimEnd)
+    ProjectState.h/.cpp              leitura/escrita do .rec (SeisProject, trimStart/trimEnd e clips)
     Transport.h
   UI/
     Theme.h/.cpp                     paleta, Rubik embutida, textos e painéis
@@ -456,7 +483,7 @@ Source/
     MasterStrip.h/.cpp               overlay do master 3D (HIGH/MID/LOW/COMP/SAT, fader, 2 medidores, GR; sem knob GAIN)
     ReverbPanel.h/.cpp               overlay do reverb 3D (LEVEL/TIME/PRE-DELAY/TONE)
     DeckPanel.h/.cpp                 ReelPanel (quadros Tape_XXXX.png), VuPanel (agulha), CounterPanel (dígitos), TransportButton 3D (REW/STOP/PLAY/PAUSE/FFW/REC)
-    WaveformPanel.h/.cpp             tela preta full-width do painel 3D (1698x81) com waveform, grid de compassos, marcadores e botões GRID/IN/OUT/PUNCH IN/PUNCH OUT no canto superior direito
+    WaveformPanel.h/.cpp             tela preta full-width do painel 3D (1698x81) com waveform, grid de compassos, faixas de clipes no Solo (arrastar laterais), marcadores e botões GRID/IN/OUT/PUNCH IN/PUNCH OUT no canto superior direito
     Toolbar.h/.cpp                   barra de comandos sobreposta à top-bar do render (projeto, status, METRÔNOMO + volume + LEDs de tempo + BPM, MONITOR/PROJETO/EXPORTAR/ÁUDIO)
     LookAndFeel.h/.cpp               cores dos widgets JUCE (menus, editores, janela de áudio)
     AudioSettingsWindow.h/.cpp       AudioDeviceSelectorComponent em janela própria
@@ -579,6 +606,13 @@ todas as pistas → soma no bus master + retorno do reverb (Freeverb com pré-de
   `Punch pre-roll...`, `Recording`, `Punch-out - Playing` e `Track saved`: a
   captura terminou sozinha em 5,0 s, o transporte continuou tocando, o WAV
   manteve 10,0 s (24-bit) e o WAV anterior foi copiado para `Backups/`.
+- **Clipes de overdub + Solo (verificado em pasta temporária isolada)**: com
+  SOLO na pista 1, o visor mostrou o clipe base como retângulo arredondado;
+  após um overdub com punch-in em 2,0 s e punch-out em 5,0 s, a pista passou a
+  ter três clipes `[0..2] [2..5] [5..10]` no `.rec`; arrastar a borda direita
+  do clipe do meio até ~4,35 s e a borda esquerda do clipe seguinte até ~5,53 s
+  encolheu os clipes para `[0..2] [2..4.349] [5.534..10]`, salvou o WAV em
+  segundo plano e criou os backups em `Backups/`.
 - **Volume dos cliques do transporte**: ganho de 0,5× (−6 dB) aplicado na
   mistura após o limiter (pico original de `click-press.wav` 0,621 → ~0,31;
   `click-release.wav` 0,261 → ~0,13), sem afetar gravação, medidores ou export.
@@ -588,9 +622,11 @@ todas as pistas → soma no bus master + retorno do reverb (Freeverb com pré-de
 - Metrônomo fixo em **4/4** (acento no 1º tempo), sem subdivisões, contagem de
   entrada (count-in) ou sons alternativos.
 
-- Não há undo/redo dentro do app: a sobrescrita de uma pista cria uma cópia da
-  versão anterior em `Backups/`, que precisa ser restaurada manualmente
-  (renomeando de volta para `Pista N.wav`).
+- Não há undo/redo dentro do app: a sobrescrita de uma pista e o corte de
+  clipes (arrastar as laterais zera o áudio removido) são destrutivos; uma
+  cópia da versão anterior do WAV fica em `Backups/`, que precisa ser
+  restaurada manualmente (renomeando de volta para `Pista N.wav`). As bordas
+  dos clipes só podem encolher (não estendem de volta o áudio já removido).
 - A gravação fica em RAM até o STOP/REC (o WAV é escrito ao finalizar); não há
   gravação contínua em disco, então um travamento durante a gravação perde o
   trecho ainda não finalizado.

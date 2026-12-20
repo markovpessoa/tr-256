@@ -82,6 +82,10 @@ public:
     void readBlock (juce::int64 startSample, float* dstL, float* dstR,
                     int numSamples) const noexcept;
 
+    /** Zeros both channels in [startSample, endSample) without changing the
+        buffer length (message thread, under the engine's structural lock). */
+    void clearRange (juce::int64 startSample, juce::int64 endSample) noexcept;
+
     /** Linear-interpolation resample of the whole buffer (message thread). */
     void resampleTo (double newSampleRate);
 

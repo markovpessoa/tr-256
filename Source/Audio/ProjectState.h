@@ -1,9 +1,11 @@
 #pragma once
 
 #include <array>
+#include <vector>
 
 #include <juce_core/juce_core.h>
 
+#include "Clip.h"
 #include "MixSettings.h"
 
 namespace seis
@@ -15,6 +17,7 @@ struct TrackState
     juce::String name;
     double durationSeconds { 0.0 };
     TrackSettings settings;
+    std::vector<TrackClip> clips;
 };
 
 /**

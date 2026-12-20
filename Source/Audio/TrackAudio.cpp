@@ -132,6 +132,36 @@ void TrackAudio::readBlock (juce::int64 startSample, float* dstL, float* dstR,
     }
 }
 
+void TrackAudio::clearRange (juce::int64 startSample, juce::int64 endSample) noexcept
+{
+    const auto length = getLengthSamples();
+    const auto from = juce::jlimit ((juce::int64) 0, length, startSample);
+    const auto to = juce::jlimit (from, length, endSample);
+
+    if (to <= from || chunks.empty())
+        return;
+
+    const int firstChunk = (int) (from / chunkSamples);
+    const int lastChunk = (int) ((to - 1) / chunkSamples);
+
+    for (int ci = firstChunk; ci <= lastChunk; ++ci)
+    {
+        if (ci < 0 || ci >= (int) chunks.size())
+            break;
+
+        const auto chunkStart = (juce::int64) ci * chunkSamples;
+        const int firstOffset = (int) juce::jmax ((juce::int64) 0, from - chunkStart);
+        const int lastOffset = (int) juce::jmin ((juce::int64) chunkSamples, to - chunkStart);
+
+        if (lastOffset <= firstOffset)
+            continue;
+
+        auto* data = chunks[(size_t) ci].get();
+        juce::FloatVectorOperations::clear (data + firstOffset, lastOffset - firstOffset);
+        juce::FloatVectorOperations::clear (data + chunkSamples + firstOffset, lastOffset - firstOffset);
+    }
+}
+
 void TrackAudio::resampleTo (double newSampleRate)
 {
     if (newSampleRate < 1000.0)

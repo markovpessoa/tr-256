@@ -82,6 +82,8 @@ private:
     void clearPunchMarkers();
     void applyTrimRangeToEngine();
     void syncWaveformMarkers();
+    void syncClipOverlay (TransportState state);
+    void handleClipTrimmed (int trackIndex, int clipIndex, double newStart, double newEnd);
     void updateMarkerUi();
     double effectiveTrimStart (double timeline) const noexcept;
     double effectiveTrimEnd (double timeline) const noexcept;
@@ -154,6 +156,7 @@ private:
     bool punchOutArmed { false };
     double punchOutSeconds { 0.0 };
     bool punchPreRollActiveUi { false };
+    bool recordingTakeHandled { false };
     double lastKnownSampleRate { 48000.0 };
     juce::String lastDeviceSummary;
 

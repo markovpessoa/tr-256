@@ -27,6 +27,72 @@ namespace
                + juce::String (s).paddedLeft ('0', 2) + ":"
                + juce::String (cs).paddedLeft ('0', 2);
     }
+
+    /** Splits/removes existing clips overlapped by a new recording and adds
+        the new take's clip, keeping the list sorted and non-overlapping. */
+    void reconcileRecordingClip (std::vector<TrackClip>& clips, double startSeconds,
+                                 double endSeconds)
+    {
+        constexpr double eps = 1.0e-5;
+
+        if (endSeconds <= startSeconds + eps)
+            return;
+
+        std::vector<TrackClip> result;
+
+        for (const auto& clip : clips)
+        {
+            if (clip.endSeconds <= startSeconds + eps || clip.startSeconds >= endSeconds - eps)
+            {
+                result.push_back (clip);
+                continue;
+            }
+
+            if (clip.startSeconds < startSeconds - eps)
+                result.push_back ({ clip.startSeconds, startSeconds });
+
+            if (clip.endSeconds > endSeconds + eps)
+                result.push_back ({ endSeconds, clip.endSeconds });
+        }
+
+        result.push_back ({ startSeconds, endSeconds });
+
+        std::sort (result.begin(), result.end(),
+                   [] (const TrackClip& a, const TrackClip& b)
+                   {
+                       return a.startSeconds < b.startSeconds;
+                   });
+
+        std::vector<TrackClip> clean;
+        double lastEnd = 0.0;
+
+        for (auto clip : result)
+        {
+            clip.startSeconds = juce::jmax (clip.startSeconds, lastEnd);
+
+            if (clip.endSeconds > clip.startSeconds + eps)
+            {
+                lastEnd = clip.endSeconds;
+                clean.push_back (clip);
+            }
+        }
+
+        clips = std::move (clean);
+    }
+
+    juce::Colour clipColourForTrack (int track)
+    {
+        static const juce::Colour palette[] = {
+            theme::colours::orange,
+            theme::colours::blue,
+            theme::colours::green,
+            theme::colours::coral,
+            theme::colours::orange.interpolatedWith (juce::Colours::white, 0.30f),
+            theme::colours::blue.interpolatedWith (juce::Colours::white, 0.30f)
+        };
+
+        return palette[juce::jlimit (0, numTracks - 1, track)];
+    }
 }
 
 // ===========================================================================
@@ -81,6 +147,10 @@ public:
         waveform.onMarkOut = [this] { owner.setTrimOutAtPlayhead(); };
         waveform.onPunchToggle = [this] { owner.togglePunchIn(); };
         waveform.onPunchOutToggle = [this] { owner.togglePunchOut(); };
+        waveform.onClipTrimmed = [this] (int trackIndex, int clipIndex, double newStart, double newEnd)
+        {
+            owner.handleClipTrimmed (trackIndex, clipIndex, newStart, newEnd);
+        };
         waveform.onSeekRequested = [this] (double normalised) { owner.seekToNormalised (normalised); };
         waveform.onSeekScrubChanged = [this] (bool active)
         {
@@ -578,6 +648,11 @@ void MainComponent::handleToggleRecord()
         }
     }
 
+    std::array<double, numTracks> durationsBefore;
+
+    for (int t = 0; t < numTracks; ++t)
+        durationsBefore[(size_t) t] = engine.getTrackDurationSeconds (t);
+
     if (usePunchIn || usePunchOut)
     {
         const double position = engine.getPlayheadSeconds();
@@ -596,6 +671,20 @@ void MainComponent::handleToggleRecord()
         return;
     }
 
+    // Represent any pre-existing audio on the armed tracks as a base clip so
+    // the new take can split/replace it and clips stay non-overlapping.
+    for (int t = 0; t < numTracks; ++t)
+    {
+        if (! parameters.tracks[(size_t) t].armed.load (std::memory_order_relaxed))
+            continue;
+
+        auto& clips = project.tracks[(size_t) t].clips;
+
+        if (clips.empty() && durationsBefore[(size_t) t] > 1.0e-4)
+            clips.push_back ({ 0.0, durationsBefore[(size_t) t] });
+    }
+
+    recordingTakeHandled = false;
     rollingPeak = 0.0f;
     rollingAccumMs = 0.0;
 
@@ -959,6 +1048,22 @@ void MainComponent::handleRecordingFinished()
     for (auto& strip : stage->strips)
         strip->setArmEnabled (true);
 
+    if (! recordingTakeHandled)
+    {
+        recordingTakeHandled = true;
+        const double captureStart = engine.getRecordingCaptureStartSeconds();
+        const double captureEnd = engine.getRecordingCaptureEndSeconds();
+
+        if (engine.wasRecordingCaptureStarted() && captureEnd > captureStart + 1.0e-4)
+        {
+            for (int t = 0; t < numTracks; ++t)
+            {
+                if (engine.wasTrackArmedInLastRecording (t))
+                    reconcileRecordingClip (project.tracks[(size_t) t].clips, captureStart, captureEnd);
+            }
+        }
+    }
+
     updateProjectDurationsFromEngine();
     peaksDirty = true;
     rawPeaksDirty = true;
@@ -967,6 +1072,93 @@ void MainComponent::handleRecordingFinished()
     syncWaveformMarkers();
     updateMarkerUi();
     markProjectDirty();
+}
+
+void MainComponent::handleClipTrimmed (int trackIndex, int clipIndex, double newStart, double newEnd)
+{
+    if (mode != Mode::live || exporting || engine.isSavingTracks()
+        || engine.getTransportState() == TransportState::recording)
+        return;
+
+    if (trackIndex < 0 || trackIndex >= numTracks)
+        return;
+
+    auto& clips = project.tracks[(size_t) trackIndex].clips;
+
+    if (clipIndex < 0 || clipIndex >= (int) clips.size())
+        return;
+
+    auto& clip = clips[(size_t) clipIndex];
+    const double oldStart = clip.startSeconds;
+    const double oldEnd = clip.endSeconds;
+    const double length = oldEnd - oldStart;
+
+    if (length <= 0.002)
+        return;
+
+    const double minLength = juce::jmin (0.02, length * 0.5);
+    newStart = juce::jlimit (oldStart, oldEnd - minLength, newStart);
+    newEnd = juce::jlimit (newStart + minLength, oldEnd, newEnd);
+
+    if (newStart <= oldStart + 1.0e-6 && newEnd >= oldEnd - 1.0e-6)
+        return;
+
+    if (newStart > oldStart + 1.0e-6)
+        engine.silenceTrackRange (trackIndex, oldStart, newStart);
+
+    if (newEnd < oldEnd - 1.0e-6)
+        engine.silenceTrackRange (trackIndex, newEnd, oldEnd);
+
+    clip.startSeconds = newStart;
+    clip.endSeconds = newEnd;
+
+    peaksDirty = true;
+    rawPeaksDirty = true;
+    overviewTimeline = -1.0;
+    lastOverviewMs = 0.0;
+    markProjectDirty();
+    engine.saveEditedTrack (trackIndex);
+
+    stage->toolbar.setStatus ("Clip trimmed on Track " + juce::String (trackIndex + 1),
+                              theme::colours::mute);
+}
+
+void MainComponent::syncClipOverlay (TransportState state)
+{
+    std::vector<WaveformPanel::ClipLane> lanes;
+
+    for (int t = 0; t < numTracks; ++t)
+    {
+        if (! parameters.tracks[(size_t) t].solo.load (std::memory_order_relaxed))
+            continue;
+
+        auto& clips = project.tracks[(size_t) t].clips;
+
+        if (clips.empty())
+        {
+            const double duration = engine.getTrackDurationSeconds (t);
+
+            if (duration > 1.0e-4)
+            {
+                clips.push_back ({ 0.0, duration });
+                markProjectDirty();
+            }
+        }
+
+        if (clips.empty())
+            continue;
+
+        WaveformPanel::ClipLane lane;
+        lane.trackIndex = t;
+        lane.name = project.tracks[(size_t) t].name;
+        lane.colour = clipColourForTrack (t);
+        lane.clips = clips;
+        lanes.push_back (std::move (lane));
+    }
+
+    stage->waveform.setClipLanes (std::move (lanes));
+    stage->waveform.setClipEditingEnabled (! exporting && ! engine.isSavingTracks()
+                                           && state != TransportState::recording);
 }
 
 // ---------------------------------------------------------------------------
@@ -1193,6 +1385,14 @@ void MainComponent::loadProject (const juce::File& requested, bool isInitial)
     {
         project.tracks[(size_t) t].settings = parameters.tracks[(size_t) t].snapshot();
         project.tracks[(size_t) t].settings.armed = false;
+
+        auto& clips = project.tracks[(size_t) t].clips;
+        const double duration = engine.getTrackDurationSeconds (t);
+
+        if (clips.empty() && duration > 1.0e-4)
+            clips.push_back ({ 0.0, duration });
+        else if (clips.empty() && duration <= 1.0e-4)
+            project.tracks[(size_t) t].clips.clear();
     }
 
     syncUiFromParameters();
@@ -1213,6 +1413,7 @@ void MainComponent::loadProject (const juce::File& requested, bool isInitial)
     lastOverviewMs = 0.0;
     mixPeaks.clear();
     previousState = TransportState::stopped;
+    recordingTakeHandled = false;
     projectDirty = false;
     rollingAccumMs = 0.0;
     rollingPeak = 0.0f;
@@ -1498,6 +1699,12 @@ void MainComponent::importWavIntoTrack (int track)
         }
 
         safe->updateProjectDurationsFromEngine();
+        const double importedDuration = safe->engine.getTrackDurationSeconds (track);
+        safe->project.tracks[(size_t) track].clips.clear();
+
+        if (importedDuration > 1.0e-4)
+            safe->project.tracks[(size_t) track].clips.push_back ({ 0.0, importedDuration });
+
         safe->peaksDirty = true;
         safe->rawPeaksDirty = true;
         safe->overviewTimeline = -1.0;
@@ -1559,6 +1766,7 @@ void MainComponent::clearTrackRequested (int track)
         }
 
         safe->engine.clearTrack (track);
+        safe->project.tracks[(size_t) track].clips.clear();
         safe->updateProjectDurationsFromEngine();
         safe->peaksDirty = true;
         safe->rawPeaksDirty = true;
@@ -1880,6 +2088,7 @@ void MainComponent::timerCallback()
     stage->deck.advance (dt, state, state == TransportState::recording ? 0.0 : (double) scrubDirection);
     syncWaveformMarkers();
     updateMarkerUi();
+    syncClipOverlay (state);
 
     // ---- Export progress ------------------------------------------------------
     if (exporting && exporter != nullptr)

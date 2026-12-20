@@ -6,6 +6,7 @@
 
 #include <juce_gui_basics/juce_gui_basics.h>
 
+#include "../Audio/Clip.h"
 #include "Widgets.h"
 
 namespace seis
@@ -21,6 +22,15 @@ namespace seis
 class WaveformPanel final : public juce::Component
 {
 public:
+    /** One soloed track's clip overlay lane. */
+    struct ClipLane
+    {
+        int trackIndex { -1 };
+        juce::String name;
+        juce::Colour colour { 0xfff0884a };
+        std::vector<TrackClip> clips;
+    };
+
     WaveformPanel();
 
     void setOverview (const std::vector<float>& peaks, double playheadPosition, bool hasAudio);
@@ -46,6 +56,14 @@ public:
     void setPunchOutActive (bool active) { punchOutButton.setActive (active); }
     void setMarkerButtonsEnabled (bool shouldEnable);
 
+    /** Shows clip lanes for the currently soloed tracks; empty hides them. */
+    void setClipLanes (std::vector<ClipLane> newLanes);
+    void setClipEditingEnabled (bool shouldEnable);
+
+    /** Called when a clip side is dragged inward; new bounds are already
+        clamped to shrink the clip. */
+    std::function<void (int trackIndex, int clipIndex, double newStart, double newEnd)> onClipTrimmed;
+
     /** Click/drag on the waveform brings the playhead to that position (0..1). */
     std::function<void (double)> onSeekRequested;
 
@@ -64,10 +82,29 @@ public:
     void mouseDown (const juce::MouseEvent&) override;
     void mouseDrag (const juce::MouseEvent&) override;
     void mouseUp (const juce::MouseEvent&) override;
+    void mouseMove (const juce::MouseEvent&) override;
+    void mouseExit (const juce::MouseEvent&) override;
 
 private:
     void seekFromPosition (juce::Point<float> position);
+    bool findClipEdgeAt (juce::Point<float> position, int& laneIndex, int& clipIndex,
+                         bool& leftEdge) const;
+    juce::Rectangle<float> clipRectFor (int laneIndex, int clipIndex, bool applyDrag) const;
+    void drawClipLanes (juce::Graphics& g, float waveX, float waveW) const;
     bool seeking { false };
+    bool draggingClip { false };
+    int dragLane { -1 };
+    int dragClip { -1 };
+    bool dragLeftEdge { false };
+    double dragOrigStart { 0.0 };
+    double dragOrigEnd { 0.0 };
+    double dragNewStart { 0.0 };
+    double dragNewEnd { 0.0 };
+    int hoverLane { -1 };
+    int hoverClip { -1 };
+    bool hoverLeftEdge { false };
+    std::vector<ClipLane> clipLanes;
+    bool clipEditingEnabled { true };
     static constexpr float waveHeight = 64.0f;
     static constexpr int rollingCount = 360;
     static constexpr float horizontalPadding = 4.0f;

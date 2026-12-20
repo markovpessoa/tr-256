@@ -129,6 +129,27 @@ public:
     bool isPlaying() const noexcept { return getTransportState() == TransportState::playing; }
     double getRecordingStartSeconds() const noexcept { return recordingStartSeconds; }
 
+    // ---- Overdub clips ------------------------------------------------------
+    /** Actual captured interval of the last/current recording take (for
+        creating a clip on each armed track). */
+    double getRecordingCaptureStartSeconds() const noexcept
+    {
+        return recordingCaptureStartSeconds.load (std::memory_order_relaxed);
+    }
+    double getRecordingCaptureEndSeconds() const noexcept
+    {
+        return recordingCaptureEndSeconds.load (std::memory_order_relaxed);
+    }
+    bool wasRecordingCaptureStarted() const noexcept
+    {
+        return recordingCaptureStarted.load (std::memory_order_relaxed);
+    }
+    bool wasTrackArmedInLastRecording (int track) const noexcept;
+    /** Zeroes a track region (destructive clip trim on the message thread). */
+    void silenceTrackRange (int track, double startSeconds, double endSeconds) noexcept;
+    /** Saves an edited track asynchronously (previous WAV goes to Backups). */
+    void saveEditedTrack (int track);
+
     /** Called from the UI timer while recording to grow the RAM buffers ahead
         of the playhead on the message thread (never allocates in the callback). */
     void ensureRecordingHeadroom();
@@ -208,6 +229,7 @@ private:
     void mixTransportSounds (float* left, float* right, int numSamples, double deviceSampleRate) noexcept;
 
     class SaveThread;
+    void beginSaveTracks (const std::vector<int>& list);
     void beginSaveOfArmedTracks();
     bool saveTrackToFile (int track, const juce::File& destination, juce::String& error) const;
     void joinFinishedSaveThread();
@@ -261,6 +283,9 @@ private:
     std::atomic<bool> punchOutReached { false };
     std::atomic<juce::int64> punchPointSample { 0 };
     std::atomic<juce::int64> punchOutPointSample { -1 };
+    std::atomic<double> recordingCaptureStartSeconds { 0.0 };
+    std::atomic<double> recordingCaptureEndSeconds { 0.0 };
+    std::atomic<bool> recordingCaptureStarted { false };
 
     std::atomic<float> masterPeakLeft { 0.0f };
     std::atomic<float> masterPeakRight { 0.0f };

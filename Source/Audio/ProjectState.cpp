@@ -204,6 +204,19 @@ juce::String ProjectState::toJson() const
         to->setProperty ("channels", 2);
         to->setProperty ("durationSeconds", track.durationSeconds);
         to->setProperty ("parameters", trackSettingsToVar (track.settings));
+
+        juce::Array<juce::var> clipsArray;
+
+        for (const auto& clip : track.clips)
+        {
+            juce::var clipVar (new juce::DynamicObject());
+            auto* co = clipVar.getDynamicObject();
+            co->setProperty ("start", clip.startSeconds);
+            co->setProperty ("end", clip.endSeconds);
+            clipsArray.add (clipVar);
+        }
+
+        to->setProperty ("clips", clipsArray);
         trackArray.add (trackVar);
     }
 
@@ -291,6 +304,46 @@ bool ProjectState::fromJson (const juce::String& json)
 
                 if (auto* p = item->getProperty ("parameters").getDynamicObject())
                     track.settings = readTrackSettings (*p, track.settings);
+
+                track.clips.clear();
+
+                if (const auto* clipsArray = item->getProperty ("clips").getArray())
+                {
+                    for (const auto& clipValue : *clipsArray)
+                    {
+                        if (const auto* co = clipValue.getDynamicObject())
+                        {
+                            const double start = juce::jmax (0.0, readNumber (*co, "start", 0.0));
+                            const double end = readNumber (*co, "end", start);
+
+                            if (end > start + 1.0e-5)
+                                track.clips.push_back ({ start, end });
+                        }
+                    }
+                }
+
+                std::sort (track.clips.begin(), track.clips.end(),
+                           [] (const TrackClip& a, const TrackClip& b)
+                           {
+                               return a.startSeconds < b.startSeconds;
+                           });
+
+                // Keep the clip list non-overlapping.
+                double lastEnd = 0.0;
+                std::vector<TrackClip> clean;
+
+                for (auto clip : track.clips)
+                {
+                    clip.startSeconds = juce::jmax (clip.startSeconds, lastEnd);
+
+                    if (clip.endSeconds > clip.startSeconds + 1.0e-5)
+                    {
+                        lastEnd = clip.endSeconds;
+                        clean.push_back (clip);
+                    }
+                }
+
+                track.clips = std::move (clean);
             }
         }
     }

@@ -695,6 +695,9 @@ void AudioEngine::startRecordingLocked (double fromSeconds,
     }
 
     recordingStartSeconds = fromSeconds;
+    recordingCaptureStartSeconds.store (fromSeconds, std::memory_order_relaxed);
+    recordingCaptureEndSeconds.store (fromSeconds, std::memory_order_relaxed);
+    recordingCaptureStarted.store (true, std::memory_order_relaxed);
     recordingOverflow.store (false, std::memory_order_relaxed);
     autoStopped.store (false, std::memory_order_relaxed);
     punchPreRollActive.store (false, std::memory_order_relaxed);
@@ -802,6 +805,11 @@ juce::String AudioEngine::beginPunchRecording (double punchPointSeconds, double 
         const auto punchSample = (juce::int64) std::llround (punchPoint * sr);
         const auto positionSample = (juce::int64) std::llround (position * sr);
         const bool preRoll = positionSample < punchSample;
+
+        const double captureStart = preRoll ? punchPoint : position;
+        recordingCaptureStartSeconds.store (captureStart, std::memory_order_relaxed);
+        recordingCaptureEndSeconds.store (captureStart, std::memory_order_relaxed);
+        recordingCaptureStarted.store (! preRoll, std::memory_order_relaxed);
 
         punchPointSample.store (punchSample, std::memory_order_relaxed);
         punchPreRollActive.store (preRoll, std::memory_order_relaxed);
@@ -928,6 +936,47 @@ void AudioEngine::ensureRecordingHeadroom()
 // ---------------------------------------------------------------------------
 // Audio callback
 // ---------------------------------------------------------------------------
+
+bool AudioEngine::wasTrackArmedInLastRecording (int track) const noexcept
+{
+    return track >= 0 && track < numTracks
+               && recordingArmed[(size_t) track].load (std::memory_order_relaxed);
+}
+
+void AudioEngine::silenceTrackRange (int track, double startSeconds, double endSeconds) noexcept
+{
+    if (track < 0 || track >= numTracks)
+        return;
+
+    startSeconds = juce::jmax (0.0, startSeconds);
+    endSeconds = juce::jmax (startSeconds, endSeconds);
+
+    if (endSeconds <= startSeconds)
+        return;
+
+    const double sr = sampleRate.load (std::memory_order_relaxed) > 1000.0
+                          ? sampleRate.load (std::memory_order_relaxed)
+                          : 48000.0;
+    const auto startSample = (juce::int64) std::llround (startSeconds * sr);
+    const auto endSample = (juce::int64) std::llround (endSeconds * sr);
+
+    if (endSample <= startSample)
+        return;
+
+    const juce::SpinLock::ScopedLockType lock (structuralLock);
+    tracks[(size_t) track].clearRange (startSample, endSample);
+}
+
+void AudioEngine::saveEditedTrack (int track)
+{
+    if (track < 0 || track >= numTracks)
+        return;
+
+    if (getTransportState() == TransportState::recording || isSavingTracks())
+        return;
+
+    beginSaveTracks ({ track });
+}
 
 void AudioEngine::audioDeviceIOCallbackWithContext (const float* const* inputChannelData,
                                                     int numInputChannels,
@@ -1088,6 +1137,22 @@ void AudioEngine::audioDeviceIOCallbackWithContext (const float* const* inputCha
                     punchPreRollActive.store (false, std::memory_order_release);
                     punchCaptureStarted.store (true, std::memory_order_release);
                 }
+            }
+
+            // Track the actual captured interval for the clip created when the
+            // take finishes (punch-in pre-roll and punch-out are excluded).
+            const bool capturingThisBlock = state == TransportState::recording
+                                            && ! punchPreRollActive.load (std::memory_order_relaxed);
+
+            if (capturingThisBlock)
+            {
+                recordingCaptureStarted.store (true, std::memory_order_relaxed);
+                const double captureEnd = punchOutMidBlock
+                                              ? (double) (startSample + punchOutOffset) / sr
+                                              : current + (double) n / sr;
+                recordingCaptureEndSeconds.store (
+                    juce::jmax (recordingCaptureStartSeconds.load (std::memory_order_relaxed), captureEnd),
+                    std::memory_order_relaxed);
             }
 
             const float* srcL[numTracks];
@@ -1596,13 +1661,18 @@ void AudioEngine::joinFinishedSaveThread()
 
 void AudioEngine::beginSaveOfArmedTracks()
 {
-    joinFinishedSaveThread();
-
     std::vector<int> list;
 
     for (int t = 0; t < numTracks; ++t)
         if (recordingArmed[(size_t) t].load (std::memory_order_relaxed))
             list.push_back (t);
+
+    beginSaveTracks (list);
+}
+
+void AudioEngine::beginSaveTracks (const std::vector<int>& list)
+{
+    joinFinishedSaveThread();
 
     if (list.empty())
         return;
