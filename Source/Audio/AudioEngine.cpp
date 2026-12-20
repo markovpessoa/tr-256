@@ -511,7 +511,9 @@ void AudioEngine::audioDeviceStopped()
     transportState.store (TransportState::stopped, std::memory_order_release);
     punchPreRollActive.store (false, std::memory_order_relaxed);
     punchCaptureStarted.store (false, std::memory_order_relaxed);
+    punchOutReached.store (false, std::memory_order_relaxed);
     punchPointSample.store (0, std::memory_order_relaxed);
+    punchOutPointSample.store (-1, std::memory_order_relaxed);
     fadeRequested.store (false, std::memory_order_relaxed);
     fadeRemaining = 0;
     scrubFadeGain = 1.0f;
@@ -697,7 +699,9 @@ void AudioEngine::startRecordingLocked (double fromSeconds,
     autoStopped.store (false, std::memory_order_relaxed);
     punchPreRollActive.store (false, std::memory_order_relaxed);
     punchCaptureStarted.store (false, std::memory_order_relaxed);
+    punchOutReached.store (false, std::memory_order_relaxed);
     punchPointSample.store (0, std::memory_order_relaxed);
+    punchOutPointSample.store (-1, std::memory_order_relaxed);
 
     if (seekPending.exchange (false, std::memory_order_acq_rel))
         playheadSeconds.store (juce::jmax (0.0, seekTarget.load (std::memory_order_relaxed)),
@@ -752,7 +756,7 @@ juce::String AudioEngine::toggleRecording()
     return {};
 }
 
-juce::String AudioEngine::beginPunchRecording (double punchPointSeconds)
+juce::String AudioEngine::beginPunchRecording (double punchPointSeconds, double punchOutSeconds)
 {
     if (! online.load (std::memory_order_relaxed))
         return "No device";
@@ -802,6 +806,10 @@ juce::String AudioEngine::beginPunchRecording (double punchPointSeconds)
         punchPointSample.store (punchSample, std::memory_order_relaxed);
         punchPreRollActive.store (preRoll, std::memory_order_relaxed);
         punchCaptureStarted.store (! preRoll, std::memory_order_relaxed);
+        punchOutPointSample.store (punchOutSeconds > 0.0
+                                       ? (juce::int64) std::llround (punchOutSeconds * sr)
+                                       : (juce::int64) -1,
+                                   std::memory_order_relaxed);
     }
 
     return {};
@@ -816,6 +824,7 @@ juce::String AudioEngine::stop()
     punchPreRollActive.store (false, std::memory_order_relaxed);
     punchCaptureStarted.store (false, std::memory_order_relaxed);
     punchPointSample.store (0, std::memory_order_relaxed);
+    punchOutPointSample.store (-1, std::memory_order_relaxed);
 
     if (previous == TransportState::stopped)
     {
@@ -857,6 +866,17 @@ void AudioEngine::finalizeInterruptedRecording()
 {
     {
         const juce::SpinLock::ScopedLockType lock (structuralLock);
+    }
+
+    beginSaveOfArmedTracks();
+}
+
+void AudioEngine::finalizePunchOutRecording()
+{
+    {
+        // Wait for any in-flight callback block so no more samples are written
+        // into the track buffers before the saver starts reading them.
+        juce::SpinLock::ScopedLockType lock (structuralLock);
     }
 
     beginSaveOfArmedTracks();
@@ -954,7 +974,7 @@ void AudioEngine::audioDeviceIOCallbackWithContext (const float* const* inputCha
 
         if (lock.isLocked())
         {
-            const auto state = transportState.load (std::memory_order_acquire);
+            auto state = transportState.load (std::memory_order_acquire);
             const MixSnapshot snapshot = parameters.snapshot();
             const bool hasInput = numInputChannels > 0 && inputChannelData != nullptr
                                   && inputChannelData[0] != nullptr;
@@ -1016,6 +1036,36 @@ void AudioEngine::audioDeviceIOCallbackWithContext (const float* const* inputCha
             metronomeStartSample = startSample;
             metronomeTransportRunning = advancing;
 
+            // Punch-out: leave REC sample-accurately at punchOutPointSample.
+            // If the boundary is at/before this block, switch to PLAY before
+            // rendering; if it falls inside the block, capture only the prefix
+            // and play the existing track audio for the remainder.
+            int punchOutOffset = n;
+            bool punchOutMidBlock = false;
+
+            if (state == TransportState::recording)
+            {
+                const auto punchOut = punchOutPointSample.load (std::memory_order_relaxed);
+
+                if (punchOut >= 0)
+                {
+                    if (startSample >= punchOut)
+                    {
+                        state = TransportState::playing;
+                        transportState.store (state, std::memory_order_release);
+                        punchOutPointSample.store (-1, std::memory_order_relaxed);
+                        punchPreRollActive.store (false, std::memory_order_relaxed);
+                        punchCaptureStarted.store (false, std::memory_order_relaxed);
+                        punchOutReached.store (true, std::memory_order_release);
+                    }
+                    else if (startSample + n > punchOut)
+                    {
+                        punchOutMidBlock = true;
+                        punchOutOffset = (int) (punchOut - startSample);
+                    }
+                }
+            }
+
             // Punch-in pre-roll: while the transport rolls toward the punch
             // point, armed tracks keep playing their existing audio; capture
             // starts sample-accurately at the punch point.
@@ -1055,10 +1105,14 @@ void AudioEngine::audioDeviceIOCallbackWithContext (const float* const* inputCha
                 if (armed)
                 {
                     int liveStart = 0;
+                    int liveEnd = n;
 
                     if (state == TransportState::recording)
                     {
                         liveStart = captureOffset;
+
+                        if (punchOutMidBlock)
+                            liveEnd = juce::jlimit (liveStart, n, punchOutOffset);
 
                         // Pre-roll: play the existing audio of the armed track
                         // up to the punch point before switching to live input.
@@ -1066,9 +1120,9 @@ void AudioEngine::audioDeviceIOCallbackWithContext (const float* const* inputCha
                             tracks[(size_t) t].readBlock (startSample, dstL, dstR, liveStart);
                     }
 
-                    if (liveStart < n)
+                    if (liveStart < liveEnd)
                     {
-                        const int liveCount = n - liveStart;
+                        const int liveCount = liveEnd - liveStart;
 
                         if (hasInput)
                         {
@@ -1076,7 +1130,7 @@ void AudioEngine::audioDeviceIOCallbackWithContext (const float* const* inputCha
                             const float* in1 = hasRight ? inputChannelData[1] : in0;
                             const int source = s.inputSource;
 
-                            for (int i = liveStart; i < n; ++i)
+                            for (int i = liveStart; i < liveEnd; ++i)
                             {
                                 if (source == 0)
                                 {
@@ -1100,7 +1154,7 @@ void AudioEngine::audioDeviceIOCallbackWithContext (const float* const* inputCha
                             // Non-destructive raw capture: what is written to the
                             // track WAV is the bare input, before trim/EQ/comp.
                             // During punch-in pre-roll nothing is written until
-                            // the punch point.
+                            // the punch point; after punch-out nothing is written.
                             if (state == TransportState::recording)
                             {
                                 const int written = tracks[(size_t) t].writeBlock (startSample + liveStart,
@@ -1127,6 +1181,17 @@ void AudioEngine::audioDeviceIOCallbackWithContext (const float* const* inputCha
                             juce::FloatVectorOperations::clear (dstR + liveStart, liveCount);
                         }
                     }
+
+                    if (state == TransportState::recording && liveEnd < n)
+                    {
+                        // Punch-out reached inside this block: the remainder
+                        // plays the existing track audio (including the newly
+                        // recorded segment up to punch-out).
+                        tracks[(size_t) t].readBlock (startSample + liveEnd,
+                                                      dstL + liveEnd,
+                                                      dstR + liveEnd,
+                                                      n - liveEnd);
+                    }
                 }
                 else if (advancing)
                 {
@@ -1140,6 +1205,16 @@ void AudioEngine::audioDeviceIOCallbackWithContext (const float* const* inputCha
 
                 srcL[t] = dstL;
                 srcR[t] = dstR;
+            }
+
+            if (punchOutMidBlock)
+            {
+                state = TransportState::playing;
+                transportState.store (state, std::memory_order_release);
+                punchOutPointSample.store (-1, std::memory_order_relaxed);
+                punchPreRollActive.store (false, std::memory_order_relaxed);
+                punchCaptureStarted.store (false, std::memory_order_relaxed);
+                punchOutReached.store (true, std::memory_order_release);
             }
 
             mixProcessor.processBlock (snapshot, srcL, srcR, outL, outR, n);

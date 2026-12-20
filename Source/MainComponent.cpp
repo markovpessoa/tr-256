@@ -80,6 +80,7 @@ public:
         waveform.onMarkIn = [this] { owner.setTrimInAtPlayhead(); };
         waveform.onMarkOut = [this] { owner.setTrimOutAtPlayhead(); };
         waveform.onPunchToggle = [this] { owner.togglePunchIn(); };
+        waveform.onPunchOutToggle = [this] { owner.togglePunchOut(); };
         waveform.onSeekRequested = [this] (double normalised) { owner.seekToNormalised (normalised); };
         waveform.onSeekScrubChanged = [this] (bool active)
         {
@@ -558,10 +559,36 @@ void MainComponent::handleToggleRecord()
 
     juce::String error;
 
-    if (punchInArmed && hasPunchInMarker)
-        error = engine.beginPunchRecording (punchInSeconds);
+    const bool usePunchIn = punchInArmed && hasPunchInMarker;
+    const bool usePunchOut = punchOutArmed && hasPunchOutMarker;
+
+    if (usePunchOut)
+    {
+        const double position = engine.getPlayheadSeconds();
+        const double captureStart = (usePunchIn && position < punchInSeconds)
+                                        ? punchInSeconds
+                                        : position;
+
+        if ((usePunchIn && punchOutSeconds <= punchInSeconds + 1.0e-6)
+            || punchOutSeconds <= captureStart + 1.0e-6)
+        {
+            stage->deck.flashStatus ("Punch-out must be after punch-in/playhead",
+                                     theme::colours::coral);
+            return;
+        }
+    }
+
+    if (usePunchIn || usePunchOut)
+    {
+        const double position = engine.getPlayheadSeconds();
+        const double punchInPoint = usePunchIn ? punchInSeconds : position;
+        error = engine.beginPunchRecording (punchInPoint,
+                                            usePunchOut ? punchOutSeconds : -1.0);
+    }
     else
+    {
         error = engine.toggleRecording();
+    }
 
     if (error.isNotEmpty())
     {
@@ -688,11 +715,18 @@ void MainComponent::syncWaveformMarkers()
                                     ? juce::jlimit (0.0, timeline, punchInSeconds) / timeline
                                     : 0.0;
         stage->waveform.setPunchMarker (punchPos, showPunch);
+
+        const bool showPunchOut = punchOutArmed && hasPunchOutMarker;
+        const double punchOutPos = showPunchOut
+                                       ? juce::jlimit (0.0, timeline, punchOutSeconds) / timeline
+                                       : 0.0;
+        stage->waveform.setPunchOutMarker (punchOutPos, showPunchOut);
     }
     else
     {
         stage->waveform.setTrim (0.0, 1.0);
         stage->waveform.setPunchMarker (0.0, false);
+        stage->waveform.setPunchOutMarker (0.0, false);
     }
 }
 
@@ -702,6 +736,7 @@ void MainComponent::updateMarkerUi()
     {
         stage->waveform.setMarkerButtonsEnabled (true);
         stage->waveform.setPunchActive (false);
+        stage->waveform.setPunchOutActive (false);
         return;
     }
 
@@ -710,6 +745,7 @@ void MainComponent::updateMarkerUi()
 
     stage->waveform.setMarkerButtonsEnabled (! busy);
     stage->waveform.setPunchActive (punchInArmed && hasPunchInMarker);
+    stage->waveform.setPunchOutActive (punchOutArmed && hasPunchOutMarker);
 }
 
 void MainComponent::setTrimInAtPlayhead()
@@ -786,17 +822,22 @@ void MainComponent::setTrimOutAtPlayhead()
     stage->toolbar.setStatus ("OUT set at " + formatMarkerTime (end), theme::colours::coral);
 }
 
-void MainComponent::clearPunchMarker()
+void MainComponent::clearPunchMarkers()
 {
     hasPunchInMarker = false;
     punchInArmed = false;
     punchInSeconds = 0.0;
+    hasPunchOutMarker = false;
+    punchOutArmed = false;
+    punchOutSeconds = 0.0;
     punchPreRollActiveUi = false;
 
     if (stage != nullptr)
     {
         stage->waveform.setPunchMarker (0.0, false);
         stage->waveform.setPunchActive (false);
+        stage->waveform.setPunchOutMarker (0.0, false);
+        stage->waveform.setPunchOutActive (false);
     }
 }
 
@@ -818,13 +859,22 @@ void MainComponent::togglePunchIn()
 
         if (timeline <= 0.001)
         {
-            clearPunchMarker();
+            clearPunchMarkers();
             stage->toolbar.setStatus ("No audio for punch-in", theme::colours::coral);
             updateMarkerUi();
             return;
         }
 
-        punchInSeconds = juce::jlimit (0.0, timeline, engine.getPlayheadSeconds());
+        const double position = juce::jlimit (0.0, timeline, engine.getPlayheadSeconds());
+
+        if (punchOutArmed && hasPunchOutMarker && position >= punchOutSeconds - 1.0e-6)
+        {
+            stage->toolbar.setStatus ("Punch-in must be before punch-out", theme::colours::coral);
+            updateMarkerUi();
+            return;
+        }
+
+        punchInSeconds = position;
         hasPunchInMarker = true;
         punchInArmed = true;
         stage->toolbar.setStatus ("Punch-in set at " + formatMarkerTime (punchInSeconds),
@@ -832,8 +882,66 @@ void MainComponent::togglePunchIn()
     }
     else
     {
-        clearPunchMarker();
+        hasPunchInMarker = false;
+        punchInArmed = false;
+        punchInSeconds = 0.0;
+        punchPreRollActiveUi = false;
+        stage->waveform.setPunchMarker (0.0, false);
+        stage->waveform.setPunchActive (false);
         stage->toolbar.setStatus ("Punch-in off", theme::colours::mute);
+    }
+
+    syncWaveformMarkers();
+    updateMarkerUi();
+}
+
+void MainComponent::togglePunchOut()
+{
+    if (mode != Mode::live)
+        return;
+
+    if (exporting || engine.isSavingTracks() || engine.getTransportState() == TransportState::recording)
+    {
+        stage->toolbar.setStatus ("Stop before punch-out", theme::colours::coral);
+        updateMarkerUi();
+        return;
+    }
+
+    if (! punchOutArmed)
+    {
+        const double timeline = engine.getTimelineLengthSeconds();
+
+        if (timeline <= 0.001)
+        {
+            clearPunchMarkers();
+            stage->toolbar.setStatus ("No audio for punch-out", theme::colours::coral);
+            updateMarkerUi();
+            return;
+        }
+
+        const double position = juce::jlimit (0.0, timeline, engine.getPlayheadSeconds());
+
+        if (punchInArmed && hasPunchInMarker && position <= punchInSeconds + 1.0e-6)
+        {
+            stage->toolbar.setStatus ("Punch-out must be after punch-in", theme::colours::coral);
+            updateMarkerUi();
+            return;
+        }
+
+        punchOutSeconds = position;
+        hasPunchOutMarker = true;
+        punchOutArmed = true;
+        stage->toolbar.setStatus ("Punch-out set at " + formatMarkerTime (punchOutSeconds),
+                                  theme::colours::orange);
+    }
+    else
+    {
+        hasPunchOutMarker = false;
+        punchOutArmed = false;
+        punchOutSeconds = 0.0;
+        stage->waveform.setPunchOutMarker (0.0, false);
+        stage->waveform.setPunchOutActive (false);
+        stage->toolbar.setStatus ("Punch-out off", theme::colours::mute);
     }
 
     syncWaveformMarkers();
@@ -1089,7 +1197,7 @@ void MainComponent::loadProject (const juce::File& requested, bool isInitial)
     stage->waveform.setRollingMode (false);
     stage->deck.setCounterSeconds (0.0);
     stage->waveform.setOverview ({}, 0.0, false);
-    clearPunchMarker();
+    clearPunchMarkers();
     applyTrimRangeToEngine();
     syncWaveformMarkers();
     updateMarkerUi();
@@ -1592,11 +1700,19 @@ void MainComponent::timerCallback()
     engine.consumeAutoStopped();
 
     const auto state = engine.getTransportState();
+    const bool punchOutEnded = engine.consumePunchOutReached();
 
     if (state != previousState)
     {
-        if (previousState == TransportState::recording && state != TransportState::recording)
+        if (punchOutEnded)
+        {
+            engine.finalizePunchOutRecording();
             handleRecordingFinished();
+        }
+        else if (previousState == TransportState::recording && state != TransportState::recording)
+        {
+            handleRecordingFinished();
+        }
 
         syncArmButtons (state);
 
@@ -1620,7 +1736,8 @@ void MainComponent::timerCallback()
         }
         else if (state == TransportState::playing)
         {
-            stage->toolbar.setStatus ("Playing", theme::colours::green);
+            stage->toolbar.setStatus (punchOutEnded ? "Punch-out - Playing" : "Playing",
+                                      punchOutEnded ? theme::colours::orange : theme::colours::green);
         }
         else if (state == TransportState::paused)
         {
@@ -1632,6 +1749,13 @@ void MainComponent::timerCallback()
         }
 
         previousState = state;
+    }
+    else if (punchOutEnded)
+    {
+        engine.finalizePunchOutRecording();
+        handleRecordingFinished();
+        syncArmButtons (state);
+        stage->toolbar.setStatus ("Punch-out - Playing", theme::colours::orange);
     }
 
     // Punch pre-roll reached the punch point: switch the waveform from the

@@ -14,8 +14,9 @@ namespace seis
 /**
     Full-width waveform strip below the whole console (channels, master and
     deck). Shows the mix overview with a playhead, or a rolling envelope while
-    recording. A click seeks the playhead to that horizontal position. The
-    IN / OUT / PUNCH marker buttons sit in its top-right corner.
+    recording. A click/drag seeks the playhead to that horizontal position.
+    The IN / OUT / PUNCH IN / PUNCH OUT marker buttons sit in its top-right
+    corner.
 */
 class WaveformPanel final : public juce::Component
 {
@@ -32,7 +33,11 @@ public:
     /** Independent punch-in marker (0..1) drawn in orange over the waveform. */
     void setPunchMarker (double normalisedPosition, bool visible);
 
+    /** Independent punch-out marker (0..1) drawn in orange over the waveform. */
+    void setPunchOutMarker (double normalisedPosition, bool visible);
+
     void setPunchActive (bool active) { punchButton.setActive (active); }
+    void setPunchOutActive (bool active) { punchOutButton.setActive (active); }
     void setMarkerButtonsEnabled (bool shouldEnable);
 
     /** Click/drag on the waveform brings the playhead to that position (0..1). */
@@ -41,11 +46,12 @@ public:
     /** True while the playhead is being dragged (used to fade playback). */
     std::function<void (bool)> onSeekScrubChanged;
 
-    /** IN / OUT mark the trim range at the playhead; PUNCH toggles punch-in
-        arming at the playhead. */
+    /** IN / OUT mark the trim range at the playhead; PUNCH IN / PUNCH OUT
+        toggle the punch markers at the playhead. */
     std::function<void()> onMarkIn;
     std::function<void()> onMarkOut;
     std::function<void()> onPunchToggle;
+    std::function<void()> onPunchOutToggle;
 
     void paint (juce::Graphics&) override;
     void resized() override;
@@ -69,10 +75,13 @@ private:
     double trimEnd { 1.0 };
     double punchMarker { 0.0 };
     bool punchMarkerVisible { false };
+    double punchOutMarker { 0.0 };
+    bool punchOutMarkerVisible { false };
 
     MarkerButton markInButton;
     MarkerButton markOutButton;
     MarkerButton punchButton;
+    MarkerButton punchOutButton;
 
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (WaveformPanel)
 };

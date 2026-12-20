@@ -86,8 +86,10 @@ public:
     /** Punches in with the armed tracks: rolls the transport from the current
         playhead, playing existing tracks, and starts capturing the raw input
         only when reaching punchPointSeconds (sample-accurate). If already
-        at/after the punch point, capture starts immediately. */
-    juce::String beginPunchRecording (double punchPointSeconds);
+        at/after the punch point, capture starts immediately. When
+        punchOutSeconds > 0, capture stops sample-accurately there, the
+        transport switches back to PLAY and the armed tracks are finalized. */
+    juce::String beginPunchRecording (double punchPointSeconds, double punchOutSeconds = -1.0);
     bool isPunchPreRollActive() const noexcept
     {
         return punchPreRollActive.load (std::memory_order_relaxed);
@@ -96,6 +98,14 @@ public:
     {
         return punchCaptureStarted.load (std::memory_order_relaxed);
     }
+    /** True once after the audio callback reached a punch-out point. */
+    bool consumePunchOutReached() noexcept
+    {
+        return punchOutReached.exchange (false, std::memory_order_acq_rel);
+    }
+    /** Called on the message thread after consumePunchOutReached() to save the
+        armed tracks while playback continues from the punch-out point. */
+    void finalizePunchOutRecording();
     juce::String finishRecording();    // stops a recording, keeps playhead? (rewinds like stop)
 
     /** True once when playback reached the end of the timeline by itself. */
@@ -245,10 +255,12 @@ private:
     std::atomic<double> playbackRangeStart { 0.0 };
     std::atomic<double> playbackRangeEnd { 0.0 };
 
-    // Punch-in pre-roll state shared with the audio callback.
+    // Punch-in/out state shared with the audio callback.
     std::atomic<bool> punchPreRollActive { false };
     std::atomic<bool> punchCaptureStarted { false };
+    std::atomic<bool> punchOutReached { false };
     std::atomic<juce::int64> punchPointSample { 0 };
+    std::atomic<juce::int64> punchOutPointSample { -1 };
 
     std::atomic<float> masterPeakLeft { 0.0f };
     std::atomic<float> masterPeakRight { 0.0f };

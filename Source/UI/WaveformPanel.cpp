@@ -21,20 +21,23 @@ namespace
 WaveformPanel::WaveformPanel()
     : markInButton ("IN", theme::colours::coral),
       markOutButton ("OUT", theme::colours::coral),
-      punchButton ("PUNCH", theme::colours::orange)
+      punchButton ("PUNCH IN", theme::colours::orange),
+      punchOutButton ("PUNCH OUT", theme::colours::orange)
 {
     setMouseCursor (juce::MouseCursor::PointingHandCursor);
 
-    for (auto* button : { &markInButton, &markOutButton, &punchButton })
+    for (auto* button : { &markInButton, &markOutButton, &punchButton, &punchOutButton })
         addAndMakeVisible (*button);
 
     markInButton.setTooltip ("Set IN (trim start) at the playhead");
     markOutButton.setTooltip ("Set OUT (trim end) at the playhead");
-    punchButton.setTooltip ("Arm punch-in at the playhead: REC pre-rolls, then records from the punch point");
+    punchButton.setTooltip ("Arm punch-in at the playhead: REC pre-rolls, then records from the punch-in point");
+    punchOutButton.setTooltip ("Arm punch-out at the playhead: recording leaves REC automatically here and keeps playing");
 
     markInButton.onClick = [this] { if (onMarkIn != nullptr) onMarkIn(); };
     markOutButton.onClick = [this] { if (onMarkOut != nullptr) onMarkOut(); };
     punchButton.onClick = [this] { if (onPunchToggle != nullptr) onPunchToggle(); };
+    punchOutButton.onClick = [this] { if (onPunchOutToggle != nullptr) onPunchOutToggle(); };
 }
 
 void WaveformPanel::setMarkerButtonsEnabled (bool shouldEnable)
@@ -42,6 +45,7 @@ void WaveformPanel::setMarkerButtonsEnabled (bool shouldEnable)
     markInButton.setMarkerEnabled (shouldEnable);
     markOutButton.setMarkerEnabled (shouldEnable);
     punchButton.setMarkerEnabled (shouldEnable);
+    punchOutButton.setMarkerEnabled (shouldEnable);
 }
 
 void WaveformPanel::resized()
@@ -50,8 +54,9 @@ void WaveformPanel::resized()
     const float gap = 4.0f;
     const float inW = 34.0f;
     const float outW = 36.0f;
-    const float punchW = 48.0f;
-    const float totalW = inW + gap + outW + gap + punchW;
+    const float punchInW = 62.0f;
+    const float punchOutW = 70.0f;
+    const float totalW = inW + gap + outW + gap + punchInW + gap + punchOutW;
     const float btnH = 18.0f;
     const float y = 3.0f;
     float x = (float) getWidth() - 8.0f - totalW;
@@ -63,7 +68,10 @@ void WaveformPanel::resized()
                              (int) std::lround (outW), (int) std::lround (btnH));
     x += outW + gap;
     punchButton.setBounds ((int) std::lround (x), (int) std::lround (y),
-                           (int) std::lround (punchW), (int) std::lround (btnH));
+                           (int) std::lround (punchInW), (int) std::lround (btnH));
+    x += punchInW + gap;
+    punchOutButton.setBounds ((int) std::lround (x), (int) std::lround (y),
+                              (int) std::lround (punchOutW), (int) std::lround (btnH));
 }
 
 void WaveformPanel::setOverview (const std::vector<float>& peaks, double playheadPosition, bool hasAudioIn)
@@ -121,6 +129,19 @@ void WaveformPanel::setPunchMarker (double normalisedPosition, bool visible)
 
     punchMarker = normalisedPosition;
     punchMarkerVisible = visible;
+    repaint();
+}
+
+void WaveformPanel::setPunchOutMarker (double normalisedPosition, bool visible)
+{
+    normalisedPosition = juce::jlimit (0.0, 1.0, normalisedPosition);
+
+    if (visible == punchOutMarkerVisible
+        && std::abs (normalisedPosition - punchOutMarker) < 1.0e-6)
+        return;
+
+    punchOutMarker = normalisedPosition;
+    punchOutMarkerVisible = visible;
     repaint();
 }
 
@@ -254,8 +275,25 @@ void WaveformPanel::paint (juce::Graphics& g)
             juce::Path flag;
             flag.addTriangle (punchX, lineTop, punchX + 8.0f, lineTop + 4.0f, punchX, lineTop + 8.0f);
             g.fillPath (flag);
-            theme::drawText (g, "PUNCH", { punchX + 5.0f, lineTop + 8.0f, 48.0f, 12.0f },
+            theme::drawText (g, "PUNCH IN", { punchX + 5.0f, lineTop + 8.0f, 62.0f, 12.0f },
                              juce::Justification::centredLeft, labelFont, punchColour);
+        }
+
+        if (punchOutMarkerVisible)
+        {
+            const float punchOutX = waveX + (float) punchOutMarker * waveW;
+            const juce::Colour punchOutColour = juce::Colour (0xffffa53a);
+
+            g.setColour (punchOutColour.withAlpha (0.20f));
+            g.drawLine (punchOutX, lineTop, punchOutX, lineBottom, 4.0f);
+            g.setColour (punchOutColour);
+            g.drawLine (punchOutX, lineTop, punchOutX, lineBottom, 1.6f);
+
+            juce::Path flag;
+            flag.addTriangle (punchOutX, lineTop, punchOutX - 8.0f, lineTop + 4.0f, punchOutX, lineTop + 8.0f);
+            g.fillPath (flag);
+            theme::drawText (g, "PUNCH OUT", { punchOutX - 70.0f, lineTop + 8.0f, 64.0f, 12.0f },
+                             juce::Justification::centredRight, labelFont, punchOutColour);
         }
     }
 

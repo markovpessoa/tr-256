@@ -78,7 +78,8 @@ private:
     void setTrimInAtPlayhead();
     void setTrimOutAtPlayhead();
     void togglePunchIn();
-    void clearPunchMarker();
+    void togglePunchOut();
+    void clearPunchMarkers();
     void applyTrimRangeToEngine();
     void syncWaveformMarkers();
     void updateMarkerUi();
@@ -149,6 +150,9 @@ private:
     bool hasPunchInMarker { false };
     bool punchInArmed { false };
     double punchInSeconds { 0.0 };
+    bool hasPunchOutMarker { false };
+    bool punchOutArmed { false };
+    double punchOutSeconds { 0.0 };
     bool punchPreRollActiveUi { false };
     double lastKnownSampleRate { 48000.0 };
     juce::String lastDeviceSummary;
