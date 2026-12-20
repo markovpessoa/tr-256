@@ -169,11 +169,11 @@ public:
         }
 
         // Logical canvas: 1765 x 1053 (the Blender 3D faceplate; its baked
-        // header bar carries the command toolbar). Opens at scale 0.9
-        // (1588 x 948 content).
+        // header bar carries the command toolbar). Opens at scale 0.8
+        // (1412 x 842 content).
         constexpr double canvasW = (double) seis::MainComponent::canvasWidth;
         constexpr double canvasH = (double) seis::MainComponent::canvasHeight;
-        double scale = 0.9;
+        double scale = 0.8;
 
         if (auto* display = juce::Desktop::getInstance().getDisplays().getPrimaryDisplay())
         {
@@ -220,7 +220,7 @@ private:
             return;
 
         const double contentAspect = content->getPreferredAspectRatio();
-        const double referenceHeight = getHeight() > 0 ? (double) getHeight() : 948.0;
+        const double referenceHeight = getHeight() > 0 ? (double) getHeight() : 842.0;
         const double referenceWidth = referenceHeight * contentAspect;
 
         double frameWidth = 0.0;

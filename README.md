@@ -292,7 +292,7 @@ a 1 brilhante; damping do Freeverb), no painel **em cima do master**.
   (1652 × 79 px lógicos); a barra de comandos fica sobreposta à barra de
   título renderizada (`top-bar`, à direita de “Multitrack Tape Recorder”) e a
   proporção 1765:1053 fica travada no redimensionamento.
-- Janela: abre em ~**1588×948** de conteúdo (escala 0,9), limitada à área útil
+- Janela: abre em ~**1412×842** de conteúdo (escala 0,8), limitada à área útil
   da tela.
 - `Seis.exe --render-preview saida.png [largura altura]` gera a prévia
   off-screen (usada para QA visual e para o `preview.png`).
