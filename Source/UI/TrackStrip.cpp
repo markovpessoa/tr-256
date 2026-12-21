@@ -96,9 +96,9 @@ TrackStrip::TrackStrip (int trackIndex, Parameters& parameters)
         notifyChanged();
     };
 
-    inputBadge.onClick = [this]
+    inputBadge.onSourceSelected = [this] (int newSource)
     {
-        params.tracks[(size_t) index].inputSource.store (inputBadge.getSource(), std::memory_order_relaxed);
+        params.tracks[(size_t) index].inputSource.store (newSource, std::memory_order_relaxed);
         notifyChanged();
     };
 
@@ -158,7 +158,7 @@ void TrackStrip::setName (const juce::String& name)
 void TrackStrip::setArmEnabled (bool shouldEnable)
 {
     armButton.setEnabled (shouldEnable);
-    inputBadge.setCycleEnabled (shouldEnable);
+    inputBadge.setSelectionEnabled (shouldEnable);
 }
 
 void TrackStrip::setMeters (float peakLinear, float reductionDb, float dt)
@@ -221,10 +221,10 @@ void TrackStrip::resized()
     const float winY = 14.0f;
     const float winH = 32.0f;
     const float badgeW = InputBadge::preferredWidth();
-    const float badgeX = W - 18.0f - badgeW;
+    const float badgeX = W - 15.0f - badgeW;
     const float labelX = winX + 15.0f;
 
-    nameLabel.setBounds (toRect (labelX, winY, juce::jmax (20.0f, badgeX - 5.0f - labelX), winH));
+    nameLabel.setBounds (toRect (labelX, winY, juce::jmax (20.0f, badgeX - 4.0f - labelX), winH));
     inputBadge.setBounds (toRect (badgeX, winY + (winH - 18.0f) * 0.5f, badgeW, 18.0f));
 
     badgeArea = { winX, winY, 12.0f, winH };

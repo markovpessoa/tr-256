@@ -1,6 +1,7 @@
 #include "Widgets.h"
 
 #include <cmath>
+#include <utility>
 
 #include "Skin3D.h"
 
@@ -711,23 +712,34 @@ void InlineName::editorAboutToBeHidden (juce::TextEditor*)
 InputBadge::InputBadge()
 {
     setMouseCursor (juce::MouseCursor::PointingHandCursor);
-    setTooltip ("Record source: IN1, IN2, IN1+2, PIANO (synth), S.PIANO (sampled) or S.BASS (sampled) (click to cycle)");
+    setTooltip ("Record source: IN1, IN2, IN1+2, PIANO (synth), S.PIANO (sampled) or S.BASS (sampled) (click to choose)");
+}
+
+const juce::String& InputBadge::sourceLabel (int source)
+{
+    static const juce::String labels[numSources] = { "IN1", "IN2", "IN1+2", "PIANO",
+                                                     "S.PIANO", "S.BASS" };
+    static const juce::String empty;
+
+    return source >= 0 && source < numSources ? labels[source] : empty;
 }
 
 float InputBadge::preferredWidth()
 {
     const auto f = theme::font (theme::Weight::medium, 9.0f, 0.04f);
-    float maxW = theme::textWidth (f, "IN1+2");
-    maxW = juce::jmax (maxW, theme::textWidth (f, "PIANO"));
-    maxW = juce::jmax (maxW, theme::textWidth (f, "S.PIANO"));
-    maxW = juce::jmax (maxW, theme::textWidth (f, "S.BASS"));
-    static const float w = maxW + 8.0f;
-    return std::ceil (w);
+    float maxW = 0.0f;
+
+    for (int i = 0; i < numSources; ++i)
+        maxW = juce::jmax (maxW, theme::textWidth (f, sourceLabel (i)));
+
+    // Label + 2 px gap + 4 px chevron + 3 px padding on each side.
+    static const float w = std::ceil (maxW + 12.0f);
+    return w;
 }
 
 void InputBadge::setSource (int newSource)
 {
-    newSource = juce::jlimit (0, 5, newSource);
+    newSource = juce::jlimit (0, numSources - 1, newSource);
 
     if (source != newSource)
     {
@@ -736,35 +748,120 @@ void InputBadge::setSource (int newSource)
     }
 }
 
+void InputBadge::setSelectionEnabled (bool shouldEnable)
+{
+    if (selectionEnabled == shouldEnable)
+        return;
+
+    selectionEnabled = shouldEnable;
+    pressed = false;
+    hover = false;
+    setMouseCursor (selectionEnabled ? juce::MouseCursor::PointingHandCursor
+                                     : juce::MouseCursor::NormalCursor);
+    repaint();
+}
+
 void InputBadge::paint (juce::Graphics& g)
 {
     const auto area = getLocalBounds().toFloat().reduced (0.5f);
     const auto& blue = theme::colours::blue;
+    const bool active = menuOpen || pressed;
 
-    if (pressed || hover)
+    if (selectionEnabled && (active || hover))
     {
-        g.setColour (blue.withAlpha (pressed ? 0.22f : 0.12f));
+        g.setColour (blue.withAlpha (active ? 0.20f : 0.12f));
         g.fillRoundedRectangle (area, 5.0f);
     }
 
-    g.setColour (blue.withAlpha (cycleEnabled ? 0.55f : 0.25f));
+    g.setColour (blue.withAlpha (selectionEnabled ? (active ? 0.90f : (hover ? 0.75f : 0.55f))
+                                                  : 0.25f));
     g.drawRoundedRectangle (area, 5.0f, 1.0f);
 
-    const juce::String text = source == 0 ? "IN1"
-                                         : (source == 1 ? "IN2"
-                                                        : (source == 2 ? "IN1+2"
-                                                                       : (source == 3 ? "PIANO"
-                                                                                      : (source == 4 ? "S.PIANO"
-                                                                                                     : "S.BASS"))));
-    theme::drawText (g, text, { 0.0f, 0.0f, (float) getWidth(), (float) getHeight() },
-                     juce::Justification::centred,
-                     theme::font (theme::Weight::medium, 9.0f, 0.04f),
-                     blue.withAlpha (cycleEnabled ? 1.0f : 0.45f));
+    const auto f = theme::font (theme::Weight::medium, 9.0f, 0.04f);
+    const auto textColour = blue.withAlpha (selectionEnabled ? 1.0f : 0.45f);
+    const auto& label = sourceLabel (source);
+    const float textW = theme::textWidth (f, label);
+    constexpr float chevronW = 4.0f;
+    constexpr float chevronGap = 2.0f;
+    const float groupX = ((float) getWidth() - (textW + chevronGap + chevronW)) * 0.5f;
+
+    theme::drawText (g, label, { groupX, 0.0f, textW + 1.0f, (float) getHeight() },
+                     juce::Justification::centredLeft, f, textColour);
+
+    // Small chevron: points down when closed and flips up while the menu is open.
+    const float cx = groupX + textW + chevronGap + chevronW * 0.5f;
+    const float cy = (float) getHeight() * 0.5f + 0.5f;
+    const float dir = menuOpen ? -1.0f : 1.0f;
+
+    juce::Path chevron;
+    chevron.startNewSubPath (cx - 2.0f, cy - 1.0f * dir);
+    chevron.lineTo (cx, cy + 1.0f * dir);
+    chevron.lineTo (cx + 2.0f, cy - 1.0f * dir);
+
+    g.setColour (textColour.withAlpha (selectionEnabled ? 0.90f : 0.45f));
+    g.strokePath (chevron, juce::PathStrokeType (1.15f, juce::PathStrokeType::curved,
+                                                 juce::PathStrokeType::rounded));
+}
+
+void InputBadge::showSourceMenu()
+{
+    menuOpen = true;
+    repaint();
+
+    juce::PopupMenu menu;
+    menu.setLookAndFeel (&getLookAndFeel());
+
+    auto addSource = [&menu, this] (int index, const juce::String& hint)
+    {
+        juce::PopupMenu::Item item (sourceLabel (index));
+        item.itemID = index + 1;
+        item.isTicked = source == index;
+        item.shortcutKeyDescription = hint;
+        menu.addItem (std::move (item));
+    };
+
+    menu.addSectionHeader ("INPUTS");
+    addSource (0, {});
+    addSource (1, {});
+    addSource (2, {});
+    menu.addSeparator();
+    menu.addSectionHeader ("INSTRUMENTS");
+    addSource (3, "synth");
+    addSource (4, "sampled");
+    addSource (5, "sampled");
+
+    juce::Component::SafePointer<InputBadge> safe (this);
+    const auto options = juce::PopupMenu::Options()
+                             .withTargetComponent (this)
+                             .withPreferredPopupDirection (juce::PopupMenu::Options::PopupDirection::downwards)
+                             .withStandardItemHeight (21);
+
+    menu.showMenuAsync (options, [safe] (int result)
+    {
+        if (safe == nullptr)
+            return;
+
+        safe->menuOpen = false;
+        safe->repaint();
+
+        if (result <= 0 || result > numSources)
+            return;
+
+        const int chosen = result - 1;
+
+        if (chosen == safe->source)
+            return;
+
+        safe->setSource (chosen);
+
+        if (safe->onSourceSelected != nullptr)
+            safe->onSourceSelected (chosen);
+    });
 }
 
 void InputBadge::mouseDown (const juce::MouseEvent&)
 {
-    if (! cycleEnabled)
+    if (! selectionEnabled || menuOpen)
         return;
 
     pressed = true;
@@ -773,21 +870,17 @@ void InputBadge::mouseDown (const juce::MouseEvent&)
 
 void InputBadge::mouseUp (const juce::MouseEvent& e)
 {
-    if (! cycleEnabled)
+    if (! selectionEnabled)
         return;
 
     const bool wasPressed = pressed;
     pressed = false;
     repaint();
 
-    if (wasPressed && juce::Rectangle<float> ((float) getWidth(), (float) getHeight()).contains (e.position))
+    if (wasPressed && ! menuOpen
+        && juce::Rectangle<float> ((float) getWidth(), (float) getHeight()).contains (e.position))
     {
-        source = (source + 1) % 6;
-
-        if (onClick != nullptr)
-            onClick();
-
-        repaint();
+        showSourceMenu();
     }
 }
 

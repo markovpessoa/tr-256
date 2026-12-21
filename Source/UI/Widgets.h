@@ -228,19 +228,30 @@ private:
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (InlineName)
 };
 
-/** Small clickable badge showing the recording source of a track. */
+/** Small dropdown badge showing the recording source of a track. Clicking
+    opens a compact menu to pick an input (IN1/IN2/IN1+2) or an internal
+    instrument (PIANO/S.PIANO/S.BASS) directly. */
 class InputBadge final : public juce::Component,
                          public juce::SettableTooltipClient
 {
 public:
     InputBadge();
 
+    static constexpr int numSources = 6;
+
+    static const juce::String& sourceLabel (int source);
+
     void setSource (int source);
     int getSource() const noexcept { return source; }
-    void setCycleEnabled (bool shouldEnable) { cycleEnabled = shouldEnable; }
+
+    /** Enables/disables opening the dropdown (visual + interaction state). */
+    void setSelectionEnabled (bool shouldEnable);
+    bool isSelectionEnabled() const noexcept { return selectionEnabled; }
+
     static float preferredWidth();
 
-    std::function<void()> onClick;
+    /** Called when the user picks a different source in the dropdown. */
+    std::function<void (int)> onSourceSelected;
 
     void paint (juce::Graphics&) override;
     void mouseDown (const juce::MouseEvent&) override;
@@ -249,10 +260,13 @@ public:
     void mouseExit (const juce::MouseEvent&) override { hover = false; repaint(); }
 
 private:
+    void showSourceMenu();
+
     int source { 0 };
     bool hover { false };
     bool pressed { false };
-    bool cycleEnabled { true };
+    bool menuOpen { false };
+    bool selectionEnabled { true };
 
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (InputBadge)
 };

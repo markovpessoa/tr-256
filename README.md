@@ -21,9 +21,12 @@ Cada pista tem:
 
 - **Nome editável** (duplo clique no nome, até 18 caracteres; aplicado em
   maiúsculas; número e nome da pista em **laranja**) e **badge de fonte de
-  entrada** (`IN1`, `IN2`, `IN1+2`, `PIANO`, `S.PIANO`, `S.BASS`) — clique
-  para alternar de qual entrada do dispositivo ou instrumento virtual
-  (piano sintetizado, piano sampleado ou baixo sampleado) a pista grava.
+  entrada** (`IN1`, `IN2`, `IN1+2`, `PIANO`, `S.PIANO`, `S.BASS`) com uma
+  pequena seta (chevron): clique abre um **menu dropdown compacto** com os
+  grupos **INPUTS** e **INSTRUMENTS** para escolher de qual entrada do
+  dispositivo ou instrumento virtual (piano sintetizado, piano sampleado ou
+  baixo sampleado) a pista grava. O item atual fica marcado com um ponto azul e
+  `Esc`/clique fora cancela sem alterar a fonte.
 - **ENTRADA**: trim de 0 a +24 dB (0,5 = 0 dB). Como no Tape Recorder, o ganho
   **não** é impresso no WAV cru; vale para monitoração e exportação.
 - **HI-PASS** de 20 a 300 Hz (no mínimo = desligado).
@@ -47,9 +50,10 @@ Cada pista tem:
   duplo clique (reset) continuam funcionando. Os **LEDs de GR** (4 pontos) ficam
   entre o knob PAN e o topo do fader.
 - **Nome/entrada**: o nome editável (até 18 caracteres, maiúsculas) e o badge
-  `IN1`/`IN2`/`IN1+2`/`PIANO`/`S.PIANO`/`S.BASS` aparecem dentro da janela
-  preta superior de cada canal (duplo clique renomeia; clique no badge alterna
-  a fonte; botão direito abre o menu de contexto).
+  `IN1`/`IN2`/`IN1+2`/`PIANO`/`S.PIANO`/`S.BASS` (com seta de dropdown) aparecem
+  dentro da janela preta superior de cada canal (duplo clique renomeia; clique
+  no badge abre o menu de fontes com **INPUTS**/**INSTRUMENTS**; botão direito
+  abre o menu de contexto).
 - **Fader**: cap 3D renderizado (`export_ui/Fader/Fader_0162.png`, 51 × 73 px,
   já exportado com transparência/alfa) deslizando sobre o trilho escuro assado
   no painel, sem overlay por cima do cap; o componente é centralizado na
@@ -369,11 +373,12 @@ a 1 brilhante; damping do Freeverb), no painel **em cima do master**.
   FLAC/SFZ originais usadas na geração ficam em `Samples/` no workspace e não
   são necessárias em runtime).
 - O piano sintetizado `PIANO` continua sendo uma fonte separada de
-  `S.PIANO`/`S.BASS`: o badge de entrada cicla
-  `IN1 → IN2 → IN1+2 → PIANO → S.PIANO → S.BASS → IN1`. A troca de um
-  instrumento pelo outro é só uma questão de escolher a fonte na pista; a
-  gravação, monitoração, punch em camadas, clipes, faders, reverb, exportação
-  e backups funcionam igualmente para os três.
+  `S.PIANO`/`S.BASS`: no menu dropdown do badge, o grupo **INPUTS** traz
+  `IN1`, `IN2`, `IN1+2` e o grupo **INSTRUMENTS** traz `PIANO` (dica `synth`),
+  `S.PIANO` e `S.BASS` (dica `sampled`), com o item atual marcado por um ponto
+  azul. A troca de um instrumento pelo outro é só uma questão de escolher a
+  fonte na pista; a gravação, monitoração, punch em camadas, clipes, faders,
+  reverb, exportação e backups funcionam igualmente para os três.
 - A entrada é um **controlador MIDI USB** aberto via `juce::MidiInput` (MIDI 1.0
   comum: Note On/Off com velocity, sustain pedal CC64, All Notes Off/All Sound
   Off; qualquer canal 1–16). As mensagens entram por `MidiMessageCollector` e
@@ -388,9 +393,10 @@ a 1 brilhante; damping do Freeverb), no painel **em cima do master**.
   a escolha (inclusive `Off`) fica salva em `%APPDATA%\Seis\audio-device.xml`
   (`midiInputEnabled`, `midiInputIdentifier`, `midiInputName`). A lista também
   se atualiza enquanto a janela está aberta (conectar/desconectar controlador).
-- Para usar: clique no badge da pista até aparecer **`PIANO`** (synth),
-  **`S.PIANO`** (piano sampleado) ou **`S.BASS`** (baixo sampleado), arme a
-  pista (**GRAVAR**) e toque o controlador — o instrumento escolhido é
+- Para usar: abra o dropdown do badge da pista (clique no badge) e escolha
+  **`PIANO`** (synth), **`S.PIANO`** (piano sampleado) ou **`S.BASS`** (baixo
+  sampleado) no grupo **INSTRUMENTS**; arme a pista (**GRAVAR**) e toque o
+  controlador — o instrumento escolhido é
   monitorado ao vivo (com **MONITOR** ligado) e gravado como **áudio PCM cru**
   normalmente. Como cada instrumento é renderizado em um buffer estéreo antes
   do loop das pistas, monitoração, gravação, punch-in/out, overdub, clipes,
@@ -585,12 +591,13 @@ $cmake = "C:\Program Files\Microsoft Visual Studio\18\Community\Common7\IDE\Comm
    Universal Audio Volt, 44,1 kHz, 512 spf.
 3. Para gravar a primeira pista: clique em **GRAVAR** na pista desejada
    (o botão acende em coral) e ajuste a fonte no badge ao lado do nome
-   (`IN1`/`IN2`/`IN1+2`/`PIANO`/`S.PIANO`/`S.BASS`). Pressione **REC** (ou `R`).
+   (`IN1`/`IN2`/`IN1+2` em **INPUTS** ou `PIANO`/`S.PIANO`/`S.BASS` em
+   **INSTRUMENTS** no menu dropdown que abre ao clicar no badge). Pressione **REC** (ou `R`).
    Ajuste **ENTRADA** para ouvir o nível de monitoração; os LEDs da pista e os
    VUs mostram a saída. Pressione **STOP** ou **REC**/`R` para finalizar (o WAV
    é salvo em seguida). Para tocar/gravar pelo controlador MIDI USB, escolha
    `PIANO` (piano sintetizado), `S.PIANO` (piano sampleado) ou `S.BASS` (baixo
-   sampleado) no badge, confira o dispositivo em **AUDIO → MIDI INPUT** (ou
+   sampleado) no menu **INSTRUMENTS** do badge, confira o dispositivo em **AUDIO → MIDI INPUT** (ou
    deixe no automático) e toque as teclas: o áudio do instrumento é monitorado
    e gravado como qualquer outra entrada.
 4. Para overdub: deixe a nova pista armada e pressione **PLAY** (ou `R` a partir
@@ -697,7 +704,7 @@ Source/
   UI/
     Theme.h/.cpp                     paleta, Rubik embutida, textos e painéis
     Skin3D.h/.cpp                    projeção câmera→canvas, regiões do layout 3D e carga das imagens embutidas (faceplate, cap, botões)
-    Widgets.h/.cpp                   Knob/Fader com skin 3D (ponteiro/cap), LedMeter, GrLeds, MarkerButton, MiniToggleButton, InlineName, InputBadge
+    Widgets.h/.cpp                   Knob/Fader com skin 3D (ponteiro/cap), LedMeter, GrLeds, MarkerButton, MiniToggleButton, InlineName, InputBadge (dropdown de fonte: chevron, menu INPUTS/INSTRUMENTS, item marcado)
     TrackStrip.h/.cpp                overlay da pista sobre a coluna 3D (8 knobs em zigue-zague, fader, medidor, M/S/rec, nome/entrada)
     MasterStrip.h/.cpp               overlay do master 3D (HIGH/MID/LOW/COMP/SAT, fader, 2 medidores, GR; sem knob GAIN)
     ReverbPanel.h/.cpp               overlay do reverb 3D (LEVEL/TIME/PRE-DELAY/TONE)
@@ -705,7 +712,7 @@ Source/
     WaveformPanel.h/.cpp             tela preta full-width do painel 3D (1698x81) com waveform, grid de compassos, faixas de clipes no Solo (linhas empilhadas por camada, arrastar laterais, deletar), marcadores e botões GRID/IN/OUT/PUNCH IN/PUNCH OUT no canto superior direito
     Toolbar.h/.cpp                   barra de comandos sobreposta à top-bar do render (projeto, status, METRÔNOMO + volume + LEDs de tempo + BPM, MONITOR/PROJETO/EXPORTAR/ÁUDIO; PROJECT acende quando o painel de projetos está aberto)
     ProjectsPanel.h/.cpp             janela central compacta (420x700 lógicos) vetorial da biblioteca de projetos (pasta-base, CHANGE FOLDER, REFRESH, lista clicável com OPEN, campo de nome + NEW PROJECT, status, X)
-    LookAndFeel.h/.cpp               cores dos widgets JUCE (menus, editores, janela de áudio)
+    LookAndFeel.h/.cpp               cores dos widgets JUCE + popups/menus compactos no tema escuro (Rubik, cartão arredondado, cabeçalhos de seção com ponto, item selecionado com ponto azul, dica à direita)
     AudioSettingsWindow.h/.cpp       AudioDeviceSelectorComponent + seletor/status/REFRESH de entrada MIDI (instrumentos virtuais PIANO/S.PIANO/S.BASS) em janela própria
 ```
 
@@ -907,7 +914,8 @@ todas as pistas → soma no bus master + retorno do reverb (Freeverb com pré-de
   All Notes Off (CC123) zerou a cauda. Resultado `OVERALL: OK`.
 - **Piano virtual — ao vivo em pasta temporária isolada** (ASIO Universal Audio
   Volt 44,1 kHz / 512, notas MIDI injetadas pelo callback de entrada): o badge
-  da pista 1 ciclou `IN1 → IN2 → IN1+2 → PIANO`; a janela **AUDIO** listou
+  da pista 1 ciclou (na época, o clique no badge ciclava as fontes; hoje ele
+  abre o menu dropdown) `IN1 → IN2 → IN1+2 → PIANO`; a janela **AUDIO** listou
   `Off`, `Volt 2` e `Q Mini`, abriu `Volt 2` (status `MIDI: Volt 2`, ponto de
   atividade), trocou para `Off` (`MIDI: off`, medidores zerados) e voltou para
   `Volt 2`; a escolha ficou salva no `audio-device.xml`. Com a pista 1 vazia
@@ -930,7 +938,8 @@ todas as pistas → soma no bus master + retorno do reverb (Freeverb com pré-de
   completo de decodificação + render em ~1,2 s).
 - **Instrumentos sampleados — ao vivo em pasta temporária isolada** (ASIO
   Universal Audio Volt 44,1 kHz / 512, notas MIDI injetadas temporariamente
-  pelo callback de entrada): pista 1 com 4 cliques no badge (`IN1 → IN2 →
+  pelo callback de entrada): pista 1 com 4 cliques no badge (na época, o clique
+  ciclava as fontes; hoje o badge abre o menu dropdown) (`IN1 → IN2 →
   IN1+2 → PIANO → S.PIANO`) ficou `S.PIANO`; armada e vazia, o LED da pista e
   os VUs acenderam monitorando o Salamander ao vivo; um REC de ~3,67 s gerou
   `Pista 1.wav` 24-bit estéreo 44,1 kHz com pico 0,3292 / RMS 0,0600 e o
@@ -942,6 +951,20 @@ todas as pistas → soma no bus master + retorno do reverb (Freeverb com pré-de
   waveforms são restaurados. O injetor temporário de MIDI foi removido antes
   do commit e o build final foi recompilado e testado com os autotestes e o
   preview; nenhum sample original em `Samples/` foi alterado.
+- **Menu dropdown de fontes — ao vivo em pasta temporária isolada** (ASIO
+  Universal Audio Volt 44,1 kHz / 512): o badge da pista 1 passou a exibir a
+  seta (`IN1 ▾`); um clique abriu o menu compacto com **INPUTS** (`IN1`, `IN2`,
+  `IN1+2`) e **INSTRUMENTS** (`PIANO` com dica `synth`, `S.PIANO` e `S.BASS`
+  com dica `sampled`), cartão escuro arredondado, item atual marcado com ponto
+  azul e o badge ativo com a seta invertida. Seleção por mouse (`S.PIANO`,
+  `S.BASS`) e por teclado (`↓` ×4 + Enter → `PIANO`) atualizou o badge e o
+  `.rec` (`inputSource: 4`, `5` e `3`); `Esc` cancelou sem alterar a fonte.
+  Ao reabrir o projeto, os badges `S.PIANO`/`PIANO` e o ponto azul no item
+  selecionado foram restaurados. Os rótulos `IN1`/`IN2`/`PIANO`/`S.PIANO`/
+  `S.BASS` e os nomes das pistas (`1 Guitar`, `2 Vocals`, etc.) continuam
+  cabendo na janela do canal sem corte; o menu também usa o mesmo visual
+  compacto nos demais popups do app. `--render-preview`, `--piano-selftest` e
+  `--sampled-selftest` (`OVERALL: OK`) foram reexecutados no build final.
 
 ## Limitações conhecidas / ideias futuras
 
