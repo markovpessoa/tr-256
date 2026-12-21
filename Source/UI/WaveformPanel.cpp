@@ -3,6 +3,8 @@
 #include <algorithm>
 #include <cmath>
 
+#include "../Audio/ClipEditing.h"
+
 namespace seis
 {
 
@@ -33,6 +35,7 @@ namespace
 
 WaveformPanel::WaveformPanel()
     : gridButton ("GRID", theme::colours::orange),
+      snapButton ("SNAP", theme::colours::orange),
       markInButton ("IN", theme::colours::coral),
       markOutButton ("OUT", theme::colours::coral),
       punchButton ("PUNCH IN", theme::colours::orange),
@@ -40,16 +43,19 @@ WaveformPanel::WaveformPanel()
 {
     setMouseCursor (juce::MouseCursor::PointingHandCursor);
 
-    for (auto* button : { &gridButton, &markInButton, &markOutButton, &punchButton, &punchOutButton })
+    for (auto* button : { &gridButton, &snapButton, &markInButton, &markOutButton, &punchButton, &punchOutButton })
         addAndMakeVisible (*button);
 
     gridButton.setTooltip ("Show minimalist bar grid (4/4 at the metronome BPM)");
+    snapButton.setTooltip ("Snap clip edits to the bar grid (move, trim, slice, duplicate); hold Alt while dragging to bypass");
+    snapButton.setActive (true);
     markInButton.setTooltip ("Set IN (trim start) at the playhead");
     markOutButton.setTooltip ("Set OUT (trim end) at the playhead");
     punchButton.setTooltip ("Arm punch-in at the playhead: REC pre-rolls, then records from the punch-in point");
     punchOutButton.setTooltip ("Arm punch-out at the playhead: recording leaves REC automatically here and keeps playing");
 
     gridButton.onClick = [this] { setGridEnabled (! gridEnabled); };
+    snapButton.onClick = [this] { setSnapEnabled (! snapEnabled); };
     markInButton.onClick = [this] { if (onMarkIn != nullptr) onMarkIn(); };
     markOutButton.onClick = [this] { if (onMarkOut != nullptr) onMarkOut(); };
     punchButton.onClick = [this] { if (onPunchToggle != nullptr) onPunchToggle(); };
@@ -64,6 +70,43 @@ void WaveformPanel::setGridEnabled (bool shouldShow)
         gridButton.setActive (gridEnabled);
         repaint();
     }
+}
+
+void WaveformPanel::setSnapEnabled (bool shouldSnap)
+{
+    if (snapEnabled != shouldSnap)
+    {
+        snapEnabled = shouldSnap;
+        snapButton.setActive (snapEnabled);
+        repaint();
+    }
+}
+
+double WaveformPanel::barGridSeconds() const noexcept
+{
+    return clipedit::barGridSecondsForBpm (gridBpm);
+}
+
+bool WaveformPanel::shouldSnap (const juce::ModifierKeys& mods) const noexcept
+{
+    return snapEnabled && ! mods.isAltDown();
+}
+
+double WaveformPanel::clipTimeFromX (float x) const noexcept
+{
+    const float waveX = contentInset;
+    const float waveW = (float) getWidth() - 2.0f * contentInset;
+
+    if (waveW <= 1.0f || timelineSeconds <= 0.0)
+        return 0.0;
+
+    const double normalised = juce::jlimit (0.0, 1.0, (double) (x - waveX) / (double) waveW);
+    return normalised * timelineSeconds;
+}
+
+double WaveformPanel::playheadSeconds() const noexcept
+{
+    return juce::jlimit (0.0, 1.0, playheadNormalised) * timelineSeconds;
 }
 
 void WaveformPanel::setClipLanes (std::vector<ClipLane> newLanes)
@@ -90,6 +133,7 @@ void WaveformPanel::setClipLanes (std::vector<ClipLane> newLanes)
                     || std::abs (a.clips[c].endSeconds - b.clips[c].endSeconds) > 1.0e-6
                     || std::abs (a.clips[c].fullStartSeconds - b.clips[c].fullStartSeconds) > 1.0e-6
                     || std::abs (a.clips[c].fullEndSeconds - b.clips[c].fullEndSeconds) > 1.0e-6
+                    || std::abs (a.clips[c].sourceStartSeconds - b.clips[c].sourceStartSeconds) > 1.0e-6
                     || a.clips[c].layer != b.clips[c].layer)
                     return false;
         }
@@ -100,14 +144,42 @@ void WaveformPanel::setClipLanes (std::vector<ClipLane> newLanes)
     if (lanesEqual())
         return;
 
+    const int previousTrack = (selectedLane >= 0 && selectedLane < (int) clipLanes.size())
+                                  ? clipLanes[(size_t) selectedLane].trackIndex
+                                  : -1;
+    const int previousClip = selectedClip;
+
     clipLanes = std::move (newLanes);
     draggingClip = false;
     dragLane = -1;
     dragClip = -1;
+    dragWholeClip = false;
+    pendingClipClick = false;
+    pendingLane = -1;
+    pendingClip = -1;
     hoverLane = -1;
     hoverClip = -1;
     selectedLane = -1;
     selectedClip = -1;
+
+    // Keep the selection on the same track/clip while editing (trim, move,
+    // slice keeps the left piece at the same index, repeated duplicate keeps
+    // the source selected).
+    if (previousTrack >= 0 && previousClip >= 0)
+    {
+        for (int li = 0; li < (int) clipLanes.size(); ++li)
+        {
+            const auto& lane = clipLanes[(size_t) li];
+
+            if (lane.trackIndex == previousTrack && previousClip < (int) lane.clips.size())
+            {
+                selectedLane = li;
+                selectedClip = previousClip;
+                break;
+            }
+        }
+    }
+
     repaint();
 }
 
@@ -130,6 +202,8 @@ bool WaveformPanel::deleteSelectedClip()
     hoverLane = -1;
     hoverClip = -1;
     draggingClip = false;
+    dragWholeClip = false;
+    pendingClipClick = false;
     lane.clips.erase (lane.clips.begin() + clipIndex);
     updateLaneLayers (lane);
 
@@ -140,6 +214,66 @@ bool WaveformPanel::deleteSelectedClip()
 
     if (onClipDeleteRequested != nullptr)
         onClipDeleteRequested (trackIndex, clipIndex);
+
+    return true;
+}
+
+bool WaveformPanel::sliceSelectedClip (bool bypassSnap)
+{
+    if (! clipEditingEnabled || ! hasSelectedClip())
+        return false;
+
+    if (selectedLane < 0 || selectedLane >= (int) clipLanes.size())
+        return false;
+
+    const auto& lane = clipLanes[(size_t) selectedLane];
+
+    if (selectedClip < 0 || selectedClip >= (int) lane.clips.size())
+        return false;
+
+    const auto& clip = lane.clips[(size_t) selectedClip];
+    const double rawCut = playheadSeconds();
+    double cut = rawCut;
+
+    if (! bypassSnap && snapEnabled)
+    {
+        const double grid = barGridSeconds();
+
+        if (grid > 1.0e-6)
+        {
+            const double length = clip.endSeconds - clip.startSeconds;
+            const double minLength = juce::jmin (clipedit::minClipSeconds, length * 0.25);
+            const double snapped = clipedit::snapToGrid (rawCut, grid);
+
+            if (snapped > clip.startSeconds + minLength
+                && snapped < clip.endSeconds - minLength)
+                cut = snapped;
+        }
+    }
+
+    if (onClipSliceRequested != nullptr)
+        onClipSliceRequested (lane.trackIndex, selectedClip, cut);
+
+    return true;
+}
+
+bool WaveformPanel::duplicateSelectedClip (bool bypassSnap)
+{
+    if (! clipEditingEnabled || ! hasSelectedClip())
+        return false;
+
+    if (selectedLane < 0 || selectedLane >= (int) clipLanes.size())
+        return false;
+
+    const auto& lane = clipLanes[(size_t) selectedLane];
+
+    if (selectedClip < 0 || selectedClip >= (int) lane.clips.size())
+        return false;
+
+    const double grid = (! bypassSnap && snapEnabled) ? barGridSeconds() : 0.0;
+
+    if (onClipDuplicateRequested != nullptr)
+        onClipDuplicateRequested (lane.trackIndex, selectedClip, grid);
 
     return true;
 }
@@ -156,6 +290,8 @@ void WaveformPanel::setClipEditingEnabled (bool shouldEnable)
         draggingClip = false;
         dragLane = -1;
         dragClip = -1;
+        dragWholeClip = false;
+        pendingClipClick = false;
         hoverLane = -1;
         hoverClip = -1;
         selectedLane = -1;
@@ -395,19 +531,24 @@ void WaveformPanel::resized()
     // Compact marker/view buttons tucked into the top-right corner of the screen.
     const float gap = 4.0f;
     const float gridW = 46.0f;
+    const float snapW = 42.0f;
+    const float snapGap = 4.0f;
     const float gridGap = 10.0f;
     const float inW = 34.0f;
     const float outW = 36.0f;
     const float punchInW = 62.0f;
     const float punchOutW = 70.0f;
-    const float totalW = gridW + gridGap + inW + gap + outW + gap + punchInW + gap + punchOutW;
+    const float totalW = gridW + snapGap + snapW + gridGap + inW + gap + outW + gap + punchInW + gap + punchOutW;
     const float btnH = 18.0f;
     const float y = 3.0f;
     float x = (float) getWidth() - 8.0f - totalW;
 
     gridButton.setBounds ((int) std::lround (x), (int) std::lround (y),
                           (int) std::lround (gridW), (int) std::lround (btnH));
-    x += gridW + gridGap;
+    x += gridW + snapGap;
+    snapButton.setBounds ((int) std::lround (x), (int) std::lround (y),
+                          (int) std::lround (snapW), (int) std::lround (btnH));
+    x += snapW + gridGap;
     markInButton.setBounds ((int) std::lround (x), (int) std::lround (y),
                             (int) std::lround (inW), (int) std::lround (btnH));
     x += inW + gap;
@@ -705,15 +846,34 @@ void WaveformPanel::mouseDown (const juce::MouseEvent& e)
             selectedClip = clip;
             repaint();
 
+            const auto& c = clipLanes[(size_t) lane].clips[(size_t) clip];
+            const double length = c.endSeconds - c.startSeconds;
+            const double minLength = juce::jmin (clipedit::minClipSeconds, length * 0.25);
+            const double ph = playheadSeconds();
+            const bool canSlice = length > minLength * 2.0
+                                  && ph > c.startSeconds + minLength
+                                  && ph < c.endSeconds - minLength;
+
             juce::PopupMenu menu;
-            menu.addItem (1, "Delete clip");
+            menu.addItem (1, "Slice at playhead (S)", canSlice);
+            menu.addItem (2, "Duplicate clip (Ctrl+D)");
+            menu.addSeparator();
+            menu.addItem (3, "Delete clip");
+
             juce::Component::SafePointer<WaveformPanel> safe (this);
             menu.showMenuAsync (juce::PopupMenu::Options()
                                     .withTargetComponent (this)
                                     .withMousePosition(),
                                 [safe] (int result)
                                 {
-                                    if (safe != nullptr && result == 1)
+                                    if (safe == nullptr || result == 0)
+                                        return;
+
+                                    if (result == 1)
+                                        safe->sliceSelectedClip();
+                                    else if (result == 2)
+                                        safe->duplicateSelectedClip();
+                                    else if (result == 3)
                                         safe->deleteSelectedClip();
                                 });
         }
@@ -726,6 +886,8 @@ void WaveformPanel::mouseDown (const juce::MouseEvent& e)
 
         return;
     }
+
+    pendingClipClick = false;
 
     if (clipEditingEnabled && ! clipLanes.empty())
     {
@@ -757,6 +919,7 @@ void WaveformPanel::mouseDown (const juce::MouseEvent& e)
             selectedLane = lane;
             selectedClip = clip;
             draggingClip = true;
+            dragWholeClip = false;
             seeking = false;
             dragLane = lane;
             dragClip = clip;
@@ -765,6 +928,19 @@ void WaveformPanel::mouseDown (const juce::MouseEvent& e)
             dragOrigStart = dragNewStart = c.startSeconds;
             dragOrigEnd = dragNewEnd = c.endSeconds;
             setMouseCursor (juce::MouseCursor::LeftRightResizeCursor);
+            repaint();
+            return;
+        }
+
+        if (bodyLane >= 0 && bodyClip >= 0)
+        {
+            // Body press: select + remember a potential move drag; a plain
+            // click (no drag) seeks to the clicked position on mouseUp.
+            pendingClipClick = true;
+            pendingLane = bodyLane;
+            pendingClip = bodyClip;
+            pendingClickPos = e.position;
+            pendingClickTime = clipTimeFromX (e.position.x);
             repaint();
             return;
         }
@@ -786,38 +962,121 @@ void WaveformPanel::mouseDown (const juce::MouseEvent& e)
 
 void WaveformPanel::mouseDrag (const juce::MouseEvent& e)
 {
+    if (pendingClipClick && ! draggingClip)
+    {
+        if (pendingClickPos.getDistanceFrom (e.position) <= 3.0f)
+            return;
+
+        if (pendingLane >= 0 && pendingLane < (int) clipLanes.size()
+            && pendingClip >= 0 && pendingClip < (int) clipLanes[(size_t) pendingLane].clips.size())
+        {
+            draggingClip = true;
+            dragWholeClip = true;
+            dragLane = pendingLane;
+            dragClip = pendingClip;
+            dragLeftEdge = false;
+            const auto& c = clipLanes[(size_t) dragLane].clips[(size_t) dragClip];
+            dragOrigStart = dragNewStart = c.startSeconds;
+            dragOrigEnd = dragNewEnd = c.endSeconds;
+            dragMouseStartTime = pendingClickTime;
+            pendingClipClick = false;
+            pendingLane = -1;
+            pendingClip = -1;
+            setMouseCursor (juce::MouseCursor::DraggingHandCursor);
+            repaint();
+        }
+        else
+        {
+            pendingClipClick = false;
+            pendingLane = -1;
+            pendingClip = -1;
+            return;
+        }
+    }
+
     if (draggingClip)
     {
         if (dragLane < 0 || dragLane >= (int) clipLanes.size() || timelineSeconds <= 0.0)
             return;
 
-        const auto& clip = clipLanes[(size_t) dragLane].clips[(size_t) dragClip];
-        const double fullStart = juce::jmax (0.0, clip.fullStartSeconds);
-        const double fullEnd = juce::jmin (timelineSeconds, clip.fullEndSeconds);
-        const double fullLength = fullEnd - fullStart;
+        auto& lane = clipLanes[(size_t) dragLane];
+        const int clipCount = (int) lane.clips.size();
 
-        if (fullLength <= 0.002)
+        if (dragClip < 0 || dragClip >= clipCount)
             return;
 
-        const float waveX = contentInset;
-        const float waveW = (float) getWidth() - 2.0f * contentInset;
+        const auto& clip = lane.clips[(size_t) dragClip];
+        const double tMouse = clipTimeFromX (e.position.x);
+        const double grid = barGridSeconds();
+        const bool snap = shouldSnap (e.mods) && grid > 1.0e-6;
 
-        if (waveW <= 1.0f)
-            return;
-
-        const double t = juce::jlimit (0.0, 1.0, (double) (e.position.x - waveX) / (double) waveW)
-                         * timelineSeconds;
-        const double minLength = juce::jmin (0.02, fullLength * 0.5);
-
-        if (dragLeftEdge)
+        if (dragWholeClip)
         {
-            dragNewStart = juce::jlimit (fullStart, clip.endSeconds - minLength, t);
-            dragNewEnd = clip.endSeconds;
+            const double length = dragOrigEnd - dragOrigStart;
+            double rawStart = dragOrigStart + (tMouse - dragMouseStartTime);
+
+            if (snap)
+                rawStart = clipedit::snapToGrid (rawStart, grid);
+
+            double previousEnd = 0.0;
+            double nextStart = 0.0;
+            bool hasNext = false;
+
+            for (int i = 0; i < clipCount; ++i)
+            {
+                if (i == dragClip)
+                    continue;
+
+                const auto& other = lane.clips[(size_t) i];
+
+                if (other.layer != clip.layer)
+                    continue;
+
+                if (other.endSeconds <= dragOrigStart + clipedit::epsilon)
+                    previousEnd = juce::jmax (previousEnd, other.endSeconds);
+                else if (other.startSeconds >= dragOrigEnd - clipedit::epsilon)
+                {
+                    if (! hasNext || other.startSeconds < nextStart)
+                    {
+                        nextStart = other.startSeconds;
+                        hasNext = true;
+                    }
+                }
+            }
+
+            const double minStart = juce::jmax (0.0, previousEnd);
+            double maxStart = timelineSeconds - length;
+
+            if (hasNext)
+                maxStart = juce::jmin (maxStart, nextStart - length);
+
+            maxStart = juce::jmin (maxStart, timelineSeconds - length);
+
+            if (maxStart < minStart)
+                maxStart = minStart;
+
+            dragNewStart = juce::jlimit (minStart, maxStart, rawStart);
+            dragNewEnd = dragNewStart + length;
         }
         else
         {
-            dragNewStart = clip.startSeconds;
-            dragNewEnd = juce::jlimit (clip.startSeconds + minLength, fullEnd, t);
+            double t = tMouse;
+
+            if (snap)
+                t = clipedit::snapToGrid (t, grid);
+
+            if (dragLeftEdge)
+            {
+                dragNewStart = t;
+                dragNewEnd = dragOrigEnd;
+            }
+            else
+            {
+                dragNewStart = dragOrigStart;
+                dragNewEnd = t;
+            }
+
+            clipedit::clampTrimRange (lane.clips, dragClip, dragNewStart, dragNewEnd);
         }
 
         repaint();
@@ -828,29 +1087,58 @@ void WaveformPanel::mouseDrag (const juce::MouseEvent& e)
         seekFromPosition (e.position);
 }
 
-void WaveformPanel::mouseUp (const juce::MouseEvent&)
+void WaveformPanel::mouseUp (const juce::MouseEvent& e)
 {
+    if (pendingClipClick && ! draggingClip)
+    {
+        pendingClipClick = false;
+        pendingLane = -1;
+        pendingClip = -1;
+        // Plain click on a clip selects it and moves the playhead there, so a
+        // second click/S can slice at the clicked position.
+        seekFromPosition (e.position);
+        repaint();
+        return;
+    }
+
     if (draggingClip)
     {
-        draggingClip = false;
-        const int lane = dragLane;
-        const int clip = dragClip;
+        const bool whole = dragWholeClip;
+        const int laneIndex = dragLane;
+        const int clipIndex = dragClip;
         const double newStart = dragNewStart;
         const double newEnd = dragNewEnd;
-        const bool changed = std::abs (newStart - dragOrigStart) > 1.0e-5
-                             || std::abs (newEnd - dragOrigEnd) > 1.0e-5;
+        draggingClip = false;
+        dragWholeClip = false;
         dragLane = -1;
         dragClip = -1;
 
-        if (changed && lane >= 0 && lane < (int) clipLanes.size()
-            && clip >= 0 && clip < (int) clipLanes[(size_t) lane].clips.size())
+        if (laneIndex >= 0 && laneIndex < (int) clipLanes.size()
+            && clipIndex >= 0 && clipIndex < (int) clipLanes[(size_t) laneIndex].clips.size())
         {
-            auto& c = clipLanes[(size_t) lane].clips[(size_t) clip];
-            c.startSeconds = newStart;
-            c.endSeconds = newEnd;
+            auto& lane = clipLanes[(size_t) laneIndex];
+            const int trackIndex = lane.trackIndex;
+            bool changed = false;
 
-            if (onClipTrimmed != nullptr)
-                onClipTrimmed (clipLanes[(size_t) lane].trackIndex, clip, newStart, newEnd);
+            if (whole)
+                changed = clipedit::moveClip (lane.clips, clipIndex, newStart);
+            else
+                changed = clipedit::trimClip (lane.clips, clipIndex, newStart, newEnd);
+
+            if (changed)
+            {
+                const auto& c = lane.clips[(size_t) clipIndex];
+
+                if (whole)
+                {
+                    if (onClipMoved != nullptr)
+                        onClipMoved (trackIndex, clipIndex, c.startSeconds);
+                }
+                else if (onClipTrimmed != nullptr)
+                {
+                    onClipTrimmed (trackIndex, clipIndex, c.startSeconds, c.endSeconds);
+                }
+            }
         }
 
         repaint();
@@ -868,25 +1156,34 @@ void WaveformPanel::mouseUp (const juce::MouseEvent&)
 
 void WaveformPanel::mouseMove (const juce::MouseEvent& e)
 {
-    if (draggingClip)
+    if (draggingClip || pendingClipClick)
         return;
 
     int lane = -1;
     int clip = -1;
     bool left = false;
-    const bool hit = clipEditingEnabled && ! clipLanes.empty()
-                     && findClipEdgeAt (e.position, lane, clip, left);
+    bool edgeHit = clipEditingEnabled && ! clipLanes.empty()
+                   && findClipEdgeAt (e.position, lane, clip, left);
+    bool bodyHit = false;
 
-    if (lane != hoverLane || clip != hoverClip || left != hoverLeftEdge)
+    if (! edgeHit && clipEditingEnabled && ! clipLanes.empty())
+        bodyHit = findClipAt (e.position, lane, clip);
+
+    const int newHoverLane = (edgeHit || bodyHit) ? lane : -1;
+    const int newHoverClip = (edgeHit || bodyHit) ? clip : -1;
+    const bool newHoverLeft = edgeHit && left;
+
+    if (newHoverLane != hoverLane || newHoverClip != hoverClip || newHoverLeft != hoverLeftEdge)
     {
-        hoverLane = hit ? lane : -1;
-        hoverClip = hit ? clip : -1;
-        hoverLeftEdge = hit ? left : false;
+        hoverLane = newHoverLane;
+        hoverClip = newHoverClip;
+        hoverLeftEdge = newHoverLeft;
         repaint();
     }
 
-    setMouseCursor (hit ? juce::MouseCursor::LeftRightResizeCursor
-                        : juce::MouseCursor::PointingHandCursor);
+    setMouseCursor (edgeHit ? juce::MouseCursor::LeftRightResizeCursor
+                            : (bodyHit ? juce::MouseCursor::DraggingHandCursor
+                                       : juce::MouseCursor::PointingHandCursor));
 }
 
 void WaveformPanel::mouseExit (const juce::MouseEvent&)
@@ -895,10 +1192,11 @@ void WaveformPanel::mouseExit (const juce::MouseEvent&)
     {
         hoverLane = -1;
         hoverClip = -1;
+        hoverLeftEdge = false;
         repaint();
     }
 
-    if (! draggingClip)
+    if (! draggingClip && ! pendingClipClick)
         setMouseCursor (juce::MouseCursor::PointingHandCursor);
 }
 

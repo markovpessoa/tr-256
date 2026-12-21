@@ -98,6 +98,7 @@ set(SEIS_SOURCES
     Source/Main.cpp
     Source/MainComponent.cpp
     Source/Audio/AudioEngine.cpp
+    Source/Audio/ClipEditing.cpp
     Source/Audio/Exporter.cpp
     Source/Audio/Metronome.cpp
     Source/Audio/MixProcessor.cpp

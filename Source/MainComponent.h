@@ -84,6 +84,9 @@ private:
     void syncWaveformMarkers();
     void syncClipOverlay (TransportState state);
     void handleClipTrimmed (int trackIndex, int clipIndex, double newStart, double newEnd);
+    void handleClipMoved (int trackIndex, int clipIndex, double newStartSeconds);
+    void handleClipSliced (int trackIndex, int clipIndex, double cutSeconds);
+    void handleClipDuplicated (int trackIndex, int clipIndex, double gridSeconds);
     void handleClipDeleted (int trackIndex, int clipIndex);
     void updateMarkerUi();
     double effectiveTrimStart (double timeline) const noexcept;

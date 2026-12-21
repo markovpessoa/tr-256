@@ -7,6 +7,7 @@
 #include <SeisData.h>
 
 #include "AppInfo.h"
+#include "Audio/ClipEditing.h"
 #include "Audio/Metronome.h"
 #include "Audio/SampledInstrument.h"
 #include "Audio/VirtualPiano.h"
@@ -888,6 +889,211 @@ juce::String runDrumsSelfTest()
     return report;
 }
 
+/** Offline check of the clip editing rules (slice, duplicate, move, trim,
+    source-offset sound mapping, neighbour clamping and grid snap). */
+juce::String runClipsSelfTest()
+{
+    using namespace seis::clipedit;
+    using seis::TrackClip;
+
+    juce::String report;
+    report << "Seis clip editing self-test\n";
+
+    bool allOk = true;
+
+    auto check = [&] (const juce::String& label, bool ok, const juce::String& detail)
+    {
+        allOk = allOk && ok;
+        report << "  " << label << ": " << detail << " -> " << (ok ? "OK" : "FAIL") << "\n";
+    };
+
+    auto near = [] (double a, double b, double eps = 1.0e-6) { return std::abs (a - b) <= eps; };
+
+    report << "\n[Grid snap]\n";
+    {
+        const double bar = barGridSecondsForBpm (120.0f);
+        check ("120 BPM bar = 2 s", near (bar, 2.0), "bar=" + juce::String (bar, 4));
+        check ("snap 1.10 s -> 2 s", near (snapToGrid (1.10, bar), 2.0),
+               "got=" + juce::String (snapToGrid (1.10, bar), 4));
+        check ("snap 2.90 s -> 2 s", near (snapToGrid (2.90, bar), 2.0),
+               "got=" + juce::String (snapToGrid (2.90, bar), 4));
+        check ("snap 3.20 s -> 4 s", near (snapToGrid (3.20, bar), 4.0),
+               "got=" + juce::String (snapToGrid (3.20, bar), 4));
+        check ("snap disabled with 0 grid", near (snapToGrid (1.234, 0.0), 1.234), "unchanged");
+    }
+
+    report << "\n[Move keeps source audio and shifts full bounds]\n";
+    {
+        std::vector<TrackClip> clips = { TrackClip (1.0, 3.0, 0) };
+        clips[0].fullStartSeconds = 0.5;
+        clips[0].fullEndSeconds = 4.0;
+        const bool moved = moveClip (clips, 0, 5.0);
+        check ("move to 5 s", moved && near (clips[0].startSeconds, 5.0) && near (clips[0].endSeconds, 7.0),
+               "start=" + juce::String (clips[0].startSeconds, 2) + " end=" + juce::String (clips[0].endSeconds, 2));
+        check ("full bounds shift", near (clips[0].fullStartSeconds, 4.5) && near (clips[0].fullEndSeconds, 8.0),
+               "full=" + juce::String (clips[0].fullStartSeconds, 2) + ".." + juce::String (clips[0].fullEndSeconds, 2));
+        check ("same source content travels with clip",
+               near (sourceTimeAt (clips[0], 5.0), 1.0) && near (sourceTimeAt (clips[0], 7.0), 3.0),
+               "source at 5..7 = " + juce::String (sourceTimeAt (clips[0], 5.0), 2) + ".."
+                   + juce::String (sourceTimeAt (clips[0], 7.0), 2));
+        const bool movedToZero = moveClip (clips, 0, -10.0);
+        const double zeroStart = clips[0].startSeconds;
+        check ("move clamps to 0", movedToZero && near (zeroStart, 0.0),
+               "start=" + juce::String (zeroStart, 2));
+    }
+
+    report << "\n[Trim keeps timeline-to-source mapping]\n";
+    {
+        std::vector<TrackClip> clips = { TrackClip (1.0, 5.0, 0) };
+        clips[0].fullStartSeconds = 0.0;
+        clips[0].fullEndSeconds = 6.0;
+        const double sourceAtStartBefore = sourceTimeAt (clips[0], 1.0);
+        const double sourceAtTwoBefore = sourceTimeAt (clips[0], 2.5);
+        const bool leftTrimmed = trimClip (clips, 0, 2.5, 5.0);
+        check ("left trim changes start/sourceStart",
+               leftTrimmed && near (clips[0].startSeconds, 2.5) && near (clips[0].sourceStartSeconds, 2.5),
+               "start=" + juce::String (clips[0].startSeconds, 2)
+                   + " sourceStart=" + juce::String (clips[0].sourceStartSeconds, 2));
+        check ("audio at trimmed-in point is unchanged",
+               near (sourceAtTwoBefore, sourceTimeAt (clips[0], 2.5))
+                   && near (sourceAtStartBefore, sourceTimeAt (clips[0], 1.0)),
+               "source at 2.5=" + juce::String (sourceTimeAt (clips[0], 2.5), 2));
+        const bool rightTrimmed = trimClip (clips, 0, 2.5, 4.0);
+        check ("right trim shortens clip only",
+               rightTrimmed && near (clips[0].sourceStartSeconds, 2.5)
+                   && near (clips[0].endSeconds, 4.0),
+               "end=" + juce::String (clips[0].endSeconds, 2)
+                   + " sourceStart=" + juce::String (clips[0].sourceStartSeconds, 2));
+        trimClip (clips, 0, -5.0, 99.0);
+        check ("trim clamps to full bounds",
+               near (clips[0].startSeconds, 0.0) && near (clips[0].endSeconds, 6.0)
+                   && near (clips[0].sourceStartSeconds, 0.0),
+               "start=" + juce::String (clips[0].startSeconds, 2) + " end=" + juce::String (clips[0].endSeconds, 2)
+                   + " sourceStart=" + juce::String (clips[0].sourceStartSeconds, 2));
+    }
+
+    report << "\n[Slice at cut point]\n";
+    {
+        std::vector<TrackClip> clips = { TrackClip (0.0, 8.0, 0) };
+        clips[0].fullStartSeconds = 0.0;
+        clips[0].fullEndSeconds = 8.0;
+        const bool sliced = sliceClip (clips, 0, 3.0);
+
+        check ("slice 0..8 at 3 s -> 2 clips",
+               sliced && clips.size() == 2
+                   && near (clips[0].startSeconds, 0.0) && near (clips[0].endSeconds, 3.0)
+                   && near (clips[1].startSeconds, 3.0) && near (clips[1].endSeconds, 8.0),
+               "clips=" + juce::String ((int) clips.size()));
+        check ("right piece sourceStart advances to cut",
+               clips.size() == 2 && near (clips[0].sourceStartSeconds, 0.0)
+                   && near (clips[1].sourceStartSeconds, 3.0),
+               "leftSource=" + juce::String (clips.size() > 0 ? clips[0].sourceStartSeconds : -1.0, 2)
+                   + " rightSource=" + juce::String (clips.size() > 1 ? clips[1].sourceStartSeconds : -1.0, 2));
+        check ("full bounds kept on both pieces",
+               clips.size() == 2 && near (clips[0].fullEndSeconds, 8.0)
+                   && near (clips[1].fullStartSeconds, 0.0),
+               "leftFullEnd=" + juce::String (clips.size() > 0 ? clips[0].fullEndSeconds : -1.0, 2));
+        check ("slice at edge rejected", ! sliceClip (clips, 0, 0.001) && clips.size() == 2,
+               "clips still " + juce::String ((int) clips.size()));
+
+        std::vector<TrackClip> moved = { TrackClip (10.0, 14.0, 0) };
+        moved[0].sourceStartSeconds = 0.0;   // duplicate of original 0..4 at 10..14
+        const bool movedSliced = sliceClip (moved, 0, 12.0);
+        check ("slice duplicated clip keeps source offset",
+               movedSliced && moved.size() == 2
+                   && near (sourceTimeAt (moved[0], 12.0), 2.0)
+                   && near (sourceTimeAt (moved[1], 12.0), 2.0)
+                   && near (sourceTimeAt (moved[1], 13.0), 3.0),
+               "right sourceAt12=" + juce::String (moved.size() > 1 ? sourceTimeAt (moved[1], 12.0) : -1.0, 2));
+    }
+
+    report << "\n[Duplicate clip]\n";
+    {
+        std::vector<TrackClip> clips = { TrackClip (0.0, 3.0, 0) };
+        clips[0].fullStartSeconds = 0.0;
+        clips[0].fullEndSeconds = 3.0;
+        const int first = duplicateClip (clips, 0, 2.0);
+
+        check ("duplicate snaps copy start to next bar (4 s)",
+               first >= 0 && clips.size() == 2 && clips[(size_t) (first < 0 ? 0 : first)].startSeconds == 4.0,
+               "firstIndex=" + juce::String (first) + " clips=" + juce::String ((int) clips.size())
+                   + " start=" + juce::String (clips.size() > 1 ? clips[1].startSeconds : -1.0, 2));
+        check ("copy length and source mapping preserved",
+               clips.size() == 2 && near (clips[1].endSeconds, 7.0)
+                   && near (sourceTimeAt (clips[1], 4.0), 0.0)
+                   && near (sourceTimeAt (clips[1], 6.5), 2.5),
+               "copy 4..7 maps source 0..3");
+        const int second = duplicateClip (clips, 0, 2.0);
+        check ("repeated duplicate takes next free bar (8 s)",
+               second >= 0 && clips.size() == 3 && near (clips[(size_t) second].startSeconds, 8.0),
+               "secondStart=" + juce::String (second >= 0 ? clips[(size_t) second].startSeconds : -1.0, 2));
+
+        std::vector<TrackClip> evens = { TrackClip (0.0, 2.0, 0) };
+        evens[0].fullEndSeconds = 2.0;
+        duplicateClip (evens, 0, 2.0);
+        duplicateClip (evens, 0, 2.0);
+        TrackClip blocker (6.0, 7.0, 0);
+        evens.push_back (blocker);
+        sortClips (evens);
+        const int next = duplicateClip (evens, 0, 2.0);
+        check ("occupied grid slot skipped",
+               next >= 0 && near (evens[(size_t) next].startSeconds, 8.0),
+               "start=" + juce::String (next >= 0 ? evens[(size_t) next].startSeconds : -1.0, 2));
+
+        std::vector<TrackClip> freeRun = { TrackClip (0.0, 2.0, 0) };
+        freeRun[0].fullEndSeconds = 2.0;
+        const int adjacent = duplicateClip (freeRun, 0, 0.0);
+        check ("without snap copy starts at clip end",
+               adjacent >= 0 && near (freeRun[(size_t) adjacent].startSeconds, 2.0),
+               "start=" + juce::String (adjacent >= 0 ? freeRun[(size_t) adjacent].startSeconds : -1.0, 2));
+
+        std::vector<TrackClip> offGrid = { TrackClip (0.5, 3.5, 0) };
+        offGrid[0].fullEndSeconds = 3.5;
+        const int snapped = duplicateClip (offGrid, 0, 2.0);
+        check ("off-grid clip copy snaps to bar line (4 s)",
+               snapped >= 0 && near (offGrid[(size_t) snapped].startSeconds, 4.0),
+               "start=" + juce::String (snapped >= 0 ? offGrid[(size_t) snapped].startSeconds : -1.0, 2));
+    }
+
+    report << "\n[Same-layer neighbour limits]\n";
+    {
+        std::vector<TrackClip> clips = { TrackClip (0.0, 2.0, 0), TrackClip (4.0, 6.0, 0) };
+        clips[0].fullStartSeconds = 0.0;
+        clips[0].fullEndSeconds = 6.0;
+        clips[1].fullStartSeconds = 0.0;
+        clips[1].fullEndSeconds = 6.0;
+        const bool moved = moveClip (clips, 0, 3.5);
+        const double clampedStart = clips[0].startSeconds;
+        check ("move clamped before next clip", moved && near (clampedStart, 2.0),
+               "start=" + juce::String (clampedStart, 2));
+        clips[0] = TrackClip (0.0, 2.0, 0);
+        clips[0].fullStartSeconds = 0.0;
+        clips[0].fullEndSeconds = 6.0;
+        clips[1] = TrackClip (4.0, 6.0, 0);
+        clips[1].fullStartSeconds = 0.0;
+        clips[1].fullEndSeconds = 6.0;
+        const bool rightExpanded = trimClip (clips, 0, 0.0, 6.0);
+        const double rightEnd = clips[0].endSeconds;
+        check ("trim right clamped to next clip start (4 s)",
+               rightExpanded && near (clips[0].startSeconds, 0.0) && near (rightEnd, 4.0),
+               "end=" + juce::String (rightEnd, 2));
+        clips[0] = TrackClip (0.0, 2.0, 0);
+        clips[0].fullStartSeconds = 0.0;
+        clips[0].fullEndSeconds = 6.0;
+        clips[1] = TrackClip (4.0, 6.0, 0);
+        clips[1].fullStartSeconds = 0.0;
+        clips[1].fullEndSeconds = 6.0;
+        const bool leftExpanded = trimClip (clips, 1, 0.0, 6.0);
+        const double leftStart = clips[1].startSeconds;
+        check ("trim left clamped to previous clip end (2 s)",
+               leftExpanded && near (leftStart, 2.0) && near (clips[1].endSeconds, 6.0),
+               "start=" + juce::String (leftStart, 2));
+    }
+
+    report << "\nOVERALL: " << (allOk ? "OK" : "FAIL") << "\n";
+    return report;
+}
+
 class MainWindow final : public juce::DocumentWindow
 {
 public:
@@ -1033,6 +1239,14 @@ public:
         {
             const auto file = juce::File::getCurrentWorkingDirectory().getChildFile ("drums-selftest.txt");
             file.replaceWithText (runDrumsSelfTest());
+            quit();
+            return;
+        }
+
+        if (arguments.contains ("--clips-selftest"))
+        {
+            const auto file = juce::File::getCurrentWorkingDirectory().getChildFile ("clips-selftest.txt");
+            file.replaceWithText (runClipsSelfTest());
             quit();
             return;
         }

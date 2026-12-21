@@ -32,7 +32,7 @@ struct TrackState
 */
 struct ProjectState
 {
-    static constexpr int currentSchemaVersion = 2;
+    static constexpr int currentSchemaVersion = 3;
 
     juce::String projectName;
     double sampleRate { 48000.0 };

@@ -51,6 +51,11 @@ public:
     /** Minimalist bar-only grid (4/4 at the metronome BPM) in the visor. */
     void setGridEnabled (bool shouldShow);
     bool isGridEnabled() const noexcept { return gridEnabled; }
+
+    /** Snaps clip edits (move, trim, slice, duplicate) to the bar grid.
+        Enabled by default; hold Alt while dragging to bypass it temporarily. */
+    void setSnapEnabled (bool shouldSnap);
+    bool isSnapEnabled() const noexcept { return snapEnabled; }
     void setGridBpm (float bpm);
     void setTimelineSeconds (double seconds);
 
@@ -63,13 +68,24 @@ public:
     void setClipEditingEnabled (bool shouldEnable);
 
     /** Called when a clip side is dragged; new bounds are already clamped to
-        the clip's original full range. */
+        the clip's original full range and same-layer neighbours. */
     std::function<void (int trackIndex, int clipIndex, double newStart, double newEnd)> onClipTrimmed;
+    /** Called when a clip body is dragged to a new timeline start (same source
+        audio, full bounds shifted with the clip). */
+    std::function<void (int trackIndex, int clipIndex, double newStart)> onClipMoved;
+    /** Called when the selected clip is sliced at cutSeconds (playhead, snapped
+        to the bar grid when snap is active unless bypassSnap). */
+    std::function<void (int trackIndex, int clipIndex, double cutSeconds)> onClipSliceRequested;
+    /** Called to duplicate the selected clip; gridSeconds == 0 means free
+        placement right after the clip, otherwise the copy starts on a grid line. */
+    std::function<void (int trackIndex, int clipIndex, double gridSeconds)> onClipDuplicateRequested;
     /** Called when the selected clip is deleted (context menu or Delete key). */
     std::function<void (int trackIndex, int clipIndex)> onClipDeleteRequested;
 
     /** Deletes the selected clip (if any) and returns true when handled. */
     bool deleteSelectedClip();
+    bool sliceSelectedClip (bool bypassSnap = false);
+    bool duplicateSelectedClip (bool bypassSnap = false);
     bool hasSelectedClip() const noexcept
     {
         return selectedLane >= 0 && selectedClip >= 0;
@@ -103,11 +119,22 @@ private:
     bool findClipAt (juce::Point<float> position, int& laneIndex, int& clipIndex) const;
     juce::Rectangle<float> clipRectFor (int laneIndex, int clipIndex, bool applyDrag) const;
     void drawClipLanes (juce::Graphics& g, float waveX, float waveW) const;
+    double clipTimeFromX (float x) const noexcept;
+    double barGridSeconds() const noexcept;
+    bool shouldSnap (const juce::ModifierKeys& mods) const noexcept;
+    double playheadSeconds() const noexcept;
     bool seeking { false };
     bool draggingClip { false };
     int dragLane { -1 };
     int dragClip { -1 };
     bool dragLeftEdge { false };
+    bool dragWholeClip { false };
+    bool pendingClipClick { false };
+    int pendingLane { -1 };
+    int pendingClip { -1 };
+    juce::Point<float> pendingClickPos;
+    double pendingClickTime { 0.0 };
+    double dragMouseStartTime { 0.0 };
     double dragOrigStart { 0.0 };
     double dragOrigEnd { 0.0 };
     double dragNewStart { 0.0 };
@@ -119,6 +146,7 @@ private:
     int selectedClip { -1 };
     std::vector<ClipLane> clipLanes;
     bool clipEditingEnabled { true };
+    bool snapEnabled { true };
     static constexpr float waveHeight = 64.0f;
     static constexpr int rollingCount = 360;
     static constexpr float horizontalPadding = 4.0f;
@@ -139,6 +167,7 @@ private:
     double timelineSeconds { 0.0 };
 
     MarkerButton gridButton;
+    MarkerButton snapButton;
     MarkerButton markInButton;
     MarkerButton markOutButton;
     MarkerButton punchButton;

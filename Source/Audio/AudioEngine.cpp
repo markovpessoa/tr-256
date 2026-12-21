@@ -917,6 +917,11 @@ double AudioEngine::getTrackDurationSeconds (int track) const noexcept
                                (double) layer.offsetSamples / sr + layer.audio->getDurationSeconds());
     }
 
+    // Duplicated (or moved) clips can extend the audible timeline beyond the
+    // raw layer audio; their clip ends keep the timeline long enough.
+    for (const auto& clip : trackClips[(size_t) track])
+        duration = juce::jmax (duration, clip.endSeconds);
+
     return duration;
 }
 
@@ -1495,7 +1500,9 @@ void AudioEngine::resolveTrackBlock (int track, juce::int64 startSample, float* 
 
             const int a = (int) (overlapStart - startSample);
             const int count = (int) (overlapEnd - overlapStart);
-            audio->readBlock (overlapStart - offset, scratchL, scratchR, count);
+            const auto sourceStartSample = (juce::int64) std::llround (clip.sourceStartSeconds * rate);
+            const auto audioStart = sourceStartSample + (overlapStart - clipStart) - offset;
+            audio->readBlock (audioStart, scratchL, scratchR, count);
 
             for (int i = 0; i < count; ++i)
             {
@@ -2319,7 +2326,12 @@ void AudioEngine::computeTrackPeaks (int track, int numBins, double timelineSeco
                     const auto ov1 = juce::jmin (b, clipEnd);
 
                     if (ov1 > ov0 && audio != nullptr)
-                        peak = juce::jmax (peak, audio->peakInRange (ov0 - offset, ov1 - offset, 384));
+                    {
+                        const auto sourceStartSample = (juce::int64) std::llround (clip.sourceStartSeconds * sr);
+                        const auto sourceOv0 = sourceStartSample + (ov0 - clipStart) - offset;
+                        const auto sourceOv1 = sourceStartSample + (ov1 - clipStart) - offset;
+                        peak = juce::jmax (peak, audio->peakInRange (sourceOv0, sourceOv1, 384));
+                    }
 
                     if (b > clipEnd)
                         nextPieces.emplace_back (clipEnd, b);

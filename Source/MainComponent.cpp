@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <cmath>
 
+#include "Audio/ClipEditing.h"
 #include "UI/DeckPanel.h"
 #include "UI/MasterStrip.h"
 #include "UI/ProjectsPanel.h"
@@ -81,6 +82,7 @@ namespace
                     left.fullStartSeconds = juce::jmin (clip.fullStartSeconds, left.startSeconds);
                     left.fullEndSeconds = juce::jmin (clip.fullEndSeconds, left.endSeconds);
                     left.fullEndSeconds = juce::jmax (left.fullEndSeconds, left.endSeconds);
+                    left.sourceStartSeconds = clip.sourceStartSeconds;
                     result.push_back (left);
                 }
 
@@ -90,6 +92,8 @@ namespace
                     right.fullStartSeconds = juce::jmax (clip.fullStartSeconds, right.startSeconds);
                     right.fullStartSeconds = juce::jmin (right.fullStartSeconds, right.startSeconds);
                     right.fullEndSeconds = juce::jmax (clip.fullEndSeconds, right.endSeconds);
+                    right.sourceStartSeconds = clip.sourceStartSeconds
+                                               + (endSeconds - clip.startSeconds);
                     result.push_back (right);
                 }
             }
@@ -111,7 +115,13 @@ namespace
                 lastEnd = 0.0;
             }
 
-            clip.startSeconds = juce::jmax (clip.startSeconds, lastEnd);
+            const double clampedStart = juce::jmax (clip.startSeconds, lastEnd);
+
+            if (clampedStart > clip.startSeconds)
+                clip.sourceStartSeconds = juce::jmax (
+                    0.0, clip.sourceStartSeconds + (clampedStart - clip.startSeconds));
+
+            clip.startSeconds = clampedStart;
             clip.fullStartSeconds = juce::jmin (clip.fullStartSeconds, clip.startSeconds);
             clip.fullEndSeconds = juce::jmax (clip.fullEndSeconds, clip.endSeconds);
 
@@ -215,6 +225,18 @@ public:
         waveform.onClipDeleteRequested = [this] (int trackIndex, int clipIndex)
         {
             owner.handleClipDeleted (trackIndex, clipIndex);
+        };
+        waveform.onClipMoved = [this] (int trackIndex, int clipIndex, double newStart)
+        {
+            owner.handleClipMoved (trackIndex, clipIndex, newStart);
+        };
+        waveform.onClipSliceRequested = [this] (int trackIndex, int clipIndex, double cutSeconds)
+        {
+            owner.handleClipSliced (trackIndex, clipIndex, cutSeconds);
+        };
+        waveform.onClipDuplicateRequested = [this] (int trackIndex, int clipIndex, double gridSeconds)
+        {
+            owner.handleClipDuplicated (trackIndex, clipIndex, gridSeconds);
         };
         waveform.onSeekRequested = [this] (double normalised) { owner.seekToNormalised (normalised); };
         waveform.onSeekScrubChanged = [this] (bool active)
@@ -436,6 +458,20 @@ bool MainComponent::keyPressed (const juce::KeyPress& key)
     if (code == juce::KeyPress::deleteKey || code == juce::KeyPress::backspaceKey)
     {
         if (stage != nullptr && stage->waveform.deleteSelectedClip())
+            return true;
+    }
+
+    const auto mods = key.getModifiers();
+
+    if (mods.isCommandDown() && (code == 'D' || code == 'd'))
+    {
+        if (stage != nullptr && stage->waveform.duplicateSelectedClip (mods.isAltDown()))
+            return true;
+    }
+
+    if (! mods.isCommandDown() && (code == 'S' || code == 's'))
+    {
+        if (stage != nullptr && stage->waveform.sliceSelectedClip (mods.isAltDown()))
             return true;
     }
 
@@ -1206,34 +1242,7 @@ void MainComponent::handleClipTrimmed (int trackIndex, int clipIndex, double new
 
     auto& clips = project.tracks[(size_t) trackIndex].clips;
 
-    if (clipIndex < 0 || clipIndex >= (int) clips.size())
-        return;
-
-    auto& clip = clips[(size_t) clipIndex];
-    const double oldStart = clip.startSeconds;
-    const double oldEnd = clip.endSeconds;
-    const double fullStart = juce::jmax (0.0, clip.fullStartSeconds);
-    const double fullEnd = juce::jmax (fullStart, clip.fullEndSeconds);
-    const double fullLength = fullEnd - fullStart;
-
-    if (fullLength <= 0.002)
-        return;
-
-    const double minLength = juce::jmin (0.02, fullLength * 0.5);
-    newStart = juce::jlimit (fullStart, fullEnd - minLength, newStart);
-    newEnd = juce::jlimit (fullStart + minLength, fullEnd, newEnd);
-
-    if (newEnd < newStart + minLength)
-        newEnd = juce::jmin (fullEnd, newStart + minLength);
-
-    if (newStart > newEnd - minLength)
-        newStart = juce::jmax (fullStart, newEnd - minLength);
-
-    clip.startSeconds = newStart;
-    clip.endSeconds = newEnd;
-
-    if (std::abs (clip.startSeconds - oldStart) <= 1.0e-6
-        && std::abs (clip.endSeconds - oldEnd) <= 1.0e-6)
+    if (! clipedit::trimClip (clips, clipIndex, newStart, newEnd))
         return;
 
     engine.setTrackClips (trackIndex, clips);
@@ -1246,6 +1255,97 @@ void MainComponent::handleClipTrimmed (int trackIndex, int clipIndex, double new
     saveProjectNow();
 
     stage->toolbar.setStatus ("Clip trimmed on Track " + juce::String (trackIndex + 1),
+                              theme::colours::mute);
+}
+
+void MainComponent::handleClipMoved (int trackIndex, int clipIndex, double newStartSeconds)
+{
+    if (mode != Mode::live || exporting || engine.isSavingTracks()
+        || engine.getTransportState() == TransportState::recording)
+        return;
+
+    if (trackIndex < 0 || trackIndex >= numTracks)
+        return;
+
+    auto& clips = project.tracks[(size_t) trackIndex].clips;
+
+    if (! clipedit::moveClip (clips, clipIndex, newStartSeconds))
+        return;
+
+    engine.setTrackClips (trackIndex, clips);
+
+    peaksDirty = true;
+    rawPeaksDirty = true;
+    overviewTimeline = -1.0;
+    lastOverviewMs = 0.0;
+    markProjectDirty();
+    saveProjectNow();
+
+    stage->toolbar.setStatus ("Clip moved on Track " + juce::String (trackIndex + 1)
+                                  + " to " + formatMarkerTime (clips[(size_t) clipIndex].startSeconds),
+                              theme::colours::mute);
+}
+
+void MainComponent::handleClipSliced (int trackIndex, int clipIndex, double cutSeconds)
+{
+    if (mode != Mode::live || exporting || engine.isSavingTracks()
+        || engine.getTransportState() == TransportState::recording)
+        return;
+
+    if (trackIndex < 0 || trackIndex >= numTracks)
+        return;
+
+    auto& clips = project.tracks[(size_t) trackIndex].clips;
+
+    if (! clipedit::sliceClip (clips, clipIndex, cutSeconds))
+    {
+        stage->toolbar.setStatus ("Move the playhead inside the clip to slice", theme::colours::coral);
+        return;
+    }
+
+    engine.setTrackClips (trackIndex, clips);
+
+    peaksDirty = true;
+    rawPeaksDirty = true;
+    overviewTimeline = -1.0;
+    lastOverviewMs = 0.0;
+    markProjectDirty();
+    saveProjectNow();
+
+    stage->toolbar.setStatus ("Clip sliced on Track " + juce::String (trackIndex + 1)
+                                  + " at " + formatMarkerTime (cutSeconds),
+                              theme::colours::mute);
+}
+
+void MainComponent::handleClipDuplicated (int trackIndex, int clipIndex, double gridSeconds)
+{
+    if (mode != Mode::live || exporting || engine.isSavingTracks()
+        || engine.getTransportState() == TransportState::recording)
+        return;
+
+    if (trackIndex < 0 || trackIndex >= numTracks)
+        return;
+
+    auto& clips = project.tracks[(size_t) trackIndex].clips;
+    const int newIndex = clipedit::duplicateClip (clips, clipIndex, gridSeconds);
+
+    if (newIndex < 0)
+    {
+        stage->toolbar.setStatus ("No free space to duplicate clip", theme::colours::coral);
+        return;
+    }
+
+    engine.setTrackClips (trackIndex, clips);
+
+    peaksDirty = true;
+    rawPeaksDirty = true;
+    overviewTimeline = -1.0;
+    lastOverviewMs = 0.0;
+    markProjectDirty();
+    saveProjectNow();
+
+    stage->toolbar.setStatus ("Clip duplicated on Track " + juce::String (trackIndex + 1)
+                                  + " at " + formatMarkerTime (clips[(size_t) newIndex].startSeconds),
                               theme::colours::mute);
 }
 
@@ -1598,6 +1698,8 @@ void MainComponent::loadProject (const juce::File& requested, bool isInitial)
 
         engine.setTrackClips (t, clips);
     }
+
+    updateProjectDurationsFromEngine();
 
     syncUiFromParameters();
     stage->toolbar.setProjectName (project.projectName);

@@ -229,12 +229,55 @@ a 1 brilhante; damping do Freeverb), no painel **em cima do master**.
   punch em camadas, **encolher o clipe da camada de cima descobre a camada de
   baixo** no trecho retirado (que volta a ser ouvida) e arrastá-lo de volta
   cobre a de baixo outra vez. Os limites atuais, o intervalo original
-  (`fullStart`/`fullEnd`) e a camada (`layer`) ficam no `.rec`
-  (`"clips": [{"start":..., "end":..., "fullStart":..., "fullEnd":..., "layer":...}]`,
-  salvos imediatamente a cada ajuste). A linha do tempo global não muda; sem
-  nenhum clipe cobrindo um trecho, ele fica em silêncio (um clipe não
-  ultrapassa seu intervalo original nem o áudio sobrescrito por um REC normal
-  posterior).
+  (`fullStart`/`fullEnd`), a origem do áudio (`sourceStart`) e a camada
+  (`layer`) ficam no `.rec`
+  (`"clips": [{"start":..., "end":..., "fullStart":..., "fullEnd":..., "sourceStart":..., "layer":...}]`,
+  salvos imediatamente a cada ajuste). O `sourceStart` é a posição na camada
+  que toca em `start` (igual a `start` nos clipes normais); mover/duplicar
+  mudam só a posição na linha do tempo, mantendo `sourceStart`, então o mesmo
+  áudio da camada é reproduzido no novo local sem alterar nenhum WAV. A linha
+  do tempo global acompanha a maior duração de áudio ou o maior fim de clipe
+  (duplicatas podem estendê-la); sem nenhum clipe cobrindo um trecho, ele fica
+  em silêncio (um clipe não ultrapassa seu intervalo original nem o áudio
+  sobrescrito por um REC normal posterior).
+- **Mover clipe**: arraste o **corpo** do clipe (fora das laterais; cursor de
+  mão) para a esquerda/direita. O clipe mantém a duração e leva o mesmo áudio
+  (`sourceStart` não muda; `start/end` e `fullStart/fullEnd` deslocam juntos),
+  limitado a `>= 0` e ao espaço livre entre clipes vizinhos da mesma camada
+  (não atravessa nem sobrepõe outro clipe na mesma camada; camadas diferentes
+  continuam podendo se sobrepor). Um clique simples no corpo do clipe (sem
+  arrastar) seleciona e posiciona o playhead no ponto clicado.
+- **Fatiar (Slice)**: com um clipe selecionado e o playhead dentro dele,
+  pressione **S** ou use **botão direito → Slice at playhead (S)**. O clipe é
+  dividido em dois clipes adjacentes na mesma camada, `[start, cut]` e
+  `[cut, end]`, ambos mantendo o intervalo original `fullStart/fullEnd` para
+  poderem ser reexpandidos; o clipe da direita recebe
+  `sourceStart += (cut - start)` para continuar tocando exatamente o mesmo
+  áudio na mesma posição. Nenhum WAV é alterado e a edição é salva
+  imediatamente no `.rec`.
+- **Duplicar clipe**: selecione o clipe e pressione **Ctrl+D** (ou **botão
+  direito → Duplicate clip (Ctrl+D)**). Uma cópia é criada na mesma camada no
+  próximo espaço livre a partir do fim do clipe, com a mesma duração e o mesmo
+  conteúdo de áudio (`sourceStart` do original) — inclusive se o clipe for uma
+  duplicata já deslocada. Com o **SNAP** ligado, a cópia começa na próxima
+  linha de compasso livre (pula compassos ocupados por outros clipes da mesma
+  camada); com o snap desligado, começa colada no fim do original. Se a cópia
+  passar do fim atual da linha do tempo, a linha do tempo é estendida e o
+  áudio duplicado toca/exporta normalmente (os WAVs das camadas continuam
+  intactos). Vários Ctrl+D seguidos vão preenchendo os próximos espaços livres
+  (o clipe original permanece selecionado).
+- **Snap relativo ao grid (botão SNAP)**: o botão **SNAP** no canto superior
+  direito do visor fica **aceso por padrão** (o **GRID** controla só a
+  exibição das linhas de compasso). Com o SNAP ativo, mover, aparar as
+  laterais, fatiar e duplicar encaixam as bordas/posições nas linhas de
+  compasso do grid 4/4 no BPM do metrônomo (`4 × 60 / BPM` s; 120 BPM = 2 s
+  por compasso): mover mantém a duração e encaixa o novo início na linha mais
+  próxima; aparar encaixa a borda arrastada; fatiar encaixa o corte na linha
+  mais próxima quando ela deixa pelo menos ~20 ms de cada lado (senão usa o
+  playhead exato); duplicar usa a próxima linha livre. Segure **Alt** durante
+  o arraste (ou desligue o botão **SNAP**) para edição livre fora do grid. Se
+  um encaixe colidir com um vizinho da mesma camada, o resultado é limitado ao
+  espaço livre entre os clipes.
 - **Deletar clipe**: no modo de clipes (Solo), clique num clipe para selecioná-lo
   (contorno mais grosso) e pressione **Delete** ou **Backspace**, ou clique com
   o **botão direito** sobre o clipe e escolha **Delete clip** no menu de
@@ -246,10 +289,11 @@ a 1 brilhante; damping do Freeverb), no painel **em cima do master**.
   **monitoração ao vivo** das pistas armadas (MONITOR) não depende de clipes: o
   sinal de entrada continua passando mesmo em pistas vazias/nunca gravadas; os
   clipes controlam apenas o áudio já gravado.
-- Os clipes são recriados ao abrir o projeto; projetos antigos (schema 1) sem
-  `"clips"` ganham um clipe base `0..duração` automaticamente e clipes sem
-  `"layer"` são tratados como camada 0 (base). A edição de bordas fica
-  desabilitada durante REC/exportação/salvamento.
+- Os clipes são recriados ao abrir o projeto; projetos antigos (schema 1/2) sem
+  `"clips"` ganham um clipe base `0..duração` automaticamente, clipes sem
+  `"layer"` são tratados como camada 0 (base) e clipes sem `"sourceStart"`
+  assumem `sourceStart = start`. A edição de clipes fica desabilitada durante
+  REC/exportação/salvamento.
 - **Sons de clique** dos botões (`click-press.wav` / `click-release.wav`
   embutidos) misturados após o limiter com **atenuação de 6 dB** (ganho 0,5×)
   em relação aos arquivos originais, para ficarem mais discretos; não entram na
@@ -471,12 +515,13 @@ a 1 brilhante; damping do Freeverb), no painel **em cima do master**.
     24-bit estéreo;
   - `Pista N camada K.wav` — camadas de punch (K = 1, 2, ...; 24-bit estéreo),
     com sample 0 no offset de captura salvo no `.rec`;
-  - `<nome da pasta>.rec` — projeto JSON (formato `SeisProject`, schema 2) com
+  - `<nome da pasta>.rec` — projeto JSON (formato `SeisProject`, schema 3) com
     nome, taxa, parâmetros de todas as pistas (knobs/pan/fader/mute/solo/fonte),
-    clipes (`clips`, com `layer`), camadas de punch (`layers`: índice, arquivo e
-    `offsetSeconds`), master, reverb, metrônomo e durações. Autosave ~0,8 s
-    após cada alteração e ao sair; projetos schema 1 continuam compatíveis
-    (clipes sem `layer` = camada 0);
+    clipes (`clips`, com `layer` e `sourceStart`), camadas de punch (`layers`:
+    índice, arquivo e `offsetSeconds`), master, reverb, metrônomo e durações.
+    Autosave ~0,8 s após cada alteração e ao sair; projetos schema 1 e 2
+    continuam compatíveis (sem `layer` = camada 0; sem `sourceStart` =
+    `sourceStart = start`);
   - `Mix/<projeto> (mix).wav` — exportações;
   - `Backups/` — cópias de segurança automáticas:
     - `Pista N anterior <data-hora>.wav` — versão anterior da camada base,
@@ -565,6 +610,12 @@ a 1 brilhante; damping do Freeverb), no painel **em cima do master**.
 - **R** — inicia/encerra a gravação (precisa de pista armada).
 - **← / →** — REW/FFW contínuos enquanto segurados (10×; silenciam a reprodução
   durante o PLAY com fade); ignorados durante a gravação.
+- **S** — fatia (Slice) o clipe selecionado no playhead (modo de clipes/Solo).
+- **Ctrl+D** — duplica o clipe selecionado no próximo espaço livre (no grid se
+  o SNAP estiver ligado).
+- **Delete / Backspace** — deleta o clipe selecionado (modo de clipes/Solo).
+- **Alt** (durante o arraste de um clipe) — desliga temporariamente o snap do
+  SNAP para posicionar/aparar livremente.
 - Atalhos são ignorados enquanto o nome de uma pista está sendo editado.
 
 ### Interface
@@ -633,6 +684,10 @@ $cmake = "C:\Program Files\Microsoft Visual Studio\18\Community\Common7\IDE\Comm
   one-shot sem corte no Note Off, camadas de velocidade, round-robin, choke do
   hi-hat e padrão de bateria completa nos cinco instrumentos, sem dispositivo de
   áudio): `& ".\build\windows-vs2026\bin\Seis.exe" --drums-selftest`
+- Autoteste da edição de clipes (gera `clips-selftest.txt` com snap ao grid,
+  mover/aparar preservando o mapeamento de origem, fatiar, duplicar, desvio de
+  compassos ocupados e limites entre clipes vizinhos, sem dispositivo de áudio):
+  `& ".\build\windows-vs2026\bin\Seis.exe" --clips-selftest`
 - Build de Debug: `& $cmake --build --preset windows-vs2026-debug`.
 
 ---
@@ -684,7 +739,7 @@ $cmake = "C:\Program Files\Microsoft Visual Studio\18\Community\Common7\IDE\Comm
 ```json
 {
   "format": "SeisProject",
-  "schemaVersion": 2,
+  "schemaVersion": 3,
   "name": "Meu Projeto",
   "sampleRate": 44100.0,
   "bitDepth": 24,
@@ -701,8 +756,12 @@ $cmake = "C:\Program Files\Microsoft Visual Studio\18\Community\Common7\IDE\Comm
       "sampleRate": 44100.0, "bitDepth": 24, "channels": 2,
       "durationSeconds": 5.0,
       "layers": [ { "index": 1, "file": "Pista 1 camada 1.wav", "offsetSeconds": 2.0 } ],
-      "clips": [ { "start": 0.0, "end": 5.0, "fullStart": 0.0, "fullEnd": 5.0, "layer": 0 },
-                 { "start": 2.0, "end": 4.0, "fullStart": 2.0, "fullEnd": 4.0, "layer": 1 } ],
+      "clips": [ { "start": 0.0, "end": 5.0, "fullStart": 0.0, "fullEnd": 5.0,
+                   "sourceStart": 0.0, "layer": 0 },
+                 { "start": 2.0, "end": 4.0, "fullStart": 2.0, "fullEnd": 4.0,
+                   "sourceStart": 2.0, "layer": 1 },
+                 { "start": 5.0, "end": 7.0, "fullStart": 5.0, "fullEnd": 7.0,
+                   "sourceStart": 0.0, "layer": 0 } ],
       "parameters": { "inputGain": 0.5, "highPass": 0.0,
                       "eqHigh": 0.5, "eqMid": 0.5, "eqLow": 0.5,
                       "compAmount": 0.3, "reverbSend": 0.2, "pan": 0.5,
@@ -721,7 +780,14 @@ Em `clips`, `layer` é o índice da camada (0 = base `Pista N.wav`; 1, 2, ... =
 camadas de punch listadas em `layers`, com `offsetSeconds` = posição temporal
 do sample 0 do arquivo da camada). Em cada instante, a maior camada cujo clipe
 cobre o tempo é a única tocada/exportada; as demais ficam guardadas por baixo.
-Projetos schema 1 (sem `layers`/`layer`) carregam com tudo na camada 0.
+`sourceStart` é a posição na camada que toca em `start` (o mapeamento é
+`sourceStart + (t - start)`): em clipes normais é igual a `start`; clipes
+movidos ou duplicados mantêm/ajustam esse valor para tocar o mesmo áudio no
+novo local sem alterar o WAV da camada. A linha do tempo pode passar da duração
+do WAV da camada quando um clipe duplicado cobre um trecho além dele (o motor
+lê o áudio da origem pelo `sourceStart`). Projetos schema 1 (sem
+`layers`/`layer`) e schema 2 (sem `sourceStart`) carregam com os padrões
+compatíveis (camada 0 e `sourceStart = start`).
 
 ---
 
@@ -753,21 +819,22 @@ export_ui/                            export do Blender atualizado (background_c
 gravador-6-pistas-v3.html            referência visual original
 preview.png                          prévia renderizada pelo próprio app
 Source/
-  Main.cpp                           JUCEApplication, janela com proporção travada, --render-preview, --metronome-selftest, --piano-selftest, --sampled-selftest, --drums-selftest
-  MainComponent.h/.cpp               Stage 1820x1080, timer 60 Hz, projeto, autosave, biblioteca de projetos (painel central, scan de subpastas, criar/trocar), comandos, atalhos, IN/OUT/PUNCH IN/PUNCH OUT, clipes/Solo
+  Main.cpp                           JUCEApplication, janela com proporção travada, --render-preview, --metronome-selftest, --piano-selftest, --sampled-selftest, --drums-selftest, --clips-selftest
+  MainComponent.h/.cpp               Stage 1820x1080, timer 60 Hz, projeto, autosave, biblioteca de projetos (painel central, scan de subpastas, criar/trocar), comandos, atalhos, IN/OUT/PUNCH IN/PUNCH OUT, clipes/Solo (mover, aparar, fatiar, duplicar, deletar)
   AppInfo.h
   Audio/
     MixSettings.h                    structs normalizados + mapeamentos (trim, fader, dB, Hz...)
     Parameters.h                     Parameters/TrackParameters com std::atomic (UI -> áudio)
     MixProcessor.h/.cpp              6 channel strips + reverb + master (EQ, comp, saturação, limiter)
     Metronome.h/.cpp                 metrônomo: agendamento por amostra na linha do tempo + clique sintetizado
-    Clip.h                           TrackClip (região + camada em segundos, full bounds) e TrackLayerInfo (camada de punch: índice, arquivo, offset)
+    Clip.h                           TrackClip (região + camada em segundos, full bounds e sourceStart) e TrackLayerInfo (camada de punch: índice, arquivo, offset)
+    ClipEditing.h/.cpp               edição pura de clipes: grid/snap ao compasso, mover, aparar, fatiar, duplicar, mapeamento timeline→origem e limites entre vizinhos da mesma camada
     TrackAudio.h/.cpp                buffer em chunks (16 384), leitura/escrita RT, resample, WAV load, picos, clearRange
     VirtualPiano.h/.cpp              piano sintetizado embutido (juce::Synthesiser + vozes aditivas, 20 vozes, sustain CC64, fonte PIANO)
     SampledInstrument.h/.cpp         instrumento sample-based leve (packs SEISPK01 em FLAC: Salamander Grand Piano V3 180 zonas/6 velocidades, Finger Bass YR 12 zonas e bateria MuldjordKit 892 zonas/5 packs; amostras em int16; modo melódico com pitch-shift, interpolação cúbica, velocity, sustain CC64 e release; modos drums/hiHat one-shot com round-robin aleatório por camada de velocidade e choke de hi-hat aberto; sem alocação no callback)
-    AudioEngine.h/.cpp               dispositivo (ASIO/WASAPI/DS), callback RT, MIDI In + buffers dos 8 instrumentos (PIANO/S.PIANO/S.BASS/KICK/SNARE/HI-HAT/TOMS/CYMBAL), camadas por pista (base + punch em WAVs próprios), resolução da camada mais alta por clipe, transporte, range IN/OUT, punch-in pré-roll/punch-out por amostra, save em thread
+    AudioEngine.h/.cpp               dispositivo (ASIO/WASAPI/DS), callback RT, MIDI In + buffers dos 8 instrumentos (PIANO/S.PIANO/S.BASS/KICK/SNARE/HI-HAT/TOMS/CYMBAL), camadas por pista (base + punch em WAVs próprios), resolução da camada mais alta por clipe (mapeamento sourceStart/duração incluindo fins de clipe em playback, picos e export), transporte, range IN/OUT, punch-in pré-roll/punch-out por amostra, save em thread
     Exporter.h/.cpp                  MixdownExporter: render offline pelo mesmo MixProcessor (respeita IN/OUT)
-    ProjectState.h/.cpp              leitura/escrita do .rec (SeisProject schema 2, trimStart/trimEnd, clips com layer e layers de punch; compatível com schema 1)
+    ProjectState.h/.cpp              leitura/escrita do .rec (SeisProject schema 3, trimStart/trimEnd, clips com layer/sourceStart e layers de punch; compatível com schemas 1 e 2)
     Transport.h
   UI/
     Theme.h/.cpp                     paleta, Rubik embutida, textos e painéis
@@ -777,7 +844,7 @@ Source/
     MasterStrip.h/.cpp               overlay do master 3D (HIGH/MID/LOW/COMP/SAT, fader, 2 medidores, GR; sem knob GAIN)
     ReverbPanel.h/.cpp               overlay do reverb 3D (LEVEL/TIME/PRE-DELAY/TONE)
     DeckPanel.h/.cpp                 ReelPanel (quadros Tape_XXXX.png), VuPanel (agulha), CounterPanel (dígitos), TransportButton 3D (REW/STOP/PLAY/PAUSE/FFW/REC)
-    WaveformPanel.h/.cpp             tela preta full-width do painel 3D (1698x81) com waveform, grid de compassos, faixas de clipes no Solo (linhas empilhadas por camada, arrastar laterais, deletar), marcadores e botões GRID/IN/OUT/PUNCH IN/PUNCH OUT no canto superior direito
+    WaveformPanel.h/.cpp             tela preta full-width do painel 3D (1698x81) com waveform, grid de compassos, faixas de clipes no Solo (linhas empilhadas por camada; arrastar corpo para mover, laterais para aparar, fatiar no playhead, duplicar, deletar; snap ao grid), marcadores e botões GRID/SNAP/IN/OUT/PUNCH IN/PUNCH OUT no canto superior direito
     Toolbar.h/.cpp                   barra de comandos sobreposta à top-bar do render (projeto, status, METRÔNOMO + volume + LEDs de tempo + BPM, MONITOR/PROJETO/EXPORTAR/ÁUDIO; PROJECT acende quando o painel de projetos está aberto)
     ProjectsPanel.h/.cpp             janela central compacta (420x700 lógicos) vetorial da biblioteca de projetos (pasta-base, CHANGE FOLDER, REFRESH, lista clicável com OPEN, campo de nome + NEW PROJECT, status, X)
     LookAndFeel.h/.cpp               cores dos widgets JUCE + popups/menus compactos no tema escuro (Rubik, cartão arredondado, cabeçalhos de seção com ponto, item selecionado com ponto azul, dica à direita)
@@ -1073,6 +1140,41 @@ todas as pistas → soma no bus master + retorno do reverb (Freeverb com pré-de
   armada ficou sem WAV/clipe. O injetor temporário foi removido, o build final
   foi recompilado sem warnings e `--drums-selftest`, `--sampled-selftest`,
   `--piano-selftest` e `--render-preview` passaram (`OVERALL: OK`).
+- **Edição de clipes (mover, fatiar, duplicar, snap) — autoteste offline**
+  (`--clips-selftest`): grid de 120 BPM = 2 s e `snapToGrid` (1,10→2 s,
+  2,90→2 s, 3,20→4 s); mover 1..3 s para 5..7 s manteve `sourceStart=1` e
+  deslocou `full` para 4,5..8; aparar a esquerda para 2,5 s ajustou
+  `sourceStart=2,5` mantendo o mesmo áudio no ponto; fatiar 0..8 s em 3 s gerou
+  [0..3] + [3..8] com `sourceStart` 3 no lado direito e rejeitou corte na borda;
+  duplicar 0..3 s com grid 2 s colocou a cópia em 4..7 s (origem 0..3), o
+  segundo Ctrl+D foi para 8..11 s, compasso ocupado foi pulado para 8 s, sem
+  snap a cópia ficou colada (2 s) e um clipe fora do grid (0,5..3,5) foi
+  duplicado na linha 4 s; mover/aparar foram limitados pelos vizinhos da mesma
+  camada (mover até 2 s antes do próximo, aparar até 4 s e depois até 2 s).
+  Resultado `OVERALL: OK`.
+- **Edição de clipes — ao vivo em pasta temporária isolada** (ASIO Universal
+  Audio Volt 44,1 kHz / 512, projeto de teste com `Pista 1.wav` de 8 s contendo
+  440 Hz em 0..2 s, 880 Hz em 2..4 s, 1320 Hz em 4..6 s e 1760 Hz em 6..8 s,
+  clipe base [0..4], BPM 120 → compasso 2 s, pista em Solo): o menu de contexto
+  do clipe mostrou `Slice at playhead (S)`, `Duplicate clip (Ctrl+D)` e
+  `Delete clip`; o botão **SNAP** apareceu aceso por padrão ao lado de
+  GRID/IN/OUT/PUNCH IN/PUNCH OUT. Um clique em 1,9 s selecionou o clipe e
+  posicionou o playhead; **S** fatiou em 2,0 s (snap) gerando `[0..2 src0
+  full0..4]` + `[2..4 src2 full0..4]`. **Ctrl+D** duplicou o pedaço
+  selecionado no próximo espaço livre em 4,0 s (`[4..6 src0 full4..8]`).
+  Arrastar o corpo dessa cópia de 5,0 s até o ponteiro em 6,2 s (início bruto
+  5,2 s) encaixou no compasso 6,0 s, resultando em `[6..8 src0 full6..10]`;
+  outro **Ctrl+D** criou `[8..10 src0 full8..12]` e estendeu a linha do tempo
+  para 10 s (além dos 8 s do WAV original). O `.rec` foi salvo com schema 3 e
+  os campos `sourceStart`, `fullStart/fullEnd` acima. A exportação
+  `Mix/seis_clips_live (mix).wav` (24-bit estéreo 44,1 kHz, 441 000 quadros =
+  10,000 s) confirmou o mapeamento de origem: 0,5..1,5 s → 440 Hz (RMS
+  0,2207), 2,5..3,5 s → 880 Hz, **4,5..5,5 s em silêncio total** (RMS 0,00000,
+  sem vazar o 1320 Hz cru), 6,5..7,5 s → 440 Hz (a cópia moveu o áudio 440 Hz,
+  não o 1760 Hz da camada) e 8,5..9,5 s → 440 Hz (duplicata além do WAV). Nenhum
+  WAV de camada foi alterado. O build final foi recompilado sem warnings e
+  `--clips-selftest`, `--drums-selftest`, `--sampled-selftest`,
+  `--piano-selftest` e `--render-preview` passaram (`OVERALL: OK`).
 
 ## Limitações conhecidas / ideias futuras
 
@@ -1113,6 +1215,17 @@ todas as pistas → soma no bus master + retorno do reverb (Freeverb com pré-de
   mapeadas (ex.: cowbell/tamborim). A pasta `Samples/UprightPianoKW...` antiga
   ficou no workspace sem uso (o pack do piano agora é só Salamander).
 
+- A edição de clipes é **não destrutiva** (fatiar, duplicar, mover, aparar e
+  deletar só alteram o `.rec`; nenhum WAV de camada é reescrito), mas não há
+  undo/redo: as ações de clipe podem ser desfeitas apenas restaurando um
+  backup do `.rec` em `Backups/` ou reajustando manualmente. Limitações: mover e
+  duplicar permanecem na **mesma camada** (não se arrasta um clipe para outra
+  pista/camada); a cópia é sempre criada para a direita, no próximo espaço
+  livre; o corpo do clipe só é arrastado dentro da largura atual da linha do
+  tempo (a duplicação pode estendê-la além do WAV cru, mas o áudio referenciado
+  continua sendo o trecho original via `sourceStart` — não há cópia física de
+  samples para o WAV); o snap é por **compasso** (4/4 no BPM do metrônomo), sem
+  subdivisões (`1/2`, `1/4` etc.), e o SNAP/GRID não são persistidos no `.rec`.
 - Não há undo/redo dentro do app. O **REC normal (sem punch)** é destrutivo:
   sobrescreve a camada base `Pista N.wav` (backup em `Backups/`) e apara os
   clipes das camadas superiores no trecho sobrescrito para que a nova take seja

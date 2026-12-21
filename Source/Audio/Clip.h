@@ -18,6 +18,10 @@ struct TrackClip
     double endSeconds { 0.0 };
     double fullStartSeconds { 0.0 };
     double fullEndSeconds { 0.0 };
+    /** Source-layer time played at startSeconds. Equal to startSeconds for
+        ordinary timeline clips; duplicated/moved clips keep the original source
+        start so the same audio content plays at the new timeline position. */
+    double sourceStartSeconds { 0.0 };
     int layer { 0 };
 
     TrackClip() = default;
@@ -27,6 +31,7 @@ struct TrackClip
           endSeconds (end),
           fullStartSeconds (start),
           fullEndSeconds (end),
+          sourceStartSeconds (start),
           layer (layerIndex)
     {
     }
