@@ -709,16 +709,55 @@ void InlineName::editorAboutToBeHidden (juce::TextEditor*)
 // InputBadge
 // ---------------------------------------------------------------------------
 
+namespace
+{
+    juce::String inputBadgeTooltip (int source)
+    {
+        switch (source)
+        {
+            case 0:  return "Record source: IN1 - hardware input 1 (click to choose)";
+            case 1:  return "Record source: IN2 - hardware input 2 (click to choose)";
+            case 2:  return "Record source: IN1+2 - stereo hardware inputs 1+2 (click to choose)";
+            case 3:  return "Record source: PIANO - synthesized piano, MIDI notes 0-127 (click to choose)";
+            case 4:  return "Record source: S.PIANO - sampled Salamander grand piano, MIDI notes 0-127 (click to choose)";
+            case 5:  return "Record source: S.BASS - sampled electro bass, MIDI notes 28-39 with transposed fallback (click to choose)";
+            case 6:  return "Record source: KICK - GM drum notes 35 (kick left) and 36 (kick right) (click to choose)";
+            case 7:  return "Record source: SNARE - GM drum notes 37 (snare rest), 38 and 40 (snare) (click to choose)";
+            case 8:  return "Record source: HI-HAT - GM drum notes 42 (closed), 44 (pedal) and 46 (open; closed/pedal choke) (click to choose)";
+            case 9:  return "Record source: TOMS - GM drum notes 41/43 (floor), 45, 47, 48/50 (high) (click to choose)";
+            case 10: return "Record source: CYMBAL - GM drum notes 49, 51, 52, 53, 55, 57 and 59 (click to choose)";
+            default: return "Record source (click to choose)";
+        }
+    }
+
+    const char* inputBadgeHint (int source)
+    {
+        switch (source)
+        {
+            case 3:  return "synth";
+            case 4:  return "sampled";
+            case 5:  return "sampled";
+            case 6:  return "35/36";
+            case 7:  return "37/38/40";
+            case 8:  return "42/44/46";
+            case 9:  return "41-50";
+            case 10: return "49-59";
+            default: return "";
+        }
+    }
+}
+
 InputBadge::InputBadge()
 {
     setMouseCursor (juce::MouseCursor::PointingHandCursor);
-    setTooltip ("Record source: IN1, IN2, IN1+2, PIANO (synth), S.PIANO (sampled) or S.BASS (sampled) (click to choose)");
+    setTooltip (inputBadgeTooltip (0));
 }
 
 const juce::String& InputBadge::sourceLabel (int source)
 {
     static const juce::String labels[numSources] = { "IN1", "IN2", "IN1+2", "PIANO",
-                                                     "S.PIANO", "S.BASS" };
+                                                     "S.PIANO", "S.BASS", "KICK", "SNARE",
+                                                     "HI-HAT", "TOMS", "CYMBAL" };
     static const juce::String empty;
 
     return source >= 0 && source < numSources ? labels[source] : empty;
@@ -744,6 +783,7 @@ void InputBadge::setSource (int newSource)
     if (source != newSource)
     {
         source = newSource;
+        setTooltip (inputBadgeTooltip (source));
         repaint();
     }
 }
@@ -811,24 +851,31 @@ void InputBadge::showSourceMenu()
     juce::PopupMenu menu;
     menu.setLookAndFeel (&getLookAndFeel());
 
-    auto addSource = [&menu, this] (int index, const juce::String& hint)
+    auto addSource = [&menu, this] (int index)
     {
         juce::PopupMenu::Item item (sourceLabel (index));
         item.itemID = index + 1;
         item.isTicked = source == index;
-        item.shortcutKeyDescription = hint;
+        item.shortcutKeyDescription = inputBadgeHint (index);
         menu.addItem (std::move (item));
     };
 
     menu.addSectionHeader ("INPUTS");
-    addSource (0, {});
-    addSource (1, {});
-    addSource (2, {});
+    addSource (0);
+    addSource (1);
+    addSource (2);
     menu.addSeparator();
     menu.addSectionHeader ("INSTRUMENTS");
-    addSource (3, "synth");
-    addSource (4, "sampled");
-    addSource (5, "sampled");
+    addSource (3);
+    addSource (4);
+    addSource (5);
+    menu.addSeparator();
+    menu.addSectionHeader ("DRUMS");
+    addSource (6);
+    addSource (7);
+    addSource (8);
+    addSource (9);
+    addSource (10);
 
     juce::Component::SafePointer<InputBadge> safe (this);
     const auto options = juce::PopupMenu::Options()

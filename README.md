@@ -21,12 +21,13 @@ Cada pista tem:
 
 - **Nome editável** (duplo clique no nome, até 18 caracteres; aplicado em
   maiúsculas; número e nome da pista em **laranja**) e **badge de fonte de
-  entrada** (`IN1`, `IN2`, `IN1+2`, `PIANO`, `S.PIANO`, `S.BASS`) com uma
-  pequena seta (chevron): clique abre um **menu dropdown compacto** com os
-  grupos **INPUTS** e **INSTRUMENTS** para escolher de qual entrada do
-  dispositivo ou instrumento virtual (piano sintetizado, piano sampleado ou
-  baixo sampleado) a pista grava. O item atual fica marcado com um ponto azul e
-  `Esc`/clique fora cancela sem alterar a fonte.
+  entrada** (`IN1`, `IN2`, `IN1+2`, `PIANO`, `S.PIANO`, `S.BASS`, `KICK`,
+  `SNARE`, `HI-HAT`, `TOMS`, `CYMBAL`) com uma pequena seta (chevron): clique
+  abre um **menu dropdown compacto** com os grupos **INPUTS**, **INSTRUMENTS**
+  e **DRUMS** para escolher de qual entrada do dispositivo ou instrumento
+  virtual (piano sintetizado, piano sampleado, baixo sampleado ou um dos cinco
+  instrumentos de bateria GM) a pista grava. O item atual fica marcado com um
+  ponto azul e `Esc`/clique fora cancela sem alterar a fonte.
 - **ENTRADA**: trim de 0 a +24 dB (0,5 = 0 dB). Como no Tape Recorder, o ganho
   **não** é impresso no WAV cru; vale para monitoração e exportação.
 - **HI-PASS** de 20 a 300 Hz (no mínimo = desligado).
@@ -50,10 +51,10 @@ Cada pista tem:
   duplo clique (reset) continuam funcionando. Os **LEDs de GR** (4 pontos) ficam
   entre o knob PAN e o topo do fader.
 - **Nome/entrada**: o nome editável (até 18 caracteres, maiúsculas) e o badge
-  `IN1`/`IN2`/`IN1+2`/`PIANO`/`S.PIANO`/`S.BASS` (com seta de dropdown) aparecem
-  dentro da janela preta superior de cada canal (duplo clique renomeia; clique
-  no badge abre o menu de fontes com **INPUTS**/**INSTRUMENTS**; botão direito
-  abre o menu de contexto).
+  `IN1`/`IN2`/`IN1+2`/`PIANO`/`S.PIANO`/`S.BASS`/`KICK`/`SNARE`/`HI-HAT`/`TOMS`/`CYMBAL`
+  (com seta de dropdown) aparecem dentro da janela preta superior de cada canal
+  (duplo clique renomeia; clique no badge abre o menu de fontes com
+  **INPUTS**/**INSTRUMENTS**/**DRUMS**; botão direito abre o menu de contexto).
 - **Fader**: cap 3D renderizado (`export_ui/Fader/Fader_0162.png`, 51 × 73 px,
   já exportado com transparência/alfa) deslizando sobre o trilho escuro assado
   no painel, sem overlay por cima do cap; o componente é centralizado na
@@ -320,12 +321,14 @@ a 1 brilhante; damping do Freeverb), no painel **em cima do master**.
   normalmente.
 - Fontes por pista: `IN1` (mono, entrada 1), `IN2` (mono, entrada 2),
   `IN1+2` (estéreo), `PIANO` (piano virtual sintetizado — o piano original
-  continua disponível), `S.PIANO` (piano sampleado) ou `S.BASS` (baixo
-  sampleado), os três últimos alimentados pelo controlador MIDI — veja abaixo.
-  Por padrão as pistas alternam `IN1`/`IN2`, permitindo gravar duas fontes mono
-  simultaneamente (ex.: pistas 1 e 2 armadas). No `.rec`, `inputSource` vale
-  `0`=IN1, `1`=IN2, `2`=IN1+2, `3`=PIANO, `4`=S.PIANO, `5`=S.BASS; valores
-  antigos 0–3 continuam compatíveis.
+  continua disponível), `S.PIANO` (piano sampleado), `S.BASS` (baixo
+  sampleado) ou os cinco instrumentos de bateria GM `KICK`, `SNARE`, `HI-HAT`,
+  `TOMS` e `CYMBAL`; os oito últimos são alimentados pelo controlador MIDI —
+  veja abaixo. Por padrão as pistas alternam `IN1`/`IN2`, permitindo gravar
+  duas fontes mono simultaneamente (ex.: pistas 1 e 2 armadas). No `.rec`,
+  `inputSource` vale `0`=IN1, `1`=IN2, `2`=IN1+2, `3`=PIANO, `4`=S.PIANO,
+  `5`=S.BASS, `6`=KICK, `7`=SNARE, `8`=HI-HAT, `9`=TOMS, `10`=CYMBAL; valores
+  antigos 0–5 continuam compatíveis.
 - Gravação em RAM em blocos de 16 384 amostras (o callback de áudio nunca
   aloca nem toca no disco); ao parar, um **thread de fundo** grava o WAV da
   camada alvo (`Pista N.wav` no REC normal ou `Pista N camada K.wav` no punch,
@@ -336,9 +339,11 @@ a 1 brilhante; damping do Freeverb), no painel **em cima do master**.
 
 ### Instrumentos virtuais MIDI (controlador USB → áudio)
 
-- O Seis traz três instrumentos embutidos que recebem o mesmo fluxo MIDI USB e
-  entram como **fontes de áudio internas** (sem VST3/AU/CLAP, sem plugins e sem
-  protocolos complexos):
+- O Seis traz **oito instrumentos embutidos** que recebem o mesmo fluxo MIDI USB
+  e entram como **fontes de áudio internas** (sem VST3/AU/CLAP, sem plugins e sem
+  protocolos complexos): três melódicos (`PIANO`, `S.PIANO`, `S.BASS`) e cinco
+  de bateria no mapa de percussão **General MIDI** (`KICK`, `SNARE`, `HI-HAT`,
+  `TOMS`, `CYMBAL`):
   - **`PIANO`** (`inputSource: 3`, `VirtualPiano.h/.cpp`): o **piano sintetizado
     original**, mantido sem alterações — `juce::Synthesiser` com 20 vozes e
     síntese aditiva própria (parciais harmônicos com decaimento natural por
@@ -360,30 +365,64 @@ a 1 brilhante; damping do Freeverb), no painel **em cima do master**.
     do SFZ cobrindo MIDI 26..45); fora dessa faixa o instrumento usa a amostra
     mais próxima transposta, para que as teclas do controlador sempre soem; 12
     vozes, resposta à velocidade, sustain CC64 e release de ~0,25 s.
-- Os dois instrumentos sampleados foram convertidos dos FLAC 24-bit originais
-  para **mono 16-bit FLAC** com a tabela de zonas/velocidades embutida em
-  `assets/samples/piano.pack` (~14,4 MB, 48 kHz, só notas principais — sem
-  samples de release/ressonância/pedal) e `assets/samples/bass.pack` (~0,8 MB,
-  32 kHz) (formato interno `SEISPK01`, carregado via BinaryData). Os samples
-  são decodificados uma única vez em `AudioEngine::open()`, **antes de o
-  dispositivo de áudio iniciar**, e guardados como `int16` compacto (~97 MB de
-  RAM para os dois instrumentos), então o callback de áudio não decodifica,
-  aloca nem toca no disco. Créditos e licenças (**CC-BY 3.0** do Salamander e
-  **CC0 1.0** do baixo) estão em `assets/samples/CREDITS.txt` (as pastas
-  FLAC/SFZ originais usadas na geração ficam em `Samples/` no workspace e não
-  são necessárias em runtime).
+  - **`KICK`** (`inputSource: 6`, `SampledInstrument.h/.cpp`, modo `drums`):
+    bumbo no mapa GM — **35** (bumbo esquerdo, `KdrumL`) e **36** (bumbo
+    direito, `KdrumR`), com 14 camadas de velocidade e 4–5 rodadas (round-robin)
+    por camada: 32 amostras/118 zonas.
+  - **`SNARE`** (`inputSource: 7`, modo `drums`): caixa no mapa GM — **37**
+    (caixa com a esteira frouxa/“rest”, `SnareRest1`+`SnareRest2`) e **38** /
+    **40** (caixa completa: `Snare1`+`Snare2`, com 40 como alias de 38), com
+    11–14 camadas de velocidade e 4–5 rodadas: 29 amostras/163 zonas. As duas
+    metades de cada par (`Snare1/2` e `SnareRest1/2`, captadas de microfones
+    diferentes do mesmo golpe) foram alinhadas por correlação e somadas em
+    amostras compostas.
+  - **`HI-HAT`** (`inputSource: 8`, modo `hiHat`): **42** fechado (`HihatClosed`),
+    **44** chimbal de pé (reusa as amostras do fechado a −1,5 dB) e **46** aberto
+    (`HihatOpen`), com 14 camadas de velocidade e 4–5 rodadas: 32 amostras/177
+    zonas. Quando chega **42** ou **44**, as vozes abertas (46) ainda tocando
+    sofrem **choke** (fade de ~25 ms); Note Off não corta os hits.
+  - **`TOMS`** (`inputSource: 9`, modo `drums`): **41** e **43** tom de chão
+    (`Tom4`; 43 é alias), **45** (`Tom3`), **47** (`Tom2`) e **48** / **50** tom
+    agudo (`Tom1`; 50 é alias), com 10–14 camadas de velocidade e 3–5 rodadas:
+    55 amostras/280 zonas.
+  - **`CYMBAL`** (`inputSource: 10`, modo `drums`): **49** crash L (`CrashL`),
+    **51** ride R (`RideR`), **52** china (`China`), **53** campana ride R
+    (`RideRBell`), **55** campana ride L (`RideLBell`), **57** crash R
+    (`CrashR`) e **59** ride L (`RideL`), com 1–11 camadas de velocidade e 3–4
+    rodadas: 64 amostras/154 zonas. Sem choke de prato: a cauda natural termina
+    sozinha.
+- Os instrumentos sampleados foram convertidos dos FLAC 24-bit originais para
+  **mono 16-bit FLAC** com a tabela de zonas/velocidades embutida em packs
+  `SEISPK01` carregados via BinaryData: `assets/samples/piano.pack` (~14,4 MB,
+  48 kHz, só notas principais), `assets/samples/bass.pack` (~0,8 MB, 32 kHz) e
+  os cinco packs de bateria `kick.pack` (~0,55 MB), `snare.pack` (~0,61 MB),
+  `hihat.pack` (~0,89 MB), `toms.pack` (~2,51 MB) e `cymbals.pack` (~9,37 MB),
+  todos a 44,1 kHz com caudas cortadas em ~−52 a −54 dB (limites de 0,8 a 9,0 s,
+  fade curto) e nível normalizado por peça da bateria. No total a bateria ocupa
+  ~13,9 MB embutidos (212 amostras/892 zonas) e ~62,5 MB de RAM em `int16`. Os
+  samples são decodificados uma única vez em `AudioEngine::open()`, **antes de o
+  dispositivo de áudio iniciar**, e guardados como `int16` compacto (~97 MB para
+  piano+baixo, ~160 MB no total), então o callback de áudio não decodifica,
+  aloca nem toca no disco. Créditos e licenças (**CC-BY 3.0** do Salamander,
+  **CC0 1.0** do baixo e **CC-BY 4.0** do MuldjordKit — quando a bateria for
+  usada em músicas divulgadas, credite `Drum samples provided by DrumGizmo.org`
+  nos créditos do álbum/encarte, quando existirem) estão em
+  `assets/samples/CREDITS.txt` (as pastas FLAC/SFZ originais usadas na geração
+  ficam em `Samples/` no workspace e não são necessárias em runtime).
 - O piano sintetizado `PIANO` continua sendo uma fonte separada de
-  `S.PIANO`/`S.BASS`: no menu dropdown do badge, o grupo **INPUTS** traz
-  `IN1`, `IN2`, `IN1+2` e o grupo **INSTRUMENTS** traz `PIANO` (dica `synth`),
-  `S.PIANO` e `S.BASS` (dica `sampled`), com o item atual marcado por um ponto
-  azul. A troca de um instrumento pelo outro é só uma questão de escolher a
-  fonte na pista; a gravação, monitoração, punch em camadas, clipes, faders,
-  reverb, exportação e backups funcionam igualmente para os três.
+  `S.PIANO`/`S.BASS` e dos cinco instrumentos de bateria: no menu dropdown do
+  badge, **INPUTS** traz `IN1`, `IN2`, `IN1+2`; **INSTRUMENTS** traz `PIANO`
+  (dica `synth`), `S.PIANO` e `S.BASS` (dica `sampled`); e **DRUMS** traz
+  `KICK`, `SNARE`, `HI-HAT`, `TOMS` e `CYMBAL` (dicas com as notas GM:
+  `35/36`, `37/38/40`, `42/44/46`, `41-50`, `49-59`), com o item atual marcado
+  por um ponto azul. A gravação, monitoração, punch em camadas, clipes, faders,
+  reverb, exportação e backups funcionam igualmente para os oito.
 - A entrada é um **controlador MIDI USB** aberto via `juce::MidiInput` (MIDI 1.0
   comum: Note On/Off com velocity, sustain pedal CC64, All Notes Off/All Sound
-  Off; qualquer canal 1–16). As mensagens entram por `MidiMessageCollector` e
-  são drenadas por bloco no callback de áudio, sem locks/alocações de disco ou
-  rede no caminho de tempo real.
+  Off; qualquer canal 1–16, inclusive o canal 10 usado como padrão por kits de
+  bateria GM). As mensagens entram por `MidiMessageCollector` e são drenadas por
+  bloco no callback de áudio, sem locks/alocações de disco ou rede no caminho de
+  tempo real.
 - **AUDIO** ganhou a seção **MIDI INPUT**: seletor `Off` + dispositivos de
   entrada MIDI disponíveis, botão **REFRESH** (re-escaneia portas e tenta
   reabrir a selecionada), linha de status (`MIDI: <nome>`, `MIDI: off`,
@@ -393,22 +432,35 @@ a 1 brilhante; damping do Freeverb), no painel **em cima do master**.
   a escolha (inclusive `Off`) fica salva em `%APPDATA%\Seis\audio-device.xml`
   (`midiInputEnabled`, `midiInputIdentifier`, `midiInputName`). A lista também
   se atualiza enquanto a janela está aberta (conectar/desconectar controlador).
-- Para usar: abra o dropdown do badge da pista (clique no badge) e escolha
-  **`PIANO`** (synth), **`S.PIANO`** (piano sampleado) ou **`S.BASS`** (baixo
-  sampleado) no grupo **INSTRUMENTS**; arme a pista (**GRAVAR**) e toque o
-  controlador — o instrumento escolhido é
-  monitorado ao vivo (com **MONITOR** ligado) e gravado como **áudio PCM cru**
-  normalmente. Como cada instrumento é renderizado em um buffer estéreo antes
-  do loop das pistas, monitoração, gravação, punch-in/out, overdub, clipes,
-  knobs/faders, reverb, exportação e backups funcionam sem nenhum caminho
-  especial; o fluxo também funciona quando o dispositivo de áudio não tem
-  canais de entrada (`hasInput == false`).
+- Para usar os instrumentos melódicos: abra o dropdown do badge da pista (clique
+  no badge) e escolha **`PIANO`** (synth), **`S.PIANO`** (piano sampleado) ou
+  **`S.BASS`** (baixo sampleado) no grupo **INSTRUMENTS**; arme a pista
+  (**GRAVAR**) e toque o controlador — o instrumento escolhido é monitorado ao
+  vivo (com **MONITOR** ligado) e gravado como **áudio PCM cru** normalmente.
+  Como cada instrumento é renderizado em um buffer estéreo antes do loop das
+  pistas, monitoração, gravação, punch-in/out, overdub, clipes, knobs/faders,
+  reverb, exportação e backups funcionam sem nenhum caminho especial; o fluxo
+  também funciona quando o dispositivo de áudio não tem canais de entrada
+  (`hasInput == false`).
+- Para tocar uma **bateria completa**: abra o menu do badge, escolha `KICK`,
+  `SNARE`, `HI-HAT`, `TOMS` ou `CYMBAL` no grupo **DRUMS** e distribua os cinco
+  em cinco pistas (ex.: pistas 1–5; a sexta fica livre ou recebe outra fonte),
+  arme todas e toque o controlador no mapa GM (canal 10 ou qualquer canal
+  1–16). Cada instrumento só responde às suas notas do mapa (veja a lista
+  acima) e cada pista monitora/grava o seu próprio instrumento, permitindo
+  mixar/pannear processar cada peça separadamente. Os hits de bateria são
+  **one-shot**: Note Off não corta a cauda e CC64 não os afeta; cada nota
+  escolhe aleatoriamente entre as camadas de velocidade e rodadas do SFZ,
+  variando entre hits repetidos. O hi-hat aberto (46) é cortado por 42/44;
+  pratos e tons deixam a cauda natural terminar.
 - Os instrumentos virtuais são **globais**: se mais de uma pista armada estiver
-  com a mesma fonte (`PIANO`, `S.PIANO` ou `S.BASS`), todas recebem/gravam o
-  mesmo sinal daquele instrumento (não há separação de vozes por pista); pistas
-  armadas com fontes diferentes (ex.: uma em `S.PIANO` e outra em `S.BASS`)
-  recebem cada uma o seu instrumento. Com `MONITOR` desligado, os instrumentos
-  continuam sendo gravados nas pistas armadas, mas não são monitorados ao vivo.
+  com a mesma fonte (`PIANO`, `S.PIANO`, `S.BASS`, `KICK`, `SNARE`, `HI-HAT`,
+  `TOMS` ou `CYMBAL`), todas recebem/gravam o mesmo sinal daquele instrumento
+  (não há separação de vozes por pista); pistas armadas com fontes diferentes
+  (ex.: uma em `KICK` e outra em `SNARE`, ou uma em `S.PIANO` e outra em
+  `S.BASS`) recebem cada uma o seu instrumento. Com `MONITOR` desligado, os
+  instrumentos continuam sendo gravados nas pistas armadas, mas não são
+  monitorados ao vivo.
 
 ### Projeto e arquivos
 
@@ -494,7 +546,8 @@ a 1 brilhante; damping do Freeverb), no painel **em cima do master**.
 - **ÁUDIO** abre a janela de configurações (driver, dispositivo, canais de
   entrada/saída, sample rate, buffer e, na seção inferior **MIDI INPUT**,
   o seletor/status/REFRESH do controlador MIDI usado pelos instrumentos
-  virtuais `PIANO`, `S.PIANO` e `S.BASS`).
+  virtuais `PIANO`, `S.PIANO`, `S.BASS`, `KICK`, `SNARE`, `HI-HAT`, `TOMS` e
+  `CYMBAL`).
   Drivers compilados: **ASIO** (`JUCE_ASIO=1`), WASAPI e DirectSound; **ASIO é
   o preferido** quando há driver instalado. Configuração (inclusive a escolha
   de MIDI) salva em `%APPDATA%\Seis\audio-device.xml`.
@@ -571,10 +624,15 @@ $cmake = "C:\Program Files\Microsoft Visual Studio\18\Community\Common7\IDE\Comm
   picos/OK-FAIL de nota, release, sustain CC64, velocity, acorde, voice
   stealing e All Notes Off, sem precisar de dispositivo de áudio):
   `& ".\build\windows-vs2026\bin\Seis.exe" --piano-selftest`
-- Autoteste dos instrumentos sampleados (gera `sampled-selftest.txt` com
-  decodificação dos packs CC0, piano/baixo, camadas de velocidade, sustain,
+- Autoteste dos instrumentos sampleados melódicos (gera `sampled-selftest.txt`
+  com decodificação dos packs, piano/baixo, camadas de velocidade, sustain,
   release e fallback transposto do baixo, sem precisar de dispositivo de áudio):
   `& ".\build\windows-vs2026\bin\Seis.exe" --sampled-selftest`
+- Autoteste dos instrumentos de bateria GM (gera `drums-selftest.txt` com
+  decodificação dos 5 packs de bateria, roteamento das notas GM por instrumento,
+  one-shot sem corte no Note Off, camadas de velocidade, round-robin, choke do
+  hi-hat e padrão de bateria completa nos cinco instrumentos, sem dispositivo de
+  áudio): `& ".\build\windows-vs2026\bin\Seis.exe" --drums-selftest`
 - Build de Debug: `& $cmake --build --preset windows-vs2026-debug`.
 
 ---
@@ -591,15 +649,19 @@ $cmake = "C:\Program Files\Microsoft Visual Studio\18\Community\Common7\IDE\Comm
    Universal Audio Volt, 44,1 kHz, 512 spf.
 3. Para gravar a primeira pista: clique em **GRAVAR** na pista desejada
    (o botão acende em coral) e ajuste a fonte no badge ao lado do nome
-   (`IN1`/`IN2`/`IN1+2` em **INPUTS** ou `PIANO`/`S.PIANO`/`S.BASS` em
-   **INSTRUMENTS** no menu dropdown que abre ao clicar no badge). Pressione **REC** (ou `R`).
+   (`IN1`/`IN2`/`IN1+2` em **INPUTS**, `PIANO`/`S.PIANO`/`S.BASS` em
+   **INSTRUMENTS** ou `KICK`/`SNARE`/`HI-HAT`/`TOMS`/`CYMBAL` em **DRUMS** no
+   menu dropdown que abre ao clicar no badge). Pressione **REC** (ou `R`).
    Ajuste **ENTRADA** para ouvir o nível de monitoração; os LEDs da pista e os
    VUs mostram a saída. Pressione **STOP** ou **REC**/`R` para finalizar (o WAV
    é salvo em seguida). Para tocar/gravar pelo controlador MIDI USB, escolha
    `PIANO` (piano sintetizado), `S.PIANO` (piano sampleado) ou `S.BASS` (baixo
    sampleado) no menu **INSTRUMENTS** do badge, confira o dispositivo em **AUDIO → MIDI INPUT** (ou
    deixe no automático) e toque as teclas: o áudio do instrumento é monitorado
-   e gravado como qualquer outra entrada.
+   e gravado como qualquer outra entrada. Para uma **bateria completa**, use o
+   menu **DRUMS** e arme cinco pistas com `KICK`, `SNARE`, `HI-HAT`, `TOMS` e
+   `CYMBAL`: o mesmo fluxo MIDI toca os cinco instrumentos separados no mapa GM
+   e cada pista grava o seu (a sexta pista fica livre).
 4. Para overdub: deixe a nova pista armada e pressione **PLAY** (ou `R` a partir
    da posição desejada). As outras pistas tocam e a pista armada grava ao vivo
    no ponto do playhead. Use o clique na waveform ou REW/FFW para posicionar.
@@ -653,7 +715,8 @@ $cmake = "C:\Program Files\Microsoft Visual Studio\18\Community\Common7\IDE\Comm
 Valores são as posições normalizadas dos controles (0..1); o mapeamento para
 ganho/dB/Hz está em `Source/Audio/MixSettings.h`. Em `inputSource`,
 `0`=IN1, `1`=IN2, `2`=IN1+2 (estéreo), `3`=PIANO (piano virtual sintetizado),
-`4`=S.PIANO (piano sampleado) e `5`=S.BASS (baixo sampleado).
+`4`=S.PIANO (piano sampleado), `5`=S.BASS (baixo sampleado), `6`=KICK,
+`7`=SNARE, `8`=HI-HAT, `9`=TOMS e `10`=CYMBAL (instrumentos de bateria GM).
 Em `clips`, `layer` é o índice da camada (0 = base `Pista N.wav`; 1, 2, ... =
 camadas de punch listadas em `layers`, com `offsetSeconds` = posição temporal
 do sample 0 do arquivo da camada). Em cada instante, a maior camada cujo clipe
@@ -669,7 +732,12 @@ CMakeLists.txt / CMakePresets.json   build JUCE + BinaryData (fontes Rubik, cliq
 assets/
   samples/piano.pack                 piano sampleado Salamander Grand Piano V3 (CC-BY 3.0; 180 amostras/zonas: 30 notas × 6 velocidades, mono 16-bit 48 kHz FLAC, caudas limitadas a 6 s, ~14,4 MB, embutido via BinaryData)
   samples/bass.pack                  baixo sampleado CC0 Finger Bass YR (12 amostras/zonas, mono 16-bit 32 kHz FLAC, ~0,8 MB, embutido via BinaryData)
-  samples/CREDITS.txt                créditos, proveniência, alterações e licenças (CC-BY 3.0 do piano; CC0 1.0 do baixo)
+  samples/kick.pack                  bateria GM MuldjordKit (CC-BY 4.0): KICK 35/36 (32 amostras/118 zonas, mono 16-bit 44,1 kHz FLAC, ~0,55 MB)
+  samples/snare.pack                 bateria GM: SNARE 37/38/40 (29 amostras/163 zonas, 44,1 kHz, ~0,61 MB)
+  samples/hihat.pack                 bateria GM: HI-HAT 42/44/46 (32 amostras/177 zonas, 44,1 kHz, ~0,89 MB)
+  samples/toms.pack                  bateria GM: TOMS 41/43/45/47/48/50 (55 amostras/280 zonas, 44,1 kHz, ~2,51 MB)
+  samples/cymbals.pack               bateria GM: CYMBAL 49/51/52/53/55/57/59 (64 amostras/154 zonas, 44,1 kHz, ~9,37 MB)
+  samples/CREDITS.txt                créditos, proveniência, alterações e licenças (CC-BY 3.0 do piano; CC0 1.0 do baixo; CC-BY 4.0 do MuldjordKit, crédito "Drum samples provided by DrumGizmo.org")
   fonts/Rubik-{Regular,Medium,SemiBold}.ttf   embutidas via BinaryData
   fonts/DigitalDisplay.ttf            fonte digital do contador (de digital_display/, embutida via BinaryData)
   transport-sounds/click-{press,release}.wav  embutidos via BinaryData
@@ -685,7 +753,7 @@ export_ui/                            export do Blender atualizado (background_c
 gravador-6-pistas-v3.html            referência visual original
 preview.png                          prévia renderizada pelo próprio app
 Source/
-  Main.cpp                           JUCEApplication, janela com proporção travada, --render-preview, --metronome-selftest, --piano-selftest, --sampled-selftest
+  Main.cpp                           JUCEApplication, janela com proporção travada, --render-preview, --metronome-selftest, --piano-selftest, --sampled-selftest, --drums-selftest
   MainComponent.h/.cpp               Stage 1820x1080, timer 60 Hz, projeto, autosave, biblioteca de projetos (painel central, scan de subpastas, criar/trocar), comandos, atalhos, IN/OUT/PUNCH IN/PUNCH OUT, clipes/Solo
   AppInfo.h
   Audio/
@@ -696,15 +764,15 @@ Source/
     Clip.h                           TrackClip (região + camada em segundos, full bounds) e TrackLayerInfo (camada de punch: índice, arquivo, offset)
     TrackAudio.h/.cpp                buffer em chunks (16 384), leitura/escrita RT, resample, WAV load, picos, clearRange
     VirtualPiano.h/.cpp              piano sintetizado embutido (juce::Synthesiser + vozes aditivas, 20 vozes, sustain CC64, fonte PIANO)
-    SampledInstrument.h/.cpp         instrumento sample-based leve (packs SEISPK01 em FLAC: Salamander Grand Piano V3 180 zonas/6 velocidades e Finger Bass YR 12 zonas; amostras em int16, vozes com pitch-shift, interpolação cúbica, velocity, sustain CC64 e release, sem alocação no callback)
-    AudioEngine.h/.cpp               dispositivo (ASIO/WASAPI/DS), callback RT, MIDI In + buffers dos 3 instrumentos (PIANO/S.PIANO/S.BASS), camadas por pista (base + punch em WAVs próprios), resolução da camada mais alta por clipe, transporte, range IN/OUT, punch-in pré-roll/punch-out por amostra, save em thread
+    SampledInstrument.h/.cpp         instrumento sample-based leve (packs SEISPK01 em FLAC: Salamander Grand Piano V3 180 zonas/6 velocidades, Finger Bass YR 12 zonas e bateria MuldjordKit 892 zonas/5 packs; amostras em int16; modo melódico com pitch-shift, interpolação cúbica, velocity, sustain CC64 e release; modos drums/hiHat one-shot com round-robin aleatório por camada de velocidade e choke de hi-hat aberto; sem alocação no callback)
+    AudioEngine.h/.cpp               dispositivo (ASIO/WASAPI/DS), callback RT, MIDI In + buffers dos 8 instrumentos (PIANO/S.PIANO/S.BASS/KICK/SNARE/HI-HAT/TOMS/CYMBAL), camadas por pista (base + punch em WAVs próprios), resolução da camada mais alta por clipe, transporte, range IN/OUT, punch-in pré-roll/punch-out por amostra, save em thread
     Exporter.h/.cpp                  MixdownExporter: render offline pelo mesmo MixProcessor (respeita IN/OUT)
     ProjectState.h/.cpp              leitura/escrita do .rec (SeisProject schema 2, trimStart/trimEnd, clips com layer e layers de punch; compatível com schema 1)
     Transport.h
   UI/
     Theme.h/.cpp                     paleta, Rubik embutida, textos e painéis
     Skin3D.h/.cpp                    projeção câmera→canvas, regiões do layout 3D e carga das imagens embutidas (faceplate, cap, botões)
-    Widgets.h/.cpp                   Knob/Fader com skin 3D (ponteiro/cap), LedMeter, GrLeds, MarkerButton, MiniToggleButton, InlineName, InputBadge (dropdown de fonte: chevron, menu INPUTS/INSTRUMENTS, item marcado)
+    Widgets.h/.cpp                   Knob/Fader com skin 3D (ponteiro/cap), LedMeter, GrLeds, MarkerButton, MiniToggleButton, InlineName, InputBadge (dropdown de fonte: chevron, menu INPUTS/INSTRUMENTS/DRUMS com dicas de notas GM, item marcado)
     TrackStrip.h/.cpp                overlay da pista sobre a coluna 3D (8 knobs em zigue-zague, fader, medidor, M/S/rec, nome/entrada)
     MasterStrip.h/.cpp               overlay do master 3D (HIGH/MID/LOW/COMP/SAT, fader, 2 medidores, GR; sem knob GAIN)
     ReverbPanel.h/.cpp               overlay do reverb 3D (LEVEL/TIME/PRE-DELAY/TONE)
@@ -713,7 +781,7 @@ Source/
     Toolbar.h/.cpp                   barra de comandos sobreposta à top-bar do render (projeto, status, METRÔNOMO + volume + LEDs de tempo + BPM, MONITOR/PROJETO/EXPORTAR/ÁUDIO; PROJECT acende quando o painel de projetos está aberto)
     ProjectsPanel.h/.cpp             janela central compacta (420x700 lógicos) vetorial da biblioteca de projetos (pasta-base, CHANGE FOLDER, REFRESH, lista clicável com OPEN, campo de nome + NEW PROJECT, status, X)
     LookAndFeel.h/.cpp               cores dos widgets JUCE + popups/menus compactos no tema escuro (Rubik, cartão arredondado, cabeçalhos de seção com ponto, item selecionado com ponto azul, dica à direita)
-    AudioSettingsWindow.h/.cpp       AudioDeviceSelectorComponent + seletor/status/REFRESH de entrada MIDI (instrumentos virtuais PIANO/S.PIANO/S.BASS) em janela própria
+    AudioSettingsWindow.h/.cpp       AudioDeviceSelectorComponent + seletor/status/REFRESH de entrada MIDI (instrumentos virtuais PIANO/S.PIANO/S.BASS/KICK/SNARE/HI-HAT/TOMS/CYMBAL) em janela própria
 ```
 
 ### Caminho de áudio em tempo real
@@ -723,8 +791,13 @@ controlador MIDI USB → juce::MidiInput → MidiMessageCollector
    → VirtualPiano (synth, 20 vozes) → synthBuffer (PIANO)
    → SampledInstrument piano (24 vozes) → sampledPianoBuffer (S.PIANO)
    → SampledInstrument baixo (12 vozes) → sampledBassBuffer (S.BASS)
+   → SampledInstrument KICK (drums, 10 vozes) → kickBuffer (KICK)
+   → SampledInstrument SNARE (drums, 10 vozes) → snareBuffer (SNARE)
+   → SampledInstrument HI-HAT (hiHat, 12 vozes) → hiHatBuffer (HI-HAT)
+   → SampledInstrument TOMS (drums, 10 vozes) → tomsBuffer (TOMS)
+   → SampledInstrument CYMBAL (drums, 16 vozes) → cymbalBuffer (CYMBAL)
 entradas do dispositivo (até 2)
-   └─ pistas armadas: fonte IN1/IN2/IN1+2 ou PIANO/S.PIANO/S.BASS (buffer do instrumento)
+   └─ pistas armadas: fonte IN1/IN2/IN1+2 ou PIANO/S.PIANO/S.BASS/KICK/SNARE/HI-HAT/TOMS/CYMBAL (buffer do instrumento)
                                           → captura crua na camada alvo (base no REC normal; nova camada no punch)
                                           → channel strip (trim → HP → EQ → comp → pan → fader → envio)
    └─ demais pistas (tocando/gravando): resolve a camada mais alta cujo clipe cobre o playhead → channel strip
@@ -964,33 +1037,81 @@ todas as pistas → soma no bus master + retorno do reverb (Freeverb com pré-de
   `S.BASS` e os nomes das pistas (`1 Guitar`, `2 Vocals`, etc.) continuam
   cabendo na janela do canal sem corte; o menu também usa o mesmo visual
   compacto nos demais popups do app. `--render-preview`, `--piano-selftest` e
-  `--sampled-selftest` (`OVERALL: OK`) foram reexecutados no build final.
+  `--sampled-selftest` (`OVERALL: OK`) foram reexecutados no build final. O
+  menu dropdown recebeu depois o grupo **DRUMS** (`KICK`, `SNARE`, `HI-HAT`,
+  `TOMS`, `CYMBAL`), testado na seção de bateria abaixo.
+- **Bateria GM — autoteste offline** (`--drums-selftest`, 48 kHz, blocos de
+  256): os 5 packs decodificaram com os totais esperados — KICK 32 amostras/118
+  zonas, SNARE 29/163, HI-HAT 32/177, TOMS 55/280, CYMBAL 64/154. Varredura das
+  notas 35..59 no canal 10: todas as notas mapeadas soaram (pico mínimo 0,770
+  no KICK 35/36; 0,638 no SNARE 37/38/40; 0,277 no HI-HAT 42/44/46; 0,486 nos
+  TOMS 41/43/45/47/48/50; 0,312 no CYMBAL 49/51/52/53/55/57/59) e todas as não
+  mapeadas ficaram em silêncio (pico 0,000000), inclusive a nota 60; o kick 36
+  também soou no canal 1. One-shot: com Note Off aos 0,04 s ainda havia cauda em
+  0,10..0,40 s (kick 0,1533; snare 0,0725; hi-hat aberto 0,4676; tom 0,2672;
+  crash 0,5681). Velocidade: kick 0,25 → 0,4509 contra 0,8784 em 0,95; snare
+  0,2360 contra 0,7263. Round-robin: 8 hits iguais no kick 36 produziram 4
+  picos distintos. Choke: 1 voz aberta ativa antes do fechado e 1 depois (a
+  aberta some em ~25 ms) para 42 e para 44, inclusive com duas abertas
+  sobrepostas (2 → 1). Padrão de bateria completa nos cinco instrumentos ao
+  mesmo tempo: KICK 0,889, SNARE 0,890, HI-HAT 0,454, TOMS 0,705, CYMBAL 0,852,
+  L/R idênticos e valores finitos. Resultado `OVERALL: OK` (~0,8 s).
+- **Bateria GM — ao vivo em pasta temporária isolada** (ASIO Universal Audio
+  Volt 44,1 kHz / 512, padrão MIDI temporariamente injetado no motor e removido
+  antes do commit): o menu dropdown mostrou o grupo **DRUMS** com as dicas
+  `35/36`, `37/38/40`, `42/44/46`, `41-50` e `49-59`; por teclado no dropdown
+  as pistas 1–5 receberam `KICK`, `SNARE`, `HI-HAT`, `TOMS` e `CYMBAL` (badges
+  e nomes das pistas sem corte, inclusive `CYMBAL`) e o `.rec` salvou
+  `inputSource` 6, 7, 8, 9 e 10. Com as cinco pistas armadas e **MONITOR**
+  ligado, LEDs/VUs reagiram às notas GM (canal 10: 35/36, 37/38/40, 42/44/46,
+  41/43/45/47/48/50, 49/51/52/53/55/57/59, em dois ciclos de 2,4 s) e um REC de
+  ~6,01 s gerou cinco WAVs 24-bit estéreo 44,1 kHz de 6,014 s sem clipping:
+  `Pista 1.wav` (kick) pico 0,8726 / RMS −22,4 dBFS; `Pista 2.wav` (snare)
+  0,7803 / −25,4; `Pista 3.wav` (hi-hat) 0,4921 / −26,2; `Pista 4.wav` (toms)
+  0,7194 / −19,8; `Pista 5.wav` (cymbals) 0,7925 / −20,4. O `.rec` registrou
+  os 5 clipes de 6,014 s, `inputSource` `6,7,8,9,10,1` e a pista 6 (IN2) não
+  armada ficou sem WAV/clipe. O injetor temporário foi removido, o build final
+  foi recompilado sem warnings e `--drums-selftest`, `--sampled-selftest`,
+  `--piano-selftest` e `--render-preview` passaram (`OVERALL: OK`).
 
 ## Limitações conhecidas / ideias futuras
 
 - Metrônomo fixo em **4/4** (acento no 1º tempo), sem subdivisões, contagem de
   entrada (count-in) ou sons alternativos.
-- Os três instrumentos virtuais (`PIANO`, `S.PIANO`, `S.BASS`) são **globais**
-  e recebem o mesmo MIDI 1.0 canal comum (Note On/Off com velocity, CC64
-  sustain e All Notes Off): não implementam pitch bend/aftertouch/MPE/MIDI 2.0
-  nem gravação de eventos MIDI na timeline, e pistas armadas com a mesma fonte
-  compartilham o mesmo sinal (não há separação de vozes por pista). O
-  controlador precisa ser MIDI USB/WinMM visível no Windows; mudanças de porta
+- Os oito instrumentos virtuais (`PIANO`, `S.PIANO`, `S.BASS`, `KICK`, `SNARE`,
+  `HI-HAT`, `TOMS`, `CYMBAL`) são **globais** e recebem o mesmo MIDI 1.0 canal
+  comum em qualquer canal 1–16 (Note On/Off com velocity, CC64 sustain e All
+  Notes Off; a bateria é one-shot e ignora Note Off/CC64, com choke interno do
+  hi-hat aberto 46 ao chegar 42/44): não implementam pitch bend/aftertouch/MPE/
+  MIDI 2.0 nem gravação de eventos MIDI na timeline, e pistas armadas com a
+  mesma fonte compartilham o mesmo sinal (não há separação de vozes por pista).
+  O controlador precisa ser MIDI USB/WinMM visível no Windows; mudanças de porta
   são tratadas pelo botão **REFRESH** e pela atualização automática da lista
   com a janela de áudio aberta.
 - Os instrumentos sampleados são derivados compactos dos bancos **Salamander
-  Grand Piano V3** (**CC-BY 3.0**, crédito obrigatório — ver
-  `assets/samples/CREDITS.txt`) e **Finger Bass YR** (**CC0 1.0**) do
-  FreePats, sem parser SFZ/SF2 nem plugins VST/AU/CLAP. O piano é mono 16-bit
-  48 kHz com 6 das 16 camadas originais (1, 4, 7, 10, 13, 16 remapeadas),
+  Grand Piano V3** (**CC-BY 3.0**, crédito obrigatório), **Finger Bass YR**
+  (**CC0 1.0**) e **MuldjordKit** (**CC-BY 4.0**, crédito `Drum samples
+  provided by DrumGizmo.org` quando cabível — ver `assets/samples/CREDITS.txt`),
+  do FreePats, sem parser SFZ/SF2 nem plugins VST/AU/CLAP. O piano é mono
+  16-bit 48 kHz com 6 das 16 camadas originais (1, 4, 7, 10, 13, 16 remapeadas),
   caudas cortadas em ~−55 dB / limite 6 s; não usa os samples de release,
   ressonância ou pedal do SFZ, nem filtros `cutoff`/loops (toca com decaimento
   natural + envelope de release). O baixo usa as 12 amostras E1..D#2 em mono
   16-bit 32 kHz com transposição da amostra mais próxima fora da faixa
-  original. Não há controle de volume/afinação por zona, camadas extras nem
-  troca de instrumento sampleado em runtime além das fontes
-  `S.PIANO`/`S.BASS`; a pasta `Samples/UprightPianoKW...` antiga ficou no
-  workspace sem uso (o pack do piano agora é só Salamander).
+  original. A bateria usa 19 peças/212 amostras do MuldjordKit em mono 16-bit
+  44,1 kHz, com caudas cortadas em ~−52 a −54 dB (limites 0,8–9,0 s), nível
+  normalizado por peça e 5 packs embutidos (~13,9 MB; ~62,5 MB de RAM em
+  `int16`), 892 zonas no mapa GM. Limitações da bateria: não há amostra própria
+  de chimbal de pé (44 reusa o fechado a −1,5 dB) nem de meio-aberto; os toms
+  reais são 4 (Tom 1..4) e as notas GM 43/50 são aliases de Tom 4/Tom 1;
+  `SnareRest` ocupa a nota GM 37 (side stick) como no mapa do DrumGizmo, 38/40
+  compartilham a mesma caixa composta (`Snare1`+`Snare2` alinhadas por
+  correlação) e 55 usa a campana de ride esquerda (`RideLBell`) por não haver
+  splash no kit; não há choke/mute de pratos nem de tons, nem controle de
+  volume/afinação por peça em runtime além dos knobs/faders da pista. O kit
+  também não usa samples de vazamento/ambiência separados nem as peças não
+  mapeadas (ex.: cowbell/tamborim). A pasta `Samples/UprightPianoKW...` antiga
+  ficou no workspace sem uso (o pack do piano agora é só Salamander).
 
 - Não há undo/redo dentro do app. O **REC normal (sem punch)** é destrutivo:
   sobrescreve a camada base `Pista N.wav` (backup em `Backups/`) e apara os

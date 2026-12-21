@@ -119,7 +119,12 @@ private:
 AudioEngine::AudioEngine (Parameters& parametersToUse)
     : parameters (parametersToUse),
       sampledPiano (24, 0.46f, 0.60f, 0.20f, 0.0015f, false),
-      sampledBass (12, 0.45f, 1.10f, 0.25f, 0.0020f, true)
+      sampledBass (12, 0.45f, 1.10f, 0.25f, 0.0020f, true),
+      drumKick (10, 1.0f, 0.25f, 0.05f, 0.0004f, false, SampledInstrument::Mode::drums),
+      drumSnare (10, 1.0f, 0.25f, 0.05f, 0.0004f, false, SampledInstrument::Mode::drums),
+      drumHiHat (12, 1.0f, 0.25f, 0.05f, 0.0004f, false, SampledInstrument::Mode::hiHat),
+      drumToms (10, 1.0f, 0.25f, 0.05f, 0.0004f, false, SampledInstrument::Mode::drums),
+      drumCymbal (16, 1.0f, 0.25f, 0.05f, 0.0004f, false, SampledInstrument::Mode::drums)
 {
     for (int t = 0; t < numTracks; ++t)
     {
@@ -242,6 +247,16 @@ juce::String AudioEngine::open()
                                            (size_t) seis::assets::piano_packSize);
         sampledBass.loadFromPackedMemory (seis::assets::bass_pack,
                                           (size_t) seis::assets::bass_packSize);
+        drumKick.loadFromPackedMemory (seis::assets::kick_pack,
+                                       (size_t) seis::assets::kick_packSize);
+        drumSnare.loadFromPackedMemory (seis::assets::snare_pack,
+                                        (size_t) seis::assets::snare_packSize);
+        drumHiHat.loadFromPackedMemory (seis::assets::hihat_pack,
+                                        (size_t) seis::assets::hihat_packSize);
+        drumToms.loadFromPackedMemory (seis::assets::toms_pack,
+                                       (size_t) seis::assets::toms_packSize);
+        drumCymbal.loadFromPackedMemory (seis::assets::cymbals_pack,
+                                         (size_t) seis::assets::cymbals_packSize);
         sampledInstrumentsLoaded = true;
     }
 
@@ -795,6 +810,16 @@ void AudioEngine::prepare (double newSampleRate, int newBlockSize)
     sampledPianoBuffer.clear();
     sampledBassBuffer.setSize (2, maxBlockSamples, false, true, false);
     sampledBassBuffer.clear();
+    kickBuffer.setSize (2, maxBlockSamples, false, true, false);
+    kickBuffer.clear();
+    snareBuffer.setSize (2, maxBlockSamples, false, true, false);
+    snareBuffer.clear();
+    hiHatBuffer.setSize (2, maxBlockSamples, false, true, false);
+    hiHatBuffer.clear();
+    tomsBuffer.setSize (2, maxBlockSamples, false, true, false);
+    tomsBuffer.clear();
+    cymbalBuffer.setSize (2, maxBlockSamples, false, true, false);
+    cymbalBuffer.clear();
     layerScratch.setSize (2, maxBlockSamples, false, true, false);
     layerScratch.clear();
     layerMask.assign ((size_t) maxBlockSamples, (unsigned char) 0);
@@ -806,6 +831,11 @@ void AudioEngine::prepare (double newSampleRate, int newBlockSize)
     virtualPiano.prepare (sr);
     sampledPiano.prepare (sr);
     sampledBass.prepare (sr);
+    drumKick.prepare (sr);
+    drumSnare.prepare (sr);
+    drumHiHat.prepare (sr);
+    drumToms.prepare (sr);
+    drumCymbal.prepare (sr);
 
     mixProcessor.prepare (sr, maxBlockSamples);
     metronome.prepare (sr);
@@ -1578,6 +1608,11 @@ void AudioEngine::audioDeviceIOCallbackWithContext (const float* const* inputCha
             virtualPiano.renderNextBlock (synthBuffer, midiMessageBuffer, n);
             sampledPiano.renderNextBlock (sampledPianoBuffer, midiMessageBuffer, n);
             sampledBass.renderNextBlock (sampledBassBuffer, midiMessageBuffer, n);
+            drumKick.renderNextBlock (kickBuffer, midiMessageBuffer, n);
+            drumSnare.renderNextBlock (snareBuffer, midiMessageBuffer, n);
+            drumHiHat.renderNextBlock (hiHatBuffer, midiMessageBuffer, n);
+            drumToms.renderNextBlock (tomsBuffer, midiMessageBuffer, n);
+            drumCymbal.renderNextBlock (cymbalBuffer, midiMessageBuffer, n);
 
             // Raw input peak (pre anything) for telemetry.
             float rawPeak = 0.0f;
@@ -1743,14 +1778,26 @@ void AudioEngine::audioDeviceIOCallbackWithContext (const float* const* inputCha
                         if (source >= 3)
                         {
                             // Built-in virtual instruments: 3 = synth PIANO,
-                            // 4 = sampled S.PIANO, 5 = sampled S.BASS. Always
-                            // available even when the audio device has no
+                            // 4 = sampled S.PIANO, 5 = sampled S.BASS, 6..10 =
+                            // GM drum kits (KICK, SNARE, HI-HAT, TOMS, CYMBAL).
+                            // Always available even when the audio device has no
                             // hardware input channels at all.
-                            const juce::AudioBuffer<float>& instrumentBuffer =
-                                source == 4 ? sampledPianoBuffer
-                                            : (source == 5 ? sampledBassBuffer : synthBuffer);
-                            const float* instL = instrumentBuffer.getReadPointer (0);
-                            const float* instR = instrumentBuffer.getReadPointer (1);
+                            const juce::AudioBuffer<float>* instrumentBuffer = &synthBuffer;
+
+                            switch (source)
+                            {
+                                case 4: instrumentBuffer = &sampledPianoBuffer; break;
+                                case 5: instrumentBuffer = &sampledBassBuffer; break;
+                                case 6: instrumentBuffer = &kickBuffer; break;
+                                case 7: instrumentBuffer = &snareBuffer; break;
+                                case 8: instrumentBuffer = &hiHatBuffer; break;
+                                case 9: instrumentBuffer = &tomsBuffer; break;
+                                case 10: instrumentBuffer = &cymbalBuffer; break;
+                                default: break;
+                            }
+
+                            const float* instL = instrumentBuffer->getReadPointer (0);
+                            const float* instR = instrumentBuffer->getReadPointer (1);
 
                             for (int i = liveStart; i < liveEnd; ++i)
                             {

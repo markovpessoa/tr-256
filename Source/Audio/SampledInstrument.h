@@ -13,12 +13,19 @@ namespace seis
 
     Samples and their key/velocity zones come from compact embedded packs
     ("SEISPK01": header + table of FLAC blobs + zone table) generated from the
-    CC-BY 3.0 Salamander Grand Piano V3 (FreePats FLAC edition) and the CC0
-    Finger Bass YR set. Each 16-bit FLAC sample is decoded once, outside the
-    audio callback, into a compact mono int16 array; voices play the selected
-    zone with pitch-shift by playback rate, cubic interpolation, velocity
-    gain, a short attack fade, natural sample decay, sustain pedal (CC64 via
-    Synthesiser) and a release fade on note-off.
+    CC-BY 3.0 Salamander Grand Piano V3 (FreePats FLAC edition), the CC0
+    Finger Bass YR set and the CC-BY 4.0 MuldjordKit drum kit. Each 16-bit FLAC
+    sample is decoded once, outside the audio callback, into a compact mono
+    int16 array.
+
+    Melodic mode (piano/bass) pitches by playback rate, uses cubic
+    interpolation, velocity gain, a short attack fade, natural sample decay,
+    sustain pedal (CC64 via Synthesiser) and a release fade on note-off.
+
+    Drum modes use one-shot voices: Note Off never fades the hit, all zones
+    matching note+velocity (velocity layers and round-robin takes) are chosen
+    at random, and the hi-hat mode additionally chokes open-hat voices when a
+    closed/pedal hi-hat note (GM 42/44) starts.
 
     Real-time safety: voices and sample storage are prepared before audio
     starts; renderNextBlock performs no allocation, locking or disk I/O.
@@ -26,12 +33,20 @@ namespace seis
 class SampledInstrument final
 {
 public:
+    enum class Mode
+    {
+        melodic,
+        drums,
+        hiHat
+    };
+
     explicit SampledInstrument (int numVoicesToUse = 16,
                                 float outputGainToUse = 0.4f,
                                 float velocityExponentToUse = 1.2f,
                                 float releaseSecondsToUse = 0.2f,
                                 float attackSecondsToUse = 0.002f,
-                                bool allowFallbackOutsideRangeToUse = false);
+                                bool allowFallbackOutsideRangeToUse = false,
+                                Mode modeToUse = Mode::melodic);
     ~SampledInstrument();
 
     /** Loads all FLAC samples and zones from an embedded pack (message thread,
@@ -54,6 +69,9 @@ public:
     int getNumSamplesLoaded() const noexcept { return (int) samples.size(); }
     int getNumZones() const noexcept { return (int) zones.size(); }
 
+    /** Number of voices still sounding (self-tests / diagnostics). */
+    int getNumActiveVoices() const noexcept;
+
 private:
     struct Sample
     {
@@ -75,6 +93,13 @@ private:
     };
 
     class SampledVoice;
+    void chokeOpenHats() noexcept;
+
+    juce::uint32 nextRandom() noexcept
+    {
+        randomState = randomState * 1664525u + 1013904223u;
+        return randomState >> 8;
+    }
 
     int numVoices { 16 };
     float outputGain { 0.4f };
@@ -82,6 +107,8 @@ private:
     float releaseSeconds { 0.2f };
     float attackSeconds { 0.002f };
     bool allowFallbackOutsideRange { false };
+    Mode mode { Mode::melodic };
+    juce::uint32 randomState { 0x9e3779b9u };
     bool loaded { false };
     std::vector<Sample> samples;
     std::vector<Zone> zones;

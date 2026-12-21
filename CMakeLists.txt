@@ -68,7 +68,12 @@ juce_add_binary_data(SeisData
         assets/ui3d/rec_pressed.png
         assets/ui3d/rec_active.png
         assets/samples/piano.pack
-        assets/samples/bass.pack)
+        assets/samples/bass.pack
+        assets/samples/kick.pack
+        assets/samples/snare.pack
+        assets/samples/hihat.pack
+        assets/samples/toms.pack
+        assets/samples/cymbals.pack)
 
 if(WIN32)
     # Embed every available Tape_XXXX.png animation frame as RCDATA

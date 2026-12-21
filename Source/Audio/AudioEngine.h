@@ -30,9 +30,11 @@ namespace seis
 
     Signal flow in the audio callback:
       USB MIDI      -> MidiMessageCollector -> VirtualPiano (synth PIANO) and
-                       SampledInstrument (S.PIANO / S.BASS) -> buffers
+                       SampledInstrument (S.PIANO / S.BASS / drum kits KICK,
+                       SNARE, HI-HAT, TOMS, CYMBAL) -> buffers
       armed tracks  -> live input (input 1, input 2, 1+2, synth PIANO,
-                       sampled S.PIANO or sampled S.BASS) -> raw capture into
+                       sampled S.PIANO / S.BASS or one of the GM drum
+                       instruments) -> raw capture into
                        the target layer RAM buffer (base for normal REC, new
                        layer for punch) -> strip
       other tracks  -> effective (top layer per clip) audio at the playhead
@@ -366,6 +368,11 @@ private:
     juce::AudioBuffer<float> synthBuffer;      // 2 x maxBlock (synth piano, source 3)
     juce::AudioBuffer<float> sampledPianoBuffer; // 2 x maxBlock (sampled piano, source 4)
     juce::AudioBuffer<float> sampledBassBuffer;  // 2 x maxBlock (sampled bass, source 5)
+    juce::AudioBuffer<float> kickBuffer;       // 2 x maxBlock (GM drums: kick, source 6)
+    juce::AudioBuffer<float> snareBuffer;      // 2 x maxBlock (GM drums: snare, source 7)
+    juce::AudioBuffer<float> hiHatBuffer;      // 2 x maxBlock (GM drums: hi-hat, source 8)
+    juce::AudioBuffer<float> tomsBuffer;       // 2 x maxBlock (GM drums: toms, source 9)
+    juce::AudioBuffer<float> cymbalBuffer;     // 2 x maxBlock (GM drums: cymbals, source 10)
     juce::AudioBuffer<float> layerScratch;     // 2 x maxBlock (layer resolution read)
     std::vector<unsigned char> layerMask;      // maxBlock (top layer coverage)
 
@@ -380,6 +387,11 @@ private:
     VirtualPiano virtualPiano;
     SampledInstrument sampledPiano;
     SampledInstrument sampledBass;
+    SampledInstrument drumKick;
+    SampledInstrument drumSnare;
+    SampledInstrument drumHiHat;
+    SampledInstrument drumToms;
+    SampledInstrument drumCymbal;
     bool sampledInstrumentsLoaded { false };
     juce::String midiInputIdentifier;
     juce::String midiInputName;

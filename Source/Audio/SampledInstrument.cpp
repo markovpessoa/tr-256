@@ -47,6 +47,7 @@ public:
                     juce::SynthesiserSound* sound, int) override
     {
         active = false;
+        chokeGroup = 0;
 
         if (dynamic_cast<SampledSound*> (sound) == nullptr
             || owner.zones.empty() || owner.samples.empty())
@@ -59,33 +60,71 @@ public:
         velocity = juce::jlimit (0.0f, 1.0f, velocity);
         const int velInt = juce::jlimit (1, 127, (int) std::lround (velocity * 127.0f));
 
+        auto zoneMatches = [note, velInt] (const Zone& zone) noexcept
+        {
+            return note >= zone.lowKey && note <= zone.highKey
+                   && velInt >= zone.velLow && velInt <= zone.velHigh;
+        };
+
         const Zone* chosen = nullptr;
 
-        for (const auto& zone : owner.zones)
+        if (owner.mode != Mode::melodic)
         {
-            if (note >= zone.lowKey && note <= zone.highKey
-                && velInt >= zone.velLow && velInt <= zone.velHigh)
-            {
-                chosen = &zone;
-                break;
-            }
-        }
-
-        if (chosen == nullptr && owner.allowFallbackOutsideRange)
-        {
-            int bestDistance = std::numeric_limits<int>::max();
+            // Drums: every matching zone is a velocity layer / round-robin
+            // take; pick one at random so repeated hits vary naturally.
+            int matchCount = 0;
 
             for (const auto& zone : owner.zones)
+                if (zoneMatches (zone))
+                    ++matchCount;
+
+            if (matchCount > 0)
             {
-                if (velInt < zone.velLow || velInt > zone.velHigh)
-                    continue;
+                const int target = (int) (owner.nextRandom() % (juce::uint32) matchCount);
+                int seen = 0;
 
-                const int distance = std::abs (note - zone.rootKey);
-
-                if (distance < bestDistance)
+                for (const auto& zone : owner.zones)
                 {
-                    bestDistance = distance;
+                    if (! zoneMatches (zone))
+                        continue;
+
+                    if (seen == target)
+                    {
+                        chosen = &zone;
+                        break;
+                    }
+
+                    ++seen;
+                }
+            }
+        }
+        else
+        {
+            for (const auto& zone : owner.zones)
+            {
+                if (zoneMatches (zone))
+                {
                     chosen = &zone;
+                    break;
+                }
+            }
+
+            if (chosen == nullptr && owner.allowFallbackOutsideRange)
+            {
+                int bestDistance = std::numeric_limits<int>::max();
+
+                for (const auto& zone : owner.zones)
+                {
+                    if (velInt < zone.velLow || velInt > zone.velHigh)
+                        continue;
+
+                    const int distance = std::abs (note - zone.rootKey);
+
+                    if (distance < bestDistance)
+                    {
+                        bestDistance = distance;
+                        chosen = &zone;
+                    }
                 }
             }
         }
@@ -103,6 +142,16 @@ public:
         {
             clearCurrentNote();
             return;
+        }
+
+        if (owner.mode == Mode::hiHat)
+        {
+            // GM 42 (closed) / 44 (pedal) choke any ringing open hi-hat
+            // (GM 46) voice before the new closed hit starts.
+            if (note == 42 || note == 44)
+                owner.chokeOpenHats();
+            else if (note == 46)
+                chokeGroup = 2;
         }
 
         const double engineRate = getSampleRate() > 1000.0 ? getSampleRate() : 48000.0;
@@ -123,6 +172,23 @@ public:
 
     void stopNote (float, bool allowTailOff) override
     {
+        if (owner.mode != Mode::melodic)
+        {
+            // One-shot drums ignore Note Off so the hit rings to its natural
+            // end; only a hard stop (reset / voice reuse) silences a voice.
+            if (! allowTailOff)
+            {
+                active = false;
+                releasing = false;
+                finished = true;
+                releaseGain = 0.0f;
+                chokeGroup = 0;
+                clearCurrentNote();
+            }
+
+            return;
+        }
+
         if (! active || ! allowTailOff || finished)
         {
             active = false;
@@ -140,6 +206,18 @@ public:
             const double release = juce::jmax (0.02, (double) owner.releaseSeconds);
             releaseMultiplier = (float) std::exp (-decayToMinus60Db / (release * engineRate));
         }
+    }
+
+    /** Fast fade used by the hi-hat choke when a closed/pedal hit lands. */
+    void chokeIfOpenHat() noexcept
+    {
+        if (! active || finished || chokeGroup != 2 || releasing)
+            return;
+
+        const double engineRate = getSampleRate() > 1000.0 ? getSampleRate() : 48000.0;
+        constexpr double chokeSeconds = 0.025;
+        releaseMultiplier = (float) std::exp (-decayToMinus60Db / (chokeSeconds * engineRate));
+        releasing = true;
     }
 
     void pitchWheelMoved (int) override {}
@@ -235,6 +313,7 @@ private:
         active = false;
         releasing = false;
         finished = true;
+        chokeGroup = 0;
         clearCurrentNote();
     }
 
@@ -247,23 +326,33 @@ private:
     float attackIncrement { 1.0f };
     float releaseGain { 1.0f };
     float releaseMultiplier { 1.0f };
+    int chokeGroup { 0 };
     bool releasing { false };
     bool finished { true };
     bool active { false };
 };
+
+void SampledInstrument::chokeOpenHats() noexcept
+{
+    for (int i = 0; i < synth.getNumVoices(); ++i)
+        if (auto* voice = static_cast<SampledVoice*> (synth.getVoice (i)))
+            voice->chokeIfOpenHat();
+}
 
 SampledInstrument::SampledInstrument (int numVoicesToUse,
                                       float outputGainToUse,
                                       float velocityExponentToUse,
                                       float releaseSecondsToUse,
                                       float attackSecondsToUse,
-                                      bool allowFallbackOutsideRangeToUse)
+                                      bool allowFallbackOutsideRangeToUse,
+                                      Mode modeToUse)
     : numVoices (juce::jmax (1, numVoicesToUse)),
       outputGain (outputGainToUse),
       velocityExponent (velocityExponentToUse),
       releaseSeconds (releaseSecondsToUse),
       attackSeconds (attackSecondsToUse),
-      allowFallbackOutsideRange (allowFallbackOutsideRangeToUse)
+      allowFallbackOutsideRange (allowFallbackOutsideRangeToUse),
+      mode (modeToUse)
 {
     synth.addSound (new SampledSound());
 
@@ -408,6 +497,7 @@ bool SampledInstrument::loadFromPackedMemory (const void* data, size_t size)
 
     samples = std::move (newSamples);
     zones = std::move (newZones);
+    randomState = 0x9e3779b9u;
     loaded = true;
     return true;
 }
@@ -417,6 +507,17 @@ void SampledInstrument::prepare (double sampleRate)
     const double sr = sampleRate > 1000.0 ? sampleRate : 48000.0;
     synth.setCurrentPlaybackSampleRate (sr);
     synth.allNotesOff (0, false);
+}
+
+int SampledInstrument::getNumActiveVoices() const noexcept
+{
+    int count = 0;
+
+    for (int i = 0; i < synth.getNumVoices(); ++i)
+        if (auto* voice = synth.getVoice (i); voice != nullptr && voice->isVoiceActive())
+            ++count;
+
+    return count;
 }
 
 void SampledInstrument::reset() noexcept

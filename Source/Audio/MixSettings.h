@@ -33,7 +33,7 @@ struct TrackSettings
     bool  mute       { false };
     bool  solo       { false };
     bool  armed      { false };
-    int   inputSource { 0 };     // 0=IN1, 1=IN2, 2=IN1+2, 3=PIANO (synth), 4=S.PIANO (sampled), 5=S.BASS (sampled)
+    int   inputSource { 0 };     // 0=IN1, 1=IN2, 2=IN1+2, 3=PIANO, 4=S.PIANO, 5=S.BASS, 6=KICK, 7=SNARE, 8=HI-HAT, 9=TOMS, 10=CYMBAL
 
     void clampToRanges() noexcept
     {
@@ -46,7 +46,7 @@ struct TrackSettings
         reverbSend = clamp01 (reverbSend);
         pan        = clamp01 (pan);
         fader      = clamp01 (fader);
-        inputSource = std::clamp (inputSource, 0, 5);
+        inputSource = std::clamp (inputSource, 0, 10);
     }
 };
 

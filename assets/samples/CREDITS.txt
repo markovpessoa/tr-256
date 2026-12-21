@@ -30,5 +30,33 @@ assets/samples/bass.pack is a compact derivative of the Finger Bass YR
   Changes: 12 single-layer note samples mixed to mono, converted to 16-bit
            FLAC at 32 kHz and packed into SEISPK01 with zone tables.
 
+assets/samples/kick.pack, snare.pack, hihat.pack, toms.pack and cymbals.pack
+are compact derivatives of the MuldjordKit (FreePats SFZ+FLAC 2020-10-18
+edition) drum sample bank:
+
+  Original kit: MuldjordKit, recorded by Lars Muldjord (Tama Superstar kit).
+  FreePats stereo edition assembled by roberto@zenvoid.org.
+  License: Creative Commons Attribution 4.0 International (CC-BY 4.0)
+           https://creativecommons.org/licenses/by/4.0/
+  Source:  http://freepats.zenvoid.org/Percussion/acoustic-drum-kit.html
+  Attribution requirement (DrumGizmo/MuldjordKit): when music made with these
+  samples is released, credit "Drum samples provided by DrumGizmo.org" in the
+  album credits or similar liner notes where such credits exist; keep this
+  notice with redistributions of the packs/executable.
+  Changes:  all 777 SFZ regions were parsed; notes remapped to the General MIDI
+            percussion map (kick 35/36, snare 37/38/40, hi-hat 42/44/46, toms
+            41/43/45/47/48/50, cymbals 49/51/52/53/55/57/59); the paired
+            Snare1/Snare2 and SnareRest1/SnareRest2 sets were combined into
+            composite snare samples by aligning each pair's best correlation
+            (polarity and small delay) and mixing them; samples were mixed to
+            mono, converted to 16-bit FLAC at 44.1 kHz, trimmed at about -52 to
+            -54 dB relative to the peak (caps 0.8-9.0 s) with a short fade-out,
+            normalized per kit piece, and packed into five SEISPK01 packs with
+            zone tables (velocity layers, round-robin takes and GM aliases).
+            Hi-hat/open and bell/ride/crash/china pieces stay in separate
+            instruments; pedal hi-hat 44 reuses the closed hi-hat samples at
+            -1.5 dB; no samples were taken from the unsupported extra files in
+            the source folder.
+
 The original FLAC/SFZ source folders used to build the packs are kept in
 Samples/ in the workspace (not required at runtime).

@@ -237,7 +237,7 @@ class InputBadge final : public juce::Component,
 public:
     InputBadge();
 
-    static constexpr int numSources = 6;
+    static constexpr int numSources = 11;
 
     static const juce::String& sourceLabel (int source);
 

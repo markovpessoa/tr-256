@@ -165,7 +165,8 @@ void SeisLookAndFeel::drawPopupMenuSectionHeader (juce::Graphics& g,
                                                   const juce::String& sectionName)
 {
     const auto dot = sectionName.containsIgnoreCase ("instrument") ? theme::colours::orange
-                                                                    : theme::colours::blue;
+                     : (sectionName.containsIgnoreCase ("drum") ? theme::colours::coral
+                                                                : theme::colours::blue);
 
     theme::drawDot (g, { (float) area.getX() + 10.0f, (float) area.getCentreY() }, 4.0f,
                     dot.withAlpha (0.9f));

@@ -519,6 +519,375 @@ juce::String runSampledSelfTest()
     return report;
 }
 
+/** Offline check of the embedded GM drum kits (MuldjordKit samples):
+    pack decoding, GM note routing per instrument, one-shot tails, velocity
+    layers, round-robin variation, hi-hat choke and full-kit simultaneous play. */
+juce::String runDrumsSelfTest()
+{
+    constexpr double sr = 48000.0;
+    constexpr int block = 256;
+
+    struct Event
+    {
+        double time;
+        juce::MidiMessage message;
+    };
+
+    using EventList = std::vector<Event>;
+
+    seis::SampledInstrument kick (10, 1.0f, 0.25f, 0.05f, 0.0004f, false, seis::SampledInstrument::Mode::drums);
+    seis::SampledInstrument snare (10, 1.0f, 0.25f, 0.05f, 0.0004f, false, seis::SampledInstrument::Mode::drums);
+    seis::SampledInstrument hiHat (12, 1.0f, 0.25f, 0.05f, 0.0004f, false, seis::SampledInstrument::Mode::hiHat);
+    seis::SampledInstrument toms (10, 1.0f, 0.25f, 0.05f, 0.0004f, false, seis::SampledInstrument::Mode::drums);
+    seis::SampledInstrument cymbal (16, 1.0f, 0.25f, 0.05f, 0.0004f, false, seis::SampledInstrument::Mode::drums);
+
+    struct Kit
+    {
+        const char* name;
+        seis::SampledInstrument* instrument;
+        const void* pack;
+        size_t packSize;
+        int expectedSamples;
+        int expectedZones;
+        std::vector<int> notes;
+    };
+
+    std::vector<Kit> kits = {
+        { "KICK",   &kick,   seis::assets::kick_pack,    (size_t) seis::assets::kick_packSize,    32, 118, { 35, 36 } },
+        { "SNARE",  &snare,  seis::assets::snare_pack,   (size_t) seis::assets::snare_packSize,   29, 163, { 37, 38, 40 } },
+        { "HI-HAT", &hiHat,  seis::assets::hihat_pack,   (size_t) seis::assets::hihat_packSize,   32, 177, { 42, 44, 46 } },
+        { "TOMS",   &toms,   seis::assets::toms_pack,    (size_t) seis::assets::toms_packSize,    55, 280, { 41, 43, 45, 47, 48, 50 } },
+        { "CYMBAL", &cymbal, seis::assets::cymbals_pack, (size_t) seis::assets::cymbals_packSize, 64, 154, { 49, 51, 52, 53, 55, 57, 59 } },
+    };
+
+    std::vector<bool> loaded;
+
+    for (auto& kit : kits)
+        loaded.push_back (kit.instrument->loadFromPackedMemory (kit.pack, kit.packSize));
+
+    auto render = [&] (seis::SampledInstrument& instrument, double seconds, EventList events,
+                       std::vector<float>& left, std::vector<float>& right)
+    {
+        std::stable_sort (events.begin(), events.end(),
+                          [] (const Event& a, const Event& b) { return a.time < b.time; });
+
+        const int total = (int) std::llround (seconds * sr);
+        left.assign ((size_t) total, 0.0f);
+        right.assign ((size_t) total, 0.0f);
+
+        instrument.prepare (sr);
+        juce::AudioBuffer<float> buffer (2, block);
+        size_t next = 0;
+
+        for (int pos = 0; pos < total; pos += block)
+        {
+            const int n = std::min (block, total - pos);
+            juce::MidiBuffer midi;
+
+            while (next < events.size())
+            {
+                const int eventPos = (int) std::llround (events[next].time * sr);
+
+                if (eventPos >= pos + n)
+                    break;
+
+                midi.addEvent (events[next].message, juce::jlimit (0, n - 1, eventPos - pos));
+                ++next;
+            }
+
+            instrument.renderNextBlock (buffer, midi, n);
+
+            for (int i = 0; i < n; ++i)
+            {
+                left[(size_t) (pos + i)] = buffer.getSample (0, i);
+                right[(size_t) (pos + i)] = buffer.getSample (1, i);
+            }
+        }
+    };
+
+    auto peakRange = [] (const std::vector<float>& x, double fromSeconds, double toSeconds)
+    {
+        const int from = juce::jlimit (0, (int) x.size(), (int) std::llround (fromSeconds * sr));
+        const int to = juce::jlimit (0, (int) x.size(), (int) std::llround (toSeconds * sr));
+        float peak = 0.0f;
+
+        for (int i = from; i < to; ++i)
+            peak = std::max (peak, std::abs (x[(size_t) i]));
+
+        return peak;
+    };
+
+    auto allFinite = [] (const std::vector<float>& x)
+    {
+        for (float v : x)
+            if (! std::isfinite (v))
+                return false;
+
+        return true;
+    };
+
+    juce::String report;
+    report << "Seis GM drum instruments self-test (sr=" << sr << ", block=" << block << ")\n";
+
+    bool allOk = true;
+
+    auto check = [&] (const juce::String& label, bool ok, const juce::String& detail)
+    {
+        allOk = allOk && ok;
+        report << "  " << label << ": " << detail << " -> " << (ok ? "OK" : "FAIL") << "\n";
+    };
+
+    report << "\n[Embedded drum packs]\n";
+
+    for (size_t k = 0; k < kits.size(); ++k)
+    {
+        const auto& kit = kits[k];
+        check (kit.name + juce::String (" pack decoded"),
+               loaded[k] && kit.instrument->getNumSamplesLoaded() == kit.expectedSamples
+                   && kit.instrument->getNumZones() == kit.expectedZones,
+               "loaded=" + juce::String (loaded[k] ? "yes" : "no")
+                   + ", samples=" + juce::String (kit.instrument->getNumSamplesLoaded())
+                   + "/" + juce::String (kit.expectedSamples)
+                   + ", zones=" + juce::String (kit.instrument->getNumZones())
+                   + "/" + juce::String (kit.expectedZones));
+    }
+
+    // GM note routing: every mapped note sounds, every other note in the drum
+    // range (35..59) is silent on that instrument.
+    report << "\n[GM note routing per instrument, channel 10, notes 35..59]\n";
+    {
+        for (auto& kit : kits)
+        {
+            int mappedFailures = 0;
+            int silentFailures = 0;
+            float minMappedPeak = 1.0e9f;
+            float maxUnmappedPeak = 0.0f;
+            juce::String peakList;
+
+            for (int note = 35; note <= 59; ++note)
+            {
+                std::vector<float> l, r;
+                render (*kit.instrument, 0.30,
+                        { { 0.02, juce::MidiMessage::noteOn (10, note, 0.80f) },
+                          { 0.05, juce::MidiMessage::noteOff (10, note) } }, l, r);
+                const float peak = peakRange (l, 0.02, 0.30);
+                const bool expected = std::find (kit.notes.begin(), kit.notes.end(), note) != kit.notes.end();
+
+                if (expected)
+                {
+                    minMappedPeak = std::min (minMappedPeak, peak);
+
+                    if (peak <= 0.02f)
+                        ++mappedFailures;
+
+                    peakList << juce::String (note) << "=" << juce::String (peak, 2) << " ";
+                }
+                else
+                {
+                    maxUnmappedPeak = std::max (maxUnmappedPeak, peak);
+
+                    if (peak > 1.0e-5f)
+                        ++silentFailures;
+                }
+            }
+
+            check (juce::String (kit.name) + " GM map",
+                   mappedFailures == 0 && silentFailures == 0,
+                   "mapped notes [" + peakList.trim() + "] minPeak=" + juce::String (minMappedPeak, 3)
+                       + ", unmapped maxPeak=" + juce::String (maxUnmappedPeak, 6)
+                       + ", failures mapped=" + juce::String (mappedFailures)
+                       + " silent=" + juce::String (silentFailures));
+        }
+
+        // Notes outside the drum range stay silent, and channel 1 works too.
+        std::vector<float> l, r;
+        render (kick, 0.20, { { 0.02, juce::MidiMessage::noteOn (10, 60, 0.80f) } }, l, r);
+        const float outside = peakRange (l, 0.02, 0.20);
+        render (kick, 0.30, { { 0.02, juce::MidiMessage::noteOn (1, 36, 0.80f) },
+                              { 0.05, juce::MidiMessage::noteOff (1, 36) } }, l, r);
+        const float anyChannel = peakRange (l, 0.02, 0.30);
+
+        check ("outside drum notes silent", outside < 1.0e-5f, "kick note 60 peak=" + juce::String (outside, 6));
+        check ("drums accept any MIDI channel", anyChannel > 0.02f,
+               "kick note 36 on channel 1 peak=" + juce::String (anyChannel, 3));
+    }
+
+    // One-shot voices: Note Off must not cut the sample short.
+    report << "\n[One-shot Note Off behaviour]\n";
+    {
+        struct OneShotCase
+        {
+            const char* name;
+            seis::SampledInstrument* instrument;
+            int note;
+        };
+
+        const OneShotCase cases[] = {
+            { "kick 36", &kick, 36 },
+            { "snare 38", &snare, 38 },
+            { "hi-hat open 46", &hiHat, 46 },
+            { "tom 41", &toms, 41 },
+            { "crash 49", &cymbal, 49 },
+        };
+
+        for (const auto& c : cases)
+        {
+            std::vector<float> l, r;
+            render (*c.instrument, 0.50,
+                    { { 0.02, juce::MidiMessage::noteOn (10, c.note, 0.80f) },
+                      { 0.04, juce::MidiMessage::noteOff (10, c.note) } }, l, r);
+            const float afterNoteOff = peakRange (l, 0.10, 0.40);
+            check (juce::String ("tail continues after Note Off (") + c.name + ")",
+                   afterNoteOff > 0.01f, "peak 0.10..0.40 s=" + juce::String (afterNoteOff, 4));
+        }
+    }
+
+    // Velocity layers / gain: harder hits are clearly louder.
+    report << "\n[Velocity layers]\n";
+    {
+        std::vector<float> softL, softR, hardL, hardR;
+        render (kick, 0.40, { { 0.02, juce::MidiMessage::noteOn (10, 36, 0.25f) } }, softL, softR);
+        render (kick, 0.40, { { 0.02, juce::MidiMessage::noteOn (10, 36, 0.95f) } }, hardL, hardR);
+        const float soft = peakRange (softL, 0.02, 0.40);
+        const float hard = peakRange (hardL, 0.02, 0.40);
+        check ("kick 36 harder is louder", hard > soft * 1.5f,
+               "vel 0.25 peak=" + juce::String (soft, 4) + ", vel 0.95 peak=" + juce::String (hard, 4));
+
+        render (snare, 0.40, { { 0.02, juce::MidiMessage::noteOn (10, 38, 0.25f) } }, softL, softR);
+        render (snare, 0.40, { { 0.02, juce::MidiMessage::noteOn (10, 38, 0.95f) } }, hardL, hardR);
+        const float sSoft = peakRange (softL, 0.02, 0.40);
+        const float sHard = peakRange (hardL, 0.02, 0.40);
+        check ("snare 38 harder is louder", sHard > sSoft * 1.5f,
+               "vel 0.25 peak=" + juce::String (sSoft, 4) + ", vel 0.95 peak=" + juce::String (sHard, 4));
+    }
+
+    // Round-robin variation: repeated identical hits pick different samples.
+    report << "\n[Round robin]\n";
+    {
+        std::vector<float> peaks;
+
+        for (int i = 0; i < 8; ++i)
+        {
+            std::vector<float> l, r;
+            render (kick, 0.20, { { 0.01, juce::MidiMessage::noteOn (10, 36, 0.80f) } }, l, r);
+            peaks.push_back (peakRange (l, 0.01, 0.20));
+        }
+
+        int distinct = 0;
+
+        for (size_t i = 0; i < peaks.size(); ++i)
+        {
+            bool seenBefore = false;
+
+            for (size_t j = 0; j < i; ++j)
+                if (std::abs (peaks[i] - peaks[j]) < 1.0e-4f)
+                    seenBefore = true;
+
+            if (! seenBefore)
+                ++distinct;
+        }
+
+        check ("kick 36 varies across repeated hits", distinct >= 2,
+               "distinct peaks=" + juce::String (distinct) + " of 8");
+    }
+
+    // Hi-hat choke: closed / pedal hi-hat stops a ringing open hi-hat voice.
+    report << "\n[Hi-hat choke]\n";
+    {
+        auto advance = [&] (seis::SampledInstrument& instrument, int numSamples,
+                            const juce::MidiMessage* firstMessage)
+        {
+            juce::AudioBuffer<float> buffer (2, block);
+            int done = 0;
+
+            while (done < numSamples)
+            {
+                const int n = std::min (block, numSamples - done);
+                juce::MidiBuffer midi;
+
+                if (done == 0 && firstMessage != nullptr)
+                    midi.addEvent (*firstMessage, 0);
+
+                instrument.renderNextBlock (buffer, midi, n);
+                done += n;
+            }
+        };
+
+        const auto openNote = juce::MidiMessage::noteOn (10, 46, 0.80f);
+        const auto closedNote = juce::MidiMessage::noteOn (10, 42, 0.80f);
+        const auto pedalNote = juce::MidiMessage::noteOn (10, 44, 0.80f);
+
+        hiHat.prepare (sr);
+        advance (hiHat, 4800, &openNote);
+        const int afterOpen = hiHat.getNumActiveVoices();
+        advance (hiHat, 4800, &closedNote);
+        const int afterClosed = hiHat.getNumActiveVoices();
+        check ("closed hi-hat chokes open voice", afterOpen == 1 && afterClosed == 1,
+               "active voices after open=" + juce::String (afterOpen)
+                   + ", 0.10 s after closed=" + juce::String (afterClosed));
+
+        hiHat.prepare (sr);
+        advance (hiHat, 4800, &openNote);
+        advance (hiHat, 4800, &pedalNote);
+        const int afterPedal = hiHat.getNumActiveVoices();
+        check ("pedal hi-hat chokes open voice", afterPedal == 1,
+               "active voices 0.10 s after pedal=" + juce::String (afterPedal));
+
+        // Two overlapping open hits are both choked by one closed hit.
+        hiHat.prepare (sr);
+        advance (hiHat, 2400, &openNote);
+        advance (hiHat, 2400, &openNote);
+        const int twoOpen = hiHat.getNumActiveVoices();
+        advance (hiHat, 4800, &closedNote);
+        const int afterTwoOpenClosed = hiHat.getNumActiveVoices();
+        check ("closed hi-hat chokes both overlapping open voices", twoOpen == 2 && afterTwoOpenClosed == 1,
+               "active voices after 2 open=" + juce::String (twoOpen)
+                   + ", 0.10 s after closed=" + juce::String (afterTwoOpenClosed));
+    }
+
+    // Full kit: same MIDI stream into all five instruments at once.
+    report << "\n[Full kit pattern on all five instruments]\n";
+    {
+        const EventList pattern = {
+            { 0.05, juce::MidiMessage::noteOn (10, 36, 0.95f) },
+            { 0.15, juce::MidiMessage::noteOn (10, 42, 0.70f) },
+            { 0.25, juce::MidiMessage::noteOn (10, 38, 0.95f) },
+            { 0.35, juce::MidiMessage::noteOn (10, 46, 0.80f) },
+            { 0.45, juce::MidiMessage::noteOn (10, 41, 0.90f) },
+            { 0.55, juce::MidiMessage::noteOn (10, 49, 0.90f) },
+            { 0.65, juce::MidiMessage::noteOn (10, 36, 0.90f) },
+            { 0.75, juce::MidiMessage::noteOn (10, 43, 0.90f) },
+            { 0.85, juce::MidiMessage::noteOn (10, 51, 0.85f) },
+            { 0.95, juce::MidiMessage::noteOn (10, 48, 0.90f) },
+            { 1.05, juce::MidiMessage::noteOn (10, 59, 0.85f) },
+            { 1.15, juce::MidiMessage::noteOn (10, 52, 0.85f) },
+        };
+
+        juce::String detail;
+
+        for (auto& kit : kits)
+        {
+            std::vector<float> l, r;
+            render (*kit.instrument, 1.50, pattern, l, r);
+            const float peak = peakRange (l, 0.0, 1.50);
+            float diff = 0.0f;
+
+            for (size_t i = 0; i < l.size(); ++i)
+                diff = std::max (diff, std::abs (l[i] - r[i]));
+
+            check (juce::String (kit.name) + " plays in full-kit pattern",
+                   peak > 0.05f && allFinite (l) && allFinite (r) && diff == 0.0f,
+                   "peak=" + juce::String (peak, 3) + ", L/R max diff=" + juce::String (diff, 7));
+            detail << kit.name << "=" << juce::String (peak, 2) << " ";
+        }
+
+        juce::ignoreUnused (detail);
+    }
+
+    report << "\nOVERALL: " << (allOk ? "OK" : "FAIL") << "\n";
+    return report;
+}
+
 class MainWindow final : public juce::DocumentWindow
 {
 public:
@@ -656,6 +1025,14 @@ public:
         {
             const auto file = juce::File::getCurrentWorkingDirectory().getChildFile ("sampled-selftest.txt");
             file.replaceWithText (runSampledSelfTest());
+            quit();
+            return;
+        }
+
+        if (arguments.contains ("--drums-selftest"))
+        {
+            const auto file = juce::File::getCurrentWorkingDirectory().getChildFile ("drums-selftest.txt");
+            file.replaceWithText (runDrumsSelfTest());
             quit();
             return;
         }
