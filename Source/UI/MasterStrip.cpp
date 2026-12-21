@@ -104,9 +104,9 @@ void MasterStrip::resized()
     const float trackLocalX = skin3d::masterFaderCanvasX - (float) getX();
     const float faderTop = skin3d::masterFaderTopCanvasY - (float) getY();
     const float faderH = skin3d::masterFaderBottomCanvasY - skin3d::masterFaderTopCanvasY;
-    const float faderX = trackLocalX - 25.5f;
+    const float faderX = trackLocalX - skin3d::faderCapBodyCenterFromLeft;
 
-    fader.setBounds (toIntRect (faderX, faderTop, 51.0f, faderH));
+    fader.setBounds (toIntRect (faderX, faderTop, skin3d::faderCapWidth, faderH));
 
     const float meterCenterX = skin3d::masterMeterCanvasX - (float) getX();
     const float meterTop = skin3d::meterSlotTopCanvasY + 4.0f - (float) getY();

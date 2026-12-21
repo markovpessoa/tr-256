@@ -148,6 +148,12 @@ constexpr int transportButtonHeight = 76;
 const juce::Image& faceplate();
 const juce::Image& faderCap();
 
+/** Exported fader cap bitmap (export_ui/Fader/Fader_0162.png, 63 x 89 px).
+    The visible cap body is centred 32.5 px from the bitmap's left edge. */
+constexpr float faderCapWidth = 63.0f;
+constexpr float faderCapHeight = 89.0f;
+constexpr float faderCapBodyCenterFromLeft = 32.5f;
+
 enum class ButtonIcon { rew, stop, play, pause, ffw, rec };
 const juce::Image& buttonImage (ButtonIcon icon, bool pressed, bool active);
 

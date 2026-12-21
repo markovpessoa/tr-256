@@ -150,6 +150,19 @@ void CounterPanel::paint (juce::Graphics& g)
     const float fontHeight = 100.0f * juce::jmin ((bounds.getWidth() * 0.76f) / referenceW,
                                                  (bounds.getHeight() * 0.63f) / referenceH);
 
+    // Dim "00:00:00" ghost segments behind the live reading, like the unlit
+    // segments of a 7-segment display.
+    {
+        juce::GlyphArrangement ghostArrangement;
+        ghostArrangement.addLineOfText (theme::displayFont (fontHeight), "00:00:00", 0.0f, 0.0f);
+        const auto ghostLayout = ghostArrangement.getBoundingBox (0, -1, true);
+        ghostArrangement.moveRangeOfGlyphs (0, -1,
+                                            bounds.getCentreX() - ghostLayout.getCentreX(),
+                                            bounds.getCentreY() - ghostLayout.getCentreY());
+        g.setColour (orange.withMultipliedBrightness (0.46f).withAlpha (0.92f));
+        ghostArrangement.draw (g);
+    }
+
     juce::GlyphArrangement arrangement;
     arrangement.addLineOfText (theme::displayFont (fontHeight), counterText, 0.0f, 0.0f);
     const auto layout = arrangement.getBoundingBox (0, -1, true);

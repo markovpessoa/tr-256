@@ -9,7 +9,7 @@ VUs, contador, waveform, transporte e retorno de reverb.
 
 ![Interface do Seis](preview.png)
 
-A interface usa o **redesign em metal claro** gerado no **Blender** (`export_ui/background_completo.png`, 1820×1080, embutido **sem recorte** em `assets/ui3d/faceplate.png`): painel cinza escovado, janelas de pista/contador/metros em preto, VUs escuros e visor da waveform em laranja; os pixels RGB do fundo são **idênticos** aos da imagem original e o JUCE desenha por cima apenas as partes vivas: traços curtos em **grafite** na borda dos knobs (posições vindas do `export_ui/areas_clique.svg`), cap 3D do fader (`export_ui/Fader/Fader_0162.png`, 51×73 px, já exportado com alfa) sobre os trilhos claros do render, agulhas dos VUs, dígitos do contador, os 139 quadros do tape (`export_ui/Tape/Tape_0001..0139.png`, animação dos carretéis), os bitmaps de estado dos botões de transporte (`export_ui/<BOTÃO>/*.png`, alinhados pixel a pixel conforme `coordenadas_imagens.txt` e medição do fundo), medidores de LED, arme/M/S, nomes/entrada e a waveform em tinta escura sobre o visor laranja. Os controles da barra superior (projeto/status, metrônomo, MONITOR/PROJECT/EXPORT/AUDIO) ficam em vetor (Rubik) **sobrepostos à barra de título já renderizada** (`top-bar`, à direita de “Multitrack Tape Recorder”), sem faixa extra acima da imagem, com contraste adaptado à superfície clara; o desenho usa reamostragem de alta qualidade quando a janela é redimensionada.
+A interface usa o **redesign em metal claro** gerado no **Blender** (`export_ui/background_completo.png`, 1820×1080, embutido **sem recorte** em `assets/ui3d/faceplate.png`): painel cinza escovado, janelas de pista/contador/metros em preto, VUs escuros e visor da waveform em laranja; os pixels RGB do fundo são **idênticos** aos da imagem original e o JUCE desenha por cima apenas as partes vivas: traços curtos em **grafite** na borda dos knobs (posições vindas do `export_ui/areas_clique.svg`), cap 3D do fader (`export_ui/Fader/Fader_0162.png`, 63×89 px, já exportado com alfa) sobre os trilhos claros do render, agulhas dos VUs, dígitos do contador, os 139 quadros do tape (`export_ui/Tape/Tape_0001..0139.png`, animação dos carretéis), os bitmaps de estado dos botões de transporte (`export_ui/<BOTÃO>/*.png`, alinhados pixel a pixel conforme `coordenadas_imagens.txt` e medição do fundo), medidores de LED, arme/M/S, nomes/entrada e a waveform em tinta escura sobre o visor laranja. Os controles da barra superior (projeto/status, metrônomo, MONITOR/PROJECT/EXPORT/AUDIO) ficam em vetor (Rubik) **sobrepostos à barra de título já renderizada** (`top-bar`, à direita de “Multitrack Tape Recorder”), sem faixa extra acima da imagem, com contraste adaptado à superfície clara; o desenho usa reamostragem de alta qualidade quando a janela é redimensionada.
 
 ---
 
@@ -55,10 +55,10 @@ Cada pista tem:
   (com seta de dropdown) aparecem dentro da janela preta superior de cada canal
   (duplo clique renomeia; clique no badge abre o menu de fontes com
   **INPUTS**/**INSTRUMENTS**/**DRUMS**; botão direito abre o menu de contexto).
-- **Fader**: cap 3D renderizado (`export_ui/Fader/Fader_0162.png`, 51 × 73 px,
+- **Fader**: cap 3D renderizado (`export_ui/Fader/Fader_0162.png`, 63 × 89 px,
   já exportado com transparência/alfa) deslizando sobre o trilho claro assado
-  no painel, sem overlay por cima do cap; o componente é centralizado na
-  coluna de pixels exata de cada trilho (mapeamento novo do SVG/render) e o
+  no painel, sem overlay por cima do cap; o corpo visível do cap é centralizado
+  na coluna de pixels exata de cada trilho (mapeamento novo do SVG/render) e o
   curso vertical acompanha o trilho (canais e master 698..916 px lógicos).
   0,7 ≈ unidade, 1,0 = +6 dB. Ao lado esquerdo do trilho fica o **medidor de
   LED** de 16 segmentos em **laranja** dentro da fenda preta de 18 px do render
@@ -102,7 +102,9 @@ a 1 brilhante; damping do Freeverb), no painel **em cima do master**.
   embutida **`Digital Display`** (`digital_display/Digital Display.ttf`, copiada
   para `assets/fonts/DigitalDisplay.ttf`), dimensionados para caber e
   centralizados na janela preta do deck renderizada (612 × 147 px lógicos), com
-  um leve brilho laranja ao redor dos segmentos; sem legenda.
+  um leve brilho laranja ao redor dos segmentos; sem legenda. Atrás dos dígitos
+  vivos há um `00:00:00` fantasma em laranja escurecido (segmentos apagados),
+  desenhado sob o contador para dar profundidade de display de LED.
 - **Waveform**: fica no **visor laranja de largura total** já embutido na base do
   painel 3D (1702 × 86 px lógicos, abaixo dos canais/master/deck), sem moldura
   própria, com a waveform **verticalmente centralizada no visor** ocupando
@@ -838,7 +840,7 @@ assets/
   icon/seisicon-1024.png              fonte rasterizada do ícone (1024x1024, carretel laranja sobre tile escuro)
   icon/Seis.rc                        recurso Windows IDI_SEIS_ICON do executável/Explorer
   ui3d/faceplate.png                 fundo 3D completo do Blender (1820x1080, sem recorte)
-  ui3d/fader.png                     cap 3D do fader (51x73, de export_ui/Fader/Fader_0162.png com alfa)
+  ui3d/fader.png                     cap 3D do fader (63x89, de export_ui/Fader/Fader_0162.png com alfa)
   ui3d/tape/Tape_0001..0139.png      139 quadros da animação dos carretéis (628x391, embutidos como RCDATA)
   ui3d/{rew,stop,play,pause,ffw,rec}_{inactive,pressed,active}.png  estados das teclas 3D
 export_ui/                            export do Blender atualizado (background_completo.png 1820x1080, coordenadas_imagens.txt, areas_clique.svg, Fader/, Tape/, estados dos botões)
