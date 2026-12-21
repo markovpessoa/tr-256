@@ -122,13 +122,15 @@ constexpr float masterFaderTopCanvasY = 698.44f;
 constexpr float masterFaderBottomCanvasY = 915.91f;
 
 /** LED meter slots baked into the light faceplate (export_ui/areas_clique.svg
-    Meter-chN / Meter-Master). Each strip has a single 18.34 px wide black
-    slot; the master slot carries the two stereo bars side by side. */
+    Meter-chN / Meter-Master). Each channel strip has an 18.34 px slot; the
+    master slot was widened by the user mapping to 23.95 px (x 987.02..1010.97)
+    and carries the two stereo bars side by side. */
 inline constexpr float channelMeterCanvasX[6] = { 79.96f, 231.88f, 383.18f, 534.78f, 686.45f, 838.29f };
-constexpr float masterMeterCanvasX = 1001.80f;
+constexpr float masterMeterCanvasX = 998.995f;
 constexpr float meterSlotTopCanvasY = 698.93f;
 constexpr float meterSlotBottomCanvasY = 915.33f;
 constexpr float meterSlotWidth = 18.34f;
+constexpr float masterMeterSlotWidth = 23.95f;
 
 /** Rec / Mute / Solo recess centres (top, middle, bottom) measured from the
     light faceplate: the SVG only maps the bottom recess (Rec-mute-solo-chN),

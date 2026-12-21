@@ -100,7 +100,8 @@ void MasterStrip::resized()
 
     // Fader + LED meters beside the baked track, centred on its measured
     // pixel column. The light faceplate bakes one black meter slot for the
-    // master; the stereo L/R bars share it side by side (7 px each, 2 px gap).
+    // master; the stereo L/R bars share the wider 23.95 px slot side by side
+    // (9 px each, 2 px gap, 2 px inset from each slot edge).
     const float trackLocalX = skin3d::masterFaderCanvasX - (float) getX();
     const float faderTop = skin3d::masterFaderTopCanvasY - (float) getY();
     const float faderH = skin3d::masterFaderBottomCanvasY - skin3d::masterFaderTopCanvasY;
@@ -112,8 +113,13 @@ void MasterStrip::resized()
     const float meterTop = skin3d::meterSlotTopCanvasY + 4.0f - (float) getY();
     const float meterH = (skin3d::meterSlotBottomCanvasY - skin3d::meterSlotTopCanvasY) - 8.0f;
 
-    meterL.setBounds (toIntRect (meterCenterX - 8.0f, meterTop, 7.0f, meterH));
-    meterR.setBounds (toIntRect (meterCenterX + 1.0f, meterTop, 7.0f, meterH));
+    const float usableW = skin3d::masterMeterSlotWidth - 4.0f;
+    const float meterGap = 2.0f;
+    const float meterW = (usableW - meterGap) * 0.5f;
+    const float barsLeft = meterCenterX - usableW * 0.5f;
+
+    meterL.setBounds (toIntRect (barsLeft, meterTop, meterW, meterH));
+    meterR.setBounds (toIntRect (barsLeft + meterW + meterGap, meterTop, meterW, meterH));
 
     grLeds.setBounds (toIntRect (cx - 20.0f, faderTop - 25.0f, 40.0f, 6.0f));
 

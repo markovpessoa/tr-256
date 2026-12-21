@@ -9,7 +9,7 @@ VUs, contador, waveform, transporte e retorno de reverb.
 
 ![Interface do Seis](preview.png)
 
-A interface usa o **redesign em metal claro** gerado no **Blender** (`export_ui/background_completo.png`, 1820×1080, embutido **sem recorte** em `assets/ui3d/faceplate.png`): painel cinza escovado, janelas de pista/contador/metros em preto, VUs escuros e visor da waveform em laranja; os pixels RGB do fundo são **idênticos** aos da imagem original e o JUCE desenha por cima apenas as partes vivas: traços curtos em **grafite** na borda dos knobs (posições vindas do `export_ui/areas_clique.svg`), cap 3D do fader (`export_ui/Fader/Fader_0162.png`, 63×89 px, já exportado com alfa) sobre os trilhos claros do render, agulhas dos VUs, dígitos do contador, os 139 quadros do tape (`export_ui/Tape/Tape_0001..0139.png`, animação dos carretéis), os bitmaps de estado dos botões de transporte (`export_ui/<BOTÃO>/*.png`, alinhados pixel a pixel conforme `coordenadas_imagens.txt` e medição do fundo), medidores de LED, arme/M/S, nomes/entrada e a waveform em tinta escura sobre o visor laranja. Os controles da barra superior (projeto/status, metrônomo, MONITOR/PROJECT/EXPORT/AUDIO) ficam em vetor (Rubik) **sobrepostos à barra de título já renderizada** (`top-bar`, à direita de “Multitrack Tape Recorder”), sem faixa extra acima da imagem, com contraste adaptado à superfície clara; o desenho usa reamostragem de alta qualidade quando a janela é redimensionada.
+A interface usa o **redesign em metal claro** gerado no **Blender** (`export_ui/background_completo.png`, 1820×1080, embutido **sem recorte** em `assets/ui3d/faceplate.png`): painel cinza escovado, janelas de pista/contador/metros em preto, VUs escuros e visor da waveform em laranja; os pixels RGB do fundo são **idênticos** aos da imagem original e o JUCE desenha por cima apenas as partes vivas: **bolinhas laranjas** como marcadores dos knobs (posições vindas do `export_ui/areas_clique.svg`), cap 3D do fader (`export_ui/Fader/Fader_0162.png`, 63×89 px, já exportado com alfa) sobre os trilhos claros do render, agulhas dos VUs, dígitos do contador, os 139 quadros do tape (`export_ui/Tape/Tape_0001..0139.png`, animação dos carretéis), os bitmaps de estado dos botões de transporte (`export_ui/<BOTÃO>/*.png`, alinhados pixel a pixel conforme `coordenadas_imagens.txt` e medição do fundo), medidores de LED, arme/M/S, nomes/entrada e a waveform em tinta escura sobre o visor laranja. Os controles da barra superior (projeto/status, metrônomo, MONITOR/PROJECT/EXPORT/AUDIO) ficam em vetor (Rubik) **sobrepostos à barra de título já renderizada** (`top-bar`, à direita de “Multitrack Tape Recorder”), sem faixa extra acima da imagem, com contraste adaptado à superfície clara; o desenho usa reamostragem de alta qualidade quando a janela é redimensionada.
 
 ---
 
@@ -46,9 +46,9 @@ Cada pista tem:
   metal claro escovado (anel e prato metálicos no fundo mais recente),
   em zigue-zague (INPUT, HPF, HIGH, MID, LOW, COMP, REVERB e PAN,
   com as legendas em inglês já assadas no render). Sobre cada knob, o JUCE
-  desenha somente um **traço curto em grafite** (`#1e2023`, com leve sombra)
-  na borda externa do knob (sem ir até o centro) que gira conforme o valor;
-  arrastar para cima/baixo (140 px = faixa completa), roda do mouse e
+  desenha somente uma **bolinha laranja** (`#f0884a`, com leve sombra e brilho)
+  perto da borda externa do knob que gira conforme o valor; arrastar
+  para cima/baixo (140 px = faixa completa), roda do mouse e
   duplo clique (reset) continuam funcionando. Os **LEDs de GR** (4 pontos) ficam
   entre o knob PAN e o topo do fader.
 - **Nome/entrada**: o nome editável (até 18 caracteres, maiúsculas) e o badge
@@ -65,14 +65,16 @@ Cada pista tem:
   LED** de 16 segmentos em **laranja** dentro da fenda preta de 18 px do render
   (segmentos apagados em laranja escuro; os dois últimos acesos em laranja mais
   claro), com pico pós-cadeia da pista. O master tem uma única fenda preta de
-  medidor no render; os dois medidores estéreo L/R (7 px cada) dividem essa
-  mesma fenda lado a lado.
+  medidor no render, alargada no mapeamento atual para **23,95 px** (x
+  987,02..1010,97, centro 998,995); os dois medidores estéreo L/R (9 px cada,
+  com 2 px de espaço e 2 px de margem em cada borda) dividem essa mesma fenda
+  lado a lado.
 
 Master:
 
 - A coluna central do painel 3D traz o **Reverb** no topo (LEVEL, TIME,
-  PRE-DELAY, TONE — 171 × 211 px lógicos, knobs assados com ponteiros em
-  grafite na borda) e abaixo o **Master** (171 × 656 px) com EQ de 3 bandas (HIGH, MID,
+  PRE-DELAY, TONE — 171 × 211 px lógicos, knobs assados com marcadores em
+  bolinha laranja) e abaixo o **Master** (171 × 656 px) com EQ de 3 bandas (HIGH, MID,
   LOW), compressor (COMP), saturação (SAT), fader master e dois medidores de
   LED à esquerda do trilho. O compressor do master continua tendo **Limiar**
   (0 a −40 dB) e o makeup salvo no projeto (0 a +12 dB) continua sendo
@@ -645,8 +647,9 @@ a 1 brilhante; damping do Freeverb), no painel **em cima do master**.
   laranja (`#bf6734`, 1702 × 86 px lógicos). A barra de comandos fica
   sobreposta à barra de título renderizada (`top-bar`, à direita de
   “Multitrack Tape Recorder”) com texto/controles em grafite e acentos
-  escurecidos para contraste; o mesmo vale para ponteiros de knob, botões
-  REC/M/S, LEDs de GR e pílulas de marcadores sobre o laranja. A janela trava a
+  escurecidos para contraste; o mesmo vale para botões REC/M/S, LEDs de GR e
+  pílulas de marcadores sobre o laranja, enquanto os knobs usam **bolinhas
+  laranjas** como marcadores vivos. A janela trava a
   proporção **1820:1080** e escala o fundo uniformemente, então a imagem
   preenche a janela inteira sem cortes nem distorção.
 - Observações sobre o pacote `export_ui/` atual (o que não veio mapeado):
@@ -654,14 +657,15 @@ a 1 brilhante; damping do Freeverb), no painel **em cima do master**.
     (o recesso de baixo), embora o fundo tenha **três** botões vazios em relevo
     por canal; os centros dos três recessos (y = 712/741/770 px no canvas)
     foram medidos direto do `background_completo.png`.
-  - o SVG traz **uma** fenda `Meter-Master` de 18 px, enquanto o app sempre
-    mostrou dois medidores estéreo L/R; os dois bares de 7 px foram colocados
-    lado a lado dentro dessa única fenda.
+  - o SVG traz **uma** fenda `Meter-Master`, agora alargada no mapeamento para
+    23,95 px (o fundo também foi reexportado com a fenda mais larga); o app usa
+    o centro 998,995 e coloca os dois bares estéreo L/R de 9 px lado a lado
+    dentro dela.
   - `coordenadas_imagens.txt` informa largura 102 para **STOP**, mas os PNGs
     exportados `STOP_*.png` têm 103×76 px; o app usa a largura real do bitmap
     (103 px) para alinhar pixel a pixel. As demais teclas têm 102×76 px.
-  - não há arquivos para os overlays desenhados pelo próprio app (ponteiros dos
-    knobs, segmentos de LED, agulhas de VU, dígitos do contador, glifos REC/M/S,
+  - não há arquivos para os overlays desenhados pelo próprio app (marcadores
+    laranja dos knobs, segmentos de LED, agulhas de VU, dígitos do contador, glifos REC/M/S,
     waveform/clipes/marcadores, barra superior e painel de projetos); eles são
     vetoriais no JUCE, não assets faltantes do Blender. Ícones, fontes e sons
     das teclas continuam em `assets/` (fora de `export_ui/`).
@@ -868,9 +872,9 @@ Source/
   UI/
     Theme.h/.cpp                     paleta escura dos painéis + paleta clara do redesign (metal, tinta, visor laranja) e acentos com contraste em superfície clara
     Skin3D.h/.cpp                    canvas 1820x1080, coordenadas do layout claro (knobs, faders 698..916, fendas de medidor, botões, VUs, transporte) e carga das imagens embutidas (faceplate, cap, botões, tape)
-    Widgets.h/.cpp                   Knob (ponteiro grafite no skin 3D, knob virtual em metal claro), Fader com cap 3D, LedMeter na fenda preta, GrLeds, MarkerButton (pílula escura sobre laranja ou contorno dark), MiniToggleButton com acento escuro, InlineName, InputBadge (dropdown de fonte: chevron, menu INPUTS/INSTRUMENTS/DRUMS com dicas de notas GM, item marcado)
+    Widgets.h/.cpp                   Knob (marcador em bolinha laranja no skin 3D e nos knobs vetoriais/virtuais), Fader com cap 3D, LedMeter na fenda preta, GrLeds, MarkerButton (pílula escura sobre laranja ou contorno dark), MiniToggleButton com acento escuro, InlineName, InputBadge (dropdown de fonte: chevron, menu INPUTS/INSTRUMENTS/DRUMS com dicas de notas GM, item marcado)
     TrackStrip.h/.cpp                overlay da pista sobre a coluna 3D clara (8 knobs em zigue-zague, fader 698..916, medidor na fenda de 18 px, M/S/rec nos 3 recessos medidos, nome/entrada)
-    MasterStrip.h/.cpp               overlay do master 3D (HIGH/MID/LOW/COMP/SAT, fader, 2 medidores L/R na mesma fenda, GR; sem knob GAIN)
+    MasterStrip.h/.cpp               overlay do master 3D (HIGH/MID/LOW/COMP/SAT, fader, 2 medidores L/R de 9 px na fenda de 23,95 px, GR; sem knob GAIN)
     ReverbPanel.h/.cpp               overlay do reverb 3D (LEVEL/TIME/PRE-DELAY/TONE)
     DeckPanel.h/.cpp                 ReelPanel (quadros Tape_XXXX.png), VuPanel (agulha), CounterPanel (dígitos), TransportButton 3D (REW/STOP/PLAY/PAUSE/FFW/REC em X/Y do export_ui, STOP 103 px)
     WaveformPanel.h/.cpp             visor laranja full-width do painel 3D (1702x86) com waveform/tinta escura, grid de compassos, faixas de clipes no Solo (linhas empilhadas por camada; arrastar corpo para mover, laterais para aparar, fatiar no playhead, duplicar, deletar; snap ao grid), marcadores escuros e botões GRID/SNAP/IN/OUT/PUNCH IN/PUNCH OUT em pílula escura no canto superior direito

@@ -12,6 +12,28 @@
 namespace seis
 {
 
+namespace
+{
+    /** Small orange dot used as the live marker on top of every knob. */
+    void drawOrangeKnobDot (juce::Graphics& g, juce::Point<float> centre, float diameter)
+    {
+        const auto dot = juce::Rectangle<float> (diameter, diameter).withCentre (centre);
+
+        g.setColour (juce::Colours::black.withAlpha (0.42f));
+        g.fillEllipse (dot.expanded (diameter * 0.16f).translated (0.0f, diameter * 0.12f));
+
+        g.setColour (theme::colours::orange);
+        g.fillEllipse (dot);
+
+        g.setColour (juce::Colour (0x55000000));
+        g.drawEllipse (dot, juce::jmax (0.75f, diameter * 0.10f));
+
+        g.setColour (juce::Colours::white.withAlpha (0.34f));
+        g.fillEllipse (juce::Rectangle<float> (diameter * 0.28f, diameter * 0.28f)
+                           .withCentre ({ centre.x - diameter * 0.18f, centre.y - diameter * 0.20f }));
+    }
+}
+
 float meterNormFromPeak (float linearPeak) noexcept
 {
     if (linearPeak <= 0.0f)
@@ -88,12 +110,9 @@ void Knob::paint (juce::Graphics& g)
         g.drawEllipse (body.withCentre ({ cx, cy }), 1.2f);
 
         const float pa = (-135.0f + value * 270.0f) * juce::MathConstants<float>::pi / 180.0f;
-        juce::Path pointer;
-        pointer.startNewSubPath (cx + std::sin (pa) * d * 0.15f, cy - std::cos (pa) * d * 0.15f);
-        pointer.lineTo (cx + std::sin (pa) * d * 0.29f, cy - std::cos (pa) * d * 0.29f);
-        g.setColour (theme::light::ink);
-        g.strokePath (pointer, juce::PathStrokeType (2.6f, juce::PathStrokeType::curved,
-                                                     juce::PathStrokeType::rounded));
+        const float markerR = d * 0.24f;
+        drawOrangeKnobDot (g, { cx + std::sin (pa) * markerR, cy - std::cos (pa) * markerR },
+                           d * 0.11f);
 
         theme::drawText (g, caption,
                          { 0.0f, b.getY() + d + 1.0f, b.getWidth(), 12.0f },
@@ -106,27 +125,16 @@ void Knob::paint (juce::Graphics& g)
     if (skin3D)
     {
         // The 3D knob is baked into the light-metal Blender faceplate; draw
-        // only a dark graphite pointer from the centre following the value.
+        // only an orange dot marker following the live value near the rim.
         const auto b = getLocalBounds().toFloat();
         const float cx = b.getCentreX();
         const float cy = b.getCentreY();
         const float d = juce::jmin (b.getWidth(), b.getHeight());
         const float pa = (-135.0f + value * 270.0f) * juce::MathConstants<float>::pi / 180.0f;
-        const float rInner = d * 0.20f;
-        const float rOuter = d * 0.32f;
+        const float markerR = d * 0.27f;
 
-        juce::Path pointer;
-        pointer.startNewSubPath (cx + std::sin (pa) * rInner, cy - std::cos (pa) * rInner);
-        pointer.lineTo (cx + std::sin (pa) * rOuter, cy - std::cos (pa) * rOuter);
-
-        g.setColour (juce::Colours::black.withAlpha (0.28f));
-        g.strokePath (pointer, juce::PathStrokeType (4.6f,
-                                                     juce::PathStrokeType::curved,
-                                                     juce::PathStrokeType::rounded));
-        g.setColour (theme::light::ink);
-        g.strokePath (pointer, juce::PathStrokeType (2.8f,
-                                                     juce::PathStrokeType::curved,
-                                                     juce::PathStrokeType::rounded));
+        drawOrangeKnobDot (g, { cx + std::sin (pa) * markerR, cy - std::cos (pa) * markerR },
+                           d * 0.115f);
         return;
     }
 
@@ -164,13 +172,8 @@ void Knob::paint (juce::Graphics& g)
             g.drawEllipse (body, 1.2f);
 
             const float pa = (-135.0f + value * 270.0f) * juce::MathConstants<float>::pi / 180.0f;
-            juce::Path pointer;
-            pointer.startNewSubPath (20.0f, 20.0f);
-            pointer.lineTo (20.0f + std::sin (pa) * 10.0f, 20.0f - std::cos (pa) * 10.0f);
-            g.setColour (theme::accentOnLight (accent));
-            g.strokePath (pointer, juce::PathStrokeType (2.2f,
-                                                         juce::PathStrokeType::curved,
-                                                         juce::PathStrokeType::rounded));
+            drawOrangeKnobDot (g, { 20.0f + std::sin (pa) * 9.5f,
+                                    20.0f - std::cos (pa) * 9.5f }, 5.6f);
         }
 
         if (showCaption)
@@ -207,19 +210,10 @@ void Knob::paint (juce::Graphics& g)
         g.setColour (theme::colours::text);
         g.drawEllipse (11.0f, 11.0f, 18.0f, 18.0f, 1.6f);
 
-        // Pointer.
+        // Orange dot marker instead of a centre pointer.
         const float pa = (-135.0f + value * 270.0f) * juce::MathConstants<float>::pi / 180.0f;
-        const float px = 20.0f + std::sin (pa) * 9.0f;
-        const float py = 20.0f - std::cos (pa) * 9.0f;
-
-        juce::Path pointer;
-        pointer.startNewSubPath (20.0f, 20.0f);
-        pointer.lineTo (px, py);
-
-        g.setColour (accent);
-        g.strokePath (pointer, juce::PathStrokeType (2.0f,
-                                                     juce::PathStrokeType::curved,
-                                                     juce::PathStrokeType::rounded));
+        drawOrangeKnobDot (g, { 20.0f + std::sin (pa) * 9.5f,
+                                20.0f - std::cos (pa) * 9.5f }, 5.6f);
     }
 
     // Caption below the knob.
