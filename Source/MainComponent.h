@@ -103,14 +103,26 @@ private:
     juce::File rememberedProjectFile() const;
     juce::File readRememberedProjectFolder() const;
     void rememberProject (const juce::File& folder);
+    juce::File rememberedLibraryFile() const;
+    juce::File readRememberedLibraryFolder() const;
+    void rememberLibraryFolder (const juce::File& folder);
+    static bool isSeisProjectFolder (const juce::File& folder);
+    std::vector<juce::File> scanLibraryProjects() const;
     void loadProject (const juce::File& folder, bool isInitial);
     void saveProjectNow();
     void syncUiFromParameters();
     void updateProjectDurationsFromEngine();
     void markProjectDirty();
 
+    // ---- Projects side panel ------------------------------------------------
+    void toggleProjectsPanel();
+    void setProjectsPanelOpen (bool shouldOpen);
+    void refreshProjectsPanel();
+    void chooseLibraryFolder();
+    bool createNewProject (const juce::String& requestedName);
+    void openProjectFromLibrary (const juce::File& folder);
+
     // ---- Commands -----------------------------------------------------------
-    void chooseProjectFolder();
     void exportMix();
     void openAudioSettings();
     void onAudioSettingsClosed();
@@ -130,6 +142,7 @@ private:
     ProjectState project;
     juce::File projectFolder;
     juce::File projectFile;
+    juce::File libraryRootFolder;
     bool rememberProjectFolder { true };
 
     // ---- Timing / UI state --------------------------------------------------

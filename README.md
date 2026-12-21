@@ -364,7 +364,8 @@ a 1 brilhante; damping do Freeverb), no painel **em cima do master**.
 ### Projeto e arquivos
 
 - Pasta de projeto (padrão `Documentos/Seis/Meu Projeto`, lembrada em
-  `%APPDATA%\Seis\last-project.txt`):
+  `%APPDATA%\Seis\last-project.txt`; a pasta-base da biblioteca fica em
+  `%APPDATA%\Seis\projects-folder.txt`):
   - `Pista 1.wav` … `Pista 6.wav` — camada base (camada 0) em capturas cruas
     24-bit estéreo;
   - `Pista N camada K.wav` — camadas de punch (K = 1, 2, ...; 24-bit estéreo),
@@ -386,8 +387,39 @@ a 1 brilhante; damping do Freeverb), no painel **em cima do master**.
     - `<projeto> (anterior).rec` — cópia rolante da versão anterior do `.rec`,
       atualizada a cada salvamento; se o `.rec` principal estiver corrompido ou
       ilegível, ele é restaurado automaticamente dessa cópia ao abrir o projeto.
-- **PROJETO** (barra superior) escolhe outra pasta; se não houver `.rec`, um
-  projeto novo é criado e eventuais `Pista N.wav` existentes são adotados.
+- **Painel lateral de projetos (botão PROJECT da barra superior)**: o botão
+  **PROJECT** abre/fecha um painel lateral sobre o palco (o botão fica aceso
+  quando o painel está aberto; o `X` no canto também fecha). O painel funciona
+  como uma biblioteca de projetos:
+  - **CURRENT PROJECT** mostra o projeto aberto; **LIBRARY FOLDER** mostra a
+    pasta-base escolhida (o caminho completo aparece abaixo, com a dica de que
+    cada projeto é uma subpasta dessa pasta). **CHANGE FOLDER** abre o seletor
+    de pastas do Windows para escolher outra pasta-base (a escolha é lembrada
+    em `%APPDATA%\Seis\projects-folder.txt`; ao abrir sem escolha salva, a
+    pasta-base é a pasta-mãe do último projeto, normalmente `Documentos/Seis`).
+    **REFRESH** reescaneia a pasta-base (útil após criar/renomear pastas fora do
+    app).
+  - **PROJECTS** lista as subpastas da pasta-base que parecem projetos Seis
+    (contêm algum `.rec` ou `Pista *.wav`), em ordem alfabética. O projeto
+    aberto aparece destacado em laranja com a etiqueta **OPEN**; clicar em
+    outro item troca de projeto na hora (carrega `.rec`, WAVs das pistas e
+    camadas de punch e atualiza o painel). Se a pasta escolhida contiver um
+    projeto solto na raiz, ele não é listado como subpasta — escolha a pasta
+    que contém as pastas dos projetos.
+  - **NEW PROJECT** cria uma subpasta nova dentro da pasta-base e já a abre: o
+    campo de texto aceita o nome (vazio ou só espaços usa `New Project`;
+    caracteres inválidos do Windows são substituídos, o nome é limitado a 60
+    caracteres e nomes repetidos ganham sufixo `2`, `3`, ... para nunca
+    sobrescrever um projeto). O `.rec` inicial é salvo imediatamente, o novo
+    projeto entra na lista como **OPEN** e o campo é limpo; `Enter` no campo
+    também cria. Se não houver `.rec` num projeto aberto/adotado (por exemplo
+    `--project-folder`), um projeto novo é criado e eventuais `Pista N.wav`
+    existentes são adotados.
+  - Trocar de projeto, escolher pasta ou criar projeto é bloqueado com aviso
+    no painel/barra de status enquanto houver gravação, exportação ou
+    salvamento em andamento. Sessões iniciadas com `--project-folder` não
+    gravam `projects-folder.txt` nem `last-project.txt` (a pasta-base inicial é
+    a pasta-mãe do projeto aberto).
 - Menu de contexto no **nome da pista** (botão direito):
   - **Importar WAV para esta pista…** — carrega qualquer WAV, converte para
     estéreo e reamostra por interpolação linear para a taxa do dispositivo,
@@ -495,7 +527,11 @@ $cmake = "C:\Program Files\Microsoft Visual Studio\18\Community\Common7\IDE\Comm
 ## Como usar (fluxo típico)
 
 1. Conecte a interface, abra o **Seis**. O app reabre a última pasta de projeto
-   (ou `Documentos/Seis/Meu Projeto`) e restaura as pistas.
+   (ou `Documentos/Seis/Meu Projeto`) e restaura as pistas. Clique em
+   **PROJECT** (barra superior) para abrir o painel lateral: ali dá para trocar
+   a pasta-base da biblioteca (**CHANGE FOLDER**), clicar num projeto da lista
+   para abri-lo/trocar de projeto e digitar um nome + **NEW PROJECT** para criar
+   um projeto novo dentro dessa pasta.
 2. Confira o dispositivo em **ÁUDIO**. No exemplo desta máquina: ASIO,
    Universal Audio Volt, 44,1 kHz, 512 spf.
 3. Para gravar a primeira pista: clique em **GRAVAR** na pista desejada
@@ -589,7 +625,7 @@ gravador-6-pistas-v3.html            referência visual original
 preview.png                          prévia renderizada pelo próprio app
 Source/
   Main.cpp                           JUCEApplication, janela com proporção travada, --render-preview, --metronome-selftest, --piano-selftest
-  MainComponent.h/.cpp               Stage 1820x1080, timer 60 Hz, projeto, autosave, comandos, atalhos, IN/OUT/PUNCH IN/PUNCH OUT, clipes/Solo
+  MainComponent.h/.cpp               Stage 1820x1080, timer 60 Hz, projeto, autosave, biblioteca de projetos (painel lateral, scan de subpastas, criar/trocar), comandos, atalhos, IN/OUT/PUNCH IN/PUNCH OUT, clipes/Solo
   AppInfo.h
   Audio/
     MixSettings.h                    structs normalizados + mapeamentos (trim, fader, dB, Hz...)
@@ -612,7 +648,8 @@ Source/
     ReverbPanel.h/.cpp               overlay do reverb 3D (LEVEL/TIME/PRE-DELAY/TONE)
     DeckPanel.h/.cpp                 ReelPanel (quadros Tape_XXXX.png), VuPanel (agulha), CounterPanel (dígitos), TransportButton 3D (REW/STOP/PLAY/PAUSE/FFW/REC)
     WaveformPanel.h/.cpp             tela preta full-width do painel 3D (1698x81) com waveform, grid de compassos, faixas de clipes no Solo (linhas empilhadas por camada, arrastar laterais, deletar), marcadores e botões GRID/IN/OUT/PUNCH IN/PUNCH OUT no canto superior direito
-    Toolbar.h/.cpp                   barra de comandos sobreposta à top-bar do render (projeto, status, METRÔNOMO + volume + LEDs de tempo + BPM, MONITOR/PROJETO/EXPORTAR/ÁUDIO)
+    Toolbar.h/.cpp                   barra de comandos sobreposta à top-bar do render (projeto, status, METRÔNOMO + volume + LEDs de tempo + BPM, MONITOR/PROJETO/EXPORTAR/ÁUDIO; PROJECT acende quando o painel lateral está aberto)
+    ProjectsPanel.h/.cpp             painel lateral vetorial de biblioteca de projetos (pasta-base, CHANGE FOLDER, REFRESH, lista clicável com OPEN, campo de nome + NEW PROJECT, status, X)
     LookAndFeel.h/.cpp               cores dos widgets JUCE (menus, editores, janela de áudio)
     AudioSettingsWindow.h/.cpp       AudioDeviceSelectorComponent + seletor/status/REFRESH de entrada MIDI (piano virtual) em janela própria
 ```
@@ -692,10 +729,31 @@ todas as pistas → soma no bus master + retorno do reverb (Freeverb com pré-de
   WAV para `Backups/Pista 1 limpa <data>.wav` em vez de excluí-lo.
 - **Troca de projeto**: abrir outra pasta (via `last-project.txt`) carregou
   `Projeto B` com `Pista 2.wav` e waveform correspondente.
+- **Painel lateral de projetos (verificado ao vivo em pastas temporárias
+  isoladas)**: biblioteca `seis_library_test` com `Alpha` (WAV 2 s) e `Beta`
+  (WAV 4 s); ao abrir `Alpha` com `--project-folder`, o botão **PROJECT** abriu
+  o painel à esquerda (botão aceso) mostrando caminho da biblioteca,
+  `CURRENT PROJECT = ALPHA`, `2 PROJECTS` e as linhas `Alpha` (destacada em
+  laranja com `OPEN`) e `Beta`. Clicar em `Beta` trocou na hora (barra superior
+  `BETA` / `Project loaded: Beta`, painel `CURRENT PROJECT = BETA`, `Beta OPEN`,
+  `Opened: Beta`, mantendo o painel aberto). Clicar em **NEW PROJECT** com o
+  campo vazio criou `New Project/New Project.rec`, abriu-o como `NEW PROJECT`
+  (`OPEN`, `Project created: New Project`) e atualizou a lista para 3 projetos;
+  digitar `Song Two` e clicar **NEW PROJECT** criou `song two/song two.rec` e o
+  abriu como `SONG TWO` (`4 PROJECTS`, campo limpo). Criar `Gamma/Pista 1.wav`
+  fora do app e clicar **REFRESH** adicionou `Gamma` à lista (`5 PROJECTS`).
+  **CHANGE FOLDER** abriu o seletor nativo de pastas; escolher
+  `seis_library_other` mostrou `1 PROJECT` (`Delta`), manteve `SONG TWO` como
+  projeto atual (fora da biblioteca) e clicar em `Delta` carregou `DELTA`
+  (`Project loaded: Delta`). O `X` e o botão **PROJECT** fecharam o painel e
+  restauraram o palco 3D completo. Caminho, contagem, destaque, etiqueta `OPEN`,
+  status do painel e estados dos botões foram conferidos por screenshot; a
+  sessão de teste com `--project-folder` não gravou `projects-folder.txt` nem
+  `last-project.txt`.
 - **Configurações de áudio**: janela abre com ASIO/Universal Audio Volt,
   canais, sample rate, buffer, Test, Control Panel e Reset Device; fechar volta
-  o foco à janela principal. `audio-device.xml` e `last-project.txt` são
-  gravados em `%APPDATA%\Seis`.
+  o foco à janela principal. `audio-device.xml`, `last-project.txt` e
+  `projects-folder.txt` são gravados em `%APPDATA%\Seis`.
 - **Atalhos**: Espaço (play/pause e finalizar gravação), R (gravar) e ←/→
   (scrub) testados com teclado real simulado.
 - **Metrônomo — autoteste offline** (`--metronome-selftest`, 48 kHz, blocos de
@@ -831,6 +889,10 @@ todas as pistas → soma no bus master + retorno do reverb (Freeverb com pré-de
   intervalo original `fullStart..fullEnd` nem revelar áudio de uma camada
   sobrescrito por um REC normal posterior; apagar todos os clipes de todas as
   camadas deixa a pista em silêncio.
+- A biblioteca do painel lateral lista apenas as **subpastas imediatas** da
+  pasta-base que contenham `.rec` ou `Pista *.wav`; não há renomear/excluir
+  projetos pelo painel nem listagem recursiva (use o Explorer/REFRESH). Um
+  projeto solto na própria pasta-base não é listado.
 - A gravação fica em RAM até o STOP/REC (o WAV é escrito ao finalizar); não há
   gravação contínua em disco, então um travamento durante a gravação perde o
   trecho ainda não finalizado.

@@ -100,6 +100,7 @@ public:
     Toolbar();
 
     void setProjectName (const juce::String& name);
+    void setProjectPanelOpen (bool open);
     void setStatus (const juce::String& text, juce::Colour colour = theme::colours::mute);
     void setMonitorOn (bool on);
     void setMetronomeOn (bool on);

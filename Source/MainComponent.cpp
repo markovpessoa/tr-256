@@ -1,9 +1,11 @@
 #include "MainComponent.h"
 
+#include <algorithm>
 #include <cmath>
 
 #include "UI/DeckPanel.h"
 #include "UI/MasterStrip.h"
+#include "UI/ProjectsPanel.h"
 #include "UI/Skin3D.h"
 #include "UI/Theme.h"
 #include "UI/Toolbar.h"
@@ -166,7 +168,23 @@ public:
         for (auto& strip : strips)
             addAndMakeVisible (*strip);
 
-        toolbar.onChooseProject = [this] { owner.chooseProjectFolder(); };
+        // Projects side drawer sits above the console when opened from the
+        // PROJECT toolbar button.
+        addAndMakeVisible (projectsPanel);
+        projectsPanel.setVisible (false);
+        projectsPanel.onCloseRequested = [this] { owner.setProjectsPanelOpen (false); };
+        projectsPanel.onChooseLibrary = [this] { owner.chooseLibraryFolder(); };
+        projectsPanel.onRefreshRequested = [this] { owner.refreshProjectsPanel(); };
+        projectsPanel.onNewProject = [this] (const juce::String& name)
+        {
+            return owner.createNewProject (name);
+        };
+        projectsPanel.onOpenProject = [this] (const juce::File& folder)
+        {
+            owner.openProjectFromLibrary (folder);
+        };
+
+        toolbar.onChooseProject = [this] { owner.toggleProjectsPanel(); };
         toolbar.onExport = [this] { owner.exportMix(); };
         toolbar.onAudioSettings = [this] { owner.openAudioSettings(); };
         toolbar.onMonitorToggled = [this] { owner.monitorToggled(); };
@@ -240,6 +258,7 @@ public:
         master.setBounds (skin3d::masterBounds());
         deck.setBounds (skin3d::deckBounds());
         waveform.setBounds (skin3d::waveformBounds());
+        projectsPanel.setBounds (10, 48, 342, 1020);
     }
 
     MainComponent& owner;
@@ -249,6 +268,7 @@ public:
     DeckPanel deck;
     ReverbPanel reverbPanel;
     WaveformPanel waveform;
+    ProjectsPanel projectsPanel;
 };
 
 // ===========================================================================
@@ -293,13 +313,28 @@ MainComponent::MainComponent (Mode componentMode, const juce::File& startupProje
     if (startupProjectFolder != juce::File())
     {
         // Explicit --project-folder: open it for this session without
-        // touching the remembered project (useful for tests and portable use).
+        // touching the remembered project/library (useful for tests and
+        // portable use). The library root starts as its parent folder so
+        // sibling projects are visible in the side panel.
         projectFolder = startupProjectFolder;
         rememberProjectFolder = false;
+        libraryRootFolder = projectFolder.getParentDirectory();
+
+        if (! libraryRootFolder.isDirectory())
+            libraryRootFolder = projectFolder;
     }
     else
     {
         projectFolder = readRememberedProjectFolder();
+        libraryRootFolder = readRememberedLibraryFolder();
+
+        if (! libraryRootFolder.isDirectory())
+        {
+            libraryRootFolder = projectFolder.getParentDirectory();
+
+            if (! libraryRootFolder.isDirectory())
+                libraryRootFolder = ProjectState::defaultProjectFolder().getParentDirectory();
+        }
     }
 
     engine.setProjectFolder (projectFolder);
@@ -1365,6 +1400,41 @@ juce::File MainComponent::rememberedProjectFile() const
     return ProjectState::appDataFolder().getChildFile ("last-project.txt");
 }
 
+juce::File MainComponent::rememberedLibraryFile() const
+{
+    return ProjectState::appDataFolder().getChildFile ("projects-folder.txt");
+}
+
+juce::File MainComponent::readRememberedLibraryFolder() const
+{
+    const auto file = rememberedLibraryFile();
+
+    if (file.existsAsFile())
+    {
+        const auto path = file.loadFileAsString().trim();
+
+        if (path.isNotEmpty())
+        {
+            juce::File folder (path);
+
+            if (folder.isDirectory())
+                return folder;
+        }
+    }
+
+    return {};
+}
+
+void MainComponent::rememberLibraryFolder (const juce::File& folder)
+{
+    if (! rememberProjectFolder || folder == juce::File())
+        return;
+
+    const auto file = rememberedLibraryFile();
+    file.getParentDirectory().createDirectory();
+    file.replaceWithText (folder.getFullPathName());
+}
+
 juce::File MainComponent::readRememberedProjectFolder() const
 {
     const auto file = rememberedProjectFile();
@@ -1559,6 +1629,8 @@ void MainComponent::loadProject (const juce::File& requested, bool isInitial)
         stage->toolbar.setStatus (importError, theme::colours::coral);
     else if (! isInitial)
         stage->toolbar.setStatus ("Project loaded: " + project.projectName, theme::colours::mute);
+
+    refreshProjectsPanel();
 }
 
 void MainComponent::saveProjectNow()
@@ -1608,31 +1680,139 @@ void MainComponent::saveProjectNow()
 // Commands
 // ---------------------------------------------------------------------------
 
-void MainComponent::chooseProjectFolder()
+bool MainComponent::isSeisProjectFolder (const juce::File& folder)
 {
-    if (mode != Mode::live)
+    if (! folder.isDirectory())
+        return false;
+
+    for (const auto& entry : juce::RangedDirectoryIterator (folder, false, "*", juce::File::findFiles))
+    {
+        const auto file = entry.getFile();
+        const auto extension = file.getFileExtension().toLowerCase();
+        const auto name = file.getFileName().toLowerCase();
+
+        if (extension == ".rec")
+            return true;
+
+        if (extension == ".wav" && name.startsWith ("pista "))
+            return true;
+    }
+
+    return false;
+}
+
+std::vector<juce::File> MainComponent::scanLibraryProjects() const
+{
+    std::vector<juce::File> result;
+
+    if (! libraryRootFolder.isDirectory())
+        return result;
+
+    for (const auto& entry : juce::RangedDirectoryIterator (libraryRootFolder, false, "*",
+                                                             juce::File::findDirectories))
+    {
+        const auto folder = entry.getFile();
+
+        if (folder == libraryRootFolder)
+            continue;
+
+        if (isSeisProjectFolder (folder))
+            result.push_back (folder);
+    }
+
+    std::sort (result.begin(), result.end(),
+               [] (const juce::File& a, const juce::File& b)
+               {
+                   return a.getFileName().compareIgnoreCase (b.getFileName()) < 0;
+               });
+
+    return result;
+}
+
+void MainComponent::toggleProjectsPanel()
+{
+    if (mode != Mode::live || stage == nullptr)
+        return;
+
+    setProjectsPanelOpen (! stage->projectsPanel.isVisible());
+}
+
+void MainComponent::setProjectsPanelOpen (bool shouldOpen)
+{
+    if (mode != Mode::live || stage == nullptr)
+        return;
+
+    stage->projectsPanel.setVisible (shouldOpen);
+    stage->toolbar.setProjectPanelOpen (shouldOpen);
+
+    if (shouldOpen)
+    {
+        refreshProjectsPanel();
+        stage->projectsPanel.toFront (false);
+    }
+    else
+    {
+        grabKeyboardFocus();
+    }
+}
+
+void MainComponent::refreshProjectsPanel()
+{
+    if (mode != Mode::live || stage == nullptr)
+        return;
+
+    if (! libraryRootFolder.isDirectory())
+    {
+        const auto parent = projectFolder.getParentDirectory();
+
+        if (parent.isDirectory())
+            libraryRootFolder = parent;
+    }
+
+    const auto projects = scanLibraryProjects();
+    stage->projectsPanel.setLibraryFolder (libraryRootFolder);
+    stage->projectsPanel.setProjects (projects, projectFolder);
+
+    if (! libraryRootFolder.isDirectory())
+        stage->projectsPanel.setStatus ("Choose a library folder to store projects.", theme::colours::coral);
+    else if (projects.empty())
+        stage->projectsPanel.setStatus ("No projects yet - create one below.", theme::colours::mute);
+    else
+        stage->projectsPanel.setStatus (juce::String ((int) projects.size())
+                                            + (projects.size() == 1 ? " project" : " projects")
+                                            + " in this folder",
+                                        theme::colours::mute);
+}
+
+void MainComponent::chooseLibraryFolder()
+{
+    if (mode != Mode::live || stage == nullptr)
         return;
 
     if (exporting)
     {
+        stage->projectsPanel.setStatus ("Wait for the export to finish", theme::colours::coral);
         stage->toolbar.setStatus ("Wait for the export to finish", theme::colours::coral);
         return;
     }
 
     if (engine.getTransportState() == TransportState::recording)
     {
+        stage->projectsPanel.setStatus ("Stop recording before changing the folder", theme::colours::coral);
         stage->toolbar.setStatus ("Stop recording before switching projects", theme::colours::coral);
         return;
     }
 
     if (engine.isSavingTracks())
     {
+        stage->projectsPanel.setStatus ("Wait for the tracks to finish saving", theme::colours::coral);
         stage->toolbar.setStatus ("Wait for the tracks to finish saving", theme::colours::coral);
         return;
     }
 
-    fileChooser = std::make_unique<juce::FileChooser> ("Choose project folder",
-                                                       projectFolder, juce::String());
+    const auto initialFolder = libraryRootFolder.isDirectory() ? libraryRootFolder : projectFolder;
+    fileChooser = std::make_unique<juce::FileChooser> ("Choose projects library folder",
+                                                       initialFolder, juce::String());
 
     const auto chooserFlags = juce::FileBrowserComponent::openMode
                               | juce::FileBrowserComponent::canSelectDirectories;
@@ -1646,11 +1826,163 @@ void MainComponent::chooseProjectFolder()
         const auto result = chooser.getResult();
 
         if (result == juce::File())
+        {
+            safe->refreshProjectsPanel();
             return;
+        }
 
-        safe->loadProject (result, false);
+        safe->libraryRootFolder = result.getFullPathName();
+        safe->rememberLibraryFolder (result);
+        safe->refreshProjectsPanel();
+        safe->stage->projectsPanel.setStatus ("Folder changed - select or create a project.",
+                                              theme::colours::blue);
+        safe->stage->toolbar.setStatus ("Projects folder: " + result.getFullPathName(),
+                                        theme::colours::mute);
         safe->grabKeyboardFocus();
     });
+}
+
+bool MainComponent::createNewProject (const juce::String& requestedName)
+{
+    if (mode != Mode::live || stage == nullptr)
+        return false;
+
+    if (exporting)
+    {
+        stage->projectsPanel.setStatus ("Wait for the export to finish", theme::colours::coral);
+        return false;
+    }
+
+    if (engine.getTransportState() == TransportState::recording)
+    {
+        stage->projectsPanel.setStatus ("Stop recording before creating a project", theme::colours::coral);
+        return false;
+    }
+
+    if (engine.isSavingTracks())
+    {
+        stage->projectsPanel.setStatus ("Wait for the tracks to finish saving", theme::colours::coral);
+        return false;
+    }
+
+    if (! libraryRootFolder.isDirectory() && ! libraryRootFolder.createDirectory())
+    {
+        stage->projectsPanel.setStatus ("Choose a valid library folder first", theme::colours::coral);
+        return false;
+    }
+
+    juce::String clean = requestedName.trim();
+
+    if (clean.isEmpty())
+        clean = "New Project";
+
+    juce::String safeName;
+    const juce::String forbidden ("<>:\"/\\|?*");
+
+    for (auto ch : clean)
+    {
+        if (ch < 32 || forbidden.containsChar (ch))
+        {
+            if (safeName.isNotEmpty() && ! safeName.endsWithChar (' '))
+                safeName << ' ';
+        }
+        else
+        {
+            safeName << ch;
+        }
+    }
+
+    safeName = safeName.trim();
+
+    while (safeName.isNotEmpty() && (safeName.endsWithChar ('.') || safeName.endsWithChar (' ')))
+        safeName = safeName.dropLastCharacters (1);
+
+    if (safeName.isEmpty())
+        safeName = "New Project";
+
+    if (safeName.length() > 60)
+        safeName = safeName.substring (0, 60).trimEnd();
+
+    juce::File newFolder = libraryRootFolder.getChildFile (safeName);
+
+    if (newFolder.exists())
+    {
+        bool foundUnique = false;
+
+        for (int suffix = 2; suffix < 1000; ++suffix)
+        {
+            const auto candidate = libraryRootFolder.getChildFile (safeName + " " + juce::String (suffix));
+
+            if (! candidate.exists())
+            {
+                newFolder = candidate;
+                foundUnique = true;
+                break;
+            }
+        }
+
+        if (! foundUnique)
+        {
+            stage->projectsPanel.setStatus ("Could not find a free project name", theme::colours::coral);
+            return false;
+        }
+    }
+
+    if (! newFolder.createDirectory())
+    {
+        stage->projectsPanel.setStatus ("Could not create the project folder", theme::colours::coral);
+        return false;
+    }
+
+    loadProject (newFolder, false);
+    saveProjectNow();
+    refreshProjectsPanel();
+
+    stage->projectsPanel.setStatus ("Project created: " + newFolder.getFileName(), theme::colours::green);
+    stage->toolbar.setStatus ("Project created: " + newFolder.getFileName(), theme::colours::mute);
+    return true;
+}
+
+void MainComponent::openProjectFromLibrary (const juce::File& folder)
+{
+    if (mode != Mode::live || stage == nullptr)
+        return;
+
+    if (! folder.isDirectory())
+    {
+        stage->projectsPanel.setStatus ("Project folder not found", theme::colours::coral);
+        return;
+    }
+
+    if (folder == projectFolder)
+    {
+        stage->projectsPanel.setStatus ("This project is already open", theme::colours::mute);
+        return;
+    }
+
+    if (exporting)
+    {
+        stage->projectsPanel.setStatus ("Wait for the export to finish", theme::colours::coral);
+        stage->toolbar.setStatus ("Wait for the export to finish", theme::colours::coral);
+        return;
+    }
+
+    if (engine.getTransportState() == TransportState::recording)
+    {
+        stage->projectsPanel.setStatus ("Stop recording before switching projects", theme::colours::coral);
+        stage->toolbar.setStatus ("Stop recording before switching projects", theme::colours::coral);
+        return;
+    }
+
+    if (engine.isSavingTracks())
+    {
+        stage->projectsPanel.setStatus ("Wait for the tracks to finish saving", theme::colours::coral);
+        stage->toolbar.setStatus ("Wait for the tracks to finish saving", theme::colours::coral);
+        return;
+    }
+
+    loadProject (folder, false);
+    stage->projectsPanel.setStatus ("Opened: " + folder.getFileName(), theme::colours::green);
 }
 
 void MainComponent::exportMix()

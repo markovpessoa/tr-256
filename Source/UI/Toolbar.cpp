@@ -346,6 +346,11 @@ void Toolbar::setProjectName (const juce::String& name)
     repaint();
 }
 
+void Toolbar::setProjectPanelOpen (bool open)
+{
+    projectButton.setToggled (open);
+}
+
 void Toolbar::setStatus (const juce::String& text, juce::Colour colour)
 {
     statusText = text;

@@ -101,6 +101,7 @@ set(SEIS_SOURCES
     Source/UI/DeckPanel.cpp
     Source/UI/LookAndFeel.cpp
     Source/UI/MasterStrip.cpp
+    Source/UI/ProjectsPanel.cpp
     Source/UI/ReverbPanel.cpp
     Source/UI/Skin3D.cpp
     Source/UI/Theme.cpp
