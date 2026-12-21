@@ -118,7 +118,7 @@ private:
 
 AudioEngine::AudioEngine (Parameters& parametersToUse)
     : parameters (parametersToUse),
-      sampledPiano (24, 0.32f, 1.25f, 0.20f, 0.0015f, false),
+      sampledPiano (24, 0.46f, 0.60f, 0.20f, 0.0015f, false),
       sampledBass (12, 0.45f, 1.10f, 0.25f, 0.0020f, true)
 {
     for (int t = 0; t < numTracks; ++t)

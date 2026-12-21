@@ -339,9 +339,10 @@ juce::String runPianoSelfTest()
     return report;
 }
 
-/** Offline check of the embedded sampled instruments (CC0 upright piano and
-    finger bass packs): pack decoding, note range/zones, velocity scaling,
-    sustain pedal, release tail and bass fallback transposition. */
+/** Offline check of the embedded sampled instruments (CC-BY 3.0 Salamander
+    Grand Piano and CC0 Finger Bass packs): pack decoding, note range/zones,
+    velocity scaling, sustain pedal, release tail and bass fallback
+    transposition. */
 juce::String runSampledSelfTest()
 {
     constexpr double sr = 48000.0;
@@ -355,7 +356,7 @@ juce::String runSampledSelfTest()
 
     using EventList = std::vector<Event>;
 
-    seis::SampledInstrument piano (24, 0.32f, 1.25f, 0.20f, 0.0015f, false);
+    seis::SampledInstrument piano (24, 0.46f, 0.60f, 0.20f, 0.0015f, false);
     seis::SampledInstrument bass (12, 0.45f, 1.10f, 0.25f, 0.0020f, true);
     const bool pianoLoaded = piano.loadFromPackedMemory (seis::assets::piano_pack,
                                                           (size_t) seis::assets::piano_packSize);
@@ -435,7 +436,7 @@ juce::String runSampledSelfTest()
     };
 
     report << "\n[Embedded packs]\n";
-    check ("upright piano pack decoded", pianoLoaded && piano.getNumSamplesLoaded() == 66,
+    check ("salamander piano pack decoded", pianoLoaded && piano.getNumSamplesLoaded() == 180,
            "loaded=" + juce::String (pianoLoaded ? "yes" : "no")
                + ", samples=" + juce::String (piano.getNumSamplesLoaded())
                + ", zones=" + juce::String (piano.getNumZones()));

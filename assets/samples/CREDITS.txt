@@ -1,23 +1,34 @@
 Seis embedded sampled instruments
 =================================
 
-The files piano.pack and bass.pack in this folder are compact derivatives
-(mono, 16-bit, 32 kHz, FLAC, packed with zone/velocity mapping) of these
-CC0 1.0 Universal (public domain dedication) sound banks from FreePats:
+assets/samples/piano.pack is a compact derivative of the Salamander Grand
+Piano V3 (FreePats SFZ+FLAC V3+20200602 edition), created by Alexander Holm
+and modified/assembled in FLAC format by Roberto for the FreePats project.
 
-- Upright Piano KW (version 2022-02-21)
-  Kawai upright piano, recorded by Gonzalo and Roberto, edited by Roberto.
-  Source: http://freepats.zenvoid.org/Piano/acoustic-grand-piano.html#UprightKW
-  License: CC0 1.0 Universal (public domain dedication)
-  https://creativecommons.org/publicdomain/zero/1.0/
+  Original: Salamander Grand Piano V2/V3 (Yamaha C5), author Alexander Holm
+  License:  Creative Commons Attribution 3.0 Unported (CC-BY 3.0)
+            http://creativecommons.org/licenses/by/3.0/
+  Source:   http://freepats.zenvoid.org/Piano/acoustic-grand-piano.html
+  Changes:  only the 480 main piano note regions were considered; 6 of the
+            16 velocity layers were kept (original layers 1, 4, 7, 10, 13 and
+            16, remapped to cover velocities 1..127); samples were mixed to
+            mono, converted to 16-bit FLAC at 48 kHz, trimmed at about -55 dB
+            relative to the peak with a cap of 6 s and a 0.20 s fade-out, and
+            packed into the SEISPK01 binary pack with zone tables. Release
+            noises, harmonic resonance samples and pedal noises were not
+            included. This attribution must be kept with redistributions of
+            the pack/executable.
 
-- Finger Bass YR (version 2019-09-30)
+assets/samples/bass.pack is a compact derivative of the Finger Bass YR
+(FreePats SFZ+FLAC 20190930) sound bank:
+
   Samples created by Andrea Biasior from a Yamaha RBX bass guitar, edited by
-  Roberto for integration into FreePats.
-  Source: http://freepats.zenvoid.org/ElectricGuitar/clean-electric-bass.html#BassYR
+  Roberto for FreePats.
+  Source:  http://freepats.zenvoid.org/ElectricGuitar/clean-electric-bass.html#BassYR
   License: CC0 1.0 Universal (public domain dedication)
-  https://creativecommons.org/publicdomain/zero/1.0/
+           https://creativecommons.org/publicdomain/zero/1.0/
+  Changes: 12 single-layer note samples mixed to mono, converted to 16-bit
+           FLAC at 32 kHz and packed into SEISPK01 with zone tables.
 
-CC0 imposes no attribution requirement; this credit is included as a courtesy
-and to document provenance. The original FLAC/SFZ source folders used to build
-the packs are in Samples/ in the workspace (not required at runtime).
+The original FLAC/SFZ source folders used to build the packs are kept in
+Samples/ in the workspace (not required at runtime).

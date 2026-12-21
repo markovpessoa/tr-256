@@ -340,12 +340,16 @@ a 1 brilhante; damping do Freeverb), no painel **em cima do master**.
     síntese aditiva própria (parciais harmônicos com decaimento natural por
     parcial, resposta à velocidade, ataque curto e release rápido).
   - **`S.PIANO`** (`inputSource: 4`, `SampledInstrument.h/.cpp`): **piano
-    sampleado** a partir do banco **Upright Piano KW** (piano vertical Kawai,
-    FreePats, **CC0 1.0**). São 66 amostras/66 zonas (A0..C8, MIDI 21..108) com
-    duas camadas de velocidade (sons suaves `vL` para velocity ≤80 e fortes
-    `vH` para ≥81), decaimento natural das gravações, ataque curto, release
-    suave no Note Off e sustain CC64 via `juce::Synthesiser`; 24 vozes com
-    voice stealing e interpolação cúbica de 4 pontos no pitch-shift.
+    sampleado** a partir do **Salamander Grand Piano V3** (Yamaha C5,
+    Alexander Holm; edição SFZ+FLAC do FreePats, **CC-BY 3.0** — crédito e
+    alterações em `assets/samples/CREDITS.txt`). São 180 amostras/180 zonas:
+    30 notas-base a cada terça menor (A0..C8, MIDI 21..108) × **6 camadas de
+    velocidade** selecionadas das 16 originais (camadas originais 1, 4, 7, 10,
+    13 e 16, remapeadas para cobrir velocity 1..127). As amostras são mono
+    16-bit 48 kHz, com decaimento natural, caudas cortadas em ~−55 dB (limite
+    6 s, fade de 0,20 s), ataque curto, release suave no Note Off e sustain
+    CC64 via `juce::Synthesiser`; 24 vozes com voice stealing e interpolação
+    cúbica de 4 pontos no pitch-shift.
   - **`S.BASS`** (`inputSource: 5`, `SampledInstrument.h/.cpp`): **baixo
     sampleado** a partir do banco **Finger Bass YR** (Yamaha RBX, FreePats,
     **CC0 1.0**). São 12 amostras/12 zonas (E1..D#2, MIDI 28..39, com as regiões
@@ -353,14 +357,17 @@ a 1 brilhante; damping do Freeverb), no painel **em cima do master**.
     mais próxima transposta, para que as teclas do controlador sempre soem; 12
     vozes, resposta à velocidade, sustain CC64 e release de ~0,25 s.
 - Os dois instrumentos sampleados foram convertidos dos FLAC 24-bit originais
-  para **mono 16-bit 32 kHz FLAC**, com a tabela de zonas/velocidades embutida
-  em `assets/samples/piano.pack` (~4,2 MB) e `assets/samples/bass.pack` (~0,8 MB)
-  (formato interno `SEISPK01`, carregado via BinaryData). Os samples são
-  decodificados uma única vez para a RAM em `AudioEngine::open()`, **antes de o
-  dispositivo de áudio iniciar**, então o callback de áudio não decodifica,
-  aloca nem toca no disco. Créditos e licença CC0 estão em
-  `assets/samples/CREDITS.txt` (as pastas FLAC/SFZ originais usadas na geração
-  ficam em `Samples/` no workspace e não são necessárias em runtime).
+  para **mono 16-bit FLAC** com a tabela de zonas/velocidades embutida em
+  `assets/samples/piano.pack` (~14,4 MB, 48 kHz, só notas principais — sem
+  samples de release/ressonância/pedal) e `assets/samples/bass.pack` (~0,8 MB,
+  32 kHz) (formato interno `SEISPK01`, carregado via BinaryData). Os samples
+  são decodificados uma única vez em `AudioEngine::open()`, **antes de o
+  dispositivo de áudio iniciar**, e guardados como `int16` compacto (~97 MB de
+  RAM para os dois instrumentos), então o callback de áudio não decodifica,
+  aloca nem toca no disco. Créditos e licenças (**CC-BY 3.0** do Salamander e
+  **CC0 1.0** do baixo) estão em `assets/samples/CREDITS.txt` (as pastas
+  FLAC/SFZ originais usadas na geração ficam em `Samples/` no workspace e não
+  são necessárias em runtime).
 - O piano sintetizado `PIANO` continua sendo uma fonte separada de
   `S.PIANO`/`S.BASS`: o badge de entrada cicla
   `IN1 → IN2 → IN1+2 → PIANO → S.PIANO → S.BASS → IN1`. A troca de um
@@ -653,9 +660,9 @@ Projetos schema 1 (sem `layers`/`layer`) carregam com tudo na camada 0.
 ```
 CMakeLists.txt / CMakePresets.json   build JUCE + BinaryData (fontes Rubik, cliques, ícone, arte 3D e packs de samples)
 assets/
-  samples/piano.pack                 piano sampleado CC0 (Upright Piano KW; 66 amostras/zonas, mono 16-bit 32 kHz FLAC, ~4,2 MB, embutido via BinaryData)
-  samples/bass.pack                  baixo sampleado CC0 (Finger Bass YR; 12 amostras/zonas, mono 16-bit 32 kHz FLAC, ~0,8 MB, embutido via BinaryData)
-  samples/CREDITS.txt                créditos/proveniência e licença CC0 1.0 dos samples originais
+  samples/piano.pack                 piano sampleado Salamander Grand Piano V3 (CC-BY 3.0; 180 amostras/zonas: 30 notas × 6 velocidades, mono 16-bit 48 kHz FLAC, caudas limitadas a 6 s, ~14,4 MB, embutido via BinaryData)
+  samples/bass.pack                  baixo sampleado CC0 Finger Bass YR (12 amostras/zonas, mono 16-bit 32 kHz FLAC, ~0,8 MB, embutido via BinaryData)
+  samples/CREDITS.txt                créditos, proveniência, alterações e licenças (CC-BY 3.0 do piano; CC0 1.0 do baixo)
   fonts/Rubik-{Regular,Medium,SemiBold}.ttf   embutidas via BinaryData
   fonts/DigitalDisplay.ttf            fonte digital do contador (de digital_display/, embutida via BinaryData)
   transport-sounds/click-{press,release}.wav  embutidos via BinaryData
@@ -682,7 +689,7 @@ Source/
     Clip.h                           TrackClip (região + camada em segundos, full bounds) e TrackLayerInfo (camada de punch: índice, arquivo, offset)
     TrackAudio.h/.cpp                buffer em chunks (16 384), leitura/escrita RT, resample, WAV load, picos, clearRange
     VirtualPiano.h/.cpp              piano sintetizado embutido (juce::Synthesiser + vozes aditivas, 20 vozes, sustain CC64, fonte PIANO)
-    SampledInstrument.h/.cpp         instrumento sample-based leve (packs SEISPK01 em FLAC: Upright Piano KW 66 zonas/2 velocidades e Finger Bass YR 12 zonas; vozes com pitch-shift, interpolação cúbica, velocity, sustain CC64 e release, sem alocação no callback)
+    SampledInstrument.h/.cpp         instrumento sample-based leve (packs SEISPK01 em FLAC: Salamander Grand Piano V3 180 zonas/6 velocidades e Finger Bass YR 12 zonas; amostras em int16, vozes com pitch-shift, interpolação cúbica, velocity, sustain CC64 e release, sem alocação no callback)
     AudioEngine.h/.cpp               dispositivo (ASIO/WASAPI/DS), callback RT, MIDI In + buffers dos 3 instrumentos (PIANO/S.PIANO/S.BASS), camadas por pista (base + punch em WAVs próprios), resolução da camada mais alta por clipe, transporte, range IN/OUT, punch-in pré-roll/punch-out por amostra, save em thread
     Exporter.h/.cpp                  MixdownExporter: render offline pelo mesmo MixProcessor (respeita IN/OUT)
     ProjectState.h/.cpp              leitura/escrita do .rec (SeisProject schema 2, trimStart/trimEnd, clips com layer e layers de punch; compatível com schema 1)
@@ -913,28 +920,27 @@ todas as pistas → soma no bus master + retorno do reverb (Freeverb com pré-de
   removido antes do commit e o build final foi recompilado e testado com o
   autoteste e o preview.
 - **Instrumentos sampleados — autoteste offline** (`--sampled-selftest`, 48 kHz,
-  blocos de 256): pack do piano decodificado (66 amostras/66 zonas) e pack do
-  baixo (12/12); piano C4 vel. 0,8 → pico 0,2128, silêncio antes da nota,
-  release zerado após 1,05 s, canais L/R idênticos e valores finitos; velocity
-  0,25 → pico 0,0390 contra 0,2635 em velocity 0,95 (camadas vL/vH); sustain
-  CC64 manteve pico 0,0440 em 0,55..0,85 s após o Note Off e zerou após soltar
-  o pedal; baixo E1 (MIDI 28) → pico 0,3536 com cauda zerada após o release e
+  blocos de 256): pack do Salamander decodificado (180 amostras/180 zonas) e
+  pack do baixo (12/12); piano C4 vel. 0,8 → pico 0,1966, silêncio antes da
+  nota, release zerado após 1,05 s, canais L/R idênticos e valores finitos;
+  velocity 0,25 → pico 0,0336 contra 0,2633 em velocity 0,95; sustain CC64
+  manteve pico 0,0562 em 0,55..0,85 s após o Note Off e zerou após soltar o
+  pedal; baixo E1 (MIDI 28) → pico 0,3536 com cauda zerada após o release e
   fallback transposto C4 → pico 0,3534. Resultado `OVERALL: OK` (processo
-  completo de decodificação + render em ~0,38 s).
+  completo de decodificação + render em ~1,2 s).
 - **Instrumentos sampleados — ao vivo em pasta temporária isolada** (ASIO
   Universal Audio Volt 44,1 kHz / 512, notas MIDI injetadas temporariamente
   pelo callback de entrada): pista 1 com 4 cliques no badge (`IN1 → IN2 →
   IN1+2 → PIANO → S.PIANO`) ficou `S.PIANO`; armada e vazia, o LED da pista e
-  os VUs acenderam monitorando o piano sampleado ao vivo; um REC de ~3,70 s
-  gerou `Pista 1.wav` 24-bit estéreo 44,1 kHz com pico 0,3960 / RMS 0,0673 e o
-  `.rec` salvou `inputSource: 4`. Depois de desarmar a pista 1, a pista 2
-  ciclou 4 vezes a partir de `IN2` até `S.BASS` (`inputSource: 5`), monitorou o
-  baixo sampleado com LED/VU ativos e gravou `Pista 2.wav` de ~3,68 s com pico
-  0,8917 / RMS 0,1006 (acorde de 3 notas sobrepostas). Os rótulos `S.PIANO` e
-  `S.BASS` caberam no badge sem cortar os nomes das pistas. Ao reabrir o
-  projeto, os badges voltaram em `S.PIANO`/`S.BASS` e as waveforms das duas
-  pistas foram restauradas. O injetor temporário de MIDI foi removido antes do
-  commit e o build final foi recompilado e testado com os autotestes e o
+  os VUs acenderam monitorando o Salamander ao vivo; um REC de ~3,67 s gerou
+  `Pista 1.wav` 24-bit estéreo 44,1 kHz com pico 0,3292 / RMS 0,0600 e o
+  `.rec` salvou `inputSource: 4`. A pista 2 ciclou de `IN2` até `S.BASS`
+  (`inputSource: 5`), monitorou o baixo sampleado com LED/VU ativos e gravou
+  `Pista 2.wav` de ~3,68 s com pico 0,8917 / RMS 0,1006 (acorde de 3 notas
+  sobrepostas) no teste anterior. Os rótulos `S.PIANO` e `S.BASS` cabem no
+  badge sem cortar os nomes das pistas; ao reabrir o projeto, os badges e as
+  waveforms são restaurados. O injetor temporário de MIDI foi removido antes
+  do commit e o build final foi recompilado e testado com os autotestes e o
   preview; nenhum sample original em `Samples/` foi alterado.
 
 ## Limitações conhecidas / ideias futuras
@@ -949,14 +955,19 @@ todas as pistas → soma no bus master + retorno do reverb (Freeverb com pré-de
   controlador precisa ser MIDI USB/WinMM visível no Windows; mudanças de porta
   são tratadas pelo botão **REFRESH** e pela atualização automática da lista
   com a janela de áudio aberta.
-- Os instrumentos sampleados são derivados leves (mono, 16-bit, 32 kHz, FLAC)
-  dos bancos **CC0 1.0** Upright Piano KW e Finger Bass YR do FreePats
-  (`assets/samples/CREDITS.txt`), sem parser SFZ/SF2 nem plugins VST/AU/CLAP.
-  Não implementam os loops nem os filtros `cutoff` do SFZ original: o piano
-  toca a amostra completa com decaimento natural e envelope de release, e o
-  baixo usa as 12 amostras E1..D#2 com transposição da amostra mais próxima
-  fora da faixa original; não há controle de volume/afinação por zona ou troca
-  de instrumento sampleado em runtime além das fontes `S.PIANO`/`S.BASS`.
+- Os instrumentos sampleados são derivados compactos dos bancos **Salamander
+  Grand Piano V3** (**CC-BY 3.0**, crédito obrigatório — ver
+  `assets/samples/CREDITS.txt`) e **Finger Bass YR** (**CC0 1.0**) do
+  FreePats, sem parser SFZ/SF2 nem plugins VST/AU/CLAP. O piano é mono 16-bit
+  48 kHz com 6 das 16 camadas originais (1, 4, 7, 10, 13, 16 remapeadas),
+  caudas cortadas em ~−55 dB / limite 6 s; não usa os samples de release,
+  ressonância ou pedal do SFZ, nem filtros `cutoff`/loops (toca com decaimento
+  natural + envelope de release). O baixo usa as 12 amostras E1..D#2 em mono
+  16-bit 32 kHz com transposição da amostra mais próxima fora da faixa
+  original. Não há controle de volume/afinação por zona, camadas extras nem
+  troca de instrumento sampleado em runtime além das fontes
+  `S.PIANO`/`S.BASS`; a pasta `Samples/UprightPianoKW...` antiga ficou no
+  workspace sem uso (o pack do piano agora é só Salamander).
 
 - Não há undo/redo dentro do app. O **REC normal (sem punch)** é destrutivo:
   sobrescreve a camada base `Pista N.wav` (backup em `Backups/`) e apara os

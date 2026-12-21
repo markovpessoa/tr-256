@@ -173,11 +173,11 @@ public:
 
         float* left = outputBuffer.getWritePointer (0, startSample);
         float* right = channels > 1 ? outputBuffer.getWritePointer (1, startSample) : nullptr;
-        const float* data = pcm.data();
+        const auto* data = pcm.data();
 
         auto sampleAt = [data, frames] (int index) noexcept -> float
         {
-            return data[juce::jlimit (0, frames - 1, index)];
+            return (float) data[juce::jlimit (0, frames - 1, index)] * (1.0f / 32768.0f);
         };
 
         for (int i = 0; i < numSamples; ++i)
@@ -350,24 +350,32 @@ bool SampledInstrument::loadFromPackedMemory (const void* data, size_t size)
         sample.sampleRate = reader->sampleRate;
         sample.pcm.resize ((size_t) frames);
 
+        auto toInt16 = [] (float value) noexcept -> juce::int16
+        {
+            return (juce::int16) juce::jlimit (-32768, 32767,
+                                               (int) std::lround (value * 32768.0f));
+        };
+
         if (channels == 1)
         {
-            juce::FloatVectorOperations::copy (sample.pcm.data(), buffer.getReadPointer (0), frames);
+            const auto* p = buffer.getReadPointer (0);
+
+            for (int n = 0; n < frames; ++n)
+                sample.pcm[(size_t) n] = toInt16 (p[n]);
         }
         else
         {
-            for (int ch = 0; ch < channels; ++ch)
-            {
-                const auto* p = buffer.getReadPointer (ch);
-
-                for (int n = 0; n < frames; ++n)
-                    sample.pcm[(size_t) n] += p[n];
-            }
-
             const float scale = 1.0f / (float) channels;
 
             for (int n = 0; n < frames; ++n)
-                sample.pcm[(size_t) n] *= scale;
+            {
+                float sum = 0.0f;
+
+                for (int ch = 0; ch < channels; ++ch)
+                    sum += buffer.getSample (ch, n);
+
+                sample.pcm[(size_t) n] = toInt16 (sum * scale);
+            }
         }
 
         newSamples.push_back (std::move (sample));

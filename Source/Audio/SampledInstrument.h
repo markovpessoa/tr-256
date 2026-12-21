@@ -11,13 +11,14 @@ namespace seis
 /**
     Lightweight sample-based virtual instrument using juce::Synthesiser.
 
-    Samples and their key/velocity zones come from a compact embedded pack
+    Samples and their key/velocity zones come from compact embedded packs
     ("SEISPK01": header + table of FLAC blobs + zone table) generated from the
-    CC0 FreePats Upright Piano KW and Finger Bass YR sets. Each sample is
-    decoded once, outside the audio callback, into a mono float array; voices
-    play the selected zone with pitch-shift by playback rate, cubic
-    interpolation, velocity gain, a short attack fade, natural sample decay,
-    sustain pedal (CC64 via Synthesiser) and a release fade on note-off.
+    CC-BY 3.0 Salamander Grand Piano V3 (FreePats FLAC edition) and the CC0
+    Finger Bass YR set. Each 16-bit FLAC sample is decoded once, outside the
+    audio callback, into a compact mono int16 array; voices play the selected
+    zone with pitch-shift by playback rate, cubic interpolation, velocity
+    gain, a short attack fade, natural sample decay, sustain pedal (CC64 via
+    Synthesiser) and a release fade on note-off.
 
     Real-time safety: voices and sample storage are prepared before audio
     starts; renderNextBlock performs no allocation, locking or disk I/O.
@@ -56,8 +57,10 @@ public:
 private:
     struct Sample
     {
-        std::vector<float> pcm;
-        double sampleRate { 32000.0 };
+        // Packed 16-bit samples: half the RAM of float buffers, plenty for
+        // the 16-bit FLAC sources; converted to float during interpolation.
+        std::vector<juce::int16> pcm;
+        double sampleRate { 48000.0 };
     };
 
     struct Zone
