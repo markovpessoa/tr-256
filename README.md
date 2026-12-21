@@ -387,8 +387,9 @@ a 1 brilhante; damping do Freeverb), no painel **em cima do master**.
     - `<projeto> (anterior).rec` — cópia rolante da versão anterior do `.rec`,
       atualizada a cada salvamento; se o `.rec` principal estiver corrompido ou
       ilegível, ele é restaurado automaticamente dessa cópia ao abrir o projeto.
-- **Painel lateral de projetos (botão PROJECT da barra superior)**: o botão
-  **PROJECT** abre/fecha um painel lateral sobre o palco (o botão fica aceso
+- **Painel de projetos (botão PROJECT da barra superior)**: o botão
+  **PROJECT** abre/fecha uma janela centralizada e compacta sobre o palco
+  (420 × 700 px lógicos, centralizada em 1820 × 1080; o botão fica aceso
   quando o painel está aberto; o `X` no canto também fecha). O painel funciona
   como uma biblioteca de projetos:
   - **CURRENT PROJECT** mostra o projeto aberto; **LIBRARY FOLDER** mostra a
@@ -528,7 +529,7 @@ $cmake = "C:\Program Files\Microsoft Visual Studio\18\Community\Common7\IDE\Comm
 
 1. Conecte a interface, abra o **Seis**. O app reabre a última pasta de projeto
    (ou `Documentos/Seis/Meu Projeto`) e restaura as pistas. Clique em
-   **PROJECT** (barra superior) para abrir o painel lateral: ali dá para trocar
+   **PROJECT** (barra superior) para abrir o painel de projetos: ali dá para trocar
    a pasta-base da biblioteca (**CHANGE FOLDER**), clicar num projeto da lista
    para abri-lo/trocar de projeto e digitar um nome + **NEW PROJECT** para criar
    um projeto novo dentro dessa pasta.
@@ -625,7 +626,7 @@ gravador-6-pistas-v3.html            referência visual original
 preview.png                          prévia renderizada pelo próprio app
 Source/
   Main.cpp                           JUCEApplication, janela com proporção travada, --render-preview, --metronome-selftest, --piano-selftest
-  MainComponent.h/.cpp               Stage 1820x1080, timer 60 Hz, projeto, autosave, biblioteca de projetos (painel lateral, scan de subpastas, criar/trocar), comandos, atalhos, IN/OUT/PUNCH IN/PUNCH OUT, clipes/Solo
+  MainComponent.h/.cpp               Stage 1820x1080, timer 60 Hz, projeto, autosave, biblioteca de projetos (painel central, scan de subpastas, criar/trocar), comandos, atalhos, IN/OUT/PUNCH IN/PUNCH OUT, clipes/Solo
   AppInfo.h
   Audio/
     MixSettings.h                    structs normalizados + mapeamentos (trim, fader, dB, Hz...)
@@ -648,8 +649,8 @@ Source/
     ReverbPanel.h/.cpp               overlay do reverb 3D (LEVEL/TIME/PRE-DELAY/TONE)
     DeckPanel.h/.cpp                 ReelPanel (quadros Tape_XXXX.png), VuPanel (agulha), CounterPanel (dígitos), TransportButton 3D (REW/STOP/PLAY/PAUSE/FFW/REC)
     WaveformPanel.h/.cpp             tela preta full-width do painel 3D (1698x81) com waveform, grid de compassos, faixas de clipes no Solo (linhas empilhadas por camada, arrastar laterais, deletar), marcadores e botões GRID/IN/OUT/PUNCH IN/PUNCH OUT no canto superior direito
-    Toolbar.h/.cpp                   barra de comandos sobreposta à top-bar do render (projeto, status, METRÔNOMO + volume + LEDs de tempo + BPM, MONITOR/PROJETO/EXPORTAR/ÁUDIO; PROJECT acende quando o painel lateral está aberto)
-    ProjectsPanel.h/.cpp             painel lateral vetorial de biblioteca de projetos (pasta-base, CHANGE FOLDER, REFRESH, lista clicável com OPEN, campo de nome + NEW PROJECT, status, X)
+    Toolbar.h/.cpp                   barra de comandos sobreposta à top-bar do render (projeto, status, METRÔNOMO + volume + LEDs de tempo + BPM, MONITOR/PROJETO/EXPORTAR/ÁUDIO; PROJECT acende quando o painel de projetos está aberto)
+    ProjectsPanel.h/.cpp             janela central compacta (420x700 lógicos) vetorial da biblioteca de projetos (pasta-base, CHANGE FOLDER, REFRESH, lista clicável com OPEN, campo de nome + NEW PROJECT, status, X)
     LookAndFeel.h/.cpp               cores dos widgets JUCE (menus, editores, janela de áudio)
     AudioSettingsWindow.h/.cpp       AudioDeviceSelectorComponent + seletor/status/REFRESH de entrada MIDI (piano virtual) em janela própria
 ```
@@ -729,10 +730,11 @@ todas as pistas → soma no bus master + retorno do reverb (Freeverb com pré-de
   WAV para `Backups/Pista 1 limpa <data>.wav` em vez de excluí-lo.
 - **Troca de projeto**: abrir outra pasta (via `last-project.txt`) carregou
   `Projeto B` com `Pista 2.wav` e waveform correspondente.
-- **Painel lateral de projetos (verificado ao vivo em pastas temporárias
+- **Painel de projetos (verificado ao vivo em pastas temporárias
   isoladas)**: biblioteca `seis_library_test` com `Alpha` (WAV 2 s) e `Beta`
   (WAV 4 s); ao abrir `Alpha` com `--project-folder`, o botão **PROJECT** abriu
-  o painel à esquerda (botão aceso) mostrando caminho da biblioteca,
+  a janela centralizada de 420 × 700 px lógicos (botão aceso) mostrando
+  caminho da biblioteca,
   `CURRENT PROJECT = ALPHA`, `2 PROJECTS` e as linhas `Alpha` (destacada em
   laranja com `OPEN`) e `Beta`. Clicar em `Beta` trocou na hora (barra superior
   `BETA` / `Project loaded: Beta`, painel `CURRENT PROJECT = BETA`, `Beta OPEN`,
@@ -889,7 +891,7 @@ todas as pistas → soma no bus master + retorno do reverb (Freeverb com pré-de
   intervalo original `fullStart..fullEnd` nem revelar áudio de uma camada
   sobrescrito por um REC normal posterior; apagar todos os clipes de todas as
   camadas deixa a pista em silêncio.
-- A biblioteca do painel lateral lista apenas as **subpastas imediatas** da
+- A biblioteca do painel de projetos lista apenas as **subpastas imediatas** da
   pasta-base que contenham `.rec` ou `Pista *.wav`; não há renomear/excluir
   projetos pelo painel nem listagem recursiva (use o Explorer/REFRESH). Um
   projeto solto na própria pasta-base não é listado.

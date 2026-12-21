@@ -12,16 +12,19 @@ namespace seis
 {
 
 /**
-    Side drawer for the project library: shows the chosen library folder,
-    lets the user change it, lists the Seis projects inside it (click to open /
-    switch) and creates a new project folder with the NEW PROJECT button.
-    Drawn as a vector overlay on the 1820x1080 stage; toggled from the PROJECT
-    toolbar button.
+    Centered project-library window: shows the chosen library folder, lets the
+    user change it, lists the Seis projects inside it (click to open / switch)
+    and creates a new project folder with the NEW PROJECT button. Drawn as a
+    compact vector overlay centered on the 1820x1080 stage; toggled from the
+    PROJECT toolbar button.
 */
 class ProjectsPanel final : public juce::Component,
                             private juce::ListBoxModel
 {
 public:
+    static constexpr int preferredWidth = 420;
+    static constexpr int preferredHeight = 700;
+
     ProjectsPanel();
     ~ProjectsPanel() override;
 

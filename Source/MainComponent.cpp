@@ -258,7 +258,9 @@ public:
         master.setBounds (skin3d::masterBounds());
         deck.setBounds (skin3d::deckBounds());
         waveform.setBounds (skin3d::waveformBounds());
-        projectsPanel.setBounds (10, 48, 342, 1020);
+        projectsPanel.setBounds (
+            juce::Rectangle<int> (ProjectsPanel::preferredWidth, ProjectsPanel::preferredHeight)
+                .withCentre (getLocalBounds().getCentre()));
     }
 
     MainComponent& owner;
