@@ -43,7 +43,8 @@ Cada pista tem:
   preenchida quando armada), **M** azul para **MUDO** e **S** laranja para
   **SOLO**.
 - **Knobs 3D**: os oito knobs da pista são renderizados no painel Blender em
-  metal claro, em zigue-zague (INPUT, HPF, HIGH, MID, LOW, COMP, REVERB e PAN,
+  metal claro escovado (anel e prato metálicos no fundo mais recente),
+  em zigue-zague (INPUT, HPF, HIGH, MID, LOW, COMP, REVERB e PAN,
   com as legendas em inglês já assadas no render). Sobre cada knob, o JUCE
   desenha somente um **traço curto em grafite** (`#1e2023`, com leve sombra)
   na borda externa do knob (sem ir até o centro) que gira conforme o valor;
