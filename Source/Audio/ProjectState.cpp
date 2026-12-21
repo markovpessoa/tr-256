@@ -1,5 +1,7 @@
 #include "ProjectState.h"
 
+#include <algorithm>
+
 #include "../AppInfo.h"
 
 namespace seis
@@ -215,10 +217,25 @@ juce::String ProjectState::toJson() const
             co->setProperty ("end", clip.endSeconds);
             co->setProperty ("fullStart", clip.fullStartSeconds);
             co->setProperty ("fullEnd", clip.fullEndSeconds);
+            co->setProperty ("layer", clip.layer);
             clipsArray.add (clipVar);
         }
 
         to->setProperty ("clips", clipsArray);
+
+        juce::Array<juce::var> layersArray;
+
+        for (const auto& layer : track.layers)
+        {
+            juce::var layerVar (new juce::DynamicObject());
+            auto* lo = layerVar.getDynamicObject();
+            lo->setProperty ("index", layer.index);
+            lo->setProperty ("file", layer.file);
+            lo->setProperty ("offsetSeconds", layer.offsetSeconds);
+            layersArray.add (layerVar);
+        }
+
+        to->setProperty ("layers", layersArray);
         trackArray.add (trackVar);
     }
 
@@ -308,7 +325,46 @@ bool ProjectState::fromJson (const juce::String& json)
                     track.settings = readTrackSettings (*p, track.settings);
 
                 track.clips.clear();
+                track.layers.clear();
                 track.hasClipsData = item->hasProperty ("clips");
+
+                if (const auto* layersArray = item->getProperty ("layers").getArray())
+                {
+                    for (const auto& layerValue : *layersArray)
+                    {
+                        if (const auto* lo = layerValue.getDynamicObject())
+                        {
+                            TrackLayerInfo layer;
+                            layer.index = (int) readNumber (*lo, "index", 0);
+
+                            if (layer.index <= 0)
+                                continue;
+
+                            layer.file = readString (*lo, "file", {});
+                            layer.offsetSeconds = juce::jmax (0.0, readNumber (*lo, "offsetSeconds", 0.0));
+
+                            if (layer.file.isEmpty())
+                                layer.file = "Pista " + juce::String (i + 1)
+                                             + " camada " + juce::String (layer.index) + ".wav";
+
+                            track.layers.push_back (layer);
+                        }
+                    }
+                }
+
+                std::sort (track.layers.begin(), track.layers.end(),
+                           [] (const TrackLayerInfo& a, const TrackLayerInfo& b)
+                           {
+                               return a.index < b.index;
+                           });
+
+                track.layers.erase (
+                    std::unique (track.layers.begin(), track.layers.end(),
+                                 [] (const TrackLayerInfo& a, const TrackLayerInfo& b)
+                                 {
+                                     return a.index == b.index;
+                                 }),
+                    track.layers.end());
 
                 if (const auto* clipsArray = item->getProperty ("clips").getArray())
                 {
@@ -322,6 +378,7 @@ bool ProjectState::fromJson (const juce::String& json)
                             double fullEnd = readNumber (*co, "fullEnd", end);
                             fullStart = juce::jmin (fullStart, start);
                             fullEnd = juce::jmax (fullEnd, end);
+                            const int layerIndex = juce::jmax (0, (int) readNumber (*co, "layer", 0.0));
 
                             if (end > start + 1.0e-5)
                             {
@@ -330,24 +387,66 @@ bool ProjectState::fromJson (const juce::String& json)
                                 clip.endSeconds = end;
                                 clip.fullStartSeconds = juce::jmax (0.0, fullStart);
                                 clip.fullEndSeconds = fullEnd;
+                                clip.layer = layerIndex;
                                 track.clips.push_back (clip);
                             }
                         }
                     }
                 }
 
+                // Clips reference extra layers; synthesize any missing layer
+                // metadata so the audio file can still be loaded/created.
+                for (const auto& clip : track.clips)
+                {
+                    if (clip.layer <= 0)
+                        continue;
+
+                    const bool exists = std::any_of (track.layers.begin(), track.layers.end(),
+                                                     [&clip] (const TrackLayerInfo& l)
+                                                     {
+                                                         return l.index == clip.layer;
+                                                     });
+
+                    if (! exists)
+                    {
+                        TrackLayerInfo layer;
+                        layer.index = clip.layer;
+                        layer.file = "Pista " + juce::String (i + 1)
+                                     + " camada " + juce::String (clip.layer) + ".wav";
+                        layer.offsetSeconds = juce::jmax (0.0, clip.fullStartSeconds);
+                        track.layers.push_back (layer);
+                    }
+                }
+
+                std::sort (track.layers.begin(), track.layers.end(),
+                           [] (const TrackLayerInfo& a, const TrackLayerInfo& b)
+                           {
+                               return a.index < b.index;
+                           });
+
                 std::sort (track.clips.begin(), track.clips.end(),
                            [] (const TrackClip& a, const TrackClip& b)
                            {
+                               if (a.layer != b.layer)
+                                   return a.layer < b.layer;
+
                                return a.startSeconds < b.startSeconds;
                            });
 
-                // Keep the clip list non-overlapping.
-                double lastEnd = 0.0;
+                // Keep clips non-overlapping inside each layer (layers may
+                // overlap each other; the highest layer wins on playback).
                 std::vector<TrackClip> clean;
+                int currentLayer = -1;
+                double lastEnd = 0.0;
 
                 for (auto clip : track.clips)
                 {
+                    if (clip.layer != currentLayer)
+                    {
+                        currentLayer = clip.layer;
+                        lastEnd = 0.0;
+                    }
+
                     clip.startSeconds = juce::jmax (clip.startSeconds, lastEnd);
                     clip.fullStartSeconds = juce::jmin (clip.fullStartSeconds, clip.startSeconds);
                     clip.fullEndSeconds = juce::jmax (clip.fullEndSeconds, clip.endSeconds);

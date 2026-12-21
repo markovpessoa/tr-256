@@ -2,7 +2,9 @@
 
 #include <SeisData.h>
 
+#include <algorithm>
 #include <cmath>
+#include <utility>
 
 #include "ProjectState.h"
 
@@ -24,6 +26,12 @@ namespace
         const int desired = (int) ((clamped + TrackAudio::chunkSamples - 1) / TrackAudio::chunkSamples);
         const int current = (int) (track.getCapacitySamples() / TrackAudio::chunkSamples);
         return juce::jmax (0, desired - current);
+    }
+
+    juce::String defaultLayerFileName (int track, int layer) noexcept
+    {
+        return "Pista " + juce::String (track + 1)
+               + " camada " + juce::String (layer) + ".wav";
     }
 
     bool decodeClickSound (const char* data, int size,
@@ -58,11 +66,10 @@ namespace
 class AudioEngine::SaveThread final : public juce::Thread
 {
 public:
-    SaveThread (AudioEngine& engineToUse, std::vector<int> tracksToSave, juce::File folder)
+    SaveThread (AudioEngine& engineToUse, std::vector<SaveTarget> targetsToSave)
         : juce::Thread ("Seis track saver"),
           engine (engineToUse),
-          trackList (std::move (tracksToSave)),
-          destinationFolder (std::move (folder))
+          targets (std::move (targetsToSave))
     {
     }
 
@@ -71,25 +78,25 @@ public:
         bool ok = true;
         juce::String message;
 
-        for (int track : trackList)
+        for (const auto& target : targets)
         {
             if (threadShouldExit())
                 break;
 
-            if (track < 0 || track >= numTracks)
+            if (target.track < 0 || target.track >= numTracks)
                 continue;
 
-            if (engine.getTrackDurationSeconds (track) <= 0.0)
+            if (engine.getTrackLayerDurationSeconds (target.track, target.layer) <= 0.0)
                 continue;
 
-            const auto file = destinationFolder.getChildFile ("Pista " + juce::String (track + 1) + ".wav");
             juce::String error;
 
-            if (! engine.saveTrackToFile (track, file, error))
+            if (! engine.saveTrackLayerToFile (target.track, target.layer, target.destination, error))
             {
                 ok = false;
-                message = error.isNotEmpty() ? error
-                                             : ("Failed to save Track " + juce::String (track + 1));
+                message = error.isNotEmpty()
+                              ? error
+                              : ("Failed to save Track " + juce::String (target.track + 1));
                 break;
             }
         }
@@ -102,8 +109,7 @@ public:
 
 private:
     AudioEngine& engine;
-    std::vector<int> trackList;
-    juce::File destinationFolder;
+    std::vector<SaveTarget> targets;
 };
 
 // ---------------------------------------------------------------------------
@@ -113,8 +119,11 @@ private:
 AudioEngine::AudioEngine (Parameters& parametersToUse)
     : parameters (parametersToUse)
 {
-    for (auto& armed : recordingArmed)
-        armed.store (false, std::memory_order_relaxed);
+    for (int t = 0; t < numTracks; ++t)
+    {
+        recordingArmed[(size_t) t].store (false, std::memory_order_relaxed);
+        recordingTargetLayer[(size_t) t].store (0, std::memory_order_relaxed);
+    }
 
     loadTransportSounds();
     midiCollector.reset (48000.0);
@@ -705,7 +714,6 @@ void AudioEngine::audioDeviceStopped()
     online.store (false, std::memory_order_relaxed);
     inputChannels.store (0, std::memory_order_relaxed);
     transportState.store (TransportState::stopped, std::memory_order_release);
-    recordingLayered.store (false, std::memory_order_relaxed);
     punchPreRollActive.store (false, std::memory_order_relaxed);
     punchCaptureStarted.store (false, std::memory_order_relaxed);
     punchOutReached.store (false, std::memory_order_relaxed);
@@ -732,10 +740,34 @@ void AudioEngine::prepare (double newSampleRate, int newBlockSize)
     blockSize.store (newBlockSize, std::memory_order_relaxed);
 
     // Tracks always live at the device sample rate; resample if the device
-    // changed its rate (tracks were previously stored at the old rate).
+    // changed its rate (tracks and layers were stored at the old rate). Layer
+    // timeline offsets are rescaled along with their audio.
     for (auto& track : tracks)
         if (track.hasAudio() && std::abs (track.getSampleRate() - sr) > 1.0)
             track.resampleTo (sr);
+
+    for (auto& layers : extraLayers)
+    {
+        for (auto& layer : layers)
+        {
+            if (layer.audio == nullptr)
+                continue;
+
+            const double oldRate = layer.audio->getSampleRate() > 1000.0
+                                       ? layer.audio->getSampleRate()
+                                       : sr;
+
+            if (std::abs (oldRate - sr) > 1.0)
+            {
+                layer.offsetSamples = (juce::int64) std::llround ((double) layer.offsetSamples * sr / oldRate);
+                layer.audio->resampleTo (sr);
+            }
+            else
+            {
+                layer.audio->setSampleRate (sr);
+            }
+        }
+    }
 
     sourceBuffer.setSize (numTracks * 2, maxBlockSamples, false, true, false);
     sourceBuffer.clear();
@@ -745,8 +777,9 @@ void AudioEngine::prepare (double newSampleRate, int newBlockSize)
     metronomeBuffer.clear();
     synthBuffer.setSize (2, maxBlockSamples, false, true, false);
     synthBuffer.clear();
-    inputScratch.setSize (2, maxBlockSamples, false, true, false);
-    inputScratch.clear();
+    layerScratch.setSize (2, maxBlockSamples, false, true, false);
+    layerScratch.clear();
+    layerMask.assign ((size_t) maxBlockSamples, (unsigned char) 0);
 
     midiMessageBuffer.clear();
     midiMessageBuffer.ensureSize (8192);
@@ -820,15 +853,35 @@ double AudioEngine::getTrackDurationSeconds (int track) const noexcept
     if (track < 0 || track >= numTracks)
         return 0.0;
 
-    return tracks[(size_t) track].getDurationSeconds();
+    double duration = tracks[(size_t) track].getDurationSeconds();
+
+    for (const auto& layer : extraLayers[(size_t) track])
+    {
+        if (layer.audio == nullptr || ! layer.audio->hasAudio())
+            continue;
+
+        const double sr = layer.audio->getSampleRate() > 1000.0
+                              ? layer.audio->getSampleRate()
+                              : 48000.0;
+        duration = juce::jmax (duration,
+                               (double) layer.offsetSamples / sr + layer.audio->getDurationSeconds());
+    }
+
+    return duration;
+}
+
+double AudioEngine::getTrackLayerDurationSeconds (int track, int layer) const noexcept
+{
+    const TrackAudio* audio = getLayerAudioPtr (track, layer);
+    return audio != nullptr ? audio->getDurationSeconds() : 0.0;
 }
 
 double AudioEngine::getTimelineLengthSeconds() const noexcept
 {
     double length = 0.0;
 
-    for (const auto& track : tracks)
-        length = juce::jmax (length, track.getDurationSeconds());
+    for (int t = 0; t < numTracks; ++t)
+        length = juce::jmax (length, getTrackDurationSeconds (t));
 
     if (transportState.load (std::memory_order_relaxed) == TransportState::recording)
         length = juce::jmax (length, playheadSeconds.load (std::memory_order_relaxed));
@@ -882,7 +935,9 @@ juce::String AudioEngine::pause()
 }
 
 void AudioEngine::startRecordingLocked (double fromSeconds,
-                                        std::array<std::vector<std::unique_ptr<float[]>>, numTracks>& preallocated)
+                                        std::array<std::vector<std::unique_ptr<float[]>>, numTracks>& preallocatedBase,
+                                        std::array<PendingPunchLayer, numTracks>& pendingPunchLayers,
+                                        bool layeredPunch)
 {
     const double sr = getSampleRate();
 
@@ -890,23 +945,43 @@ void AudioEngine::startRecordingLocked (double fromSeconds,
     {
         const bool armed = parameters.tracks[(size_t) t].armed.load (std::memory_order_relaxed);
         recordingArmed[(size_t) t].store (armed, std::memory_order_relaxed);
+        recordingTargetLayer[(size_t) t].store (0, std::memory_order_relaxed);
 
-        if (armed)
+        if (! armed)
+            continue;
+
+        auto& track = tracks[(size_t) t];
+        track.setSampleRate (sr);
+
+        if (layeredPunch && pendingPunchLayers[(size_t) t].index > 0)
         {
-            auto& track = tracks[(size_t) t];
-            track.setSampleRate (sr);
+            auto& pending = pendingPunchLayers[(size_t) t];
+            pending.audio->setSampleRate (sr);
+            pending.audio->appendChunks (std::move (pending.preallocatedChunks));
+            pending.preallocatedChunks.clear();
+
+            ExtraLayer layer;
+            layer.index = pending.index;
+            layer.offsetSamples = pending.offsetSamples;
+            layer.fileName = pending.fileName;
+            layer.audio = std::move (pending.audio);
+            extraLayers[(size_t) t].push_back (std::move (layer));
+            recordingTargetLayer[(size_t) t].store (pending.index, std::memory_order_relaxed);
+        }
+        else
+        {
             // Chunks were allocated outside the lock: publishing them here is
             // just a few pointer moves, so the callback never misses a block.
-            track.appendChunks (std::move (preallocated[(size_t) t]));
+            track.appendChunks (std::move (preallocatedBase[(size_t) t]));
         }
     }
 
+    lastTakeLayeredPunch.store (layeredPunch, std::memory_order_relaxed);
     recordingStartSeconds = fromSeconds;
     recordingCaptureStartSeconds.store (fromSeconds, std::memory_order_relaxed);
     recordingCaptureEndSeconds.store (fromSeconds, std::memory_order_relaxed);
     recordingCaptureStarted.store (true, std::memory_order_relaxed);
     recordingOverflow.store (false, std::memory_order_relaxed);
-    recordingLayered.store (false, std::memory_order_relaxed);
     autoStopped.store (false, std::memory_order_relaxed);
     punchPreRollActive.store (false, std::memory_order_relaxed);
     punchCaptureStarted.store (false, std::memory_order_relaxed);
@@ -960,8 +1035,9 @@ juce::String AudioEngine::toggleRecording()
         }
 
     {
+        std::array<PendingPunchLayer, numTracks> pendingPunchLayers;
         const juce::SpinLock::ScopedLockType lock (structuralLock);
-        startRecordingLocked (position, preallocated);
+        startRecordingLocked (position, preallocated, pendingPunchLayers, false);
     }
 
     return {};
@@ -989,36 +1065,41 @@ juce::String AudioEngine::beginPunchRecording (double punchPointSeconds, double 
     const double position = takePendingSeek();
     const double sr = getSampleRate() > 1000.0 ? getSampleRate() : 48000.0;
     const double punchPoint = juce::jmax (0.0, punchPointSeconds);
-    const double preRollEnd = juce::jmax (position, punchPoint);
+    const auto punchSample = (juce::int64) std::llround (punchPoint * sr);
+    const auto positionSample = (juce::int64) std::llround (position * sr);
+    const bool preRoll = positionSample < punchSample;
+    const double captureStart = preRoll ? punchPoint : position;
+    const auto captureStartSample = (juce::int64) std::llround (captureStart * sr);
 
-    // Allocate pre-roll + 30 s of capture headroom outside the audio lock so
-    // the callback never allocates or drops a block while punching in.
-    const auto target = (juce::int64) std::llround (preRollEnd * sr)
-                        + (juce::int64) std::llround (30.0 * sr);
-    std::array<std::vector<std::unique_ptr<float[]>>, numTracks> preallocated;
+    // Punch takes are non-destructive: each armed track records into a brand
+    // new top layer whose local sample 0 is the capture start, so the existing
+    // base/lower layers are never modified. Allocate 30 s of layer headroom
+    // outside the audio lock so the callback never allocates while punching.
+    std::array<std::vector<std::unique_ptr<float[]>>, numTracks> preallocatedBase;
+    std::array<PendingPunchLayer, numTracks> pendingPunchLayers;
 
     for (int t = 0; t < numTracks; ++t)
-        if (parameters.tracks[(size_t) t].armed.load (std::memory_order_relaxed))
-        {
-            const int extra = extraChunksFor (tracks[(size_t) t], target);
+    {
+        if (! parameters.tracks[(size_t) t].armed.load (std::memory_order_relaxed))
+            continue;
 
-            if (extra > 0)
-                preallocated[(size_t) t] = TrackAudio::allocateZeroedChunks (extra);
-        }
+        auto& pending = pendingPunchLayers[(size_t) t];
+        pending.index = getNextLayerIndex (t);
+        pending.offsetSamples = captureStartSample;
+        pending.fileName = defaultLayerFileName (t, pending.index);
+        pending.audio = std::make_unique<TrackAudio>();
+        pending.audio->setSampleRate (sr);
+
+        const int extra = extraChunksFor (*pending.audio, (juce::int64) std::llround (30.0 * sr));
+
+        if (extra > 0)
+            pending.preallocatedChunks = TrackAudio::allocateZeroedChunks (extra);
+    }
 
     {
         const juce::SpinLock::ScopedLockType lock (structuralLock);
-        startRecordingLocked (position, preallocated);
+        startRecordingLocked (position, preallocatedBase, pendingPunchLayers, true);
 
-        const auto punchSample = (juce::int64) std::llround (punchPoint * sr);
-        const auto positionSample = (juce::int64) std::llround (position * sr);
-        const bool preRoll = positionSample < punchSample;
-
-        // Punch takes are layered: the existing audio underneath is kept and
-        // the new input is summed on top in the captured interval.
-        recordingLayered.store (true, std::memory_order_relaxed);
-
-        const double captureStart = preRoll ? punchPoint : position;
         recordingCaptureStartSeconds.store (captureStart, std::memory_order_relaxed);
         recordingCaptureEndSeconds.store (captureStart, std::memory_order_relaxed);
         recordingCaptureStarted.store (! preRoll, std::memory_order_relaxed);
@@ -1059,11 +1140,48 @@ juce::String AudioEngine::stop()
     autoStopped.store (false, std::memory_order_relaxed);
     fadeRequested.store (false, std::memory_order_relaxed);
 
+    const bool cancelPunchLayers = previous == TransportState::recording
+                                   && lastTakeLayeredPunch.load (std::memory_order_relaxed)
+                                   && wasPunchPreRoll && ! hadPunchCapture;
+    std::vector<ExtraLayer> cancelledLayers;
+
     {
         // Wait for any in-flight callback block so no more samples are written
         // into the track buffers before the saver starts reading them.
         const juce::SpinLock::ScopedLockType lock (structuralLock);
-        recordingLayered.store (false, std::memory_order_relaxed);
+
+        // A punch cancelled during pre-roll captured nothing: drop the new
+        // empty layers so no orphan layer metadata is left in the project.
+        if (cancelPunchLayers)
+        {
+            for (int t = 0; t < numTracks; ++t)
+            {
+                if (! recordingArmed[(size_t) t].load (std::memory_order_relaxed))
+                    continue;
+
+                const int layerIndex = recordingTargetLayer[(size_t) t].load (std::memory_order_relaxed);
+
+                if (layerIndex <= 0)
+                    continue;
+
+                auto& layers = extraLayers[(size_t) t];
+
+                for (auto it = layers.begin(); it != layers.end();)
+                {
+                    if (it->index == layerIndex)
+                    {
+                        cancelledLayers.push_back (std::move (*it));
+                        it = layers.erase (it);
+                    }
+                    else
+                    {
+                        ++it;
+                    }
+                }
+
+                recordingTargetLayer[(size_t) t].store (0, std::memory_order_relaxed);
+            }
+        }
     }
 
     seekTarget.store (0.0, std::memory_order_relaxed);
@@ -1098,7 +1216,6 @@ void AudioEngine::finalizePunchOutRecording()
         // Wait for any in-flight callback block so no more samples are written
         // into the track buffers before the saver starts reading them.
         juce::SpinLock::ScopedLockType lock (structuralLock);
-        recordingLayered.store (false, std::memory_order_relaxed);
     }
 
     beginSaveOfArmedTracks();
@@ -1115,36 +1232,61 @@ void AudioEngine::ensureRecordingHeadroom()
     if (seekPending.load (std::memory_order_acquire))
         position = juce::jmax (position, seekTarget.load (std::memory_order_relaxed));
 
-    const auto needed = (juce::int64) std::llround ((position + 12.0) * sr);
+    const auto neededAbsolute = (juce::int64) std::llround ((position + 12.0) * sr);
     bool needsGrowth = false;
+    std::array<int, numTracks> targetLayers {};
+    std::array<TrackAudio*, numTracks> targetAudios {};
 
     for (int t = 0; t < numTracks; ++t)
-        if (recordingArmed[(size_t) t].load (std::memory_order_relaxed)
-            && tracks[(size_t) t].getCapacitySamples() < needed)
+    {
+        if (! recordingArmed[(size_t) t].load (std::memory_order_relaxed))
+            continue;
+
+        targetLayers[(size_t) t] = recordingTargetLayer[(size_t) t].load (std::memory_order_relaxed);
+        auto* audio = getLayerAudioPtr (t, targetLayers[(size_t) t]);
+
+        if (audio == nullptr)
+            continue;
+
+        targetAudios[(size_t) t] = audio;
+        const auto offset = getLayerOffsetSamples (t, targetLayers[(size_t) t]);
+        const auto neededLocal = juce::jmax ((juce::int64) 0, neededAbsolute - offset);
+
+        if (audio->getCapacitySamples() < neededLocal)
             needsGrowth = true;
+    }
 
     if (! needsGrowth)
         return;
 
     // Allocate and zero the new chunks on this (message) thread without holding
     // the audio lock; the callback only sees a few pointer moves under the lock.
-    const auto target = needed + (juce::int64) std::llround (20.0 * sr);
+    const auto extraHeadroom = (juce::int64) std::llround (20.0 * sr);
     std::array<std::vector<std::unique_ptr<float[]>>, numTracks> pending;
 
     for (int t = 0; t < numTracks; ++t)
-        if (recordingArmed[(size_t) t].load (std::memory_order_relaxed))
-        {
-            const int extra = extraChunksFor (tracks[(size_t) t], target);
+    {
+        if (targetAudios[(size_t) t] == nullptr)
+            continue;
 
-            if (extra > 0)
-                pending[(size_t) t] = TrackAudio::allocateZeroedChunks (extra);
-        }
+        const auto offset = getLayerOffsetSamples (t, targetLayers[(size_t) t]);
+        const auto targetLocal = juce::jmax ((juce::int64) 0, neededAbsolute - offset) + extraHeadroom;
+        const int extra = extraChunksFor (*targetAudios[(size_t) t], targetLocal);
+
+        if (extra > 0)
+            pending[(size_t) t] = TrackAudio::allocateZeroedChunks (extra);
+    }
 
     const juce::SpinLock::ScopedLockType lock (structuralLock);
 
     for (int t = 0; t < numTracks; ++t)
-        if (! pending[(size_t) t].empty())
-            tracks[(size_t) t].appendChunks (std::move (pending[(size_t) t]));
+    {
+        if (pending[(size_t) t].empty())
+            continue;
+
+        if (auto* audio = getLayerAudioPtr (t, targetLayers[(size_t) t]))
+            audio->appendChunks (std::move (pending[(size_t) t]));
+    }
 }
 
 // ---------------------------------------------------------------------------
@@ -1166,72 +1308,158 @@ void AudioEngine::setTrackClips (int track, const std::vector<TrackClip>& clips)
     trackClips[(size_t) track] = clips;
 }
 
-void AudioEngine::applyTrackClipGate (int track, juce::int64 startSample, float* dstL, float* dstR,
-                                      int numSamples, int skipStart, int skipEnd, double sr) const noexcept
+TrackAudio* AudioEngine::getLayerAudioPtr (int track, int layer) noexcept
+{
+    if (track < 0 || track >= numTracks)
+        return nullptr;
+
+    if (layer <= 0)
+        return &tracks[(size_t) track];
+
+    for (auto& extra : extraLayers[(size_t) track])
+        if (extra.index == layer)
+            return extra.audio.get();
+
+    return nullptr;
+}
+
+const TrackAudio* AudioEngine::getLayerAudioPtr (int track, int layer) const noexcept
+{
+    if (track < 0 || track >= numTracks)
+        return nullptr;
+
+    if (layer <= 0)
+        return &tracks[(size_t) track];
+
+    for (const auto& extra : extraLayers[(size_t) track])
+        if (extra.index == layer)
+            return extra.audio.get();
+
+    return nullptr;
+}
+
+juce::int64 AudioEngine::getLayerOffsetSamples (int track, int layer) const noexcept
+{
+    if (track < 0 || track >= numTracks || layer <= 0)
+        return 0;
+
+    for (const auto& extra : extraLayers[(size_t) track])
+        if (extra.index == layer)
+            return extra.offsetSamples;
+
+    return 0;
+}
+
+int AudioEngine::getMaxLayerIndex (int track) const noexcept
+{
+    if (track < 0 || track >= numTracks)
+        return 0;
+
+    int maxLayer = 0;
+
+    for (const auto& extra : extraLayers[(size_t) track])
+        maxLayer = juce::jmax (maxLayer, extra.index);
+
+    return maxLayer;
+}
+
+int AudioEngine::getNextLayerIndex (int track) const noexcept
+{
+    if (track < 0 || track >= numTracks)
+        return 1;
+
+    int maxLayer = 0;
+
+    for (const auto& extra : extraLayers[(size_t) track])
+        maxLayer = juce::jmax (maxLayer, extra.index);
+
+    return juce::jmax (1, maxLayer + 1);
+}
+
+int AudioEngine::writeLayerBlock (int track, int layer, juce::int64 absoluteStartSample,
+                                  const float* left, const float* right, int numSamples) noexcept
+{
+    auto* audio = getLayerAudioPtr (track, layer);
+
+    if (audio == nullptr)
+        return 0;
+
+    const auto offset = getLayerOffsetSamples (track, layer);
+    return audio->writeBlock (absoluteStartSample - offset, left, right, numSamples);
+}
+
+void AudioEngine::resolveTrackBlock (int track, juce::int64 startSample, float* dstL, float* dstR,
+                                     int numSamples, double sr) noexcept
 {
     if (numSamples <= 0 || dstL == nullptr || dstR == nullptr)
         return;
 
+    const int n = juce::jmin (numSamples, (int) layerMask.size(),
+                             layerScratch.getNumSamples());
+    juce::FloatVectorOperations::clear (dstL, numSamples);
+    juce::FloatVectorOperations::clear (dstR, numSamples);
+
+    if (n <= 0 || track < 0 || track >= numTracks)
+        return;
+
     const auto& clips = trackClips[(size_t) track];
 
-    auto zeroRange = [dstL, dstR, numSamples, skipStart, skipEnd] (int from, int to)
+    if (clips.empty())
+        return;
+
+    const double rate = sr > 1000.0 ? sr : 48000.0;
+    const auto blockEnd = startSample + n;
+    auto* scratchL = layerScratch.getWritePointer (0);
+    auto* scratchR = layerScratch.getWritePointer (1);
+    std::fill_n (layerMask.begin(), (size_t) n, (unsigned char) 0);
+
+    const int maxLayer = getMaxLayerIndex (track);
+
+    // Highest layer first: every sample is taken from the top layer whose clip
+    // covers it; uncovered samples fall through to the next lower layer.
+    for (int layer = maxLayer; layer >= 0; --layer)
     {
-        from = juce::jlimit (0, numSamples, from);
-        to = juce::jlimit (0, numSamples, to);
+        const TrackAudio* audio = getLayerAudioPtr (track, layer);
 
-        if (to <= from)
-            return;
+        if (audio == nullptr)
+            continue;
 
-        auto zero = [dstL, dstR] (int a, int b)
+        const auto offset = getLayerOffsetSamples (track, layer);
+
+        for (const auto& clip : clips)
         {
-            if (b > a)
+            if (clip.layer != layer || clip.endSeconds <= clip.startSeconds)
+                continue;
+
+            const auto clipStart = (juce::int64) std::llround (clip.startSeconds * rate);
+            const auto clipEnd = (juce::int64) std::llround (clip.endSeconds * rate);
+
+            if (clipEnd <= startSample || clipStart >= blockEnd)
+                continue;
+
+            const auto overlapStart = juce::jmax (startSample, clipStart);
+            const auto overlapEnd = juce::jmin (blockEnd, clipEnd);
+
+            if (overlapEnd <= overlapStart)
+                continue;
+
+            const int a = (int) (overlapStart - startSample);
+            const int count = (int) (overlapEnd - overlapStart);
+            audio->readBlock (overlapStart - offset, scratchL, scratchR, count);
+
+            for (int i = 0; i < count; ++i)
             {
-                juce::FloatVectorOperations::clear (dstL + a, b - a);
-                juce::FloatVectorOperations::clear (dstR + a, b - a);
+                const int pos = a + i;
+
+                if (layerMask[(size_t) pos] == 0)
+                {
+                    dstL[pos] = scratchL[i];
+                    dstR[pos] = scratchR[i];
+                    layerMask[(size_t) pos] = 1;
+                }
             }
-        };
-
-        if (skipEnd > skipStart)
-        {
-            if (from < skipStart)
-                zero (from, juce::jmin (to, skipStart));
-
-            if (to > skipEnd)
-                zero (juce::jmax (from, skipEnd), to);
         }
-        else
-        {
-            zero (from, to);
-        }
-    };
-
-    const auto blockEnd = startSample + numSamples;
-    int cursor = 0;
-
-    for (const auto& clip : clips)
-    {
-        if (clip.endSeconds <= clip.startSeconds)
-            continue;
-
-        const auto clipStart = (juce::int64) std::llround (clip.startSeconds * sr);
-        const auto clipEnd = (juce::int64) std::llround (clip.endSeconds * sr);
-
-        if (clipEnd <= startSample || clipStart >= blockEnd)
-            continue;
-
-        const int a = (int) juce::jlimit ((juce::int64) 0, (juce::int64) numSamples,
-                                          clipStart - startSample);
-        const int b = (int) juce::jlimit ((juce::int64) 0, (juce::int64) numSamples,
-                                          clipEnd - startSample);
-
-        if (a > cursor)
-            zeroRange (cursor, a);
-
-        cursor = juce::jmax (cursor, b);
     }
-
-    if (cursor < numSamples)
-        zeroRange (cursor, numSamples);
 }
 
 void AudioEngine::silenceTrackRange (int track, double startSeconds, double endSeconds) noexcept
@@ -1476,232 +1704,104 @@ void AudioEngine::audioDeviceIOCallbackWithContext (const float* const* inputCha
 
                         if (punchOutMidBlock)
                             liveEnd = juce::jlimit (liveStart, n, punchOutOffset);
+
+                        // Existing top-layer audio under pre-roll, under the
+                        // capture (overwritten below) and after punch-out.
+                        // The captured take itself goes into its target layer
+                        // (base for normal REC, new punch layer for punch).
+                        resolveTrackBlock (t, startSample, dstL, dstR, n, sr);
                     }
 
-                    const bool layered = state == TransportState::recording
-                                         && recordingLayered.load (std::memory_order_relaxed);
-
-                    if (layered)
+                    if (liveStart < liveEnd)
                     {
-                        // Non-destructive layered punch: the existing track
-                        // audio stays underneath and is mixed with the new
-                        // input instead of being overwritten.
-                        // 1) Read the existing (clip-gated) audio for the whole
-                        //    block: pre-roll, under the punch and after punch-out.
-                        tracks[(size_t) t].readBlock (startSample, dstL, dstR, n);
-                        applyTrackClipGate (t, startSample, dstL, dstR, n, 0, 0, sr);
+                        const int liveCount = liveEnd - liveStart;
+                        const int source = s.inputSource;
+                        bool hasLiveSignal = false;
 
-                        // 2) Overlay the capture interval: monitor = old +
-                        //    input (input muted if MONITOR is off, old kept)
-                        //    and the raw buffer stores old + input.
-                        if (liveStart < liveEnd)
+                        if (source == 3)
                         {
-                            const int liveCount = liveEnd - liveStart;
-                            const int source = s.inputSource;
-                            bool hasLiveSignal = false;
-                            float* scratchL = inputScratch.getWritePointer (0);
-                            float* scratchR = inputScratch.getWritePointer (1);
+                            // Built-in piano: stereo synth buffer, always
+                            // available even when the audio device has no
+                            // hardware input channels at all.
+                            const float* synthL = synthBuffer.getReadPointer (0);
+                            const float* synthR = synthBuffer.getReadPointer (1);
 
-                            if (source == 3)
+                            for (int i = liveStart; i < liveEnd; ++i)
                             {
-                                const float* synthL = synthBuffer.getReadPointer (0);
-                                const float* synthR = synthBuffer.getReadPointer (1);
-
-                                for (int i = liveStart; i < liveEnd; ++i)
-                                {
-                                    scratchL[i] = synthL[i];
-                                    scratchR[i] = synthR[i];
-                                }
-
-                                hasLiveSignal = true;
-                            }
-                            else if (hasInput)
-                            {
-                                const float* in0 = inputChannelData[0];
-                                const float* in1 = hasRight ? inputChannelData[1] : in0;
-
-                                for (int i = liveStart; i < liveEnd; ++i)
-                                {
-                                    if (source == 0)
-                                    {
-                                        scratchL[i] = in0[i];
-                                        scratchR[i] = in0[i];
-                                    }
-                                    else if (source == 1)
-                                    {
-                                        scratchL[i] = in1[i];
-                                        scratchR[i] = in1[i];
-                                    }
-                                    else
-                                    {
-                                        scratchL[i] = in0[i];
-                                        scratchR[i] = in1[i];
-                                    }
-                                }
-
-                                hasLiveSignal = true;
+                                dstL[i] = synthL[i];
+                                dstR[i] = synthR[i];
                             }
 
-                            if (hasLiveSignal)
+                            hasLiveSignal = true;
+                        }
+                        else if (hasInput)
+                        {
+                            const float* in0 = inputChannelData[0];
+                            const float* in1 = hasRight ? inputChannelData[1] : in0;
+
+                            for (int i = liveStart; i < liveEnd; ++i)
                             {
-                                if (monitorOn)
+                                if (source == 0)
                                 {
-                                    for (int i = liveStart; i < liveEnd; ++i)
-                                    {
-                                        dstL[i] += scratchL[i];
-                                        dstR[i] += scratchR[i];
-                                    }
-
-                                    // dst holds old (clip-gated) + live input.
-                                    const int written = tracks[(size_t) t].writeBlock (startSample + liveStart,
-                                                                                       dstL + liveStart,
-                                                                                       dstR + liveStart,
-                                                                                       liveCount);
-
-                                    if (written < liveCount)
-                                        recordingOverflow.store (true, std::memory_order_relaxed);
+                                    const float v = in0[i];
+                                    dstL[i] = v;
+                                    dstR[i] = v;
+                                }
+                                else if (source == 1)
+                                {
+                                    const float v = in1[i];
+                                    dstL[i] = v;
+                                    dstR[i] = v;
                                 }
                                 else
                                 {
-                                    // MONITOR off: keep the existing audio
-                                    // audible under the punch and mute only the
-                                    // live input in the monitor path; capture
-                                    // still stores old + input.
-                                    for (int i = liveStart; i < liveEnd; ++i)
-                                    {
-                                        scratchL[i] += dstL[i];
-                                        scratchR[i] += dstR[i];
-                                    }
-
-                                    const int written = tracks[(size_t) t].writeBlock (startSample + liveStart,
-                                                                                       scratchL + liveStart,
-                                                                                       scratchR + liveStart,
-                                                                                       liveCount);
-
-                                    if (written < liveCount)
-                                        recordingOverflow.store (true, std::memory_order_relaxed);
+                                    dstL[i] = in0[i];
+                                    dstR[i] = in1[i];
                                 }
                             }
+
+                            hasLiveSignal = true;
                         }
-                    }
-                    else
-                    {
-                        if (state == TransportState::recording && liveStart > 0)
+
+                        if (hasLiveSignal)
                         {
-                            // Pre-roll: play the existing audio of the armed
-                            // track up to the punch point before live input.
-                            tracks[(size_t) t].readBlock (startSample, dstL, dstR, liveStart);
-                        }
+                            // Raw capture: what is written to the target layer
+                            // WAV is the bare input, before trim/EQ/comp. During
+                            // pre-roll nothing is written until the punch point;
+                            // after punch-out nothing is written.
+                            if (state == TransportState::recording)
+                            {
+                                const int targetLayer =
+                                    recordingTargetLayer[(size_t) t].load (std::memory_order_relaxed);
+                                const int written = writeLayerBlock (t, targetLayer,
+                                                                     startSample + liveStart,
+                                                                     dstL + liveStart,
+                                                                     dstR + liveStart,
+                                                                     liveCount);
 
-                        if (liveStart < liveEnd)
+                                if (written < liveCount)
+                                    recordingOverflow.store (true, std::memory_order_relaxed);
+                            }
+                        }
+                        else
                         {
-                            const int liveCount = liveEnd - liveStart;
-                            const int source = s.inputSource;
-                            bool hasLiveSignal = false;
-
-                            if (source == 3)
-                            {
-                                // Built-in piano: stereo synth buffer, always
-                                // available even when the audio device has no
-                                // hardware input channels at all.
-                                const float* synthL = synthBuffer.getReadPointer (0);
-                                const float* synthR = synthBuffer.getReadPointer (1);
-
-                                for (int i = liveStart; i < liveEnd; ++i)
-                                {
-                                    dstL[i] = synthL[i];
-                                    dstR[i] = synthR[i];
-                                }
-
-                                hasLiveSignal = true;
-                            }
-                            else if (hasInput)
-                            {
-                                const float* in0 = inputChannelData[0];
-                                const float* in1 = hasRight ? inputChannelData[1] : in0;
-
-                                for (int i = liveStart; i < liveEnd; ++i)
-                                {
-                                    if (source == 0)
-                                    {
-                                        const float v = in0[i];
-                                        dstL[i] = v;
-                                        dstR[i] = v;
-                                    }
-                                    else if (source == 1)
-                                    {
-                                        const float v = in1[i];
-                                        dstL[i] = v;
-                                        dstR[i] = v;
-                                    }
-                                    else
-                                    {
-                                        dstL[i] = in0[i];
-                                        dstR[i] = in1[i];
-                                    }
-                                }
-
-                                hasLiveSignal = true;
-                            }
-
-                            if (hasLiveSignal)
-                            {
-                                // Raw capture: what is written to the track WAV
-                                // is the bare input, before trim/EQ/comp. During
-                                // pre-roll nothing is written until the punch
-                                // point; after punch-out nothing is written.
-                                if (state == TransportState::recording)
-                                {
-                                    const int written = tracks[(size_t) t].writeBlock (startSample + liveStart,
-                                                                                       dstL + liveStart,
-                                                                                       dstR + liveStart,
-                                                                                       liveCount);
-
-                                    if (written < liveCount)
-                                        recordingOverflow.store (true, std::memory_order_relaxed);
-                                }
-                            }
-                            else
-                            {
-                                juce::FloatVectorOperations::clear (dstL + liveStart, liveCount);
-                                juce::FloatVectorOperations::clear (dstR + liveStart, liveCount);
-                            }
-
-                            // MONITOR gates only the live-input portion; the raw
-                            // capture above already happened and pre-roll audio
-                            // from the existing track is never gated.
-                            if (! monitorOn)
-                            {
-                                juce::FloatVectorOperations::clear (dstL + liveStart, liveCount);
-                                juce::FloatVectorOperations::clear (dstR + liveStart, liveCount);
-                            }
+                            juce::FloatVectorOperations::clear (dstL + liveStart, liveCount);
+                            juce::FloatVectorOperations::clear (dstR + liveStart, liveCount);
                         }
 
-                        if (state == TransportState::recording && liveEnd < n)
+                        // MONITOR gates only the live-input portion; the raw
+                        // capture above already happened and pre-roll/tail
+                        // audio from the existing layers is never gated.
+                        if (! monitorOn)
                         {
-                            // Punch-out reached inside this block: the remainder
-                            // plays the existing track audio (including the newly
-                            // recorded segment up to punch-out).
-                            tracks[(size_t) t].readBlock (startSample + liveEnd,
-                                                          dstL + liveEnd,
-                                                          dstR + liveEnd,
-                                                          n - liveEnd);
+                            juce::FloatVectorOperations::clear (dstL + liveStart, liveCount);
+                            juce::FloatVectorOperations::clear (dstR + liveStart, liveCount);
                         }
-
-                        // Clip gating applies only to existing recorded audio
-                        // (pre-roll / punch-out tail); the live-input monitoring
-                        // portion must never be muted, even on tracks that have no
-                        // clips yet (never recorded).
-                        const bool skipLive = liveEnd > liveStart;
-                        applyTrackClipGate (t, startSample, dstL, dstR, n,
-                                            skipLive ? liveStart : 0,
-                                            skipLive ? liveEnd : 0, sr);
                     }
                 }
                 else if (advancing)
                 {
-                    tracks[(size_t) t].readBlock (startSample, dstL, dstR, n);
-                    applyTrackClipGate (t, startSample, dstL, dstR, n, 0, 0, sr);
+                    resolveTrackBlock (t, startSample, dstL, dstR, n, sr);
                 }
                 else
                 {
@@ -1888,16 +1988,70 @@ juce::File AudioEngine::wavFileForTrack (int track) const
     return projectFolder.getChildFile ("Pista " + juce::String (track + 1) + ".wav");
 }
 
+juce::File AudioEngine::wavFileForLayer (int track, int layer) const
+{
+    if (layer <= 0)
+        return wavFileForTrack (track);
+
+    if (track >= 0 && track < numTracks)
+    {
+        for (const auto& extra : extraLayers[(size_t) track])
+        {
+            if (extra.index == layer)
+            {
+                return projectFolder.getChildFile (extra.fileName.isNotEmpty()
+                                                        ? extra.fileName
+                                                        : defaultLayerFileName (track, layer));
+            }
+        }
+    }
+
+    return projectFolder.getChildFile (defaultLayerFileName (track, layer));
+}
+
+std::vector<TrackLayerInfo> AudioEngine::getTrackLayers (int track) const
+{
+    std::vector<TrackLayerInfo> result;
+
+    if (track < 0 || track >= numTracks)
+        return result;
+
+    const double sr = sampleRate.load (std::memory_order_relaxed) > 1000.0
+                          ? sampleRate.load (std::memory_order_relaxed)
+                          : 48000.0;
+
+    for (const auto& extra : extraLayers[(size_t) track])
+    {
+        TrackLayerInfo info;
+        info.index = extra.index;
+        info.file = extra.fileName.isNotEmpty()
+                        ? extra.fileName
+                        : defaultLayerFileName (track, extra.index);
+        info.offsetSeconds = (double) extra.offsetSamples / sr;
+        result.push_back (info);
+    }
+
+    std::sort (result.begin(), result.end(),
+               [] (const TrackLayerInfo& a, const TrackLayerInfo& b)
+               {
+                   return a.index < b.index;
+               });
+
+    return result;
+}
+
 void AudioEngine::clearTrack (int track)
 {
     if (track < 0 || track >= numTracks)
         return;
 
     TrackAudio old;
+    std::vector<ExtraLayer> oldLayers;
 
     {
         const juce::SpinLock::ScopedLockType lock (structuralLock);
         tracks[(size_t) track].swapWith (old);
+        oldLayers.swap (extraLayers[(size_t) track]);
     }
 }
 
@@ -1917,12 +2071,74 @@ bool AudioEngine::loadTrack (int track, const juce::File& wavFile, juce::String&
     if (! loaded.loadWav (wavFile, getSampleRate(), error))
         return false;
 
+    std::vector<ExtraLayer> oldLayers;
+
     {
         const juce::SpinLock::ScopedLockType lock (structuralLock);
         loaded.swapWith (tracks[(size_t) track]);
+        oldLayers.swap (extraLayers[(size_t) track]);
     }
 
     return true;
+}
+
+bool AudioEngine::loadTrackLayer (int track, int layerIndex, const juce::File& wavFile,
+                                  double offsetSeconds, juce::String& error)
+{
+    if (track < 0 || track >= numTracks || layerIndex <= 0)
+        return false;
+
+    if (getTransportState() == TransportState::recording)
+    {
+        error = "Stop recording before loading audio layers";
+        return false;
+    }
+
+    const double sr = getSampleRate() > 1000.0 ? getSampleRate() : 48000.0;
+    auto audio = std::make_unique<TrackAudio>();
+    audio->setSampleRate (sr);
+    bool ok = true;
+
+    if (wavFile.existsAsFile())
+    {
+        juce::String loadError;
+
+        if (! audio->loadWav (wavFile, sr, loadError))
+        {
+            ok = false;
+            error = loadError.isNotEmpty() ? loadError
+                                           : ("Could not read " + wavFile.getFileName());
+            audio->clear();
+            audio->setSampleRate (sr);
+        }
+    }
+
+    ExtraLayer layer;
+    layer.index = layerIndex;
+    layer.offsetSamples = (juce::int64) std::llround (juce::jmax (0.0, offsetSeconds) * sr);
+    layer.fileName = wavFile.getFileName().isNotEmpty()
+                         ? wavFile.getFileName()
+                         : defaultLayerFileName (track, layerIndex);
+    layer.audio = std::move (audio);
+
+    {
+        const juce::SpinLock::ScopedLockType lock (structuralLock);
+        auto& layers = extraLayers[(size_t) track];
+        layers.erase (std::remove_if (layers.begin(), layers.end(),
+                                      [layerIndex] (const ExtraLayer& l)
+                                      {
+                                          return l.index == layerIndex;
+                                      }),
+                      layers.end());
+        layers.push_back (std::move (layer));
+        std::sort (layers.begin(), layers.end(),
+                   [] (const ExtraLayer& a, const ExtraLayer& b)
+                   {
+                       return a.index < b.index;
+                   });
+    }
+
+    return ok;
 }
 
 void AudioEngine::readTrackBlock (int track, juce::int64 startSample, float* dstL, float* dstR, int numSamples)
@@ -1934,8 +2150,7 @@ void AudioEngine::readTrackBlock (int track, juce::int64 startSample, float* dst
                           ? sampleRate.load (std::memory_order_relaxed)
                           : 48000.0;
     const juce::SpinLock::ScopedLockType lock (structuralLock);
-    tracks[(size_t) track].readBlock (startSample, dstL, dstR, numSamples);
-    applyTrackClipGate (track, startSample, dstL, dstR, numSamples, 0, 0, sr);
+    resolveTrackBlock (track, startSample, dstL, dstR, numSamples, sr);
 }
 
 void AudioEngine::readTracksBlock (juce::int64 startSample, float* const* dstL, float* const* dstR, int numSamples)
@@ -1948,10 +2163,7 @@ void AudioEngine::readTracksBlock (juce::int64 startSample, float* const* dstL, 
     for (int t = 0; t < numTracks; ++t)
     {
         if (dstL[t] != nullptr && dstR[t] != nullptr)
-        {
-            tracks[(size_t) t].readBlock (startSample, dstL[t], dstR[t], numSamples);
-            applyTrackClipGate (t, startSample, dstL[t], dstR[t], numSamples, 0, 0, sr);
-        }
+            resolveTrackBlock (t, startSample, dstL[t], dstR[t], numSamples, sr);
     }
 }
 
@@ -1963,13 +2175,8 @@ void AudioEngine::computeTrackPeaks (int track, int numBins, double timelineSeco
     if (track < 0 || track >= numTracks || numBins <= 0 || timelineSeconds <= 0.0)
         return;
 
-    const auto& ta = tracks[(size_t) track];
-
-    if (! ta.hasAudio())
-        return;
-
     const double sr = sampleRate.load (std::memory_order_relaxed);
-    const double duration = ta.getDurationSeconds();
+    const double duration = getTrackDurationSeconds (track);
 
     if (sr <= 1000.0 || duration <= 0.0)
         return;
@@ -1978,6 +2185,10 @@ void AudioEngine::computeTrackPeaks (int track, int numBins, double timelineSeco
     // and this is never called during recording, so refreshing the waveform
     // overview can never make the audio thread miss a block.
     const auto& clips = trackClips[(size_t) track];
+    const int maxLayer = getMaxLayerIndex (track);
+    std::vector<std::pair<juce::int64, juce::int64>> remaining;
+    std::vector<std::pair<juce::int64, juce::int64>> pieces;
+    std::vector<std::pair<juce::int64, juce::int64>> nextPieces;
 
     for (int bin = 0; bin < numBins; ++bin)
     {
@@ -1994,19 +2205,57 @@ void AudioEngine::computeTrackPeaks (int track, int numBins, double timelineSeco
             continue;
 
         float peak = 0.0f;
+        remaining.clear();
+        remaining.emplace_back (start, end);
 
-        for (const auto& clip : clips)
+        // Resolve the top layer per sub-interval exactly like resolveTrackBlock.
+        for (int layer = maxLayer; layer >= 0 && ! remaining.empty(); --layer)
         {
-            if (clip.endSeconds <= clip.startSeconds)
-                continue;
+            const TrackAudio* audio = getLayerAudioPtr (track, layer);
+            const auto offset = getLayerOffsetSamples (track, layer);
+            pieces = remaining;
 
-            const auto clipStart = (juce::int64) std::llround (clip.startSeconds * sr);
-            const auto clipEnd = (juce::int64) std::llround (clip.endSeconds * sr);
-            const auto from = juce::jmax (start, clipStart);
-            const auto to = juce::jmin (end, clipEnd);
+            for (const auto& clip : clips)
+            {
+                if (clip.layer != layer || clip.endSeconds <= clip.startSeconds)
+                    continue;
 
-            if (to > from)
-                peak = juce::jmax (peak, ta.peakInRange (from, to, 384));
+                const auto clipStart = (juce::int64) std::llround (clip.startSeconds * sr);
+                const auto clipEnd = (juce::int64) std::llround (clip.endSeconds * sr);
+
+                if (clipEnd <= clipStart)
+                    continue;
+
+                nextPieces.clear();
+
+                for (const auto& span : pieces)
+                {
+                    const auto a = span.first;
+                    const auto b = span.second;
+
+                    if (clipEnd <= a || clipStart >= b)
+                    {
+                        nextPieces.push_back (span);
+                        continue;
+                    }
+
+                    if (a < clipStart)
+                        nextPieces.emplace_back (a, clipStart);
+
+                    const auto ov0 = juce::jmax (a, clipStart);
+                    const auto ov1 = juce::jmin (b, clipEnd);
+
+                    if (ov1 > ov0 && audio != nullptr)
+                        peak = juce::jmax (peak, audio->peakInRange (ov0 - offset, ov1 - offset, 384));
+
+                    if (b > clipEnd)
+                        nextPieces.emplace_back (clipEnd, b);
+                }
+
+                pieces.swap (nextPieces);
+            }
+
+            remaining.swap (pieces);
         }
 
         outPeaks[(size_t) bin] = juce::jlimit (0.0f, 1.0f, peak);
@@ -2017,15 +2266,26 @@ void AudioEngine::computeTrackPeaks (int track, int numBins, double timelineSeco
 // Saving recorded tracks
 // ---------------------------------------------------------------------------
 
-bool AudioEngine::saveTrackToFile (int track, const juce::File& destination, juce::String& error) const
+bool AudioEngine::saveTrackLayerToFile (int track, int layer, const juce::File& destination,
+                                        juce::String& error) const
 {
-    const auto& ta = tracks[(size_t) track];
-    const auto length = ta.getLengthSamples();
-    const double sr = ta.getSampleRate() > 1000.0 ? ta.getSampleRate() : 48000.0;
+    const TrackAudio* audio = getLayerAudioPtr (track, layer);
+
+    if (audio == nullptr)
+    {
+        error = "Track " + juce::String (track + 1) + " layer " + juce::String (layer)
+                + " is unavailable";
+        return false;
+    }
+
+    const auto length = audio->getLengthSamples();
+    const double sr = audio->getSampleRate() > 1000.0 ? audio->getSampleRate() : 48000.0;
 
     if (length <= 0)
     {
-        error = "Track " + juce::String (track + 1) + " has no audio to save";
+        error = "Track " + juce::String (track + 1)
+                + (layer > 0 ? (" layer " + juce::String (layer)) : juce::String())
+                + " has no audio to save";
         return false;
     }
 
@@ -2068,7 +2328,7 @@ bool AudioEngine::saveTrackToFile (int track, const juce::File& destination, juc
 
         {
             const juce::SpinLock::ScopedLockType lock (structuralLock);
-            ta.readBlock (position, buffer.getWritePointer (0), buffer.getWritePointer (1), count);
+            audio->readBlock (position, buffer.getWritePointer (0), buffer.getWritePointer (1), count);
         }
 
         if (! writer->writeFromAudioSampleBuffer (buffer, 0, count))
@@ -2132,30 +2392,49 @@ void AudioEngine::joinFinishedSaveThread()
 
 void AudioEngine::beginSaveOfArmedTracks()
 {
-    std::vector<int> list;
+    std::vector<SaveTarget> targets;
 
     for (int t = 0; t < numTracks; ++t)
-        if (recordingArmed[(size_t) t].load (std::memory_order_relaxed))
-            list.push_back (t);
+    {
+        if (! recordingArmed[(size_t) t].load (std::memory_order_relaxed))
+            continue;
 
-    beginSaveTracks (list);
+        const int layer = recordingTargetLayer[(size_t) t].load (std::memory_order_relaxed);
+        targets.push_back ({ t, layer, wavFileForLayer (t, layer) });
+    }
+
+    beginSaveTargets (targets);
 }
 
 void AudioEngine::beginSaveTracks (const std::vector<int>& list)
 {
+    std::vector<SaveTarget> targets;
+
+    for (int track : list)
+        targets.push_back ({ track, 0, wavFileForLayer (track, 0) });
+
+    beginSaveTargets (targets);
+}
+
+void AudioEngine::beginSaveTargets (const std::vector<SaveTarget>& targets)
+{
     joinFinishedSaveThread();
 
-    if (list.empty())
+    if (targets.empty())
         return;
 
-    saveTrackList = list;
+    saveTrackList.clear();
+
+    for (const auto& target : targets)
+        saveTrackList.push_back (target.track);
+
     saveFolder = projectFolder;
     saveErrorMessage.clear();
     saveOk.store (true, std::memory_order_relaxed);
     saveDone.store (false, std::memory_order_relaxed);
     savingActive.store (true, std::memory_order_release);
 
-    saveThread = std::make_unique<SaveThread> (*this, list, projectFolder);
+    saveThread = std::make_unique<SaveThread> (*this, targets);
     saveThread->startThread (juce::Thread::Priority::normal);
 }
 

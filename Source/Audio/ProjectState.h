@@ -18,6 +18,9 @@ struct TrackState
     double durationSeconds { 0.0 };
     TrackSettings settings;
     std::vector<TrackClip> clips;
+    /** Extra punch audio layers (layer index >= 1). Layer 0 is the base track
+        WAV "Pista N.wav". */
+    std::vector<TrackLayerInfo> layers;
     /** True when the .rec already contained a "clips" array (even if empty);
         legacy projects without it get a full-length base clip on load. */
     bool hasClipsData { false };
@@ -29,7 +32,7 @@ struct TrackState
 */
 struct ProjectState
 {
-    static constexpr int currentSchemaVersion = 1;
+    static constexpr int currentSchemaVersion = 2;
 
     juce::String projectName;
     double sampleRate { 48000.0 };

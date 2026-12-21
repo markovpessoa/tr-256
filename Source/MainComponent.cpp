@@ -28,10 +28,19 @@ namespace
                + juce::String (cs).paddedLeft ('0', 2);
     }
 
-    /** Splits/removes existing clips overlapped by a new recording and adds
-        the new take's clip, keeping the list sorted and non-overlapping. The
-        untrimmed full ranges of older clips are also clipped at the overwritten
-        region so expanding them later cannot reveal the new take's audio. */
+    bool clipLess (const TrackClip& a, const TrackClip& b)
+    {
+        if (a.layer != b.layer)
+            return a.layer < b.layer;
+
+        return a.startSeconds < b.startSeconds;
+    }
+
+    /** Normal REC (not punch) is destructive/tape-style: it overwrites the
+        base layer in the captured interval and trims any clips of every layer
+        that covered that interval, then adds a base-layer (0) clip for the new
+        take so it is what plays there. Lower raw layer audio stays on disk for
+        clips outside the overwritten region. */
     void reconcileRecordingClip (std::vector<TrackClip>& clips, double startSeconds,
                                  double endSeconds)
     {
@@ -66,7 +75,7 @@ namespace
             {
                 if (clip.startSeconds < startSeconds - eps)
                 {
-                    TrackClip left (clip.startSeconds, startSeconds);
+                    TrackClip left (clip.startSeconds, startSeconds, clip.layer);
                     left.fullStartSeconds = juce::jmin (clip.fullStartSeconds, left.startSeconds);
                     left.fullEndSeconds = juce::jmin (clip.fullEndSeconds, left.endSeconds);
                     left.fullEndSeconds = juce::jmax (left.fullEndSeconds, left.endSeconds);
@@ -75,7 +84,7 @@ namespace
 
                 if (clip.endSeconds > endSeconds + eps)
                 {
-                    TrackClip right (endSeconds, clip.endSeconds);
+                    TrackClip right (endSeconds, clip.endSeconds, clip.layer);
                     right.fullStartSeconds = juce::jmax (clip.fullStartSeconds, right.startSeconds);
                     right.fullStartSeconds = juce::jmin (right.fullStartSeconds, right.startSeconds);
                     right.fullEndSeconds = juce::jmax (clip.fullEndSeconds, right.endSeconds);
@@ -84,19 +93,22 @@ namespace
             }
         }
 
-        result.emplace_back (startSeconds, endSeconds);
+        result.emplace_back (startSeconds, endSeconds, 0);
 
-        std::sort (result.begin(), result.end(),
-                   [] (const TrackClip& a, const TrackClip& b)
-                   {
-                       return a.startSeconds < b.startSeconds;
-                   });
+        std::sort (result.begin(), result.end(), clipLess);
 
         std::vector<TrackClip> clean;
+        int currentLayer = -1;
         double lastEnd = 0.0;
 
         for (auto clip : result)
         {
+            if (clip.layer != currentLayer)
+            {
+                currentLayer = clip.layer;
+                lastEnd = 0.0;
+            }
+
             clip.startSeconds = juce::jmax (clip.startSeconds, lastEnd);
             clip.fullStartSeconds = juce::jmin (clip.fullStartSeconds, clip.startSeconds);
             clip.fullEndSeconds = juce::jmax (clip.fullEndSeconds, clip.endSeconds);
@@ -713,19 +725,26 @@ void MainComponent::handleToggleRecord()
     }
 
     // Represent any pre-existing audio on the armed tracks as a base clip so
-    // the new take can split/replace it and clips stay non-overlapping.
-    for (int t = 0; t < numTracks; ++t)
+    // a normal REC take can split/replace it. Punch takes are layered and add
+    // a new top clip only, leaving existing clips/layers untouched (and not
+    // resurrecting base audio whose clips were intentionally deleted).
+    const bool punchTake = usePunchIn || usePunchOut;
+
+    if (! punchTake)
     {
-        if (! parameters.tracks[(size_t) t].armed.load (std::memory_order_relaxed))
-            continue;
-
-        auto& clips = project.tracks[(size_t) t].clips;
-
-        if (clips.empty() && durationsBefore[(size_t) t] > 1.0e-4)
+        for (int t = 0; t < numTracks; ++t)
         {
-            clips.emplace_back (0.0, durationsBefore[(size_t) t]);
-            project.tracks[(size_t) t].hasClipsData = true;
-            engine.setTrackClips (t, clips);
+            if (! parameters.tracks[(size_t) t].armed.load (std::memory_order_relaxed))
+                continue;
+
+            auto& clips = project.tracks[(size_t) t].clips;
+
+            if (clips.empty() && durationsBefore[(size_t) t] > 1.0e-4)
+            {
+                clips.emplace_back (0.0, durationsBefore[(size_t) t], 0);
+                project.tracks[(size_t) t].hasClipsData = true;
+                engine.setTrackClips (t, clips);
+            }
         }
     }
 
@@ -1101,13 +1120,30 @@ void MainComponent::handleRecordingFinished()
 
         if (engine.wasRecordingCaptureStarted() && captureEnd > captureStart + 1.0e-4)
         {
+            const bool layeredPunch = engine.wasLastRecordingLayeredPunch();
+
             for (int t = 0; t < numTracks; ++t)
             {
-                if (engine.wasTrackArmedInLastRecording (t))
+                if (! engine.wasTrackArmedInLastRecording (t))
+                    continue;
+
+                auto& clips = project.tracks[(size_t) t].clips;
+
+                if (layeredPunch)
                 {
-                    reconcileRecordingClip (project.tracks[(size_t) t].clips, captureStart, captureEnd);
-                    engine.setTrackClips (t, project.tracks[(size_t) t].clips);
+                    // New top layer: existing clips/layers stay intact. The
+                    // new clip makes this take the audible top layer until
+                    // trimmed or deleted, which reveals the layer underneath.
+                    const int layer = engine.getRecordingLayerIndex (t);
+                    clips.emplace_back (captureStart, captureEnd, layer);
+                    std::sort (clips.begin(), clips.end(), clipLess);
                 }
+                else
+                {
+                    reconcileRecordingClip (clips, captureStart, captureEnd);
+                }
+
+                engine.setTrackClips (t, clips);
             }
         }
     }
@@ -1447,6 +1483,21 @@ void MainComponent::loadProject (const juce::File& requested, bool isInitial)
             if (! engine.loadTrack (t, wav, trackError))
                 importError = trackError;
         }
+
+        for (const auto& layerInfo : project.tracks[(size_t) t].layers)
+        {
+            const auto layerName = layerInfo.file.isNotEmpty()
+                                       ? layerInfo.file
+                                       : ("Pista " + juce::String (t + 1)
+                                          + " camada " + juce::String (layerInfo.index) + ".wav");
+            const auto layerFile = folder.getChildFile (layerName);
+            juce::String layerError;
+
+            if (! engine.loadTrackLayer (t, layerInfo.index, layerFile,
+                                         layerInfo.offsetSeconds, layerError)
+                && importError.isEmpty())
+                importError = layerError;
+        }
     }
 
     updateProjectDurationsFromEngine();
@@ -1525,6 +1576,7 @@ void MainComponent::saveProjectNow()
         track.durationSeconds = engine.getTrackDurationSeconds (t);
         track.settings = parameters.tracks[(size_t) t].snapshot();
         track.settings.armed = false;
+        track.layers = engine.getTrackLayers (t);
     }
 
     project.master.eqHigh        = parameters.masterEqHigh.load (std::memory_order_relaxed);
@@ -1786,9 +1838,10 @@ void MainComponent::importWavIntoTrack (int track)
         safe->updateProjectDurationsFromEngine();
         const double importedDuration = safe->engine.getTrackDurationSeconds (track);
         safe->project.tracks[(size_t) track].clips.clear();
+        safe->project.tracks[(size_t) track].layers.clear();
 
         if (importedDuration > 1.0e-4)
-            safe->project.tracks[(size_t) track].clips.emplace_back (0.0, importedDuration);
+            safe->project.tracks[(size_t) track].clips.emplace_back (0.0, importedDuration, 0);
 
         safe->project.tracks[(size_t) track].hasClipsData = true;
         safe->engine.setTrackClips (track, safe->project.tracks[(size_t) track].clips);
@@ -1819,9 +1872,9 @@ void MainComponent::clearTrackRequested (int track)
                        .withIconType (juce::MessageBoxIconType::QuestionIcon)
                        .withTitle ("Clear track")
                        .withMessage ("Clear the audio of Track " + juce::String (track + 1)
-                                     + " (" + name + ")? The file Pista " + juce::String (track + 1)
-                                     + ".wav will be moved to the project's Backups folder, "
-                                       "where it can be restored manually.")
+                                     + " (" + name + ")? The track's WAV files (base and punch "
+                                       "layers) will be moved to the project's Backups folder, "
+                                       "where they can be restored manually.")
                        .withButton ("Clear", 1)
                        .withButton ("Cancel", 0)
                        .withAssociatedComponent (this);
@@ -1833,14 +1886,27 @@ void MainComponent::clearTrackRequested (int track)
         if (safe == nullptr || result != 1)
             return;
 
-        // Move the raw WAV to Backups first; only clear the track in memory if
-        // the file was safely stored away.
+        // Move the raw WAVs (base + punch layers) to Backups first; only clear
+        // the track in memory if every file was safely stored away.
+        std::vector<juce::File> filesToMove;
         const auto wav = safe->engine.wavFileForTrack (track);
-        juce::String movedName;
 
         if (wav.existsAsFile())
+            filesToMove.push_back (wav);
+
+        for (const auto& layerInfo : safe->engine.getTrackLayers (track))
         {
-            const auto backup = ProjectState::moveToBackups (wav, safe->projectFolder, "limpa");
+            const auto layerFile = safe->projectFolder.getChildFile (layerInfo.file);
+
+            if (layerFile.existsAsFile())
+                filesToMove.push_back (layerFile);
+        }
+
+        juce::String movedName;
+
+        for (const auto& file : filesToMove)
+        {
+            const auto backup = ProjectState::moveToBackups (file, safe->projectFolder, "limpa");
 
             if (backup == juce::File())
             {
@@ -1849,11 +1915,13 @@ void MainComponent::clearTrackRequested (int track)
                 return;
             }
 
-            movedName = backup.getFileName();
+            if (movedName.isEmpty())
+                movedName = backup.getFileName();
         }
 
         safe->engine.clearTrack (track);
         safe->project.tracks[(size_t) track].clips.clear();
+        safe->project.tracks[(size_t) track].layers.clear();
         safe->project.tracks[(size_t) track].hasClipsData = true;
         safe->engine.setTrackClips (track, {});
         safe->updateProjectDurationsFromEngine();

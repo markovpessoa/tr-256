@@ -1,5 +1,6 @@
 #include "WaveformPanel.h"
 
+#include <algorithm>
 #include <cmath>
 
 namespace seis
@@ -15,6 +16,18 @@ namespace
         // Vertically centred inside the full-width display window, filling it
         // with only a small margin.
         return (panelHeight - waveHeight) * 0.5f;
+    }
+
+    void updateLaneLayers (WaveformPanel::ClipLane& lane)
+    {
+        lane.layers.clear();
+
+        for (const auto& clip : lane.clips)
+            if (std::find (lane.layers.begin(), lane.layers.end(), clip.layer) == lane.layers.end())
+                lane.layers.push_back (clip.layer);
+
+        std::sort (lane.layers.begin(), lane.layers.end(),
+                   [] (int a, int b) { return a > b; });
     }
 }
 
@@ -55,6 +68,9 @@ void WaveformPanel::setGridEnabled (bool shouldShow)
 
 void WaveformPanel::setClipLanes (std::vector<ClipLane> newLanes)
 {
+    for (auto& lane : newLanes)
+        updateLaneLayers (lane);
+
     auto lanesEqual = [this, &newLanes]
     {
         if (clipLanes.size() != newLanes.size())
@@ -66,12 +82,15 @@ void WaveformPanel::setClipLanes (std::vector<ClipLane> newLanes)
             const auto& b = newLanes[i];
 
             if (a.trackIndex != b.trackIndex || a.name != b.name || a.colour != b.colour
-                || a.clips.size() != b.clips.size())
+                || a.clips.size() != b.clips.size() || a.layers != b.layers)
                 return false;
 
             for (size_t c = 0; c < a.clips.size(); ++c)
                 if (std::abs (a.clips[c].startSeconds - b.clips[c].startSeconds) > 1.0e-6
-                    || std::abs (a.clips[c].endSeconds - b.clips[c].endSeconds) > 1.0e-6)
+                    || std::abs (a.clips[c].endSeconds - b.clips[c].endSeconds) > 1.0e-6
+                    || std::abs (a.clips[c].fullStartSeconds - b.clips[c].fullStartSeconds) > 1.0e-6
+                    || std::abs (a.clips[c].fullEndSeconds - b.clips[c].fullEndSeconds) > 1.0e-6
+                    || a.clips[c].layer != b.clips[c].layer)
                     return false;
         }
 
@@ -112,6 +131,7 @@ bool WaveformPanel::deleteSelectedClip()
     hoverClip = -1;
     draggingClip = false;
     lane.clips.erase (lane.clips.begin() + clipIndex);
+    updateLaneLayers (lane);
 
     if (lane.clips.empty())
         clipLanes.erase (clipLanes.begin() + laneIndex);
@@ -199,10 +219,27 @@ juce::Rectangle<float> WaveformPanel::clipRectFor (int laneIndex, int clipIndex,
     const float laneY = 2.0f + (float) laneIndex * slotH + gap * 0.5f;
     const float laneH = juce::jmax (4.0f, slotH - gap);
 
+    int rowIndex = 0;
+
+    for (int li = 0; li < (int) lane.layers.size(); ++li)
+    {
+        if (lane.layers[(size_t) li] == clip.layer)
+        {
+            rowIndex = li;
+            break;
+        }
+    }
+
+    const int rowCount = juce::jmax (1, (int) lane.layers.size());
+    const float rowH = laneH / (float) rowCount;
+    const float rowGap = rowCount > 1 ? 1.0f : 0.0f;
+    const float clipY = laneY + (float) rowIndex * rowH + rowGap * 0.5f;
+    const float clipH = juce::jmax (3.0f, rowH - rowGap);
+
     const float x0 = waveX + (float) (start / timelineSeconds) * waveW;
     const float x1 = waveX + (float) (end / timelineSeconds) * waveW;
 
-    return { x0, laneY, juce::jmax (2.0f, x1 - x0), laneH };
+    return { x0, clipY, juce::jmax (2.0f, x1 - x0), clipH };
 }
 
 bool WaveformPanel::findClipEdgeAt (juce::Point<float> position, int& laneIndex,
@@ -303,7 +340,12 @@ void WaveformPanel::drawClipLanes (juce::Graphics& g, float waveX, float waveW) 
 
             if (rect.getHeight() >= 16.0f && rect.getWidth() >= 54.0f)
             {
-                theme::drawText (g, lane.name.toUpperCase(),
+                auto label = lane.name.toUpperCase();
+
+                if (lane.layers.size() > 1)
+                    label << "  L" << juce::String (lane.clips[(size_t) ci].layer + 1);
+
+                theme::drawText (g, label,
                                  { rect.getX() + 8.0f, rect.getY() + 3.4f,
                                    rect.getWidth() - 16.0f, juce::jmin (12.0f, rect.getHeight() - 4.0f) },
                                  juce::Justification::centredLeft,

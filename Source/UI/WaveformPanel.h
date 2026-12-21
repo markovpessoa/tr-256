@@ -22,13 +22,15 @@ namespace seis
 class WaveformPanel final : public juce::Component
 {
 public:
-    /** One soloed track's clip overlay lane. */
+    /** One soloed track's clip overlay lane. Each distinct clip layer is drawn
+        as a stacked sub-row, top layer first (highest layer on the top row). */
     struct ClipLane
     {
         int trackIndex { -1 };
         juce::String name;
         juce::Colour colour { 0xfff0884a };
         std::vector<TrackClip> clips;
+        std::vector<int> layers;
     };
 
     WaveformPanel();

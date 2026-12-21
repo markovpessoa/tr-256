@@ -21,18 +21,24 @@ namespace seis
 /**
     Owns the audio device and the real-time 6-track signal path.
 
+    Tracks are layered: layer 0 is the base audio ("Pista N.wav"); every
+    non-destructive punch take is captured into its own new layer (its own WAV
+    file, starting at the punch point) and gets a clip. At any moment the
+    highest layer whose clip covers it is the one heard/exported; clearing,
+    trimming or deleting a top clip reveals the lower layer underneath.
+
     Signal flow in the audio callback:
       USB MIDI      -> MidiMessageCollector -> VirtualPiano -> synthBuffer
       armed tracks  -> live input (input 1, input 2, 1+2 or the built-in
-                       PIANO synth) -> raw capture into the track RAM buffer
-                       (non-destructive) -> channel strip
-      other tracks  -> RAM buffer at the playhead -> channel strip
+                       PIANO synth) -> raw capture into the target layer RAM
+                       buffer (base for normal REC, new layer for punch) -> strip
+      other tracks  -> effective (top layer per clip) audio at the playhead
       all strips    -> master bus (+ reverb return) -> MixProcessor -> output
 
     Recorded audio is kept in chunked RAM buffers while the transport runs and
-    written to 24-bit stereo WAV files ("Pista N.wav") on a background thread
-    when recording stops. The GUI never touches the device: it writes the
-    lock-free Parameters, requests transport changes and polls telemetry.
+    written to 24-bit stereo WAV files on a background thread when recording
+    stops. The GUI never touches the device: it writes the lock-free
+    Parameters, requests transport changes and polls telemetry.
 */
 class AudioEngine final : private juce::AudioIODeviceCallback,
                           private juce::ChangeListener,
@@ -92,11 +98,12 @@ public:
         playhead, playing existing tracks, and starts capturing the raw input
         only when reaching punchPointSeconds (sample-accurate). If already
         at/after the punch point, capture starts immediately. Punch takes are
-        layered (non-destructive): the existing clip-gated audio underneath is
-        kept and the live input is summed on top, so old + new play/export
-        together. When punchOutSeconds > 0, capture stops sample-accurately
-        there, the transport switches back to PLAY and the armed tracks are
-        finalized. */
+        non-destructive and layered: each armed track gets a new top layer
+        captured into its own buffer; existing lower layers stay intact. The
+        top layer is what plays/exports in the captured interval, and if its
+        clip is trimmed or deleted the lower layer is heard again. When
+        punchOutSeconds > 0, capture stops sample-accurately there, the
+        transport switches back to PLAY and the armed tracks are finalized. */
     juce::String beginPunchRecording (double punchPointSeconds, double punchOutSeconds = -1.0);
     bool isPunchPreRollActive() const noexcept
     {
@@ -153,9 +160,24 @@ public:
         return recordingCaptureStarted.load (std::memory_order_relaxed);
     }
     bool wasTrackArmedInLastRecording (int track) const noexcept;
-    /** Updates the non-destructive clip regions of a track: playback, export
-        and peak scans only use audio inside the clips; the raw buffer keeps
-        the hidden audio so clips can be expanded back later. */
+    /** True when the last/current take was started with beginPunchRecording()
+        (new top layer) instead of normal REC (overwrite). */
+    bool wasLastRecordingLayeredPunch() const noexcept
+    {
+        return lastTakeLayeredPunch.load (std::memory_order_relaxed);
+    }
+    /** Layer index targeted by the last/current take for a track: 0 = base
+        buffer (normal REC), >0 = punch layer created for that take. */
+    int getRecordingLayerIndex (int track) const noexcept
+    {
+        return track >= 0 && track < numTracks
+                   ? recordingTargetLayer[(size_t) track].load (std::memory_order_relaxed)
+                   : 0;
+    }
+    /** Updates the non-destructive clip regions of a track. Clips reference
+        layers; within a layer they are non-overlapping, across layers the
+        highest layer covering a sample wins. The raw buffers keep hidden
+        audio so clips can be expanded back later. */
     void setTrackClips (int track, const std::vector<TrackClip>& clips);
     /** Zeroes a track region (utility on the message thread). */
     void silenceTrackRange (int track, double startSeconds, double endSeconds) noexcept;
@@ -170,12 +192,21 @@ public:
     void setProjectFolder (const juce::File& folder) { projectFolder = folder; }
     juce::File getProjectFolder() const { return projectFolder; }
     juce::File wavFileForTrack (int track) const;
+    juce::File wavFileForLayer (int track, int layer) const;
+    /** Metadata for the extra (punch) layers of a track (indices >= 1). */
+    std::vector<TrackLayerInfo> getTrackLayers (int track) const;
 
     TrackAudio& getTrack (int track) noexcept { return tracks[(size_t) track]; }
     const TrackAudio& getTrack (int track) const noexcept { return tracks[(size_t) track]; }
     double getTrackDurationSeconds (int track) const noexcept;
+    double getTrackLayerDurationSeconds (int track, int layer) const noexcept;
     void clearTrack (int track);
     bool loadTrack (int track, const juce::File& wavFile, juce::String& error);
+    /** Loads a punch layer WAV (resampled to the device rate) or creates an
+        empty placeholder layer at offsetSeconds when the file does not exist
+        yet (e.g. a silent punch with no WAV written). */
+    bool loadTrackLayer (int track, int layerIndex, const juce::File& wavFile,
+                         double offsetSeconds, juce::String& error);
     void readTrackBlock (int track, juce::int64 startSample, float* dstL, float* dstR, int numSamples);
     /** Reads the same sample range of all tracks under a single lock (export). */
     void readTracksBlock (juce::int64 startSample, float* const* dstL, float* const* dstR, int numSamples);
@@ -239,13 +270,55 @@ private:
     void handleIncomingMidiMessage (juce::MidiInput* source,
                                     const juce::MidiMessage& message) override;
 
+    struct ExtraLayer
+    {
+        int index { 0 };
+        std::unique_ptr<TrackAudio> audio;
+        juce::int64 offsetSamples { 0 };
+        juce::String fileName;
+
+        ExtraLayer() = default;
+        ExtraLayer (ExtraLayer&&) noexcept = default;
+        ExtraLayer& operator= (ExtraLayer&&) noexcept = default;
+        ExtraLayer (const ExtraLayer&) = delete;
+        ExtraLayer& operator= (const ExtraLayer&) = delete;
+    };
+
+    struct PendingPunchLayer
+    {
+        int index { 0 };
+        juce::int64 offsetSamples { 0 };
+        juce::String fileName;
+        std::unique_ptr<TrackAudio> audio;
+        std::vector<std::unique_ptr<float[]>> preallocatedChunks;
+    };
+
+    struct SaveTarget
+    {
+        int track { 0 };
+        int layer { 0 };
+        juce::File destination;
+    };
+
     void prepare (double newSampleRate, int newBlockSize);
     void loadMidiChoiceFromStateFile();
     void openSavedMidiInput();
     bool openMidiDevice (const juce::MidiDeviceInfo& info);
     void closeMidiInput();
     void startRecordingLocked (double fromSeconds,
-                               std::array<std::vector<std::unique_ptr<float[]>>, numTracks>& preallocated);
+                               std::array<std::vector<std::unique_ptr<float[]>>, numTracks>& preallocatedBase,
+                               std::array<PendingPunchLayer, numTracks>& pendingPunchLayers,
+                               bool layeredPunch);
+
+    TrackAudio* getLayerAudioPtr (int track, int layer) noexcept;
+    const TrackAudio* getLayerAudioPtr (int track, int layer) const noexcept;
+    juce::int64 getLayerOffsetSamples (int track, int layer) const noexcept;
+    int getMaxLayerIndex (int track) const noexcept;
+    int getNextLayerIndex (int track) const noexcept;
+    int writeLayerBlock (int track, int layer, juce::int64 absoluteStartSample,
+                         const float* left, const float* right, int numSamples) noexcept;
+    void resolveTrackBlock (int track, juce::int64 startSample, float* dstL, float* dstR,
+                            int numSamples, double sr) noexcept;
 
     double takePendingSeek() noexcept;
 
@@ -263,19 +336,20 @@ private:
 
     void loadTransportSounds();
     void mixTransportSounds (float* left, float* right, int numSamples, double deviceSampleRate) noexcept;
-    void applyTrackClipGate (int track, juce::int64 startSample, float* dstL, float* dstR,
-                             int numSamples, int skipStart, int skipEnd, double sr) const noexcept;
 
     class SaveThread;
     void beginSaveTracks (const std::vector<int>& list);
+    void beginSaveTargets (const std::vector<SaveTarget>& targets);
     void beginSaveOfArmedTracks();
-    bool saveTrackToFile (int track, const juce::File& destination, juce::String& error) const;
+    bool saveTrackLayerToFile (int track, int layer, const juce::File& destination,
+                               juce::String& error) const;
     void joinFinishedSaveThread();
 
     Parameters& parameters;
     juce::AudioDeviceManager deviceManager;
     MixProcessor mixProcessor;
     std::array<TrackAudio, numTracks> tracks;
+    std::array<std::vector<ExtraLayer>, numTracks> extraLayers;
     std::array<std::vector<TrackClip>, numTracks> trackClips;
 
     // Protects structural changes of the track buffers against the callback.
@@ -287,7 +361,8 @@ private:
     juce::AudioBuffer<float> outBuffer;        // 2 x maxBlock (work)
     juce::AudioBuffer<float> metronomeBuffer;  // 2 x maxBlock (work)
     juce::AudioBuffer<float> synthBuffer;      // 2 x maxBlock (virtual piano)
-    juce::AudioBuffer<float> inputScratch;     // 2 x maxBlock (layered punch input)
+    juce::AudioBuffer<float> layerScratch;     // 2 x maxBlock (layer resolution read)
+    std::vector<unsigned char> layerMask;      // maxBlock (top layer coverage)
 
     TransportSound pressSound;
     TransportSound releaseSound;
@@ -328,6 +403,7 @@ private:
     std::atomic<int> inputChannels { 0 };
 
     std::array<std::atomic<bool>, numTracks> recordingArmed {};
+    std::array<std::atomic<int>, numTracks> recordingTargetLayer {};
     double recordingStartSeconds { 0.0 };
 
     // IN/OUT playback range (message thread writes, callback reads).
@@ -335,10 +411,9 @@ private:
     std::atomic<double> playbackRangeEnd { 0.0 };
 
     // Punch-in/out state shared with the audio callback.
-    // recordingLayered: set for beginPunchRecording() takes; the captured
-    // input is summed over the existing (clip-gated) track audio underneath
-    // instead of overwriting it, so old + new play/export together.
-    std::atomic<bool> recordingLayered { false };
+    // lastTakeLayeredPunch: true for beginPunchRecording() takes (each armed
+    // track records into a new top layer); false for normal REC (base layer).
+    std::atomic<bool> lastTakeLayeredPunch { false };
     std::atomic<bool> punchPreRollActive { false };
     std::atomic<bool> punchCaptureStarted { false };
     std::atomic<bool> punchOutReached { false };
