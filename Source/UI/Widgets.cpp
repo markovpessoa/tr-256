@@ -12,16 +12,6 @@
 namespace seis
 {
 
-namespace
-{
-    /** Flat orange dot used as the live marker on top of every knob. */
-    void drawOrangeKnobDot (juce::Graphics& g, juce::Point<float> centre, float diameter)
-    {
-        g.setColour (theme::colours::orange);
-        g.fillEllipse (juce::Rectangle<float> (diameter, diameter).withCentre (centre));
-    }
-}
-
 float meterNormFromPeak (float linearPeak) noexcept
 {
     if (linearPeak <= 0.0f)
@@ -98,9 +88,12 @@ void Knob::paint (juce::Graphics& g)
         g.drawEllipse (body.withCentre ({ cx, cy }), 1.2f);
 
         const float pa = (-135.0f + value * 270.0f) * juce::MathConstants<float>::pi / 180.0f;
-        const float markerR = d * 0.16f;
-        drawOrangeKnobDot (g, { cx + std::sin (pa) * markerR, cy - std::cos (pa) * markerR },
-                           d * 0.11f);
+        juce::Path pointer;
+        pointer.startNewSubPath (cx + std::sin (pa) * d * 0.15f, cy - std::cos (pa) * d * 0.15f);
+        pointer.lineTo (cx + std::sin (pa) * d * 0.29f, cy - std::cos (pa) * d * 0.29f);
+        g.setColour (theme::light::ink);
+        g.strokePath (pointer, juce::PathStrokeType (2.6f, juce::PathStrokeType::curved,
+                                                     juce::PathStrokeType::rounded));
 
         theme::drawText (g, caption,
                          { 0.0f, b.getY() + d + 1.0f, b.getWidth(), 12.0f },
@@ -113,16 +106,27 @@ void Knob::paint (juce::Graphics& g)
     if (skin3D)
     {
         // The 3D knob is baked into the light-metal Blender faceplate; draw
-        // only an orange dot marker following the live value inside the rim.
+        // only a dark graphite pointer from the centre following the value.
         const auto b = getLocalBounds().toFloat();
         const float cx = b.getCentreX();
         const float cy = b.getCentreY();
         const float d = juce::jmin (b.getWidth(), b.getHeight());
         const float pa = (-135.0f + value * 270.0f) * juce::MathConstants<float>::pi / 180.0f;
-        const float markerR = d * 0.19f;
+        const float rInner = d * 0.20f;
+        const float rOuter = d * 0.32f;
 
-        drawOrangeKnobDot (g, { cx + std::sin (pa) * markerR, cy - std::cos (pa) * markerR },
-                           d * 0.115f);
+        juce::Path pointer;
+        pointer.startNewSubPath (cx + std::sin (pa) * rInner, cy - std::cos (pa) * rInner);
+        pointer.lineTo (cx + std::sin (pa) * rOuter, cy - std::cos (pa) * rOuter);
+
+        g.setColour (juce::Colours::black.withAlpha (0.28f));
+        g.strokePath (pointer, juce::PathStrokeType (4.6f,
+                                                     juce::PathStrokeType::curved,
+                                                     juce::PathStrokeType::rounded));
+        g.setColour (theme::light::ink);
+        g.strokePath (pointer, juce::PathStrokeType (2.8f,
+                                                     juce::PathStrokeType::curved,
+                                                     juce::PathStrokeType::rounded));
         return;
     }
 
@@ -160,8 +164,13 @@ void Knob::paint (juce::Graphics& g)
             g.drawEllipse (body, 1.2f);
 
             const float pa = (-135.0f + value * 270.0f) * juce::MathConstants<float>::pi / 180.0f;
-            drawOrangeKnobDot (g, { 20.0f + std::sin (pa) * 6.5f,
-                                    20.0f - std::cos (pa) * 6.5f }, 5.6f);
+            juce::Path pointer;
+            pointer.startNewSubPath (20.0f, 20.0f);
+            pointer.lineTo (20.0f + std::sin (pa) * 10.0f, 20.0f - std::cos (pa) * 10.0f);
+            g.setColour (theme::accentOnLight (accent));
+            g.strokePath (pointer, juce::PathStrokeType (2.2f,
+                                                         juce::PathStrokeType::curved,
+                                                         juce::PathStrokeType::rounded));
         }
 
         if (showCaption)
@@ -198,10 +207,19 @@ void Knob::paint (juce::Graphics& g)
         g.setColour (theme::colours::text);
         g.drawEllipse (11.0f, 11.0f, 18.0f, 18.0f, 1.6f);
 
-        // Orange dot marker instead of a centre pointer.
+        // Pointer.
         const float pa = (-135.0f + value * 270.0f) * juce::MathConstants<float>::pi / 180.0f;
-        drawOrangeKnobDot (g, { 20.0f + std::sin (pa) * 6.5f,
-                                20.0f - std::cos (pa) * 6.5f }, 5.6f);
+        const float px = 20.0f + std::sin (pa) * 9.0f;
+        const float py = 20.0f - std::cos (pa) * 9.0f;
+
+        juce::Path pointer;
+        pointer.startNewSubPath (20.0f, 20.0f);
+        pointer.lineTo (px, py);
+
+        g.setColour (accent);
+        g.strokePath (pointer, juce::PathStrokeType (2.0f,
+                                                     juce::PathStrokeType::curved,
+                                                     juce::PathStrokeType::rounded));
     }
 
     // Caption below the knob.
@@ -420,9 +438,12 @@ void LedMeter::paint (juce::Graphics& g)
     const float segH = (h - gap * (float) (segments - 1)) / (float) segments;
     const int count = juce::jlimit (0, segments, (int) std::lround (lit));
 
-    const juce::Colour litColour = theme::colours::orange;
-    const juce::Colour peakColour = theme::colours::orange.interpolatedWith (juce::Colours::white, 0.32f);
-    const juce::Colour offColour = theme::colours::orange.withMultipliedBrightness (0.22f);
+    const juce::Colour litColour = lightSlot ? theme::accentOnLight (theme::colours::orange)
+                                             : theme::colours::orange;
+    const juce::Colour peakColour = lightSlot ? juce::Colour (0xff8f2d06)
+                                              : theme::colours::orange.interpolatedWith (juce::Colours::white, 0.32f);
+    const juce::Colour offColour = lightSlot ? juce::Colour (0xff92908c).withAlpha (0.35f)
+                                             : theme::colours::orange.withMultipliedBrightness (0.22f);
 
     for (int i = 0; i < segments; ++i)
     {
@@ -867,7 +888,7 @@ void InputBadge::setSelectionEnabled (bool shouldEnable)
 void InputBadge::paint (juce::Graphics& g)
 {
     const auto area = getLocalBounds().toFloat().reduced (0.5f);
-    const auto& blue = theme::colours::blue;
+    const auto blue = theme::accentOnLight (theme::colours::blue);
     const bool active = menuOpen || pressed;
 
     if (selectionEnabled && (active || hover))

@@ -20,16 +20,15 @@ inline juce::Rectangle<int> stripBounds (int trackIndex) noexcept
     return { center - 76, 55, 152, 887 };
 }
 
-/** Rendered black track-name windows measured from the current
-    background_completo.png (dark interior x53..188 / 205..340 etc,
-    y68..97). The older SVG `track-name-N` paths are inset horizontally and
-    extend below the current render, so the overlay follows the pixels. */
-inline juce::Rectangle<int> trackNameBounds (int trackIndex) noexcept
+/** Track-name recesses from the updated export_ui/areas_clique.svg
+    (`track-name-1..6`, matching the light recessed windows of the latest
+    background_completo.png). */
+inline juce::Rectangle<float> trackNameBounds (int trackIndex) noexcept
 {
-    static constexpr int lefts[6]  = { 53, 205, 357, 508, 660, 811 };
-    static constexpr int widths[6] = { 136, 136, 135, 136, 135, 136 };
+    static constexpr float lefts[6]  = { 53.62f, 204.96f, 356.78f, 508.12f, 659.93f, 811.51f };
+    static constexpr float widths[6] = { 135.39f, 135.40f, 135.39f, 135.39f, 135.40f, 135.40f };
     const int i = juce::jlimit (0, 5, trackIndex);
-    return { lefts[i], 68, widths[i], 30 };
+    return { lefts[i], 68.25f, widths[i], 29.82f };
 }
 
 /** Canvas coordinates of the rendered control centres (export mapping). */

@@ -50,7 +50,9 @@ TrackStrip::TrackStrip (int trackIndex, Parameters& parameters)
     fader.setSkin3D (true);
 
     nameLabel.setFont (theme::font (theme::Weight::semibold, 11.0f, 0.06f));
-    nameLabel.setColour (juce::Label::textColourId, theme::colours::orange);
+    nameLabel.setColour (juce::Label::textColourId,
+                         theme::accentOnLight (theme::colours::orange));
+    meter.setLightSlot (true);
 
     addAndMakeVisible (nameLabel);
     addAndMakeVisible (inputBadge);
@@ -228,9 +230,10 @@ void TrackStrip::resized()
     // Compressor gain-reduction LEDs between the PAN label and the fader top.
     grLeds.setBounds (toRect (trackLocalX - 20.0f, faderTop - 27.0f, 40.0f, 6.0f));
 
-    // Name / input source inside the rendered black track-name window
-    // (measured pixels: x53..188, y68..97 for channel 1). The left gutter
-    // holds the channel number; the badge keeps 7 px from the window's right edge.
+    // Name / input source inside the rendered light track-name recess
+    // (export_ui/areas_clique.svg track-name-1..6, matching the background).
+    // The left gutter holds the channel number; the badge keeps 7 px from the
+    // recess's right edge.
     const auto nameBox = skin3d::trackNameBounds (juce::jlimit (0, 5, index));
     const float winX = (float) nameBox.getX() - (float) getX();
     const float winY = (float) nameBox.getY() - (float) getY();
@@ -251,7 +254,7 @@ void TrackStrip::resized()
 
 void TrackStrip::paint (juce::Graphics& g)
 {
-    // Channel number inside the rendered black track-name window (the 3D
+    // Channel number inside the rendered light track-name recess (the 3D
     // faceplate itself is painted once by Stage behind all strips).
     const auto nameBox = skin3d::trackNameBounds (juce::jlimit (0, 5, index));
     theme::drawText (g, juce::String (index + 1),
@@ -259,7 +262,7 @@ void TrackStrip::paint (juce::Graphics& g)
                        (float) nameBox.getY() - (float) getY(), 12.0f, (float) nameBox.getHeight() },
                      juce::Justification::centred,
                      theme::font (theme::Weight::semibold, 11.0f, 0.0f),
-                     theme::colours::orange);
+                     theme::accentOnLight (theme::colours::orange));
 }
 
 } // namespace seis

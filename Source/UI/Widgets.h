@@ -117,6 +117,9 @@ class LedMeter final : public juce::Component
 public:
     LedMeter (bool wideSegments = false, int numSegments = 16);
 
+    /** Light recessed meter well (channel strips) vs dark well (master). */
+    void setLightSlot (bool on) { lightSlot = on; repaint(); }
+
     /** level is 0..1; dt is the frame time used for the release decay. */
     void setLevelNorm (float level, float dt);
     void reset();
@@ -125,6 +128,7 @@ public:
 
 private:
     bool wide;
+    bool lightSlot { false };
     int segments;
     float lit { 0.0f };
 
