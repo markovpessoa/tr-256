@@ -169,8 +169,6 @@ void TrackStrip::setMeters (float peakLinear, float reductionDb, float dt)
 
 void TrackStrip::resized()
 {
-    const float W = (float) getWidth();
-
     // ---- 3D faceplate skin ---------------------------------------------------
     // Everything visual (panel, knob bodies, printed labels, fader track) is
     // baked into the Blender render; the children are transparent hit/overlay
@@ -230,26 +228,35 @@ void TrackStrip::resized()
     // Compressor gain-reduction LEDs between the PAN label and the fader top.
     grLeds.setBounds (toRect (trackLocalX - 20.0f, faderTop - 27.0f, 40.0f, 6.0f));
 
-    // Name / input source inside the baked top display window.
-    const float winX = 14.0f;
-    const float winY = 14.0f;
-    const float winH = 32.0f;
+    // Name / input source inside the rendered black track-name window
+    // (measured pixels: x53..188, y68..97 for channel 1). The left gutter
+    // holds the channel number; the badge keeps 7 px from the window's right edge.
+    const auto nameBox = skin3d::trackNameBounds (juce::jlimit (0, 5, index));
+    const float winX = (float) nameBox.getX() - (float) getX();
+    const float winY = (float) nameBox.getY() - (float) getY();
+    const float winW = (float) nameBox.getWidth();
+    const float winH = (float) nameBox.getHeight();
+    const float numberW = 12.0f;
+    const float labelX = winX + 9.0f + numberW;
     const float badgeW = InputBadge::preferredWidth();
-    const float badgeX = W - 15.0f - badgeW;
-    const float labelX = winX + 15.0f;
+    const float badgeH = 18.0f;
+    const float badgeX = winX + winW - 7.0f - badgeW;
 
     nameLabel.setBounds (toRect (labelX, winY, juce::jmax (20.0f, badgeX - 4.0f - labelX), winH));
-    inputBadge.setBounds (toRect (badgeX, winY + (winH - 18.0f) * 0.5f, badgeW, 18.0f));
+    inputBadge.setBounds (toRect (badgeX, winY + (winH - badgeH) * 0.5f, badgeW, badgeH));
 
-    badgeArea = { winX, winY, 12.0f, winH };
+    badgeArea = { winX, winY, numberW, winH };
     headLineY = 0.0f;
 }
 
 void TrackStrip::paint (juce::Graphics& g)
 {
-    // Channel number inside the baked display window (the 3D faceplate itself
-    // is painted once by Stage behind all strips).
-    theme::drawText (g, juce::String (index + 1), { 17.0f, 14.0f, 12.0f, 32.0f },
+    // Channel number inside the rendered black track-name window (the 3D
+    // faceplate itself is painted once by Stage behind all strips).
+    const auto nameBox = skin3d::trackNameBounds (juce::jlimit (0, 5, index));
+    theme::drawText (g, juce::String (index + 1),
+                     { (float) nameBox.getX() - (float) getX() + 9.0f,
+                       (float) nameBox.getY() - (float) getY(), 12.0f, (float) nameBox.getHeight() },
                      juce::Justification::centred,
                      theme::font (theme::Weight::semibold, 11.0f, 0.0f),
                      theme::colours::orange);

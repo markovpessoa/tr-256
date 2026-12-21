@@ -46,9 +46,9 @@ Cada pista tem:
   metal claro escovado (anel e prato metálicos no fundo mais recente),
   em zigue-zague (INPUT, HPF, HIGH, MID, LOW, COMP, REVERB e PAN,
   com as legendas em inglês já assadas no render). Sobre cada knob, o JUCE
-  desenha somente uma **bolinha laranja** (`#f0884a`, com leve sombra e brilho,
-  sem contorno) um pouco para dentro da borda externa do knob que gira conforme
-  o valor; arrastar
+  desenha somente uma **bolinha laranja lisa** (`#f0884a`, sem contorno,
+  brilho nem sombreamento) um pouco para dentro do knob que gira conforme o
+  valor; arrastar
   para cima/baixo (140 px = faixa completa), roda do mouse e
   duplo clique (reset) continuam funcionando. Os **LEDs de GR** (4 pontos) ficam
   entre o knob PAN e o topo do fader.
@@ -57,6 +57,9 @@ Cada pista tem:
   (com seta de dropdown) aparecem dentro da janela preta superior de cada canal
   (duplo clique renomeia; clique no badge abre o menu de fontes com
   **INPUTS**/**INSTRUMENTS**/**DRUMS**; botão direito abre o menu de contexto).
+  A área dessa janela é mapeada pelas medições do fundo atual (`trackNameBounds`:
+  x 53/205/357/508/660/811, largura 136/136/135/136/135/136, y 68..97), com
+  número, nome e badge centralizados verticalmente nela.
 - **Fader**: cap 3D renderizado (`export_ui/Fader/Fader_0162.png`, 63 × 89 px,
   já exportado com transparência/alfa) deslizando sobre o trilho claro assado
   no painel, sem overlay por cima do cap; o corpo visível do cap é centralizado
@@ -662,6 +665,10 @@ a 1 brilhante; damping do Freeverb), no painel **em cima do master**.
     23,95 px (o fundo também foi reexportado com a fenda mais larga); o app usa
     o centro 998,995 e coloca os dois bares estéreo L/R de 9 px lado a lado
     dentro dela.
+  - os paths `track-name-1..6` do SVG estão defasados em relação ao fundo
+    atual (bbox x 58,84..183,67 / y 68,61..100,76, mais estreito e mais baixo
+    que a janela preta renderizada); o mapeamento usa a medição real do fundo
+    (x 53..188 etc, y 68..97).
   - `coordenadas_imagens.txt` informa largura 102 para **STOP**, mas os PNGs
     exportados `STOP_*.png` têm 103×76 px; o app usa a largura real do bitmap
     (103 px) para alinhar pixel a pixel. As demais teclas têm 102×76 px.
@@ -874,7 +881,7 @@ Source/
     Theme.h/.cpp                     paleta escura dos painéis + paleta clara do redesign (metal, tinta, visor laranja) e acentos com contraste em superfície clara
     Skin3D.h/.cpp                    canvas 1820x1080, coordenadas do layout claro (knobs, faders 698..916, fendas de medidor, botões, VUs, transporte) e carga das imagens embutidas (faceplate, cap, botões, tape)
     Widgets.h/.cpp                   Knob (marcador em bolinha laranja no skin 3D e nos knobs vetoriais/virtuais), Fader com cap 3D, LedMeter na fenda preta, GrLeds, MarkerButton (pílula escura sobre laranja ou contorno dark), MiniToggleButton com acento escuro, InlineName, InputBadge (dropdown de fonte: chevron, menu INPUTS/INSTRUMENTS/DRUMS com dicas de notas GM, item marcado)
-    TrackStrip.h/.cpp                overlay da pista sobre a coluna 3D clara (8 knobs em zigue-zague, fader 698..916, medidor na fenda de 18 px, M/S/rec nos 3 recessos medidos, nome/entrada)
+    TrackStrip.h/.cpp                overlay da pista sobre a coluna 3D clara (8 knobs em zigue-zague, fader 698..916, medidor na fenda de 18 px, M/S/rec nos 3 recessos medidos, nome/entrada mapeados na janela preta medida do fundo)
     MasterStrip.h/.cpp               overlay do master 3D (HIGH/MID/LOW/COMP/SAT, fader, 2 medidores L/R de 9 px na fenda de 23,95 px, GR; sem knob GAIN)
     ReverbPanel.h/.cpp               overlay do reverb 3D (LEVEL/TIME/PRE-DELAY/TONE)
     DeckPanel.h/.cpp                 ReelPanel (quadros Tape_XXXX.png), VuPanel (agulha), CounterPanel (dígitos), TransportButton 3D (REW/STOP/PLAY/PAUSE/FFW/REC em X/Y do export_ui, STOP 103 px)

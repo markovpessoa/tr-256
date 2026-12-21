@@ -14,20 +14,11 @@ namespace seis
 
 namespace
 {
-    /** Small orange dot used as the live marker on top of every knob. */
+    /** Flat orange dot used as the live marker on top of every knob. */
     void drawOrangeKnobDot (juce::Graphics& g, juce::Point<float> centre, float diameter)
     {
-        const auto dot = juce::Rectangle<float> (diameter, diameter).withCentre (centre);
-
-        g.setColour (juce::Colours::black.withAlpha (0.42f));
-        g.fillEllipse (dot.expanded (diameter * 0.16f).translated (0.0f, diameter * 0.12f));
-
         g.setColour (theme::colours::orange);
-        g.fillEllipse (dot);
-
-        g.setColour (juce::Colours::white.withAlpha (0.34f));
-        g.fillEllipse (juce::Rectangle<float> (diameter * 0.28f, diameter * 0.28f)
-                           .withCentre ({ centre.x - diameter * 0.18f, centre.y - diameter * 0.20f }));
+        g.fillEllipse (juce::Rectangle<float> (diameter, diameter).withCentre (centre));
     }
 }
 
@@ -107,7 +98,7 @@ void Knob::paint (juce::Graphics& g)
         g.drawEllipse (body.withCentre ({ cx, cy }), 1.2f);
 
         const float pa = (-135.0f + value * 270.0f) * juce::MathConstants<float>::pi / 180.0f;
-        const float markerR = d * 0.20f;
+        const float markerR = d * 0.16f;
         drawOrangeKnobDot (g, { cx + std::sin (pa) * markerR, cy - std::cos (pa) * markerR },
                            d * 0.11f);
 
@@ -128,7 +119,7 @@ void Knob::paint (juce::Graphics& g)
         const float cy = b.getCentreY();
         const float d = juce::jmin (b.getWidth(), b.getHeight());
         const float pa = (-135.0f + value * 270.0f) * juce::MathConstants<float>::pi / 180.0f;
-        const float markerR = d * 0.23f;
+        const float markerR = d * 0.19f;
 
         drawOrangeKnobDot (g, { cx + std::sin (pa) * markerR, cy - std::cos (pa) * markerR },
                            d * 0.115f);
@@ -169,8 +160,8 @@ void Knob::paint (juce::Graphics& g)
             g.drawEllipse (body, 1.2f);
 
             const float pa = (-135.0f + value * 270.0f) * juce::MathConstants<float>::pi / 180.0f;
-            drawOrangeKnobDot (g, { 20.0f + std::sin (pa) * 8.0f,
-                                    20.0f - std::cos (pa) * 8.0f }, 5.6f);
+            drawOrangeKnobDot (g, { 20.0f + std::sin (pa) * 6.5f,
+                                    20.0f - std::cos (pa) * 6.5f }, 5.6f);
         }
 
         if (showCaption)
@@ -209,8 +200,8 @@ void Knob::paint (juce::Graphics& g)
 
         // Orange dot marker instead of a centre pointer.
         const float pa = (-135.0f + value * 270.0f) * juce::MathConstants<float>::pi / 180.0f;
-        drawOrangeKnobDot (g, { 20.0f + std::sin (pa) * 8.0f,
-                                20.0f - std::cos (pa) * 8.0f }, 5.6f);
+        drawOrangeKnobDot (g, { 20.0f + std::sin (pa) * 6.5f,
+                                20.0f - std::cos (pa) * 6.5f }, 5.6f);
     }
 
     // Caption below the knob.
