@@ -11,6 +11,7 @@
 #include "Metronome.h"
 #include "MixProcessor.h"
 #include "Parameters.h"
+#include "SampledInstrument.h"
 #include "TrackAudio.h"
 #include "Transport.h"
 #include "VirtualPiano.h"
@@ -28,10 +29,12 @@ namespace seis
     trimming or deleting a top clip reveals the lower layer underneath.
 
     Signal flow in the audio callback:
-      USB MIDI      -> MidiMessageCollector -> VirtualPiano -> synthBuffer
-      armed tracks  -> live input (input 1, input 2, 1+2 or the built-in
-                       PIANO synth) -> raw capture into the target layer RAM
-                       buffer (base for normal REC, new layer for punch) -> strip
+      USB MIDI      -> MidiMessageCollector -> VirtualPiano (synth PIANO) and
+                       SampledInstrument (S.PIANO / S.BASS) -> buffers
+      armed tracks  -> live input (input 1, input 2, 1+2, synth PIANO,
+                       sampled S.PIANO or sampled S.BASS) -> raw capture into
+                       the target layer RAM buffer (base for normal REC, new
+                       layer for punch) -> strip
       other tracks  -> effective (top layer per clip) audio at the playhead
       all strips    -> master bus (+ reverb return) -> MixProcessor -> output
 
@@ -360,7 +363,9 @@ private:
     juce::AudioBuffer<float> sourceBuffer;     // numTracks*2 x maxBlock (work)
     juce::AudioBuffer<float> outBuffer;        // 2 x maxBlock (work)
     juce::AudioBuffer<float> metronomeBuffer;  // 2 x maxBlock (work)
-    juce::AudioBuffer<float> synthBuffer;      // 2 x maxBlock (virtual piano)
+    juce::AudioBuffer<float> synthBuffer;      // 2 x maxBlock (synth piano, source 3)
+    juce::AudioBuffer<float> sampledPianoBuffer; // 2 x maxBlock (sampled piano, source 4)
+    juce::AudioBuffer<float> sampledBassBuffer;  // 2 x maxBlock (sampled bass, source 5)
     juce::AudioBuffer<float> layerScratch;     // 2 x maxBlock (layer resolution read)
     std::vector<unsigned char> layerMask;      // maxBlock (top layer coverage)
 
@@ -368,11 +373,14 @@ private:
     TransportSound releaseSound;
     Metronome metronome;
 
-    // USB MIDI -> built-in virtual piano (PIANO input source).
+    // USB MIDI -> built-in virtual instruments (PIANO / S.PIANO / S.BASS).
     juce::MidiMessageCollector midiCollector;
     std::unique_ptr<juce::MidiInput> midiInput;
     juce::MidiBuffer midiMessageBuffer;
     VirtualPiano virtualPiano;
+    SampledInstrument sampledPiano;
+    SampledInstrument sampledBass;
+    bool sampledInstrumentsLoaded { false };
     juce::String midiInputIdentifier;
     juce::String midiInputName;
     juce::String midiStatusText;

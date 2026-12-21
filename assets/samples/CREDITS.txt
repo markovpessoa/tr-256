@@ -1,0 +1,23 @@
+Seis embedded sampled instruments
+=================================
+
+The files piano.pack and bass.pack in this folder are compact derivatives
+(mono, 16-bit, 32 kHz, FLAC, packed with zone/velocity mapping) of these
+CC0 1.0 Universal (public domain dedication) sound banks from FreePats:
+
+- Upright Piano KW (version 2022-02-21)
+  Kawai upright piano, recorded by Gonzalo and Roberto, edited by Roberto.
+  Source: http://freepats.zenvoid.org/Piano/acoustic-grand-piano.html#UprightKW
+  License: CC0 1.0 Universal (public domain dedication)
+  https://creativecommons.org/publicdomain/zero/1.0/
+
+- Finger Bass YR (version 2019-09-30)
+  Samples created by Andrea Biasior from a Yamaha RBX bass guitar, edited by
+  Roberto for integration into FreePats.
+  Source: http://freepats.zenvoid.org/ElectricGuitar/clean-electric-bass.html#BassYR
+  License: CC0 1.0 Universal (public domain dedication)
+  https://creativecommons.org/publicdomain/zero/1.0/
+
+CC0 imposes no attribution requirement; this credit is included as a courtesy
+and to document provenance. The original FLAC/SFZ source folders used to build
+the packs are in Samples/ in the workspace (not required at runtime).

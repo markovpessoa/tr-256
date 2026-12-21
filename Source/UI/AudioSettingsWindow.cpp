@@ -29,7 +29,7 @@ public:
 
         addAndMakeVisible (selector);
 
-        midiCombo.setTooltip ("MIDI input used by the built-in PIANO source");
+        midiCombo.setTooltip ("MIDI input used by the built-in virtual instruments (PIANO, S.PIANO, S.BASS)");
         midiCombo.onChange = [this]
         {
             const int index = midiCombo.getSelectedId() - 1;
@@ -99,7 +99,7 @@ public:
         g.setColour (theme::colours::stroke2);
         g.fillRect (20.0f, 58.0f, (float) getWidth() - 40.0f, 1.0f);
 
-        // MIDI input section (built-in virtual piano).
+        // MIDI input section (built-in virtual instruments).
         const auto midi = getMidiArea();
 
         theme::drawText (g, "MIDI INPUT   -   USB CONTROLLER   -   NOTE ON/OFF + SUSTAIN (CC64)",

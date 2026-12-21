@@ -66,7 +66,9 @@ juce_add_binary_data(SeisData
         assets/ui3d/ffw_active.png
         assets/ui3d/rec_inactive.png
         assets/ui3d/rec_pressed.png
-        assets/ui3d/rec_active.png)
+        assets/ui3d/rec_active.png
+        assets/samples/piano.pack
+        assets/samples/bass.pack)
 
 if(WIN32)
     # Embed every available Tape_XXXX.png animation frame as RCDATA
@@ -95,6 +97,7 @@ set(SEIS_SOURCES
     Source/Audio/Metronome.cpp
     Source/Audio/MixProcessor.cpp
     Source/Audio/ProjectState.cpp
+    Source/Audio/SampledInstrument.cpp
     Source/Audio/TrackAudio.cpp
     Source/Audio/VirtualPiano.cpp
     Source/UI/AudioSettingsWindow.cpp

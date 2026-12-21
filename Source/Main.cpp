@@ -8,6 +8,7 @@
 
 #include "AppInfo.h"
 #include "Audio/Metronome.h"
+#include "Audio/SampledInstrument.h"
 #include "Audio/VirtualPiano.h"
 #include "MainComponent.h"
 #include "UI/Theme.h"
@@ -338,6 +339,185 @@ juce::String runPianoSelfTest()
     return report;
 }
 
+/** Offline check of the embedded sampled instruments (CC0 upright piano and
+    finger bass packs): pack decoding, note range/zones, velocity scaling,
+    sustain pedal, release tail and bass fallback transposition. */
+juce::String runSampledSelfTest()
+{
+    constexpr double sr = 48000.0;
+    constexpr int block = 256;
+
+    struct Event
+    {
+        double time;
+        juce::MidiMessage message;
+    };
+
+    using EventList = std::vector<Event>;
+
+    seis::SampledInstrument piano (24, 0.32f, 1.25f, 0.20f, 0.0015f, false);
+    seis::SampledInstrument bass (12, 0.45f, 1.10f, 0.25f, 0.0020f, true);
+    const bool pianoLoaded = piano.loadFromPackedMemory (seis::assets::piano_pack,
+                                                          (size_t) seis::assets::piano_packSize);
+    const bool bassLoaded = bass.loadFromPackedMemory (seis::assets::bass_pack,
+                                                        (size_t) seis::assets::bass_packSize);
+
+    auto render = [&] (seis::SampledInstrument& instrument, double seconds, EventList events,
+                       std::vector<float>& left, std::vector<float>& right)
+    {
+        std::stable_sort (events.begin(), events.end(),
+                          [] (const Event& a, const Event& b) { return a.time < b.time; });
+
+        const int total = (int) std::llround (seconds * sr);
+        left.assign ((size_t) total, 0.0f);
+        right.assign ((size_t) total, 0.0f);
+
+        instrument.prepare (sr);
+        juce::AudioBuffer<float> buffer (2, block);
+        size_t next = 0;
+
+        for (int pos = 0; pos < total; pos += block)
+        {
+            const int n = std::min (block, total - pos);
+            juce::MidiBuffer midi;
+
+            while (next < events.size())
+            {
+                const int eventPos = (int) std::llround (events[next].time * sr);
+
+                if (eventPos >= pos + n)
+                    break;
+
+                midi.addEvent (events[next].message, juce::jlimit (0, n - 1, eventPos - pos));
+                ++next;
+            }
+
+            instrument.renderNextBlock (buffer, midi, n);
+
+            for (int i = 0; i < n; ++i)
+            {
+                left[(size_t) (pos + i)] = buffer.getSample (0, i);
+                right[(size_t) (pos + i)] = buffer.getSample (1, i);
+            }
+        }
+    };
+
+    auto peakRange = [] (const std::vector<float>& x, double fromSeconds, double toSeconds)
+    {
+        const int from = juce::jlimit (0, (int) x.size(), (int) std::llround (fromSeconds * sr));
+        const int to = juce::jlimit (0, (int) x.size(), (int) std::llround (toSeconds * sr));
+        float peak = 0.0f;
+
+        for (int i = from; i < to; ++i)
+            peak = std::max (peak, std::abs (x[(size_t) i]));
+
+        return peak;
+    };
+
+    auto allFinite = [] (const std::vector<float>& x)
+    {
+        for (float v : x)
+            if (! std::isfinite (v))
+                return false;
+
+        return true;
+    };
+
+    juce::String report;
+    report << "Seis sampled instruments self-test (sr=" << sr << ", block=" << block << ")\n";
+
+    bool allOk = true;
+
+    auto check = [&] (const juce::String& label, bool ok, const juce::String& detail)
+    {
+        allOk = allOk && ok;
+        report << "  " << label << ": " << detail << " -> " << (ok ? "OK" : "FAIL") << "\n";
+    };
+
+    report << "\n[Embedded packs]\n";
+    check ("upright piano pack decoded", pianoLoaded && piano.getNumSamplesLoaded() == 66,
+           "loaded=" + juce::String (pianoLoaded ? "yes" : "no")
+               + ", samples=" + juce::String (piano.getNumSamplesLoaded())
+               + ", zones=" + juce::String (piano.getNumZones()));
+    check ("finger bass pack decoded", bassLoaded && bass.getNumSamplesLoaded() == 12,
+           "loaded=" + juce::String (bassLoaded ? "yes" : "no")
+               + ", samples=" + juce::String (bass.getNumSamplesLoaded())
+               + ", zones=" + juce::String (bass.getNumZones()));
+
+    // Piano note on/off.
+    {
+        std::vector<float> l, r;
+        render (piano, 1.5, { { 0.05, juce::MidiMessage::noteOn (1, 60, 0.8f) },
+                             { 0.60, juce::MidiMessage::noteOff (1, 60) } }, l, r);
+        const float before = peakRange (l, 0.0, 0.04);
+        const float attack = peakRange (l, 0.05, 0.20);
+        const float tail = peakRange (l, 1.05, 1.5);
+        float diff = 0.0f;
+
+        for (size_t i = 0; i < l.size(); ++i)
+            diff = std::max (diff, std::abs (l[i] - r[i]));
+
+        report << "\n[Sampled piano C4 vel 0.8]\n";
+        check ("silence before note", before < 1.0e-6f, "peak=" + juce::String (before, 6));
+        check ("note sounds", attack > 0.03f, "peak=" + juce::String (attack, 4));
+        check ("release tail ends", tail < 0.001f, "peak after 1.05 s=" + juce::String (tail, 6));
+        check ("finite + centered stereo", allFinite (l) && allFinite (r) && diff == 0.0f,
+               "L/R max diff=" + juce::String (diff, 7));
+    }
+
+    // Velocity scaling across the two recorded layers.
+    {
+        std::vector<float> softL, softR, hardL, hardR;
+        render (piano, 0.8, { { 0.05, juce::MidiMessage::noteOn (1, 60, 0.25f) } }, softL, softR);
+        render (piano, 0.8, { { 0.05, juce::MidiMessage::noteOn (1, 60, 0.95f) } }, hardL, hardR);
+        const float soft = peakRange (softL, 0.05, 0.8);
+        const float hard = peakRange (hardL, 0.05, 0.8);
+
+        report << "\n[Sampled piano velocity layers]\n";
+        check ("harder note is louder", hard > soft * 2.0f,
+               "vel 0.25 peak=" + juce::String (soft, 4)
+                   + ", vel 0.95 peak=" + juce::String (hard, 4));
+    }
+
+    // Sustain pedal CC64 on sampled piano.
+    {
+        std::vector<float> l, r;
+        render (piano, 1.6, { { 0.01, juce::MidiMessage::controllerEvent (1, 64, 127) },
+                             { 0.02, juce::MidiMessage::noteOn (1, 60, 0.8f) },
+                             { 0.25, juce::MidiMessage::noteOff (1, 60) },
+                             { 0.95, juce::MidiMessage::controllerEvent (1, 64, 0) } }, l, r);
+        const float held = peakRange (l, 0.55, 0.85);
+        const float released = peakRange (l, 1.35, 1.6);
+
+        report << "\n[Sampled piano sustain CC64]\n";
+        check ("held after Note Off while pedal down", held > 0.01f,
+               "peak 0.55..0.85 s=" + juce::String (held, 4));
+        check ("released after pedal up", released < 0.001f,
+               "peak 1.35..1.60 s=" + juce::String (released, 6));
+    }
+
+    // Bass E1 and fallback transposition for middle-key controllers.
+    {
+        std::vector<float> l, r, highL, highR;
+        render (bass, 1.5, { { 0.05, juce::MidiMessage::noteOn (1, 28, 0.8f) },
+                            { 0.60, juce::MidiMessage::noteOff (1, 28) } }, l, r);
+        render (bass, 1.0, { { 0.05, juce::MidiMessage::noteOn (1, 60, 0.8f) },
+                            { 0.60, juce::MidiMessage::noteOff (1, 60) } }, highL, highR);
+        const float attack = peakRange (l, 0.05, 0.30);
+        const float tail = peakRange (l, 1.30, 1.5);
+        const float transposed = peakRange (highL, 0.05, 0.30);
+
+        report << "\n[Sampled bass]\n";
+        check ("E1 (MIDI 28) sounds", attack > 0.05f, "peak=" + juce::String (attack, 4));
+        check ("release tail ends", tail < 0.001f, "peak 1.30..1.50 s=" + juce::String (tail, 6));
+        check ("outside-range note falls back transposed", transposed > 0.03f,
+               "C4 peak=" + juce::String (transposed, 4));
+    }
+
+    report << "\nOVERALL: " << (allOk ? "OK" : "FAIL") << "\n";
+    return report;
+}
+
 class MainWindow final : public juce::DocumentWindow
 {
 public:
@@ -467,6 +647,14 @@ public:
         {
             const auto file = juce::File::getCurrentWorkingDirectory().getChildFile ("piano-selftest.txt");
             file.replaceWithText (runPianoSelfTest());
+            quit();
+            return;
+        }
+
+        if (arguments.contains ("--sampled-selftest"))
+        {
+            const auto file = juce::File::getCurrentWorkingDirectory().getChildFile ("sampled-selftest.txt");
+            file.replaceWithText (runSampledSelfTest());
             quit();
             return;
         }

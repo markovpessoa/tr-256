@@ -117,7 +117,9 @@ private:
 // ---------------------------------------------------------------------------
 
 AudioEngine::AudioEngine (Parameters& parametersToUse)
-    : parameters (parametersToUse)
+    : parameters (parametersToUse),
+      sampledPiano (24, 0.32f, 1.25f, 0.20f, 0.0015f, false),
+      sampledBass (12, 0.45f, 1.10f, 0.25f, 0.0020f, true)
 {
     for (int t = 0; t < numTracks; ++t)
     {
@@ -230,6 +232,18 @@ juce::String AudioEngine::open()
     suppressDeviceSave = true;
     loadMidiChoiceFromStateFile();
     close();
+
+    // Decode the embedded sampled instruments before the audio device starts,
+    // so no allocation/decoding ever happens in the audio callback or on the
+    // message thread while audio is running. (Preview mode never calls open().)
+    if (! sampledInstrumentsLoaded)
+    {
+        sampledPiano.loadFromPackedMemory (seis::assets::piano_pack,
+                                           (size_t) seis::assets::piano_packSize);
+        sampledBass.loadFromPackedMemory (seis::assets::bass_pack,
+                                          (size_t) seis::assets::bass_packSize);
+        sampledInstrumentsLoaded = true;
+    }
 
     juce::AudioDeviceManager::AudioDeviceSetup setup;
     setup.sampleRate = 48000.0;
@@ -777,6 +791,10 @@ void AudioEngine::prepare (double newSampleRate, int newBlockSize)
     metronomeBuffer.clear();
     synthBuffer.setSize (2, maxBlockSamples, false, true, false);
     synthBuffer.clear();
+    sampledPianoBuffer.setSize (2, maxBlockSamples, false, true, false);
+    sampledPianoBuffer.clear();
+    sampledBassBuffer.setSize (2, maxBlockSamples, false, true, false);
+    sampledBassBuffer.clear();
     layerScratch.setSize (2, maxBlockSamples, false, true, false);
     layerScratch.clear();
     layerMask.assign ((size_t) maxBlockSamples, (unsigned char) 0);
@@ -786,6 +804,8 @@ void AudioEngine::prepare (double newSampleRate, int newBlockSize)
     midiCollector.ensureStorageAllocated (8192);
     midiCollector.reset (sr);
     virtualPiano.prepare (sr);
+    sampledPiano.prepare (sr);
+    sampledBass.prepare (sr);
 
     mixProcessor.prepare (sr, maxBlockSamples);
     metronome.prepare (sr);
@@ -1556,6 +1576,8 @@ void AudioEngine::audioDeviceIOCallbackWithContext (const float* const* inputCha
             midiMessageBuffer.clear();
             midiCollector.removeNextBlockOfMessages (midiMessageBuffer, n);
             virtualPiano.renderNextBlock (synthBuffer, midiMessageBuffer, n);
+            sampledPiano.renderNextBlock (sampledPianoBuffer, midiMessageBuffer, n);
+            sampledBass.renderNextBlock (sampledBassBuffer, midiMessageBuffer, n);
 
             // Raw input peak (pre anything) for telemetry.
             float rawPeak = 0.0f;
@@ -1718,18 +1740,22 @@ void AudioEngine::audioDeviceIOCallbackWithContext (const float* const* inputCha
                         const int source = s.inputSource;
                         bool hasLiveSignal = false;
 
-                        if (source == 3)
+                        if (source >= 3)
                         {
-                            // Built-in piano: stereo synth buffer, always
+                            // Built-in virtual instruments: 3 = synth PIANO,
+                            // 4 = sampled S.PIANO, 5 = sampled S.BASS. Always
                             // available even when the audio device has no
                             // hardware input channels at all.
-                            const float* synthL = synthBuffer.getReadPointer (0);
-                            const float* synthR = synthBuffer.getReadPointer (1);
+                            const juce::AudioBuffer<float>& instrumentBuffer =
+                                source == 4 ? sampledPianoBuffer
+                                            : (source == 5 ? sampledBassBuffer : synthBuffer);
+                            const float* instL = instrumentBuffer.getReadPointer (0);
+                            const float* instR = instrumentBuffer.getReadPointer (1);
 
                             for (int i = liveStart; i < liveEnd; ++i)
                             {
-                                dstL[i] = synthL[i];
-                                dstR[i] = synthR[i];
+                                dstL[i] = instL[i];
+                                dstR[i] = instR[i];
                             }
 
                             hasLiveSignal = true;

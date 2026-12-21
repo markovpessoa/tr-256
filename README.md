@@ -21,8 +21,9 @@ Cada pista tem:
 
 - **Nome editável** (duplo clique no nome, até 18 caracteres; aplicado em
   maiúsculas; número e nome da pista em **laranja**) e **badge de fonte de
-  entrada** (`IN1`, `IN2`, `IN1+2`, `PIANO`) — clique
-  para alternar de qual entrada do dispositivo (ou do piano virtual) a pista grava.
+  entrada** (`IN1`, `IN2`, `IN1+2`, `PIANO`, `S.PIANO`, `S.BASS`) — clique
+  para alternar de qual entrada do dispositivo ou instrumento virtual
+  (piano sintetizado, piano sampleado ou baixo sampleado) a pista grava.
 - **ENTRADA**: trim de 0 a +24 dB (0,5 = 0 dB). Como no Tape Recorder, o ganho
   **não** é impresso no WAV cru; vale para monitoração e exportação.
 - **HI-PASS** de 20 a 300 Hz (no mínimo = desligado).
@@ -46,9 +47,9 @@ Cada pista tem:
   duplo clique (reset) continuam funcionando. Os **LEDs de GR** (4 pontos) ficam
   entre o knob PAN e o topo do fader.
 - **Nome/entrada**: o nome editável (até 18 caracteres, maiúsculas) e o badge
-  `IN1`/`IN2`/`IN1+2`/`PIANO` aparecem dentro da janela preta superior de cada
-  canal (duplo clique renomeia; clique no badge alterna a fonte; botão direito
-  abre o menu de contexto).
+  `IN1`/`IN2`/`IN1+2`/`PIANO`/`S.PIANO`/`S.BASS` aparecem dentro da janela
+  preta superior de cada canal (duplo clique renomeia; clique no badge alterna
+  a fonte; botão direito abre o menu de contexto).
 - **Fader**: cap 3D renderizado (`export_ui/Fader/Fader_0162.png`, 51 × 73 px,
   já exportado com transparência/alfa) deslizando sobre o trilho escuro assado
   no painel, sem overlay por cima do cap; o componente é centralizado na
@@ -314,11 +315,13 @@ a 1 brilhante; damping do Freeverb), no painel **em cima do master**.
   vivo fica muda na monitoração durante a captura — a camada nova é gravada
   normalmente.
 - Fontes por pista: `IN1` (mono, entrada 1), `IN2` (mono, entrada 2),
-  `IN1+2` (estéreo) ou `PIANO` (piano virtual estéreo alimentado pelo
-  controlador MIDI — veja abaixo). Por padrão as pistas alternam `IN1`/`IN2`,
-  permitindo gravar duas fontes mono simultaneamente (ex.: pistas 1 e 2
-  armadas). No `.rec`, `inputSource` vale `0`=IN1, `1`=IN2, `2`=IN1+2,
-  `3`=PIANO; valores antigos 0–2 continuam compatíveis.
+  `IN1+2` (estéreo), `PIANO` (piano virtual sintetizado — o piano original
+  continua disponível), `S.PIANO` (piano sampleado) ou `S.BASS` (baixo
+  sampleado), os três últimos alimentados pelo controlador MIDI — veja abaixo.
+  Por padrão as pistas alternam `IN1`/`IN2`, permitindo gravar duas fontes mono
+  simultaneamente (ex.: pistas 1 e 2 armadas). No `.rec`, `inputSource` vale
+  `0`=IN1, `1`=IN2, `2`=IN1+2, `3`=PIANO, `4`=S.PIANO, `5`=S.BASS; valores
+  antigos 0–3 continuam compatíveis.
 - Gravação em RAM em blocos de 16 384 amostras (o callback de áudio nunca
   aloca nem toca no disco); ao parar, um **thread de fundo** grava o WAV da
   camada alvo (`Pista N.wav` no REC normal ou `Pista N camada K.wav` no punch,
@@ -327,13 +330,43 @@ a 1 brilhante; damping do Freeverb), no painel **em cima do master**.
 - O contador/limite da linha do tempo é a maior duração entre as pistas (e a
   posição corrente enquanto grava).
 
-### Piano virtual (controlador MIDI USB → áudio)
+### Instrumentos virtuais MIDI (controlador USB → áudio)
 
-- O Seis traz um **piano polifônico simples embutido** (`VirtualPiano.h/.cpp`),
-  baseado em `juce::Synthesiser` com 20 vozes e síntese aditiva própria
-  (parciais harmônicos com decaimento natural por parcial, resposta à
-  velocidade, ataque curto e release rápido). Não usa VST3/AU/CLAP, SF2/SFZ,
-  samples externos nem plugins: o instrumento é uma **fonte de áudio interna**.
+- O Seis traz três instrumentos embutidos que recebem o mesmo fluxo MIDI USB e
+  entram como **fontes de áudio internas** (sem VST3/AU/CLAP, sem plugins e sem
+  protocolos complexos):
+  - **`PIANO`** (`inputSource: 3`, `VirtualPiano.h/.cpp`): o **piano sintetizado
+    original**, mantido sem alterações — `juce::Synthesiser` com 20 vozes e
+    síntese aditiva própria (parciais harmônicos com decaimento natural por
+    parcial, resposta à velocidade, ataque curto e release rápido).
+  - **`S.PIANO`** (`inputSource: 4`, `SampledInstrument.h/.cpp`): **piano
+    sampleado** a partir do banco **Upright Piano KW** (piano vertical Kawai,
+    FreePats, **CC0 1.0**). São 66 amostras/66 zonas (A0..C8, MIDI 21..108) com
+    duas camadas de velocidade (sons suaves `vL` para velocity ≤80 e fortes
+    `vH` para ≥81), decaimento natural das gravações, ataque curto, release
+    suave no Note Off e sustain CC64 via `juce::Synthesiser`; 24 vozes com
+    voice stealing e interpolação cúbica de 4 pontos no pitch-shift.
+  - **`S.BASS`** (`inputSource: 5`, `SampledInstrument.h/.cpp`): **baixo
+    sampleado** a partir do banco **Finger Bass YR** (Yamaha RBX, FreePats,
+    **CC0 1.0**). São 12 amostras/12 zonas (E1..D#2, MIDI 28..39, com as regiões
+    do SFZ cobrindo MIDI 26..45); fora dessa faixa o instrumento usa a amostra
+    mais próxima transposta, para que as teclas do controlador sempre soem; 12
+    vozes, resposta à velocidade, sustain CC64 e release de ~0,25 s.
+- Os dois instrumentos sampleados foram convertidos dos FLAC 24-bit originais
+  para **mono 16-bit 32 kHz FLAC**, com a tabela de zonas/velocidades embutida
+  em `assets/samples/piano.pack` (~4,2 MB) e `assets/samples/bass.pack` (~0,8 MB)
+  (formato interno `SEISPK01`, carregado via BinaryData). Os samples são
+  decodificados uma única vez para a RAM em `AudioEngine::open()`, **antes de o
+  dispositivo de áudio iniciar**, então o callback de áudio não decodifica,
+  aloca nem toca no disco. Créditos e licença CC0 estão em
+  `assets/samples/CREDITS.txt` (as pastas FLAC/SFZ originais usadas na geração
+  ficam em `Samples/` no workspace e não são necessárias em runtime).
+- O piano sintetizado `PIANO` continua sendo uma fonte separada de
+  `S.PIANO`/`S.BASS`: o badge de entrada cicla
+  `IN1 → IN2 → IN1+2 → PIANO → S.PIANO → S.BASS → IN1`. A troca de um
+  instrumento pelo outro é só uma questão de escolher a fonte na pista; a
+  gravação, monitoração, punch em camadas, clipes, faders, reverb, exportação
+  e backups funcionam igualmente para os três.
 - A entrada é um **controlador MIDI USB** aberto via `juce::MidiInput` (MIDI 1.0
   comum: Note On/Off com velocity, sustain pedal CC64, All Notes Off/All Sound
   Off; qualquer canal 1–16). As mensagens entram por `MidiMessageCollector` e
@@ -348,18 +381,21 @@ a 1 brilhante; damping do Freeverb), no painel **em cima do master**.
   a escolha (inclusive `Off`) fica salva em `%APPDATA%\Seis\audio-device.xml`
   (`midiInputEnabled`, `midiInputIdentifier`, `midiInputName`). A lista também
   se atualiza enquanto a janela está aberta (conectar/desconectar controlador).
-- Para usar: clique no badge da pista até aparecer **`PIANO`**, arme a pista
-  (**GRAVAR**) e toque o controlador — o piano é monitorado ao vivo (com
-  **MONITOR** ligado) e gravado como **áudio PCM cru** normalmente. Como o
-  instrumento é renderizado em um buffer estéreo antes do loop das pistas,
-  monitoração, gravação, punch-in/out, overdub, clipes, knobs/faders, reverb,
-  exportação e backups funcionam sem nenhum caminho especial; o fluxo também
-  funciona quando o dispositivo de áudio não tem canais de entrada
-  (`hasInput == false`).
-- O piano é **global**: se mais de uma pista armada estiver com fonte `PIANO`,
-  todas recebem/gravam o mesmo sinal do instrumento (não há separação de
-  vozes por pista). Com `MONITOR` desligado, o piano continua sendo gravado nas
-  pistas armadas com fonte `PIANO`, mas não é monitorado ao vivo.
+- Para usar: clique no badge da pista até aparecer **`PIANO`** (synth),
+  **`S.PIANO`** (piano sampleado) ou **`S.BASS`** (baixo sampleado), arme a
+  pista (**GRAVAR**) e toque o controlador — o instrumento escolhido é
+  monitorado ao vivo (com **MONITOR** ligado) e gravado como **áudio PCM cru**
+  normalmente. Como cada instrumento é renderizado em um buffer estéreo antes
+  do loop das pistas, monitoração, gravação, punch-in/out, overdub, clipes,
+  knobs/faders, reverb, exportação e backups funcionam sem nenhum caminho
+  especial; o fluxo também funciona quando o dispositivo de áudio não tem
+  canais de entrada (`hasInput == false`).
+- Os instrumentos virtuais são **globais**: se mais de uma pista armada estiver
+  com a mesma fonte (`PIANO`, `S.PIANO` ou `S.BASS`), todas recebem/gravam o
+  mesmo sinal daquele instrumento (não há separação de vozes por pista); pistas
+  armadas com fontes diferentes (ex.: uma em `S.PIANO` e outra em `S.BASS`)
+  recebem cada uma o seu instrumento. Com `MONITOR` desligado, os instrumentos
+  continuam sendo gravados nas pistas armadas, mas não são monitorados ao vivo.
 
 ### Projeto e arquivos
 
@@ -444,7 +480,8 @@ a 1 brilhante; damping do Freeverb), no painel **em cima do master**.
 
 - **ÁUDIO** abre a janela de configurações (driver, dispositivo, canais de
   entrada/saída, sample rate, buffer e, na seção inferior **MIDI INPUT**,
-  o seletor/status/REFRESH do controlador MIDI usado pela fonte `PIANO`).
+  o seletor/status/REFRESH do controlador MIDI usado pelos instrumentos
+  virtuais `PIANO`, `S.PIANO` e `S.BASS`).
   Drivers compilados: **ASIO** (`JUCE_ASIO=1`), WASAPI e DirectSound; **ASIO é
   o preferido** quando há driver instalado. Configuração (inclusive a escolha
   de MIDI) salva em `%APPDATA%\Seis\audio-device.xml`.
@@ -517,10 +554,14 @@ $cmake = "C:\Program Files\Microsoft Visual Studio\18\Community\Common7\IDE\Comm
 - Autoteste do metrônomo (gera `metronome-selftest.txt` com os tempos
   encontrados e a grade esperada, sem precisar de dispositivo de áudio):
   `& ".\build\windows-vs2026\bin\Seis.exe" --metronome-selftest`
-- Autoteste do piano virtual (gera `piano-selftest.txt` com picos/OK-FAIL de
-  nota, release, sustain CC64, velocity, acorde, voice stealing e All Notes
-  Off, sem precisar de dispositivo de áudio):
+- Autoteste do piano virtual sintetizado (gera `piano-selftest.txt` com
+  picos/OK-FAIL de nota, release, sustain CC64, velocity, acorde, voice
+  stealing e All Notes Off, sem precisar de dispositivo de áudio):
   `& ".\build\windows-vs2026\bin\Seis.exe" --piano-selftest`
+- Autoteste dos instrumentos sampleados (gera `sampled-selftest.txt` com
+  decodificação dos packs CC0, piano/baixo, camadas de velocidade, sustain,
+  release e fallback transposto do baixo, sem precisar de dispositivo de áudio):
+  `& ".\build\windows-vs2026\bin\Seis.exe" --sampled-selftest`
 - Build de Debug: `& $cmake --build --preset windows-vs2026-debug`.
 
 ---
@@ -537,13 +578,14 @@ $cmake = "C:\Program Files\Microsoft Visual Studio\18\Community\Common7\IDE\Comm
    Universal Audio Volt, 44,1 kHz, 512 spf.
 3. Para gravar a primeira pista: clique em **GRAVAR** na pista desejada
    (o botão acende em coral) e ajuste a fonte no badge ao lado do nome
-   (`IN1`/`IN2`/`IN1+2`/`PIANO`). Pressione **REC** (ou `R`). Ajuste **ENTRADA**
-   para ouvir o nível de monitoração; os LEDs da pista e os VUs mostram a saída.
-   Pressione **STOP** ou **REC**/`R` para finalizar (o WAV é salvo em seguida).
-   Para tocar/gravar pelo controlador MIDI USB, escolha `PIANO` no badge,
-   confira o dispositivo em **AUDIO → MIDI INPUT** (ou deixe no automático) e
-   toque as teclas: o áudio do piano é monitorado e gravado como qualquer
-   outra entrada.
+   (`IN1`/`IN2`/`IN1+2`/`PIANO`/`S.PIANO`/`S.BASS`). Pressione **REC** (ou `R`).
+   Ajuste **ENTRADA** para ouvir o nível de monitoração; os LEDs da pista e os
+   VUs mostram a saída. Pressione **STOP** ou **REC**/`R` para finalizar (o WAV
+   é salvo em seguida). Para tocar/gravar pelo controlador MIDI USB, escolha
+   `PIANO` (piano sintetizado), `S.PIANO` (piano sampleado) ou `S.BASS` (baixo
+   sampleado) no badge, confira o dispositivo em **AUDIO → MIDI INPUT** (ou
+   deixe no automático) e toque as teclas: o áudio do instrumento é monitorado
+   e gravado como qualquer outra entrada.
 4. Para overdub: deixe a nova pista armada e pressione **PLAY** (ou `R` a partir
    da posição desejada). As outras pistas tocam e a pista armada grava ao vivo
    no ponto do playhead. Use o clique na waveform ou REW/FFW para posicionar.
@@ -596,7 +638,8 @@ $cmake = "C:\Program Files\Microsoft Visual Studio\18\Community\Common7\IDE\Comm
 
 Valores são as posições normalizadas dos controles (0..1); o mapeamento para
 ganho/dB/Hz está em `Source/Audio/MixSettings.h`. Em `inputSource`,
-`0`=IN1, `1`=IN2, `2`=IN1+2 (estéreo) e `3`=PIANO (piano virtual MIDI).
+`0`=IN1, `1`=IN2, `2`=IN1+2 (estéreo), `3`=PIANO (piano virtual sintetizado),
+`4`=S.PIANO (piano sampleado) e `5`=S.BASS (baixo sampleado).
 Em `clips`, `layer` é o índice da camada (0 = base `Pista N.wav`; 1, 2, ... =
 camadas de punch listadas em `layers`, com `offsetSeconds` = posição temporal
 do sample 0 do arquivo da camada). Em cada instante, a maior camada cujo clipe
@@ -608,8 +651,11 @@ Projetos schema 1 (sem `layers`/`layer`) carregam com tudo na camada 0.
 ## Estrutura do código
 
 ```
-CMakeLists.txt / CMakePresets.json   build JUCE + BinaryData (fontes Rubik, cliques, ícone e arte 3D)
+CMakeLists.txt / CMakePresets.json   build JUCE + BinaryData (fontes Rubik, cliques, ícone, arte 3D e packs de samples)
 assets/
+  samples/piano.pack                 piano sampleado CC0 (Upright Piano KW; 66 amostras/zonas, mono 16-bit 32 kHz FLAC, ~4,2 MB, embutido via BinaryData)
+  samples/bass.pack                  baixo sampleado CC0 (Finger Bass YR; 12 amostras/zonas, mono 16-bit 32 kHz FLAC, ~0,8 MB, embutido via BinaryData)
+  samples/CREDITS.txt                créditos/proveniência e licença CC0 1.0 dos samples originais
   fonts/Rubik-{Regular,Medium,SemiBold}.ttf   embutidas via BinaryData
   fonts/DigitalDisplay.ttf            fonte digital do contador (de digital_display/, embutida via BinaryData)
   transport-sounds/click-{press,release}.wav  embutidos via BinaryData
@@ -625,7 +671,7 @@ export_ui/                            export do Blender atualizado (background_c
 gravador-6-pistas-v3.html            referência visual original
 preview.png                          prévia renderizada pelo próprio app
 Source/
-  Main.cpp                           JUCEApplication, janela com proporção travada, --render-preview, --metronome-selftest, --piano-selftest
+  Main.cpp                           JUCEApplication, janela com proporção travada, --render-preview, --metronome-selftest, --piano-selftest, --sampled-selftest
   MainComponent.h/.cpp               Stage 1820x1080, timer 60 Hz, projeto, autosave, biblioteca de projetos (painel central, scan de subpastas, criar/trocar), comandos, atalhos, IN/OUT/PUNCH IN/PUNCH OUT, clipes/Solo
   AppInfo.h
   Audio/
@@ -635,8 +681,9 @@ Source/
     Metronome.h/.cpp                 metrônomo: agendamento por amostra na linha do tempo + clique sintetizado
     Clip.h                           TrackClip (região + camada em segundos, full bounds) e TrackLayerInfo (camada de punch: índice, arquivo, offset)
     TrackAudio.h/.cpp                buffer em chunks (16 384), leitura/escrita RT, resample, WAV load, picos, clearRange
-    VirtualPiano.h/.cpp              piano polifônico embutido (juce::Synthesiser + vozes aditivas, 20 vozes, sustain CC64, sem samples/plugins)
-    AudioEngine.h/.cpp               dispositivo (ASIO/WASAPI/DS), callback RT, MIDI In/fonte PIANO, camadas por pista (base + punch em WAVs próprios), resolução da camada mais alta por clipe, transporte, range IN/OUT, punch-in pré-roll/punch-out por amostra, save em thread
+    VirtualPiano.h/.cpp              piano sintetizado embutido (juce::Synthesiser + vozes aditivas, 20 vozes, sustain CC64, fonte PIANO)
+    SampledInstrument.h/.cpp         instrumento sample-based leve (packs SEISPK01 em FLAC: Upright Piano KW 66 zonas/2 velocidades e Finger Bass YR 12 zonas; vozes com pitch-shift, interpolação cúbica, velocity, sustain CC64 e release, sem alocação no callback)
+    AudioEngine.h/.cpp               dispositivo (ASIO/WASAPI/DS), callback RT, MIDI In + buffers dos 3 instrumentos (PIANO/S.PIANO/S.BASS), camadas por pista (base + punch em WAVs próprios), resolução da camada mais alta por clipe, transporte, range IN/OUT, punch-in pré-roll/punch-out por amostra, save em thread
     Exporter.h/.cpp                  MixdownExporter: render offline pelo mesmo MixProcessor (respeita IN/OUT)
     ProjectState.h/.cpp              leitura/escrita do .rec (SeisProject schema 2, trimStart/trimEnd, clips com layer e layers de punch; compatível com schema 1)
     Transport.h
@@ -652,16 +699,18 @@ Source/
     Toolbar.h/.cpp                   barra de comandos sobreposta à top-bar do render (projeto, status, METRÔNOMO + volume + LEDs de tempo + BPM, MONITOR/PROJETO/EXPORTAR/ÁUDIO; PROJECT acende quando o painel de projetos está aberto)
     ProjectsPanel.h/.cpp             janela central compacta (420x700 lógicos) vetorial da biblioteca de projetos (pasta-base, CHANGE FOLDER, REFRESH, lista clicável com OPEN, campo de nome + NEW PROJECT, status, X)
     LookAndFeel.h/.cpp               cores dos widgets JUCE (menus, editores, janela de áudio)
-    AudioSettingsWindow.h/.cpp       AudioDeviceSelectorComponent + seletor/status/REFRESH de entrada MIDI (piano virtual) em janela própria
+    AudioSettingsWindow.h/.cpp       AudioDeviceSelectorComponent + seletor/status/REFRESH de entrada MIDI (instrumentos virtuais PIANO/S.PIANO/S.BASS) em janela própria
 ```
 
 ### Caminho de áudio em tempo real
 
 ```
 controlador MIDI USB → juce::MidiInput → MidiMessageCollector
-   → VirtualPiano (juce::Synthesiser, 20 vozes) → synthBuffer estéreo
+   → VirtualPiano (synth, 20 vozes) → synthBuffer (PIANO)
+   → SampledInstrument piano (24 vozes) → sampledPianoBuffer (S.PIANO)
+   → SampledInstrument baixo (12 vozes) → sampledBassBuffer (S.BASS)
 entradas do dispositivo (até 2)
-   └─ pistas armadas: fonte IN1/IN2/IN1+2 ou PIANO (synthBuffer)
+   └─ pistas armadas: fonte IN1/IN2/IN1+2 ou PIANO/S.PIANO/S.BASS (buffer do instrumento)
                                           → captura crua na camada alvo (base no REC normal; nova camada no punch)
                                           → channel strip (trim → HP → EQ → comp → pan → fader → envio)
    └─ demais pistas (tocando/gravando): resolve a camada mais alta cujo clipe cobre o playhead → channel strip
@@ -863,19 +912,51 @@ todas as pistas → soma no bus master + retorno do reverb (Freeverb com pré-de
   waveform e o projeto foram restaurados. O injetor temporário de MIDI foi
   removido antes do commit e o build final foi recompilado e testado com o
   autoteste e o preview.
+- **Instrumentos sampleados — autoteste offline** (`--sampled-selftest`, 48 kHz,
+  blocos de 256): pack do piano decodificado (66 amostras/66 zonas) e pack do
+  baixo (12/12); piano C4 vel. 0,8 → pico 0,2128, silêncio antes da nota,
+  release zerado após 1,05 s, canais L/R idênticos e valores finitos; velocity
+  0,25 → pico 0,0390 contra 0,2635 em velocity 0,95 (camadas vL/vH); sustain
+  CC64 manteve pico 0,0440 em 0,55..0,85 s após o Note Off e zerou após soltar
+  o pedal; baixo E1 (MIDI 28) → pico 0,3536 com cauda zerada após o release e
+  fallback transposto C4 → pico 0,3534. Resultado `OVERALL: OK` (processo
+  completo de decodificação + render em ~0,38 s).
+- **Instrumentos sampleados — ao vivo em pasta temporária isolada** (ASIO
+  Universal Audio Volt 44,1 kHz / 512, notas MIDI injetadas temporariamente
+  pelo callback de entrada): pista 1 com 4 cliques no badge (`IN1 → IN2 →
+  IN1+2 → PIANO → S.PIANO`) ficou `S.PIANO`; armada e vazia, o LED da pista e
+  os VUs acenderam monitorando o piano sampleado ao vivo; um REC de ~3,70 s
+  gerou `Pista 1.wav` 24-bit estéreo 44,1 kHz com pico 0,3960 / RMS 0,0673 e o
+  `.rec` salvou `inputSource: 4`. Depois de desarmar a pista 1, a pista 2
+  ciclou 4 vezes a partir de `IN2` até `S.BASS` (`inputSource: 5`), monitorou o
+  baixo sampleado com LED/VU ativos e gravou `Pista 2.wav` de ~3,68 s com pico
+  0,8917 / RMS 0,1006 (acorde de 3 notas sobrepostas). Os rótulos `S.PIANO` e
+  `S.BASS` caberam no badge sem cortar os nomes das pistas. Ao reabrir o
+  projeto, os badges voltaram em `S.PIANO`/`S.BASS` e as waveforms das duas
+  pistas foram restauradas. O injetor temporário de MIDI foi removido antes do
+  commit e o build final foi recompilado e testado com os autotestes e o
+  preview; nenhum sample original em `Samples/` foi alterado.
 
 ## Limitações conhecidas / ideias futuras
 
 - Metrônomo fixo em **4/4** (acento no 1º tempo), sem subdivisões, contagem de
   entrada (count-in) ou sons alternativos.
-- O piano virtual é **um só instrumento global** de síntese simples (sem
-  samples, SoundFont/SFZ, plugins VST/AU/CLAP, MPE, MIDI 2.0 ou gravação de
-  eventos MIDI na timeline): aceita MIDI 1.0 canal comum (Note On/Off com
-  velocity, CC64 sustain e All Notes Off), não implementa pitch bend/aftertouch
-  nem separa vozes por pista — pistas armadas com fonte `PIANO` compartilham o
-  mesmo sinal. O controlador precisa ser MIDI USB/WinMM visível no Windows;
-  mudanças de porta são tratadas pelo botão **REFRESH** e pela atualização
-  automática da lista com a janela de áudio aberta.
+- Os três instrumentos virtuais (`PIANO`, `S.PIANO`, `S.BASS`) são **globais**
+  e recebem o mesmo MIDI 1.0 canal comum (Note On/Off com velocity, CC64
+  sustain e All Notes Off): não implementam pitch bend/aftertouch/MPE/MIDI 2.0
+  nem gravação de eventos MIDI na timeline, e pistas armadas com a mesma fonte
+  compartilham o mesmo sinal (não há separação de vozes por pista). O
+  controlador precisa ser MIDI USB/WinMM visível no Windows; mudanças de porta
+  são tratadas pelo botão **REFRESH** e pela atualização automática da lista
+  com a janela de áudio aberta.
+- Os instrumentos sampleados são derivados leves (mono, 16-bit, 32 kHz, FLAC)
+  dos bancos **CC0 1.0** Upright Piano KW e Finger Bass YR do FreePats
+  (`assets/samples/CREDITS.txt`), sem parser SFZ/SF2 nem plugins VST/AU/CLAP.
+  Não implementam os loops nem os filtros `cutoff` do SFZ original: o piano
+  toca a amostra completa com decaimento natural e envelope de release, e o
+  baixo usa as 12 amostras E1..D#2 com transposição da amostra mais próxima
+  fora da faixa original; não há controle de volume/afinação por zona ou troca
+  de instrumento sampleado em runtime além das fontes `S.PIANO`/`S.BASS`.
 
 - Não há undo/redo dentro do app. O **REC normal (sem punch)** é destrutivo:
   sobrescreve a camada base `Pista N.wav` (backup em `Backups/`) e apara os

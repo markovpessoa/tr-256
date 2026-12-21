@@ -711,19 +711,23 @@ void InlineName::editorAboutToBeHidden (juce::TextEditor*)
 InputBadge::InputBadge()
 {
     setMouseCursor (juce::MouseCursor::PointingHandCursor);
-    setTooltip ("Record source: IN1, IN2, IN1+2 or PIANO (MIDI virtual) (click to cycle)");
+    setTooltip ("Record source: IN1, IN2, IN1+2, PIANO (synth), S.PIANO (sampled) or S.BASS (sampled) (click to cycle)");
 }
 
 float InputBadge::preferredWidth()
 {
-    static const float w = juce::jmax (theme::textWidth (theme::font (theme::Weight::medium, 9.0f, 0.04f), "IN1+2"),
-                                       theme::textWidth (theme::font (theme::Weight::medium, 9.0f, 0.04f), "PIANO")) + 8.0f;
+    const auto f = theme::font (theme::Weight::medium, 9.0f, 0.04f);
+    float maxW = theme::textWidth (f, "IN1+2");
+    maxW = juce::jmax (maxW, theme::textWidth (f, "PIANO"));
+    maxW = juce::jmax (maxW, theme::textWidth (f, "S.PIANO"));
+    maxW = juce::jmax (maxW, theme::textWidth (f, "S.BASS"));
+    static const float w = maxW + 8.0f;
     return std::ceil (w);
 }
 
 void InputBadge::setSource (int newSource)
 {
-    newSource = juce::jlimit (0, 3, newSource);
+    newSource = juce::jlimit (0, 5, newSource);
 
     if (source != newSource)
     {
@@ -748,7 +752,10 @@ void InputBadge::paint (juce::Graphics& g)
 
     const juce::String text = source == 0 ? "IN1"
                                          : (source == 1 ? "IN2"
-                                                        : (source == 2 ? "IN1+2" : "PIANO"));
+                                                        : (source == 2 ? "IN1+2"
+                                                                       : (source == 3 ? "PIANO"
+                                                                                      : (source == 4 ? "S.PIANO"
+                                                                                                     : "S.BASS"))));
     theme::drawText (g, text, { 0.0f, 0.0f, (float) getWidth(), (float) getHeight() },
                      juce::Justification::centred,
                      theme::font (theme::Weight::medium, 9.0f, 0.04f),
@@ -775,7 +782,7 @@ void InputBadge::mouseUp (const juce::MouseEvent& e)
 
     if (wasPressed && juce::Rectangle<float> ((float) getWidth(), (float) getHeight()).contains (e.position))
     {
-        source = (source + 1) % 4;
+        source = (source + 1) % 6;
 
         if (onClick != nullptr)
             onClick();
