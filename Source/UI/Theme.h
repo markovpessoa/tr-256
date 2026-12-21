@@ -32,6 +32,29 @@ namespace colours
     inline const juce::Colour vuTicks        { 0xff6a7190 };
 }
 
+/** Palette for the light brushed-metal redesign (export_ui light faceplate):
+    graphite ink for text/lines over the grey panel, and dark tones over the
+    orange waveform display. */
+namespace light
+{
+    inline const juce::Colour panel           { 0xffc0bfbd };
+    inline const juce::Colour knobMetalLight  { 0xffe9e8e5 };
+    inline const juce::Colour knobMetalDark   { 0xff9c9b98 };
+    inline const juce::Colour controlFill     { 0xffd4d3d1 };
+    inline const juce::Colour ink             { 0xff1e2023 };
+    inline const juce::Colour muted           { 0xff4b4e53 };
+    inline const juce::Colour line            { 0xff74767a };
+    inline const juce::Colour orangeDisplay   { 0xffbf6734 };
+    inline const juce::Colour waveformInk     { 0xff1b110c };
+    inline const juce::Colour waveformTrim    { 0xff2b0b08 };
+    inline const juce::Colour waveformPunch   { 0xff0c1b2e };
+    inline const juce::Colour cream           { 0xfff2e8dc };
+}
+
+/** Maps the dark-panel accent colours to deeper equivalents that keep
+    contrast on the light metal panel and the orange waveform strip. */
+juce::Colour accentOnLight (juce::Colour accent);
+
 enum class Weight { regular, medium, semibold };
 
 /** Rubik (embedded TTF) with optional tracking (CSS letter-spacing / em). */

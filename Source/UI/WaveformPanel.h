@@ -28,7 +28,7 @@ public:
     {
         int trackIndex { -1 };
         juce::String name;
-        juce::Colour colour { 0xfff0884a };
+        juce::Colour colour { 0xff1b110c };
         std::vector<TrackClip> clips;
         std::vector<int> layers;
     };

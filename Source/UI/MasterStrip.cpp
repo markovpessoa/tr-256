@@ -98,16 +98,22 @@ void MasterStrip::resized()
     placeKnob (compThreshKnob, skin3d::masterCompCenter, masterKnobBox);
     placeKnob (satKnob,        skin3d::masterSatCenter,  masterKnobBox);
 
-    // Fader + two LED meters beside the baked track, centred on its exact
-    // pixel column.
+    // Fader + LED meters beside the baked track, centred on its measured
+    // pixel column. The light faceplate bakes one black meter slot for the
+    // master; the stereo L/R bars share it side by side (7 px each, 2 px gap).
     const float trackLocalX = skin3d::masterFaderCanvasX - (float) getX();
     const float faderTop = skin3d::masterFaderTopCanvasY - (float) getY();
     const float faderH = skin3d::masterFaderBottomCanvasY - skin3d::masterFaderTopCanvasY;
-    const float faderX = trackLocalX - 32.0f;
+    const float faderX = trackLocalX - 25.5f;
 
-    fader.setBounds (toIntRect (faderX, faderTop, 64.0f, faderH));
-    meterL.setBounds (toIntRect (faderX - 18.0f, faderTop, 8.0f, faderH));
-    meterR.setBounds (toIntRect (faderX - 8.0f, faderTop, 8.0f, faderH));
+    fader.setBounds (toIntRect (faderX, faderTop, 51.0f, faderH));
+
+    const float meterCenterX = skin3d::masterMeterCanvasX - (float) getX();
+    const float meterTop = skin3d::meterSlotTopCanvasY + 4.0f - (float) getY();
+    const float meterH = (skin3d::meterSlotBottomCanvasY - skin3d::meterSlotTopCanvasY) - 8.0f;
+
+    meterL.setBounds (toIntRect (meterCenterX - 8.0f, meterTop, 7.0f, meterH));
+    meterR.setBounds (toIntRect (meterCenterX + 1.0f, meterTop, 7.0f, meterH));
 
     grLeds.setBounds (toIntRect (cx - 20.0f, faderTop - 25.0f, 40.0f, 6.0f));
 

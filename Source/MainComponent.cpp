@@ -137,13 +137,15 @@ namespace
 
     juce::Colour clipColourForTrack (int track)
     {
+        // Deep tones that keep contrast over the orange waveform display of
+        // the light-metal redesign.
         static const juce::Colour palette[] = {
-            theme::colours::orange,
-            theme::colours::blue,
-            theme::colours::green,
-            theme::colours::coral,
-            theme::colours::orange.interpolatedWith (juce::Colours::white, 0.30f),
-            theme::colours::blue.interpolatedWith (juce::Colours::white, 0.30f)
+            juce::Colour (0xff1b110c),
+            juce::Colour (0xff14365c),
+            juce::Colour (0xff0d4a3b),
+            juce::Colour (0xff5b1420),
+            juce::Colour (0xff3c2457),
+            juce::Colour (0xff3a322a)
         };
 
         return palette[juce::jlimit (0, numTracks - 1, track)];

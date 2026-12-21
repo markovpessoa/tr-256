@@ -40,6 +40,9 @@ public:
         (used for controls that have no baked knob in the render). */
     void setSkinOwnHead (bool on) { skinOwnHead = on; repaint(); }
 
+    /** Vector knob drawn over the light metal toolbar instead of a dark panel. */
+    void setLightSurface (bool on) { lightSurface = on; repaint(); }
+
     std::function<void (float)> onValueChange;
 
     void paint (juce::Graphics&) override;
@@ -58,6 +61,7 @@ private:
     bool showCaption { true };
     bool skin3D { false };
     bool skinOwnHead { false };
+    bool lightSurface { false };
     float preferredWidth { 40.0f };
     bool dragging { false };
     float dragStartY { 0.0f };
@@ -188,6 +192,10 @@ public:
     void setActive (bool on);
     void setMarkerEnabled (bool shouldEnable);
 
+    /** Waveform marker buttons sit on the orange display strip and use a
+        dark pill with cream text instead of the dark-panel outline style. */
+    void setOnOrangeSurface (bool on) { onOrangeSurface = on; repaint(); }
+
     std::function<void()> onClick;
 
     void paint (juce::Graphics&) override;
@@ -203,6 +211,7 @@ private:
     bool enabled { true };
     bool pressed { false };
     bool hover { false };
+    bool onOrangeSurface { false };
 
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (MarkerButton)
 };

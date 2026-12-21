@@ -5,39 +5,38 @@ Elemento: REW
   Tipo: Sequencia/Estados (3 imagens)
   Pasta: REW/
   Arquivos: REW_inactive.png, REW_pressed.png, REW_active.png
-  Bounds: X=1141, Y=866, Largura=102, Altura=72
+  Bounds: X=1137, Y=861, Largura=102, Altura=76
 ----------------------------------------
 Elemento: STOP
   Tipo: Sequencia/Estados (3 imagens)
   Pasta: STOP/
   Arquivos: STOP_inactive.png, STOP_pressed.png, STOP_active.png
-  Bounds: X=1246, Y=866, Largura=102, Altura=72
+  Bounds: X=1242, Y=861, Largura=102, Altura=76
 ----------------------------------------
 Elemento: PLAY
   Tipo: Sequencia/Estados (3 imagens)
   Pasta: PLAY/
   Arquivos: PLAY_inactive.png, PLAY_pressed.png, PLAY_active.png
-  Bounds: X=1353, Y=866, Largura=102, Altura=72
+  Bounds: X=1348, Y=861, Largura=102, Altura=76
 ----------------------------------------
 Elemento: PAUSE
   Tipo: Sequencia/Estados (3 imagens)
   Pasta: PAUSE/
   Arquivos: PAUSE_inactive.png, PAUSE_pressed.png, PAUSE_active.png
-  Bounds: X=1461, Y=866, Largura=102, Altura=72
+  Bounds: X=1457, Y=861, Largura=102, Altura=76
 ----------------------------------------
 Elemento: FFW
   Tipo: Sequencia/Estados (3 imagens)
   Pasta: FFW/
   Arquivos: FFW_inactive.png, FFW_pressed.png, FFW_active.png
-  Bounds: X=1568, Y=866, Largura=102, Altura=72
+  Bounds: X=1564, Y=861, Largura=102, Altura=76
 ----------------------------------------
 Elemento: REC
   Tipo: Sequencia/Estados (3 imagens)
   Pasta: REC/
   Arquivos: REC_inactive.png, REC_pressed.png, REC_active.png
-  Bounds: X=1673, Y=866, Largura=102, Altura=72
+  Bounds: X=1672, Y=861, Largura=102, Altura=76
 ----------------------------------------
-
 Elemento: Tape
   Tipo: Sequencia/Estados (139 imagens)
   Pasta: Tape/

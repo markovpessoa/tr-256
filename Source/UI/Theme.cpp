@@ -26,6 +26,15 @@ namespace
     }
 }
 
+juce::Colour accentOnLight (juce::Colour accent)
+{
+    if (accent == colours::blue)   return juce::Colour (0xff1d4ed8);
+    if (accent == colours::green)  return juce::Colour (0xff0f766e);
+    if (accent == colours::orange) return juce::Colour (0xffb45309);
+    if (accent == colours::coral)  return juce::Colour (0xffbe123c);
+    return accent.darker (0.35f);
+}
+
 juce::Font font (Weight weight, float height, float tracking)
 {
     return juce::Font (juce::FontOptions (typefaceFor (weight))

@@ -9,7 +9,7 @@ VUs, contador, waveform, transporte e retorno de reverb.
 
 ![Interface do Seis](preview.png)
 
-A interface usa um **skin 3D** gerado no **Blender** (`export_ui/background_completo.png`, 1820×1080, embutido **sem recorte** em `assets/ui3d/faceplate.png`): o painel 3D renderizado é a base visual — os pixels RGB são **idênticos** aos da imagem original — e o JUCE desenha por cima apenas as partes vivas: traços curtos cinza na borda dos knobs (posições vindas do `export_ui/areas_clique.svg`), cap 3D do fader (`export_ui/Fader/Fader_0162.png`, já exportado com alfa) sobre os trilhos escuros do render, agulhas dos VUs, dígitos do contador, os 139 quadros do tape (`export_ui/Tape/Tape_0001..0139.png`, animação dos carretéis), os bitmaps de estado dos botões de transporte (`export_ui/<BOTÃO>/*.png`, alinhados pixel a pixel conforme `coordenadas_imagens.txt` e medição do fundo), medidores de LED, arme/M/S, nomes/entrada e a waveform. Os controles da barra superior (projeto/status, metrônomo, MONITOR/PROJECT/EXPORT/AUDIO) ficam em vetor (Rubik) **sobrepostos à barra de título já renderizada** (`top-bar`, à direita de “Multitrack Tape Recorder”), sem faixa extra acima da imagem; o desenho usa reamostragem de alta qualidade quando a janela é redimensionada.
+A interface usa o **redesign em metal claro** gerado no **Blender** (`export_ui/background_completo.png`, 1820×1080, embutido **sem recorte** em `assets/ui3d/faceplate.png`): painel cinza escovado, janelas de pista/contador/metros em preto, VUs escuros e visor da waveform em laranja; os pixels RGB do fundo são **idênticos** aos da imagem original e o JUCE desenha por cima apenas as partes vivas: traços curtos em **grafite** na borda dos knobs (posições vindas do `export_ui/areas_clique.svg`), cap 3D do fader (`export_ui/Fader/Fader_0162.png`, 51×73 px, já exportado com alfa) sobre os trilhos claros do render, agulhas dos VUs, dígitos do contador, os 139 quadros do tape (`export_ui/Tape/Tape_0001..0139.png`, animação dos carretéis), os bitmaps de estado dos botões de transporte (`export_ui/<BOTÃO>/*.png`, alinhados pixel a pixel conforme `coordenadas_imagens.txt` e medição do fundo), medidores de LED, arme/M/S, nomes/entrada e a waveform em tinta escura sobre o visor laranja. Os controles da barra superior (projeto/status, metrônomo, MONITOR/PROJECT/EXPORT/AUDIO) ficam em vetor (Rubik) **sobrepostos à barra de título já renderizada** (`top-bar`, à direita de “Multitrack Tape Recorder”), sem faixa extra acima da imagem, com contraste adaptado à superfície clara; o desenho usa reamostragem de alta qualidade quando a janela é redimensionada.
 
 ---
 
@@ -43,11 +43,11 @@ Cada pista tem:
   preenchida quando armada), **M** azul para **MUDO** e **S** laranja para
   **SOLO**.
 - **Knobs 3D**: os oito knobs da pista são renderizados no painel Blender em
-  zigue-zague (INPUT, HPF, HIGH, MID, LOW, COMP, REVERB e PAN, com as legendas
-  em inglês já assadas no render). Sobre cada knob, o JUCE desenha somente um
-  **traço curto cinza** (`#aeb4c3`) apenas na borda externa do knob (sem ir até
-  o centro) que gira conforme o valor; arrastar para cima/baixo (140 px = faixa
-  completa), roda do mouse e
+  metal claro, em zigue-zague (INPUT, HPF, HIGH, MID, LOW, COMP, REVERB e PAN,
+  com as legendas em inglês já assadas no render). Sobre cada knob, o JUCE
+  desenha somente um **traço curto em grafite** (`#1e2023`, com leve sombra)
+  na borda externa do knob (sem ir até o centro) que gira conforme o valor;
+  arrastar para cima/baixo (140 px = faixa completa), roda do mouse e
   duplo clique (reset) continuam funcionando. Os **LEDs de GR** (4 pontos) ficam
   entre o knob PAN e o topo do fader.
 - **Nome/entrada**: o nome editável (até 18 caracteres, maiúsculas) e o badge
@@ -56,21 +56,22 @@ Cada pista tem:
   (duplo clique renomeia; clique no badge abre o menu de fontes com
   **INPUTS**/**INSTRUMENTS**/**DRUMS**; botão direito abre o menu de contexto).
 - **Fader**: cap 3D renderizado (`export_ui/Fader/Fader_0162.png`, 51 × 73 px,
-  já exportado com transparência/alfa) deslizando sobre o trilho escuro assado
+  já exportado com transparência/alfa) deslizando sobre o trilho claro assado
   no painel, sem overlay por cima do cap; o componente é centralizado na
   coluna de pixels exata de cada trilho (mapeamento novo do SVG/render) e o
-  curso vertical acompanha o trilho (canais e master 698..899 px lógicos).
-  0,7 ≈ unidade, 1,0 = +6 dB. Ao
-  lado esquerdo do trilho fica o **medidor de LED** de 16 segmentos em
-  **laranja** (segmentos apagados em laranja escuro; os dois últimos acesos
-  em laranja mais claro), com pico pós-cadeia da pista. Os dois medidores do
-  master usam o mesmo esquema laranja.
+  curso vertical acompanha o trilho (canais e master 698..916 px lógicos).
+  0,7 ≈ unidade, 1,0 = +6 dB. Ao lado esquerdo do trilho fica o **medidor de
+  LED** de 16 segmentos em **laranja** dentro da fenda preta de 18 px do render
+  (segmentos apagados em laranja escuro; os dois últimos acesos em laranja mais
+  claro), com pico pós-cadeia da pista. O master tem uma única fenda preta de
+  medidor no render; os dois medidores estéreo L/R (7 px cada) dividem essa
+  mesma fenda lado a lado.
 
 Master:
 
 - A coluna central do painel 3D traz o **Reverb** no topo (LEVEL, TIME,
-  PRE-DELAY, TONE — 171 × 211 px lógicos, knobs assados com ponteiros
-  traços cinza na borda) e abaixo o **Master** (171 × 656 px) com EQ de 3 bandas (HIGH, MID,
+  PRE-DELAY, TONE — 171 × 211 px lógicos, knobs assados com ponteiros em
+  grafite na borda) e abaixo o **Master** (171 × 656 px) com EQ de 3 bandas (HIGH, MID,
   LOW), compressor (COMP), saturação (SAT), fader master e dois medidores de
   LED à esquerda do trilho. O compressor do master continua tendo **Limiar**
   (0 a −40 dB) e o makeup salvo no projeto (0 a +12 dB) continua sendo
@@ -102,14 +103,14 @@ a 1 brilhante; damping do Freeverb), no painel **em cima do master**.
   para `assets/fonts/DigitalDisplay.ttf`), dimensionados para caber e
   centralizados na janela preta do deck renderizada (612 × 147 px lógicos), com
   um leve brilho laranja ao redor dos segmentos; sem legenda.
-- **Waveform**: fica na **tela preta de largura total** já embutida na base do
-  painel 3D (1698 × 81 px lógicos, abaixo dos canais/master/deck), sem moldura
+- **Waveform**: fica no **visor laranja de largura total** já embutido na base do
+  painel 3D (1702 × 86 px lógicos, abaixo dos canais/master/deck), sem moldura
   própria, com a waveform **verticalmente centralizada no visor** ocupando
-  quase toda a altura (64 px dos 81 px do visor) e apenas 4 px de margem
-  lateral. Desenho tradicional: envelope simétrico preenchido
-  em **laranja**, com contorno fino; sem áudio mostra uma linha central fina
-  laranja. Mostra
-  **1024 bins** de visão geral (playhead em linha clara) ou o envelope rolante
+  quase toda a altura (64 px dos 86 px do visor) e apenas 4 px de margem
+  lateral. Desenho tradicional: envelope simétrico preenchido em **tinta
+  escura** (`#1b110c`), com contorno fino; sem áudio mostra uma linha central
+  fina escura. Mostra
+  **1024 bins** de visão geral (playhead em linha escura) ou o envelope rolante
   de **360 amostras** enquanto grava, amostrado a cada **40 ms** (~25
   atualizações/s, ~14,4 s de histórico):
   - parado/tocando/pausado: visão geral do mix (soma das pistas audíveis com
@@ -120,14 +121,17 @@ a 1 brilhante; damping do Freeverb), no painel **em cima do master**.
   - **Grid de compassos**: o botão **GRID** no canto superior direito do visor
     ativa/desativa um grid minimalista **só de compassos** (4/4 no BPM do
     metrônomo, sem subdivisões de tempos): linhas verticais finas e discretas
-    em cinza-claro translúcido, sem rótulos, desenhadas atrás/sobre a visão
+    em tinta escura translúcida, sem rótulos, desenhadas atrás/sobre a visão
     geral na posição temporal exata de cada compasso (ex.: 120 BPM = linhas a
     cada 2 s). Desligado por padrão; acompanha mudanças de BPM e duração da
-    linha do tempo; fica oculto no modo rolante da gravação.
-- **Transporte**: seis teclas 3D na base do deck — REW, STOP (parar/rewind),
+    linha do tempo; fica oculto no modo rolante da gravação. Os botões
+    **GRID/SNAP/IN/OUT/PUNCH IN/PUNCH OUT** ficam dentro de pílulas escuras com
+    texto creme/realce para contraste sobre o laranja.
+- **Transporte**: seis teclas na base do deck — REW, STOP (parar/rewind),
   PLAY (play/pause), **PAUSE** (pausa/retoma), FFW e REC. Cada estado
   (inactive/pressed/active) usa diretamente o bitmap correspondente exportado
-  em `export_ui/<BOTÃO>/*.png`, colocado pixel a pixel sobre a tecla renderizada
+  em `export_ui/<BOTÃO>/*.png` (102×76 px; STOP 103×76), colocado pixel a pixel
+  sobre a tecla renderizada em `X=1137/1242/1348/1457/1564/1672`, `Y=861`
   (sem realces vetoriais por cima).
   - **REW/FFW** são contínuos enquanto segurados (mouse ou setas), a 10× a
     velocidade real, limitados a 0 e ao fim da linha do tempo; ignorados
@@ -151,8 +155,9 @@ a 1 brilhante; damping do Freeverb), no painel **em cima do master**.
 - **IN / OUT**: botões no canto superior direito da waveform marcam o início e o
   fim audíveis no ponto atual do playhead (precisam de linha do tempo com áudio;
   não durante gravação/exportação; intervalo mínimo de 20 ms). Os marcadores
-  aparecem na waveform como linhas **coral** com bandeirinhas e rótulos
-  `IN`/`OUT`; as áreas fora do intervalo ficam escurecidas. Durante o PLAY, o
+  aparecem na waveform como linhas em **vermelho muito escuro** (`#2b0b08`)
+  com bandeirinhas e rótulos `IN`/`OUT`; as áreas fora do intervalo ficam
+  escurecidas com tinta translúcida. Durante o PLAY, o
   playhead começa no **IN** (se estiver antes ou depois do OUT) e para no
   **OUT**; clicar/arrastar na waveform ou fazer scrub com o transporte rodando
   fica limitado ao intervalo (parado é possível posicionar livremente para
@@ -162,8 +167,8 @@ a 1 brilhante; damping do Freeverb), no painel **em cima do master**.
   ficam no `.rec` e são aplicados ao abrir o projeto.
 - **PUNCH-IN**: o botão **PUNCH IN** (canto superior direito da waveform)
   arma/desarma um marcador de punch-in no ponto atual do playhead (linha e
-  bandeira **laranja** com rótulo `PUNCH IN` na waveform; só funciona com áudio
-  na linha do tempo). Com o PUNCH IN armado e ao menos uma pista armada,
+  bandeira em **azul-marinho escuro** `#0c1b2e` com rótulo `PUNCH IN` na
+  waveform; só funciona com áudio na linha do tempo). Com o PUNCH IN armado e ao menos uma pista armada,
   pressionar **REC** (ou `R`) inicia a gravação em **pré-roll**: o transporte
   começa a tocar do playhead atual com as pistas existentes (inclusive as
   armadas, que tocam o áudio antigo) e a captura crua das pistas armadas só
@@ -184,7 +189,8 @@ a 1 brilhante; damping do Freeverb), no painel **em cima do master**.
   ponto de punch-in a captura em camadas continua até parar (o trecho anterior
   ao punch e o depois da parada continuam com as camadas existentes).
 - **PUNCH-OUT**: o botão **PUNCH OUT** arma/desarma um marcador de punch-out no
-  ponto atual do playhead (linha e bandeira **laranja** com rótulo `PUNCH OUT`,
+  ponto atual do playhead (linha e bandeira em **azul-marinho escuro**
+  `#0c1b2e` com rótulo `PUNCH OUT`,
   apontando para a esquerda; também exige áudio na linha do tempo). Pode ser
   usado junto com o PUNCH IN ou sozinho (nesse caso a captura começa na hora,
   no playhead atual). Com pelo menos uma pista armada, ao atingir o ponto de
@@ -630,12 +636,32 @@ a 1 brilhante; damping do Freeverb), no painel **em cima do master**.
   (`Pista N.wav`, `Backups/`, `Mix/`, `.rec`).
 - Canvas lógico fixo de **1820 × 1080**: a imagem de fundo 3D completa do
   Blender (`export_ui/background_completo.png`, embutida sem recorte em
-  `assets/ui3d/faceplate.png`), sem faixa extra acima da imagem. A tela preta
-  full-width da waveform já faz parte da base do painel 3D (1698 × 81 px
-  lógicos); a barra de comandos fica sobreposta à barra de título renderizada
-  (`top-bar`, à direita de “Multitrack Tape Recorder”). A janela trava a
+  `assets/ui3d/faceplate.png`), sem faixa extra acima da imagem. O redesign
+  claro usa painel em metal escovado cinza (`#c0bfbd`), janelas de nome e de
+  contador pretas, VUs escuros, fendas pretas de medidores e visor da waveform
+  laranja (`#bf6734`, 1702 × 86 px lógicos). A barra de comandos fica
+  sobreposta à barra de título renderizada (`top-bar`, à direita de
+  “Multitrack Tape Recorder”) com texto/controles em grafite e acentos
+  escurecidos para contraste; o mesmo vale para ponteiros de knob, botões
+  REC/M/S, LEDs de GR e pílulas de marcadores sobre o laranja. A janela trava a
   proporção **1820:1080** e escala o fundo uniformemente, então a imagem
   preenche a janela inteira sem cortes nem distorção.
+- Observações sobre o pacote `export_ui/` atual (o que não veio mapeado):
+  - `areas_clique.svg` traz só **um** hitbox `Rec-mute-solo-chN` por pista
+    (o recesso de baixo), embora o fundo tenha **três** botões vazios em relevo
+    por canal; os centros dos três recessos (y = 712/741/770 px no canvas)
+    foram medidos direto do `background_completo.png`.
+  - o SVG traz **uma** fenda `Meter-Master` de 18 px, enquanto o app sempre
+    mostrou dois medidores estéreo L/R; os dois bares de 7 px foram colocados
+    lado a lado dentro dessa única fenda.
+  - `coordenadas_imagens.txt` informa largura 102 para **STOP**, mas os PNGs
+    exportados `STOP_*.png` têm 103×76 px; o app usa a largura real do bitmap
+    (103 px) para alinhar pixel a pixel. As demais teclas têm 102×76 px.
+  - não há arquivos para os overlays desenhados pelo próprio app (ponteiros dos
+    knobs, segmentos de LED, agulhas de VU, dígitos do contador, glifos REC/M/S,
+    waveform/clipes/marcadores, barra superior e painel de projetos); eles são
+    vetoriais no JUCE, não assets faltantes do Blender. Ícones, fontes e sons
+    das teclas continuam em `assets/` (fora de `export_ui/`).
 - Janela: abre em ~**1456×864** de conteúdo (escala 0,8; proporção exata do
   fundo), limitada à área útil da tela.
 - `Seis.exe --render-preview saida.png [largura altura]` gera a prévia
@@ -837,15 +863,15 @@ Source/
     ProjectState.h/.cpp              leitura/escrita do .rec (SeisProject schema 3, trimStart/trimEnd, clips com layer/sourceStart e layers de punch; compatível com schemas 1 e 2)
     Transport.h
   UI/
-    Theme.h/.cpp                     paleta, Rubik embutida, textos e painéis
-    Skin3D.h/.cpp                    projeção câmera→canvas, regiões do layout 3D e carga das imagens embutidas (faceplate, cap, botões)
-    Widgets.h/.cpp                   Knob/Fader com skin 3D (ponteiro/cap), LedMeter, GrLeds, MarkerButton, MiniToggleButton, InlineName, InputBadge (dropdown de fonte: chevron, menu INPUTS/INSTRUMENTS/DRUMS com dicas de notas GM, item marcado)
-    TrackStrip.h/.cpp                overlay da pista sobre a coluna 3D (8 knobs em zigue-zague, fader, medidor, M/S/rec, nome/entrada)
-    MasterStrip.h/.cpp               overlay do master 3D (HIGH/MID/LOW/COMP/SAT, fader, 2 medidores, GR; sem knob GAIN)
+    Theme.h/.cpp                     paleta escura dos painéis + paleta clara do redesign (metal, tinta, visor laranja) e acentos com contraste em superfície clara
+    Skin3D.h/.cpp                    canvas 1820x1080, coordenadas do layout claro (knobs, faders 698..916, fendas de medidor, botões, VUs, transporte) e carga das imagens embutidas (faceplate, cap, botões, tape)
+    Widgets.h/.cpp                   Knob (ponteiro grafite no skin 3D, knob virtual em metal claro), Fader com cap 3D, LedMeter na fenda preta, GrLeds, MarkerButton (pílula escura sobre laranja ou contorno dark), MiniToggleButton com acento escuro, InlineName, InputBadge (dropdown de fonte: chevron, menu INPUTS/INSTRUMENTS/DRUMS com dicas de notas GM, item marcado)
+    TrackStrip.h/.cpp                overlay da pista sobre a coluna 3D clara (8 knobs em zigue-zague, fader 698..916, medidor na fenda de 18 px, M/S/rec nos 3 recessos medidos, nome/entrada)
+    MasterStrip.h/.cpp               overlay do master 3D (HIGH/MID/LOW/COMP/SAT, fader, 2 medidores L/R na mesma fenda, GR; sem knob GAIN)
     ReverbPanel.h/.cpp               overlay do reverb 3D (LEVEL/TIME/PRE-DELAY/TONE)
-    DeckPanel.h/.cpp                 ReelPanel (quadros Tape_XXXX.png), VuPanel (agulha), CounterPanel (dígitos), TransportButton 3D (REW/STOP/PLAY/PAUSE/FFW/REC)
-    WaveformPanel.h/.cpp             tela preta full-width do painel 3D (1698x81) com waveform, grid de compassos, faixas de clipes no Solo (linhas empilhadas por camada; arrastar corpo para mover, laterais para aparar, fatiar no playhead, duplicar, deletar; snap ao grid), marcadores e botões GRID/SNAP/IN/OUT/PUNCH IN/PUNCH OUT no canto superior direito
-    Toolbar.h/.cpp                   barra de comandos sobreposta à top-bar do render (projeto, status, METRÔNOMO + volume + LEDs de tempo + BPM, MONITOR/PROJETO/EXPORTAR/ÁUDIO; PROJECT acende quando o painel de projetos está aberto)
+    DeckPanel.h/.cpp                 ReelPanel (quadros Tape_XXXX.png), VuPanel (agulha), CounterPanel (dígitos), TransportButton 3D (REW/STOP/PLAY/PAUSE/FFW/REC em X/Y do export_ui, STOP 103 px)
+    WaveformPanel.h/.cpp             visor laranja full-width do painel 3D (1702x86) com waveform/tinta escura, grid de compassos, faixas de clipes no Solo (linhas empilhadas por camada; arrastar corpo para mover, laterais para aparar, fatiar no playhead, duplicar, deletar; snap ao grid), marcadores escuros e botões GRID/SNAP/IN/OUT/PUNCH IN/PUNCH OUT em pílula escura no canto superior direito
+    Toolbar.h/.cpp                   barra de comandos sobreposta à top-bar clara do render (projeto, status, METRÔNOMO + volume em knob claro + LEDs de tempo + BPM, MONITOR/PROJETO/EXPORTAR/ÁUDIO com contraste para metal claro; PROJECT acende quando o painel de projetos está aberto)
     ProjectsPanel.h/.cpp             janela central compacta (420x700 lógicos) vetorial da biblioteca de projetos (pasta-base, CHANGE FOLDER, REFRESH, lista clicável com OPEN, campo de nome + NEW PROJECT, status, X)
     LookAndFeel.h/.cpp               cores dos widgets JUCE + popups/menus compactos no tema escuro (Rubik, cartão arredondado, cabeçalhos de seção com ponto, item selecionado com ponto azul, dica à direita)
     AudioSettingsWindow.h/.cpp       AudioDeviceSelectorComponent + seletor/status/REFRESH de entrada MIDI (instrumentos virtuais PIANO/S.PIANO/S.BASS/KICK/SNARE/HI-HAT/TOMS/CYMBAL) em janela própria

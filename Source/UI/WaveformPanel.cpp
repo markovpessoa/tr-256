@@ -44,7 +44,10 @@ WaveformPanel::WaveformPanel()
     setMouseCursor (juce::MouseCursor::PointingHandCursor);
 
     for (auto* button : { &gridButton, &snapButton, &markInButton, &markOutButton, &punchButton, &punchOutButton })
+    {
+        button->setOnOrangeSurface (true);
         addAndMakeVisible (*button);
+    }
 
     gridButton.setTooltip ("Show minimalist bar grid (4/4 at the metronome BPM)");
     snapButton.setTooltip ("Snap clip edits to the bar grid (move, trim, slice, duplicate); hold Alt while dragging to bypass");
@@ -449,9 +452,10 @@ void WaveformPanel::drawClipLanes (juce::Graphics& g, float waveX, float waveW) 
             const bool isHovered = hoverLane == li && hoverClip == ci;
             const bool isSelected = selectedLane == li && selectedClip == ci;
 
-            g.setColour (lane.colour.withAlpha (isDragged || isSelected ? 0.18f : 0.11f));
+            const auto ink = theme::light::waveformInk;
+            g.setColour (ink.withAlpha (isDragged || isSelected ? 0.24f : 0.14f));
             g.fillRoundedRectangle (rect, radius);
-            g.setColour (lane.colour.withAlpha (isDragged || isHovered || isSelected ? 1.0f : 0.85f));
+            g.setColour (lane.colour.withAlpha (isDragged || isHovered || isSelected ? 1.0f : 0.88f));
             g.drawRoundedRectangle (rect, radius,
                                     isSelected ? 2.4f : (isDragged || isHovered ? 2.0f : 1.6f));
 
@@ -486,7 +490,7 @@ void WaveformPanel::drawClipLanes (juce::Graphics& g, float waveX, float waveW) 
                                    rect.getWidth() - 16.0f, juce::jmin (12.0f, rect.getHeight() - 4.0f) },
                                  juce::Justification::centredLeft,
                                  theme::font (theme::Weight::medium, 8.5f, 0.08f),
-                                 lane.colour.withAlpha (0.90f));
+                                 lane.colour.withAlpha (0.95f));
             }
         }
     }
@@ -673,7 +677,7 @@ void WaveformPanel::paint (juce::Graphics& g)
     if (values.size() < 2)
     {
         // Empty state: a flat centre line instead of a row of dots.
-        g.setColour (theme::colours::orange.withAlpha (0.65f));
+        g.setColour (theme::light::waveformInk.withAlpha (0.62f));
         g.fillRoundedRectangle (waveX, cy - 1.0f, waveW, 2.0f, 1.0f);
     }
     else
@@ -702,9 +706,10 @@ void WaveformPanel::paint (juce::Graphics& g)
 
         shape.closeSubPath();
 
-        g.setColour (theme::colours::orange.withAlpha (0.80f));
+        const auto ink = theme::light::waveformInk;
+        g.setColour (ink.withAlpha (0.76f));
         g.fillPath (shape);
-        g.setColour (theme::colours::orange);
+        g.setColour (ink);
         g.strokePath (shape, juce::PathStrokeType (1.1f,
                                                    juce::PathStrokeType::curved,
                                                    juce::PathStrokeType::rounded));
@@ -719,7 +724,7 @@ void WaveformPanel::paint (juce::Graphics& g)
         const float gridTop = 2.0f;
         const float gridBottom = (float) getHeight() - 2.0f;
 
-        g.setColour (theme::colours::text.withAlpha (0.18f));
+        g.setColour (theme::light::waveformInk.withAlpha (0.22f));
 
         for (int bar = 0; bar <= lastBar; ++bar)
         {
@@ -743,78 +748,83 @@ void WaveformPanel::paint (juce::Graphics& g)
     const bool hasTrimOut = trimEnd < 1.0 - 1.0e-6;
     const float inX = waveX + (float) trimStart * waveW;
     const float outX = waveX + (float) trimEnd * waveW;
-    const auto labelFont = theme::font (theme::Weight::medium, 9.0f, 0.08f);
 
     {
         // No frame here: the black glass display window is baked into the 3D
         // faceplate behind this component.
         if (hasTrimIn)
         {
-            g.setColour (theme::colours::bg.withAlpha (0.78f));
+            const auto trimColour = theme::light::waveformTrim;
+            g.setColour (theme::light::waveformInk.withAlpha (0.40f));
             g.fillRect (juce::Rectangle<float> (waveX, lineTop, inX - waveX, lineBottom - lineTop));
-            g.setColour (theme::colours::coral);
-            g.drawLine (inX, lineTop, inX, lineBottom, 1.6f);
+            g.setColour (trimColour);
+            g.drawLine (inX, lineTop, inX, lineBottom, 1.8f);
 
             juce::Path flag;
             flag.addTriangle (inX, lineTop, inX + 8.0f, lineTop + 4.0f, inX, lineTop + 8.0f);
             g.fillPath (flag);
             theme::drawText (g, "IN", { inX + 5.0f, lineTop + 8.0f, 34.0f, 12.0f },
-                             juce::Justification::centredLeft, labelFont, theme::colours::coral);
+                             juce::Justification::centredLeft,
+                             theme::font (theme::Weight::semibold, 9.0f, 0.08f), trimColour);
         }
 
         if (hasTrimOut)
         {
-            g.setColour (theme::colours::bg.withAlpha (0.78f));
+            const auto trimColour = theme::light::waveformTrim;
+            g.setColour (theme::light::waveformInk.withAlpha (0.40f));
             g.fillRect (juce::Rectangle<float> (outX, lineTop, waveX + waveW - outX, lineBottom - lineTop));
-            g.setColour (theme::colours::coral);
-            g.drawLine (outX, lineTop, outX, lineBottom, 1.6f);
+            g.setColour (trimColour);
+            g.drawLine (outX, lineTop, outX, lineBottom, 1.8f);
 
             juce::Path flag;
             flag.addTriangle (outX, lineTop, outX - 8.0f, lineTop + 4.0f, outX, lineTop + 8.0f);
             g.fillPath (flag);
             theme::drawText (g, "OUT", { outX - 41.0f, lineTop + 8.0f, 36.0f, 12.0f },
-                             juce::Justification::centredRight, labelFont, theme::colours::coral);
+                             juce::Justification::centredRight,
+                             theme::font (theme::Weight::semibold, 9.0f, 0.08f), trimColour);
         }
 
         if (punchMarkerVisible)
         {
             const float punchX = waveX + (float) punchMarker * waveW;
-            const juce::Colour punchColour = juce::Colour (0xffffa53a);
+            const juce::Colour punchColour = theme::light::waveformPunch;
 
-            g.setColour (punchColour.withAlpha (0.20f));
+            g.setColour (punchColour.withAlpha (0.22f));
             g.drawLine (punchX, lineTop, punchX, lineBottom, 4.0f);
             g.setColour (punchColour);
-            g.drawLine (punchX, lineTop, punchX, lineBottom, 1.6f);
+            g.drawLine (punchX, lineTop, punchX, lineBottom, 1.8f);
 
             juce::Path flag;
             flag.addTriangle (punchX, lineTop, punchX + 8.0f, lineTop + 4.0f, punchX, lineTop + 8.0f);
             g.fillPath (flag);
             theme::drawText (g, "PUNCH IN", { punchX + 5.0f, lineTop + 8.0f, 62.0f, 12.0f },
-                             juce::Justification::centredLeft, labelFont, punchColour);
+                             juce::Justification::centredLeft,
+                             theme::font (theme::Weight::semibold, 9.0f, 0.08f), punchColour);
         }
 
         if (punchOutMarkerVisible)
         {
             const float punchOutX = waveX + (float) punchOutMarker * waveW;
-            const juce::Colour punchOutColour = juce::Colour (0xffffa53a);
+            const juce::Colour punchOutColour = theme::light::waveformPunch;
 
-            g.setColour (punchOutColour.withAlpha (0.20f));
+            g.setColour (punchOutColour.withAlpha (0.22f));
             g.drawLine (punchOutX, lineTop, punchOutX, lineBottom, 4.0f);
             g.setColour (punchOutColour);
-            g.drawLine (punchOutX, lineTop, punchOutX, lineBottom, 1.6f);
+            g.drawLine (punchOutX, lineTop, punchOutX, lineBottom, 1.8f);
 
             juce::Path flag;
             flag.addTriangle (punchOutX, lineTop, punchOutX - 8.0f, lineTop + 4.0f, punchOutX, lineTop + 8.0f);
             g.fillPath (flag);
             theme::drawText (g, "PUNCH OUT", { punchOutX - 70.0f, lineTop + 8.0f, 64.0f, 12.0f },
-                             juce::Justification::centredRight, labelFont, punchOutColour);
+                             juce::Justification::centredRight,
+                             theme::font (theme::Weight::semibold, 9.0f, 0.08f), punchOutColour);
         }
     }
 
     if (! rollingMode && hasAudio)
     {
         const float px = waveX + juce::jlimit (0.0f, 1.0f, (float) playheadNormalised) * waveW;
-        g.setColour (theme::colours::text.withAlpha (0.85f));
+        g.setColour (theme::light::waveformInk.withAlpha (0.90f));
         g.drawLine (px, waveY - 4.0f, px, waveY + waveH + 4.0f, 1.8f);
     }
 }

@@ -60,12 +60,12 @@ void Knob::paint (juce::Graphics& g)
     if (skin3D && skinOwnHead)
     {
         // Small virtual 3D knob for controls that are not present on the
-        // Blender faceplate (e.g. master compressor makeup "Gain").
+        // Blender faceplate, rendered as brushed light metal to match the
+        // light panel skin.
         const auto b = getLocalBounds().toFloat();
         const float d = juce::jmin (b.getWidth(), b.getHeight() - 13.0f);
         const float cx = b.getCentreX();
         const float cy = b.getY() + d * 0.5f;
-        const float r = d * 0.36f;
 
         juce::Path ticks;
         for (int i = 0; i < 11; ++i)
@@ -74,41 +74,39 @@ void Knob::paint (juce::Graphics& g)
             ticks.startNewSubPath (cx + std::sin (a) * d * 0.44f, cy - std::cos (a) * d * 0.44f);
             ticks.lineTo (cx + std::sin (a) * d * 0.50f, cy - std::cos (a) * d * 0.50f);
         }
-        g.setColour (theme::colours::tick);
+        g.setColour (theme::light::line.withAlpha (0.85f));
         g.strokePath (ticks, juce::PathStrokeType (1.2f));
 
-        juce::ColourGradient grad (juce::Colour (0xff3a3c45), cx - r * 0.35f, cy - r * 0.45f,
-                                    juce::Colour (0xff15161b), cx + r * 0.45f, cy + r * 0.55f, true);
-        g.setColour (juce::Colour (0xff1c1d22));
-        g.fillEllipse (juce::Rectangle<float> (d * 0.76f, d * 0.76f).withCentre ({ cx, cy }));
+        const juce::Rectangle<float> body (d * 0.70f, d * 0.70f);
+        g.setColour (juce::Colours::black.withAlpha (0.18f));
+        g.fillEllipse (body.withCentre ({ cx + 0.8f, cy + 1.6f }));
+        juce::ColourGradient grad (theme::light::knobMetalLight, cx - d * 0.22f, cy - d * 0.28f,
+                                    theme::light::knobMetalDark, cx + d * 0.28f, cy + d * 0.32f, true);
         g.setGradientFill (grad);
-        g.fillEllipse (juce::Rectangle<float> (d * 0.70f, d * 0.70f).withCentre ({ cx, cy }));
-        g.setColour (juce::Colours::black.withAlpha (0.55f));
-        g.drawEllipse (juce::Rectangle<float> (d * 0.76f, d * 0.76f).withCentre ({ cx, cy }), 1.2f);
+        g.fillEllipse (body.withCentre ({ cx, cy }));
+        g.setColour (juce::Colour (0xff55575a));
+        g.drawEllipse (body.withCentre ({ cx, cy }), 1.2f);
 
         const float pa = (-135.0f + value * 270.0f) * juce::MathConstants<float>::pi / 180.0f;
         juce::Path pointer;
-        pointer.startNewSubPath (cx + std::sin (pa) * d * 0.18f, cy - std::cos (pa) * d * 0.18f);
-        pointer.lineTo (cx + std::sin (pa) * d * 0.30f, cy - std::cos (pa) * d * 0.30f);
-        g.setColour (juce::Colours::black.withAlpha (0.60f));
-        g.strokePath (pointer, juce::PathStrokeType (4.4f, juce::PathStrokeType::curved,
-                                                     juce::PathStrokeType::rounded));
-        g.setColour (juce::Colour (0xffaeb4c3));
-        g.strokePath (pointer, juce::PathStrokeType (2.5f, juce::PathStrokeType::curved,
+        pointer.startNewSubPath (cx + std::sin (pa) * d * 0.15f, cy - std::cos (pa) * d * 0.15f);
+        pointer.lineTo (cx + std::sin (pa) * d * 0.29f, cy - std::cos (pa) * d * 0.29f);
+        g.setColour (theme::light::ink);
+        g.strokePath (pointer, juce::PathStrokeType (2.6f, juce::PathStrokeType::curved,
                                                      juce::PathStrokeType::rounded));
 
         theme::drawText (g, caption,
                          { 0.0f, b.getY() + d + 1.0f, b.getWidth(), 12.0f },
                          juce::Justification::centred,
                          theme::font (theme::Weight::medium, 8.5f, 0.06f),
-                         theme::colours::mute);
+                         theme::light::muted);
         return;
     }
 
     if (skin3D)
     {
-        // The 3D knob is baked into the Blender faceplate; draw only a light
-        // grey pointer from the centre following the live value.
+        // The 3D knob is baked into the light-metal Blender faceplate; draw
+        // only a dark graphite pointer from the centre following the value.
         const auto b = getLocalBounds().toFloat();
         const float cx = b.getCentreX();
         const float cy = b.getCentreY();
@@ -121,14 +119,64 @@ void Knob::paint (juce::Graphics& g)
         pointer.startNewSubPath (cx + std::sin (pa) * rInner, cy - std::cos (pa) * rInner);
         pointer.lineTo (cx + std::sin (pa) * rOuter, cy - std::cos (pa) * rOuter);
 
-        g.setColour (juce::Colours::black.withAlpha (0.60f));
-        g.strokePath (pointer, juce::PathStrokeType (4.8f,
+        g.setColour (juce::Colours::black.withAlpha (0.28f));
+        g.strokePath (pointer, juce::PathStrokeType (4.6f,
                                                      juce::PathStrokeType::curved,
                                                      juce::PathStrokeType::rounded));
-        g.setColour (juce::Colour (0xffaeb4c3));
-        g.strokePath (pointer, juce::PathStrokeType (3.0f,
+        g.setColour (theme::light::ink);
+        g.strokePath (pointer, juce::PathStrokeType (2.8f,
                                                      juce::PathStrokeType::curved,
                                                      juce::PathStrokeType::rounded));
+        return;
+    }
+
+    if (lightSurface)
+    {
+        // Compact vector knob for the light metal toolbar (metronome volume).
+        const float d = diameter;
+        const float ox = (getWidth() - d) * 0.5f;
+        const float oy = showCaption ? 0.0f : (getHeight() - d) * 0.5f;
+
+        {
+            juce::Graphics::ScopedSaveState state (g);
+            g.addTransform (juce::AffineTransform::scale (d / 40.0f).translated (ox, oy));
+
+            juce::Path ticks;
+            for (int i = 0; i < 11; ++i)
+            {
+                const float angle = (float) (-135 + i * 27) * juce::MathConstants<float>::pi / 180.0f;
+                ticks.startNewSubPath (20.0f + std::sin (angle) * 15.5f,
+                                       20.0f - std::cos (angle) * 15.5f);
+                ticks.lineTo (20.0f + std::sin (angle) * 18.0f,
+                              20.0f - std::cos (angle) * 18.0f);
+            }
+            g.setColour (theme::light::line.withAlpha (0.85f));
+            g.strokePath (ticks, juce::PathStrokeType (1.3f));
+
+            const juce::Rectangle<float> body (7.5f, 7.5f, 25.0f, 25.0f);
+            g.setColour (juce::Colours::black.withAlpha (0.16f));
+            g.fillEllipse (body.translated (0.3f, 0.8f));
+            juce::ColourGradient grad (theme::light::knobMetalLight, 13.0f, 12.0f,
+                                        theme::light::knobMetalDark, 27.5f, 28.5f, true);
+            g.setGradientFill (grad);
+            g.fillEllipse (body);
+            g.setColour (juce::Colour (0xff55575a));
+            g.drawEllipse (body, 1.2f);
+
+            const float pa = (-135.0f + value * 270.0f) * juce::MathConstants<float>::pi / 180.0f;
+            juce::Path pointer;
+            pointer.startNewSubPath (20.0f, 20.0f);
+            pointer.lineTo (20.0f + std::sin (pa) * 10.0f, 20.0f - std::cos (pa) * 10.0f);
+            g.setColour (theme::accentOnLight (accent));
+            g.strokePath (pointer, juce::PathStrokeType (2.2f,
+                                                         juce::PathStrokeType::curved,
+                                                         juce::PathStrokeType::rounded));
+        }
+
+        if (showCaption)
+            theme::drawText (g, caption,
+                             { 0.0f, d + 2.0f, (float) getWidth(), 13.0f },
+                             juce::Justification::centred, labelFont, theme::light::muted);
         return;
     }
 
@@ -391,8 +439,8 @@ void LedMeter::paint (juce::Graphics& g)
     const int count = juce::jlimit (0, segments, (int) std::lround (lit));
 
     const juce::Colour litColour = theme::colours::orange;
-    const juce::Colour peakColour = theme::colours::orange.interpolatedWith (juce::Colours::white, 0.28f);
-    const juce::Colour offColour = theme::colours::orange.withMultipliedBrightness (0.34f);
+    const juce::Colour peakColour = theme::colours::orange.interpolatedWith (juce::Colours::white, 0.32f);
+    const juce::Colour offColour = theme::colours::orange.withMultipliedBrightness (0.22f);
 
     for (int i = 0; i < segments; ++i)
     {
@@ -442,14 +490,15 @@ void GrLeds::paint (juce::Graphics& g)
 
         if (on)
         {
-            g.setColour (theme::colours::coral.withAlpha (0.22f));
+            const auto lit = theme::accentOnLight (theme::colours::coral);
+            g.setColour (lit.withAlpha (0.20f));
             g.fillEllipse (juce::Rectangle<float> (diameter + 6.0f, diameter + 6.0f).withCentre (centre));
-            g.setColour (theme::colours::coral);
+            g.setColour (lit);
             g.fillEllipse (juce::Rectangle<float> (diameter, diameter).withCentre (centre));
         }
         else
         {
-            g.setColour (theme::colours::dim);
+            g.setColour (theme::light::line.withAlpha (0.72f));
             g.fillEllipse (juce::Rectangle<float> (diameter, diameter).withCentre (centre));
         }
     }
@@ -478,12 +527,13 @@ void MiniToggleButton::paint (juce::Graphics& g)
 {
     const auto area = getLocalBounds().toFloat().reduced (0.75f);
     const float alpha = isEnabled() ? 1.0f : 0.4f;
+    const auto base = theme::accentOnLight (accent);
 
-    juce::Colour border = accent.withAlpha (toggled ? 1.0f : (hover ? 0.85f : 0.5f));
-    juce::Colour fill = toggled ? accent.withAlpha (0.16f) : juce::Colours::transparentBlack;
+    juce::Colour border = base.withAlpha (toggled ? 1.0f : (hover ? 0.90f : 0.62f));
+    juce::Colour fill = toggled ? base.withAlpha (0.24f) : juce::Colours::transparentBlack;
 
     if (pressed && isEnabled())
-        fill = fill.overlaidWith (juce::Colours::white.withAlpha (0.05f));
+        fill = fill.overlaidWith (juce::Colours::black.withAlpha (0.10f));
 
     if (! fill.isTransparent())
     {
@@ -494,7 +544,8 @@ void MiniToggleButton::paint (juce::Graphics& g)
     g.setColour (border.withMultipliedAlpha (alpha));
     g.drawRoundedRectangle (area, 6.0f, 1.5f);
 
-    const juce::Colour glyph = accent.withMultipliedAlpha (alpha);
+    const juce::Colour glyph = (toggled ? base : base.withAlpha (hover ? 1.0f : 0.88f))
+                                   .withMultipliedAlpha (alpha);
     const auto centre = area.getCentre();
 
     if (icon == MiniButtonIcon::recordDot)
@@ -586,6 +637,36 @@ void MarkerButton::paint (juce::Graphics& g)
     const float radius = compact ? 4.5f : 6.0f;
     const auto area = getLocalBounds().toFloat().reduced (0.75f);
     const float alpha = enabled ? 1.0f : 0.38f;
+
+    if (onOrangeSurface)
+    {
+        // Marker strip over the orange display: dark pill with cream text so
+        // GRID/SNAP/IN/OUT/PUNCH stay readable and match the light hardware.
+        const auto dark = theme::light::waveformInk;
+        const auto cream = theme::light::cream;
+
+        juce::Colour fill = dark.withAlpha (pressed && enabled ? 0.95f : (hover ? 0.90f : 0.78f));
+        juce::Colour border = cream.withAlpha (hover ? 0.60f : 0.34f);
+        juce::Colour textColour = cream.withAlpha (hover ? 1.0f : 0.92f);
+
+        if (active)
+        {
+            fill = dark.interpolatedWith (accent, 0.22f).withAlpha (0.96f);
+            border = accent.brighter (0.20f);
+            textColour = accent.brighter (0.32f);
+        }
+
+        g.setColour (fill.withMultipliedAlpha (alpha));
+        g.fillRoundedRectangle (area, radius);
+        g.setColour (border.withMultipliedAlpha (alpha));
+        g.drawRoundedRectangle (area, radius, 1.1f);
+
+        theme::drawText (g, label, { 0.0f, 0.0f, (float) getWidth(), h },
+                         juce::Justification::centred,
+                         theme::font (theme::Weight::semibold, compact ? 8.5f : 10.5f, 0.07f),
+                         textColour.withMultipliedAlpha (alpha));
+        return;
+    }
 
     juce::Colour border = active ? accent : theme::colours::stroke;
     juce::Colour textColour = active ? accent : theme::colours::mute;

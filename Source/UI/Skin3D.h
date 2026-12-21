@@ -87,14 +87,14 @@ struct VuCenter
     float y;
 };
 
-inline constexpr VuCenter vuLeftCenter { 1292.07f, 648.33f };
-inline constexpr VuCenter vuRightCenter { 1612.10f, 648.33f };
+inline constexpr VuCenter vuLeftCenter { 1292.07f, 648.34f };
+inline constexpr VuCenter vuRightCenter { 1612.11f, 648.34f };
 constexpr float vuNeedleLength = 134.0f;
 
 inline juce::Rectangle<int> reverbBounds() noexcept   { return { 956, 55, 172, 214 }; }
 inline juce::Rectangle<int> masterBounds() noexcept   { return { 956, 269, 172, 673 }; }
 inline juce::Rectangle<int> deckBounds() noexcept     { return { 1100, 55, 690, 887 }; }
-inline juce::Rectangle<int> waveformBounds() noexcept { return { 61, 959, 1698, 81 }; }
+inline juce::Rectangle<int> waveformBounds() noexcept { return { 59, 957, 1702, 86 }; }
 
 /** Baked title/header bar to the right of "Multitrack Tape Recorder"
     (export_ui/areas_clique.svg id="top-bar"), where the command toolbar is
@@ -112,13 +112,37 @@ constexpr float tapeWindowWidth = 628.0f;
 constexpr float tapeWindowHeight = 391.0f;
 
 /** Exact centres of the baked fader tracks in logical canvas coordinates
-    (export_ui/areas_clique.svg, matching the dark grooves of the render). */
-constexpr float channelFaderCanvasX[6] = { 121.14f, 272.82f, 424.50f, 576.72f, 727.34f, 879.02f };
-constexpr float channelFaderTopCanvasY = 698.0f;
-constexpr float channelFaderBottomCanvasY = 899.0f;
-constexpr float masterFaderCanvasX = 1042.22f;
-constexpr float masterFaderTopCanvasY = 698.0f;
-constexpr float masterFaderBottomCanvasY = 899.0f;
+    (measured from the grooves in export_ui/background_completo.png; the SVG
+    fader-area boxes are centered on the same columns). */
+inline constexpr float channelFaderCanvasX[6] = { 120.8f, 272.3f, 424.0f, 575.6f, 727.1f, 878.8f };
+constexpr float channelFaderTopCanvasY = 698.44f;
+constexpr float channelFaderBottomCanvasY = 915.91f;
+constexpr float masterFaderCanvasX = 1044.0f;
+constexpr float masterFaderTopCanvasY = 698.44f;
+constexpr float masterFaderBottomCanvasY = 915.91f;
+
+/** LED meter slots baked into the light faceplate (export_ui/areas_clique.svg
+    Meter-chN / Meter-Master). Each strip has a single 18.34 px wide black
+    slot; the master slot carries the two stereo bars side by side. */
+inline constexpr float channelMeterCanvasX[6] = { 79.96f, 231.88f, 383.18f, 534.78f, 686.45f, 838.29f };
+constexpr float masterMeterCanvasX = 1001.80f;
+constexpr float meterSlotTopCanvasY = 698.93f;
+constexpr float meterSlotBottomCanvasY = 915.33f;
+constexpr float meterSlotWidth = 18.34f;
+
+/** Rec / Mute / Solo recess centres (top, middle, bottom) measured from the
+    light faceplate: the SVG only maps the bottom recess (Rec-mute-solo-chN),
+    and the three baked recesses are evenly stacked 29 px apart. */
+inline constexpr float channelButtonCanvasX[6] = { 157.0f, 308.7f, 460.1f, 612.4f, 763.0f, 915.2f };
+inline constexpr float channelButtonCanvasY[3] = { 712.0f, 741.0f, 770.0f };
+
+/** Transport button placement from export_ui/coordenadas_imagens.txt (canvas
+    px). STOP is exported 103 px wide while the text file lists 102 px, so the
+    actual bitmap width is used to keep the keys pixel-aligned. */
+inline constexpr int transportButtonCanvasX[6] = { 1137, 1242, 1348, 1457, 1564, 1672 };
+constexpr int transportButtonCanvasY = 861;
+inline constexpr int transportButtonWidth[6] = { 102, 103, 102, 102, 102, 102 };
+constexpr int transportButtonHeight = 76;
 
 // Embedded artwork (assets/ui3d).
 const juce::Image& faceplate();

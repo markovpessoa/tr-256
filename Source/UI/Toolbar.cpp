@@ -46,24 +46,25 @@ void ToolbarButton::paint (juce::Graphics& g)
 {
     const auto area = getLocalBounds().toFloat().reduced (0.75f);
     const float alpha = isEnabled() ? 1.0f : 0.38f;
+    const auto accentLight = theme::accentOnLight (accent);
 
-    juce::Colour border = toggled ? accent : theme::colours::stroke;
-    juce::Colour textColour = toggled ? accent : theme::colours::mute;
+    juce::Colour border = toggled ? accentLight : theme::light::line;
+    juce::Colour textColour = toggled ? accentLight : theme::light::muted;
 
     if (isEnabled() && hover)
     {
-        border = toggled ? accent : theme::colours::mute;
-        textColour = toggled ? accent : theme::colours::text;
+        border = toggled ? accentLight : theme::light::ink;
+        textColour = toggled ? accentLight : theme::light::ink;
     }
 
     if (toggled)
     {
-        g.setColour (accent.withAlpha (0.14f));
+        g.setColour (accentLight.withAlpha (0.14f));
         g.fillRoundedRectangle (area, 8.0f);
     }
     else if (pressed && isEnabled())
     {
-        g.setColour (juce::Colours::white.withAlpha (0.05f));
+        g.setColour (juce::Colours::black.withAlpha (0.07f));
         g.fillRoundedRectangle (area, 8.0f);
     }
 
@@ -174,24 +175,25 @@ void BpmControl::paint (juce::Graphics& g)
     const juce::Rectangle<float> valueArea (minusArea.getRight(), bounds.getY(),
                                             plusArea.getX() - minusArea.getRight(), bounds.getHeight());
 
-    // Pill body.
-    g.setColour (c::bg);
+    // Pill body: recessed light-metal inset over the light toolbar.
+    g.setColour (theme::light::controlFill);
     g.fillRoundedRectangle (area, 8.0f);
 
     if (minusDown || (hoverZone == Zone::minus && ! draggingValue))
     {
-        g.setColour (juce::Colours::white.withAlpha (minusDown ? 0.10f : 0.06f));
+        g.setColour (juce::Colours::black.withAlpha (minusDown ? 0.13f : 0.06f));
         g.fillRoundedRectangle (minusArea.reduced (1.0f, 1.0f), 7.0f);
     }
 
     if (plusDown || (hoverZone == Zone::plus && ! draggingValue))
     {
-        g.setColour (juce::Colours::white.withAlpha (plusDown ? 0.10f : 0.06f));
+        g.setColour (juce::Colours::black.withAlpha (plusDown ? 0.13f : 0.06f));
         g.fillRoundedRectangle (plusArea.reduced (1.0f, 1.0f), 7.0f);
     }
 
     const bool activeHover = hoverZone != Zone::none || draggingValue;
-    g.setColour (draggingValue ? c::blue : (activeHover ? c::mute : c::stroke));
+    g.setColour (draggingValue ? theme::accentOnLight (c::blue)
+                               : (activeHover ? theme::light::ink : theme::light::line));
     g.drawRoundedRectangle (area, 8.0f, 1.2f);
 
     // − and + glyphs.
@@ -199,10 +201,10 @@ void BpmControl::paint (juce::Graphics& g)
     const float minusCx = minusArea.getCentreX();
     const float plusCx = plusArea.getCentreX();
 
-    g.setColour ((minusDown || hoverZone == Zone::minus) ? c::text : c::mute);
+    g.setColour ((minusDown || hoverZone == Zone::minus) ? theme::light::ink : theme::light::muted);
     g.fillRect (minusCx - 4.0f, cy - 0.9f, 8.0f, 1.8f);
 
-    g.setColour ((plusDown || hoverZone == Zone::plus) ? c::text : c::mute);
+    g.setColour ((plusDown || hoverZone == Zone::plus) ? theme::light::ink : theme::light::muted);
     g.fillRect (plusCx - 4.0f, cy - 0.9f, 8.0f, 1.8f);
     g.fillRect (plusCx - 0.9f, cy - 4.0f, 1.8f, 8.0f);
 
@@ -217,9 +219,9 @@ void BpmControl::paint (juce::Graphics& g)
     const float startX = valueArea.getCentreX() - (numberW + gap + unitW) * 0.5f;
 
     theme::drawText (g, number, { startX, 0.0f, numberW + 2.0f, bounds.getHeight() },
-                     juce::Justification::centredLeft, numberFont, c::text);
+                     juce::Justification::centredLeft, numberFont, theme::light::ink);
     theme::drawText (g, unit, { startX + numberW + gap, 0.0f, unitW + 2.0f, bounds.getHeight() },
-                     juce::Justification::centredLeft, unitFont, c::mute);
+                     juce::Justification::centredLeft, unitFont, theme::light::muted);
 }
 
 void BpmControl::mouseDown (const juce::MouseEvent& e)
@@ -317,6 +319,7 @@ Toolbar::Toolbar()
 
     addAndMakeVisible (bpmControl);
     addAndMakeVisible (metronomeVolumeKnob);
+    metronomeVolumeKnob.setLightSurface (true);
     metronomeVolumeKnob.setTooltip ("Metronome volume (0 to 100%): drag up/down, "
                                     "mouse wheel or double-click = 80%");
     metronomeVolumeKnob.onValueChange = [this] (float v)
@@ -353,6 +356,15 @@ void Toolbar::setProjectPanelOpen (bool open)
 
 void Toolbar::setStatus (const juce::String& text, juce::Colour colour)
 {
+    // Status colours are chosen for the dark panels; map them to readable
+    // equivalents on the light metal toolbar.
+    if (colour == theme::colours::mute)
+        colour = theme::light::muted;
+    else if (colour == theme::colours::text)
+        colour = theme::light::ink;
+    else
+        colour = theme::accentOnLight (colour);
+
     statusText = text;
     statusColour = colour;
     repaint();
@@ -471,13 +483,13 @@ void Toolbar::paint (juce::Graphics& g)
     const float labelW = theme::textWidth (labelFont, label);
 
     theme::drawText (g, label, { x, 0.0f, labelW + 4.0f, H },
-                     juce::Justification::centredLeft, labelFont, c::mute);
+                     juce::Justification::centredLeft, labelFont, theme::light::muted);
     x += labelW + 10.0f;
 
     const juce::String nameUpper = projectName.toUpperCase();
     const float nameW = theme::textWidth (nameFont, nameUpper);
     theme::drawText (g, nameUpper, { x, 0.0f, nameW + 4.0f, H },
-                     juce::Justification::centredLeft, nameFont, c::text);
+                     juce::Justification::centredLeft, nameFont, theme::light::ink);
     x += nameW + 18.0f;
 
     // Status message (between the project block and the controls).
@@ -512,12 +524,12 @@ void Toolbar::paint (juce::Graphics& g)
         for (int i = 0; i < 4; ++i)
         {
             const juce::Point<float> centre (x0 + (float) i * 11.0f, cy);
-            g.setColour (c::dim);
+            g.setColour (theme::light::line.withAlpha (0.65f));
             g.fillEllipse (juce::Rectangle<float> (6.0f, 6.0f).withCentre (centre));
 
             if (beatActive && i == beatIndex && beatBrightness > 0.01f)
             {
-                const juce::Colour lit = i == 0 ? c::coral : c::green;
+                const juce::Colour lit = theme::accentOnLight (i == 0 ? c::coral : c::green);
 
                 if (beatBrightness > 0.35f)
                 {

@@ -368,15 +368,17 @@ void DeckPanel::resized()
     counter.setBounds (47, 652, 612, 147);
 
     // Transport keys: exported state bitmaps aligned pixel-exactly with the
-    // baked keys in the new faceplate (measured offsets; widths are 102/103 px
-    // depending on the exported bitmap).
+    // baked keys in the light faceplate (export_ui/coordenadas_imagens.txt,
+    // deck-local origin 1100,55). STOP's exported bitmap is 103 px wide even
+    // though the mapping text lists 102 px; the bitmap width wins.
     TransportButton* buttons[6] = { &rewButton, &stopButton, &playButton,
                                     &pauseButton, &ffButton, &recButton };
-    constexpr int buttonLeft[6] = { 40, 146, 252, 360, 467, 573 };
-    constexpr int buttonWidth[6] = { 103, 102, 102, 103, 103, 102 };
 
     for (int i = 0; i < 6; ++i)
-        buttons[i]->setBounds (buttonLeft[i], 812, buttonWidth[i], 71);
+        buttons[i]->setBounds (skin3d::transportButtonCanvasX[i] - skin3d::deckCanvasX,
+                               skin3d::transportButtonCanvasY - skin3d::deckCanvasY,
+                               skin3d::transportButtonWidth[i],
+                               skin3d::transportButtonHeight);
 }
 
 } // namespace seis
