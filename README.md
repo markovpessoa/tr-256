@@ -46,8 +46,9 @@ Cada pista tem:
   metal claro escovado (anel e prato metálicos no fundo mais recente),
   em zigue-zague (INPUT, HPF, HIGH, MID, LOW, COMP, REVERB e PAN,
   com as legendas em inglês já assadas no render). Sobre cada knob, o JUCE
-  desenha somente uma **bolinha laranja** (`#f0884a`, com leve sombra e brilho)
-  perto da borda externa do knob que gira conforme o valor; arrastar
+  desenha somente uma **bolinha laranja** (`#f0884a`, com leve sombra e brilho,
+  sem contorno) um pouco para dentro da borda externa do knob que gira conforme
+  o valor; arrastar
   para cima/baixo (140 px = faixa completa), roda do mouse e
   duplo clique (reset) continuam funcionando. Os **LEDs de GR** (4 pontos) ficam
   entre o knob PAN e o topo do fader.
