@@ -11,7 +11,7 @@ VUs, contador, waveform, transporte e retorno de reverb.
 
 A interface usa um **redesign em metal claro** gerado no **Blender** (`export_ui-def/background_completo.png`, 1820×1080, embutido **sem recorte** em `assets/ui3d/faceplate.png`): painel cinza escovado, nomes das pistas e medidores dos canais em recessos claros, contador e fenda do medidor master em preto, VUs escuros e visor da waveform em laranja; os pixels RGB do fundo são **idênticos** aos da imagem original e o JUCE desenha por cima apenas as partes vivas: **traços curtos em grafite** como marcadores dos knobs (posições vindas do `export_ui-def/areas_clique.svg`), cap 3D do fader (`export_ui-def/Fader/Fader_0162.png`, 63×89 px, já exportado com alfa) sobre os trilhos claros do render, agulhas dos VUs, dígitos do contador, os 139 quadros do tape (`export_ui-def/Tape/Tape_0001..0139.png`, animação dos carretéis), os bitmaps de estado dos botões de transporte (`export_ui-def/<BOTÃO>/*.png`, alinhados pixel a pixel conforme `coordenadas_imagens.txt` e medição do fundo), medidores de LED, arme/M/S, nomes/entrada e a waveform em tinta escura sobre o visor laranja. Os controles da barra superior (projeto/status, metrônomo, SKIN, MONITOR/PROJECT/EXPORT/AUDIO) ficam em vetor (Rubik) **sobrepostos à barra de título já renderizada** (`top-bar`, à direita de “Multitrack Tape Recorder”), sem faixa extra acima da imagem, com contraste adaptado a cada superfície; o desenho usa reamostragem de alta qualidade quando a janela é redimensionada.
 
-Além do skin **Light** (padrão, `export_ui-def` → `assets/ui3d`), o projeto traz o skin **SSL** (`export_ui-ssl` → `assets/ui3d-ssl`): console escuro em carvão com knobs coloridos (HPF claro, HIGH vermelho, MID verde, LOW azul, REVERB laranja, PAN azul), janelas e medidores em recessos escuros, waveform laranja sobre preto e botões de transporte próprios.
+Além do skin **Light** (padrão, `export_ui-def` → `assets/ui3d`), o projeto traz o skin **SSL** (`export_ui-ssl` → `assets/ui3d-ssl`): console escuro em carvão com knobs coloridos (HPF claro, HIGH vermelho, MID verde, LOW azul, REVERB laranja, PAN azul), janelas e medidores em recessos escuros, displays de nome de pista e waveform em **verde de display antigo**, contador de tempo em **vermelho**, medidores de LED no esquema clássico **verde / amarelo / vermelho** e botões de transporte próprios.
 
 ![Interface do Seis — skin SSL](preview-ssl.png)
 
@@ -668,9 +668,10 @@ a 1 brilhante; damping do Freeverb), no painel **em cima do master**.
   mesmo parâmetro. O skin Light usa `assets/ui3d` (fundo/recessos claros,
   waveform laranja, ponteiros grafite, nomes laranja/azuis escurecidos e
   medidores dos canais em recesso claro). O skin SSL usa `assets/ui3d-ssl`
-  (fundo escuro, knobs coloridos, waveform laranja sobre preto, ponteiros
-  claros, nomes laranja/azuis vivos, medidores em fenda escura e botões de
-  transporte próprios). As duas artes são embutidas separadamente
+  (fundo escuro, knobs coloridos, waveform verde fósforo sobre preto, nomes e
+  badges em verde de display antigo, contador vermelho, medidores clássicos
+  verde/amarelo/vermelho, ponteiros claros e botões de transporte próprios).
+  As duas artes são embutidas separadamente
   (`SeisData` e `SeisDataSsl`) e os quadros de tape usam recursos RCDATA
   próprios (IDs 1000+ no Light, 2000+ no SSL).
 - Observações sobre o pacote `export_ui-def/` atual (o que não veio mapeado):
@@ -908,12 +909,12 @@ Source/
   UI/
     Theme.h/.cpp                     paleta escura dos painéis + paleta clara do redesign (metal, tinta, visor laranja) e acentos com contraste em superfície clara
     Skin3D.h/.cpp                    canvas 1820x1080, coordenadas do layout (comuns aos dois skins), skin ativo Light/SSL, carga das imagens embutidas (faceplates, caps, botões, tape) e separação dos recursos RCDATA
-    Widgets.h/.cpp                   Knob (traço curto em grafite no skin 3D e nos knobs vetoriais/virtuais), Fader com cap 3D, LedMeter (fenda clara nos canais, fenda preta no master), GrLeds, MarkerButton (pílula escura sobre laranja ou contorno dark), MiniToggleButton com acento escuro, InlineName, InputBadge (azul escurecido sobre o metal claro; dropdown de fonte: chevron, menu INPUTS/INSTRUMENTS/DRUMS com dicas de notas GM, item marcado)
+    Widgets.h/.cpp                   Knob (traço curto em grafite no Light / claro no SSL), Fader com cap 3D, LedMeter (laranja no Light; verde/amarelo/vermelho no SSL), GrLeds, MarkerButton (pílula escura sobre laranja ou contorno dark), MiniToggleButton, InlineName, InputBadge (azul escurecido no Light / verde de display no SSL; dropdown de fonte: chevron, menu INPUTS/INSTRUMENTS/DRUMS com dicas de notas GM, item marcado)
     TrackStrip.h/.cpp                overlay da pista sobre a coluna 3D clara (8 knobs em zigue-zague, fader 698..916, medidor no recesso claro de 18 px, M/S/rec nos 3 recessos medidos, nome/entrada mapeados por `trackNameBounds` do SVG/fundo)
     MasterStrip.h/.cpp               overlay do master 3D (HIGH/MID/LOW/COMP/SAT, fader, 2 medidores L/R de 9 px na fenda preta de 23,95 px, GR; sem knob GAIN)
     ReverbPanel.h/.cpp               overlay do reverb 3D (LEVEL/TIME/PRE-DELAY/TONE)
     DeckPanel.h/.cpp                 ReelPanel (quadros Tape_XXXX.png), VuPanel (agulha), CounterPanel (dígitos), TransportButton 3D (REW/STOP/PLAY/PAUSE/FFW/REC em X/Y do export_ui, STOP 103 px)
-    WaveformPanel.h/.cpp             visor full-width (1702x86): waveform em tinta escura no Light e laranja sobre preto no SSL, grid de compassos, faixas de clipes no Solo (linhas empilhadas por camada; arrastar corpo para mover, laterais para aparar, fatiar no playhead, duplicar, deletar; snap ao grid), marcadores e botões GRID/SNAP/IN/OUT/PUNCH IN/PUNCH OUT com cores por skin
+    WaveformPanel.h/.cpp             visor full-width (1702x86): waveform em tinta escura no Light e verde de display antigo sobre preto no SSL, grid de compassos, faixas de clipes no Solo (linhas empilhadas por camada; arrastar corpo para mover, laterais para aparar, fatiar no playhead, duplicar, deletar; snap ao grid), marcadores e botões GRID/SNAP/IN/OUT/PUNCH IN/PUNCH OUT com cores por skin
     Toolbar.h/.cpp                   barra de comandos sobreposta à top-bar do render (projeto, status, METRÔNOMO + volume + LEDs de tempo + BPM, botão SKIN: LIGHT/SSL, MONITOR/PROJETO/EXPORTAR/ÁUDIO) com paleta clara no Light e escura no SSL
     ProjectsPanel.h/.cpp             janela central compacta (420x700 lógicos) vetorial da biblioteca de projetos (pasta-base, CHANGE FOLDER, REFRESH, lista clicável com OPEN, campo de nome + NEW PROJECT, status, X)
     LookAndFeel.h/.cpp               cores dos widgets JUCE + popups/menus compactos no tema escuro (Rubik, cartão arredondado, cabeçalhos de seção com ponto, item selecionado com ponto azul, dica à direita)

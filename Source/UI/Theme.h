@@ -51,6 +51,17 @@ namespace light
     inline const juce::Colour cream           { 0xfff2e8dc };
 }
 
+/** Accent colours for the dark SSL skin: retro green displays and red LEDs. */
+namespace ssl
+{
+    inline const juce::Colour displayGreen        { 0xff5ef07f };
+    inline const juce::Colour displayGreenBright  { 0xffa8ffbc };
+    inline const juce::Colour counterRed          { 0xffff3b30 };
+    inline const juce::Colour meterGreen          { 0xff36df63 };
+    inline const juce::Colour meterYellow         { 0xffffd23f };
+    inline const juce::Colour meterRed            { 0xffff4436 };
+}
+
 /** Maps the dark-panel accent colours to deeper equivalents that keep
     contrast on the light metal panel and the orange waveform strip. */
 juce::Colour accentOnLight (juce::Colour accent);

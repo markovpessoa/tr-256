@@ -452,19 +452,47 @@ void LedMeter::paint (juce::Graphics& g)
     const float segH = (h - gap * (float) (segments - 1)) / (float) segments;
     const int count = juce::jlimit (0, segments, (int) std::lround (lit));
 
-    const juce::Colour litColour = lightSlot ? theme::accentOnLight (theme::colours::orange)
-                                             : theme::colours::orange;
-    const juce::Colour peakColour = lightSlot ? juce::Colour (0xff8f2d06)
-                                              : theme::colours::orange.interpolatedWith (juce::Colours::white, 0.32f);
-    const juce::Colour offColour = lightSlot ? juce::Colour (0xff92908c).withAlpha (0.35f)
-                                             : theme::colours::orange.withMultipliedBrightness (0.22f);
+    // SSL dark skin: classic LED meter, green at the bottom, yellow in the
+    // upper-middle, red at the top. Light skin keeps its orange scale.
+    const bool retro = skin3d::isDark();
+    const int yellowStart = (int) std::lround ((float) segments * 0.65f);
+    const int redStart = (int) std::lround ((float) segments * 0.84f);
+
+    const auto segmentLitColour = [retro, yellowStart, redStart] (int index) -> juce::Colour
+    {
+        if (! retro)
+            return theme::colours::orange;
+
+        if (index >= redStart)
+            return theme::ssl::meterRed;
+        if (index >= yellowStart)
+            return theme::ssl::meterYellow;
+        return theme::ssl::meterGreen;
+    };
 
     for (int i = 0; i < segments; ++i)
     {
         const float y = h - (float) (i + 1) * segH - (float) i * gap;
         const bool on = i < count;
-        const juce::Colour colour = on ? (i >= segments - 2 ? peakColour : litColour)
-                                       : offColour;
+        const juce::Colour base = segmentLitColour (i);
+        juce::Colour colour;
+
+        if (on)
+        {
+            if (retro)
+                colour = base;
+            else
+                colour = i >= segments - 2
+                             ? theme::colours::orange.interpolatedWith (juce::Colours::white, 0.32f)
+                             : base;
+        }
+        else
+        {
+            colour = lightSlot ? juce::Colour (0xff92908c).withAlpha (0.35f)
+                               : (retro ? base.withMultipliedBrightness (0.20f)
+                                        : theme::colours::orange.withMultipliedBrightness (0.22f));
+        }
+
         g.setColour (colour);
         g.fillRoundedRectangle (0.0f, y, w, segH, juce::jmin (2.0f, segH * 0.5f));
     }
@@ -909,7 +937,7 @@ void InputBadge::setSelectionEnabled (bool shouldEnable)
 void InputBadge::paint (juce::Graphics& g)
 {
     const auto area = getLocalBounds().toFloat().reduced (0.5f);
-    const auto blue = skin3d::isDark() ? theme::colours::blue
+    const auto blue = skin3d::isDark() ? theme::ssl::displayGreen
                                        : theme::accentOnLight (theme::colours::blue);
     const bool active = menuOpen || pressed;
 

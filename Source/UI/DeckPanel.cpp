@@ -138,7 +138,8 @@ void CounterPanel::setCounterText (const juce::String& text)
 void CounterPanel::paint (juce::Graphics& g)
 {
     const auto bounds = getLocalBounds().toFloat();
-    const juce::Colour orange = theme::colours::orange;
+    const juce::Colour orange = skin3d::isDark() ? theme::ssl::counterRed
+                                                : theme::colours::orange;
 
     // Digital Display 7-segment font sized to fit the baked black window and
     // centred using the glyph bounds; soft orange glow like an LCD panel.

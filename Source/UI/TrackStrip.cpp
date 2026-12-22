@@ -128,7 +128,7 @@ void TrackStrip::applySkin()
 {
     const bool dark = skin3d::isDark();
     nameLabel.setColour (juce::Label::textColourId,
-                         dark ? theme::colours::orange
+                         dark ? theme::ssl::displayGreen
                               : theme::accentOnLight (theme::colours::orange));
     meter.setLightSlot (! dark);
     repaint();
@@ -271,7 +271,7 @@ void TrackStrip::paint (juce::Graphics& g)
                        (float) nameBox.getY() - (float) getY(), 12.0f, (float) nameBox.getHeight() },
                      juce::Justification::centred,
                      theme::font (theme::Weight::semibold, 11.0f, 0.0f),
-                     dark ? theme::colours::orange
+                     dark ? theme::ssl::displayGreen
                           : theme::accentOnLight (theme::colours::orange));
 }
 
