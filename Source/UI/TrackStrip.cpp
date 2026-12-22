@@ -47,6 +47,10 @@ TrackStrip::TrackStrip (int trackIndex, Parameters& parameters)
     for (auto* knob : { &inputKnob, &hpKnob, &highKnob, &midKnob, &lowKnob, &compKnob, &reverbKnob, &panKnob })
         knob->setSkin3D (true);
 
+    // The HPF knob is light silver on the SSL background, so its SSL marker
+    // stroke uses dark gray instead of the default light gray.
+    hpKnob.setDarkKnobMarker (true);
+
     fader.setSkin3D (true);
 
     nameLabel.setFont (theme::font (theme::Weight::semibold, 11.0f, 0.06f));

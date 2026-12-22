@@ -124,7 +124,8 @@ void Knob::paint (juce::Graphics& g)
 
         if (dark)
         {
-            g.setColour (juce::Colour (0xffd7dae2));
+            g.setColour (darkKnobMarker ? juce::Colour (0xff3a3d42)
+                                        : juce::Colour (0xffd7dae2));
             g.strokePath (pointer, juce::PathStrokeType (2.8f,
                                                          juce::PathStrokeType::mitered,
                                                          juce::PathStrokeType::butt));

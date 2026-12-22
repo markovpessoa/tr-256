@@ -43,6 +43,9 @@ public:
     /** Vector knob drawn over the light metal toolbar instead of a dark panel. */
     void setLightSurface (bool on) { lightSurface = on; repaint(); }
 
+    /** Dark marker stroke on the dark SSL skin (used for the light HPF knob). */
+    void setDarkKnobMarker (bool on) { darkKnobMarker = on; repaint(); }
+
     std::function<void (float)> onValueChange;
 
     void paint (juce::Graphics&) override;
@@ -62,6 +65,7 @@ private:
     bool skin3D { false };
     bool skinOwnHead { false };
     bool lightSurface { false };
+    bool darkKnobMarker { false };
     float preferredWidth { 40.0f };
     bool dragging { false };
     float dragStartY { 0.0f };
