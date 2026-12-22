@@ -8,6 +8,8 @@
 #include <SeisData.h>
 #include <SeisDataSsl.h>
 
+#include "../Audio/ProjectState.h"
+
 #if JUCE_WINDOWS
  #ifndef NOMINMAX
   #define NOMINMAX
@@ -194,6 +196,36 @@ void setActiveSkin (Skin skin) noexcept
 const char* skinDisplayName (Skin skin) noexcept
 {
     return skin == Skin::ssl ? "SSL" : "Light";
+}
+
+juce::File skinPreferenceFile()
+{
+    return ProjectState::appDataFolder().getChildFile ("skin.txt");
+}
+
+Skin readPersistedSkin()
+{
+    const auto file = skinPreferenceFile();
+
+    if (file.existsAsFile())
+    {
+        const auto text = file.loadFileAsString().trim();
+
+        if (text.equalsIgnoreCase ("ssl"))
+            return Skin::ssl;
+
+        if (text.equalsIgnoreCase ("light"))
+            return Skin::light;
+    }
+
+    return Skin::light;
+}
+
+void persistSkin (Skin skin)
+{
+    const auto file = skinPreferenceFile();
+    file.getParentDirectory().createDirectory();
+    file.replaceWithText (skin == Skin::ssl ? "ssl" : "light");
 }
 
 const juce::Image& faceplate()

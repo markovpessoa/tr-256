@@ -144,6 +144,7 @@ void TrackStrip::applySkin()
                          dark ? theme::ssl::displayGreen
                               : theme::accentOnLight (theme::colours::orange));
     meter.setLightSlot (! dark);
+    resized();
     repaint();
 }
 
@@ -216,16 +217,16 @@ void TrackStrip::resized()
         placeKnob (*slot.first, skin3d::channelKnobCenters[channel][slot.second]);
 
     // Fader / meter / arm-mute-solo area below the baked PAN label. The
-    // exported cap bitmap is 63 px wide; its visible body is centred 32.5 px
-    // from the left edge, aligned with the measured groove column of the
+    // exported cap bitmap is centred on the measured groove column of the
     // light faceplate (fader hit area y=698.44..915.91).
+    const auto capLayout = skin3d::faderCapLayout (skin3d::activeSkin());
     const float trackLocalX = skin3d::channelFaderCanvasX[juce::jlimit (0, 5, index)]
                               - (float) getX();
     const float faderTop = skin3d::channelFaderTopCanvasY - (float) getY();
     const float faderH = skin3d::channelFaderBottomCanvasY - skin3d::channelFaderTopCanvasY;
-    const float faderX = trackLocalX - skin3d::faderCapBodyCenterFromLeft;
+    const float faderX = trackLocalX - capLayout.bodyCenterFromLeft;
 
-    fader.setBounds (toRect (faderX, faderTop, skin3d::faderCapWidth, faderH));
+    fader.setBounds (toRect (faderX, faderTop, capLayout.width, faderH));
 
     // Use the centred 14 px column inside the baked 18.34 px black LED slot,
     // inset 4 px vertically so the black recess frames the segments.

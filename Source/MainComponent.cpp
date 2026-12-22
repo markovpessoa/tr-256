@@ -271,6 +271,9 @@ public:
         for (auto& strip : strips)
             strip->applySkin();
 
+        master.resized();
+        master.repaint();
+
         auto refreshTree = [] (auto&& self, juce::Component& c) -> void
         {
             c.repaint();
@@ -455,6 +458,9 @@ void MainComponent::setSkin (skin3d::Skin skin)
 {
     if (stage == nullptr)
         return;
+
+    if (mode == Mode::live)
+        skin3d::persistSkin (skin);
 
     stage->applySkin (skin);
 

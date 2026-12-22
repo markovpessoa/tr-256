@@ -19,6 +19,11 @@ inline bool isDark() noexcept { return activeSkin() == Skin::ssl; }
 enum class KnobSeries { input, hpf, high, mid, low, comp, reverb, pan, other };
 juce::Image knobFrame (KnobSeries series, float normalizedValue);
 
+/** Persisted skin preference (app data folder / Seis / skin.txt). */
+juce::File skinPreferenceFile();
+Skin readPersistedSkin();
+void persistSkin (Skin skin);
+
 /** Logical canvas matches the full exported background image (1820 x 1080):
     the window aspect is locked to the image so it fills the window without
     cropping or distortion. */
@@ -175,11 +180,21 @@ constexpr int transportButtonHeight = 76;
 const juce::Image& faceplate();
 const juce::Image& faderCap();
 
-/** Exported fader cap bitmap (export_ui/Fader/Fader_0162.png, 63 x 89 px).
-    The visible cap body is centred 32.5 px from the bitmap's left edge. */
-constexpr float faderCapWidth = 63.0f;
-constexpr float faderCapHeight = 89.0f;
-constexpr float faderCapBodyCenterFromLeft = 32.5f;
+/** Fader cap bitmap geometry for the active skin. Light cap: 63 x 89 px,
+    visible body centred 32.5 px from the left edge. SSL cap: 56 x 80 px,
+    visible body centred 28 px from the left edge. */
+struct FaderCapLayout
+{
+    float width;
+    float height;
+    float bodyCenterFromLeft;
+};
+
+inline FaderCapLayout faderCapLayout (Skin skin) noexcept
+{
+    return skin == Skin::ssl ? FaderCapLayout { 56.0f, 80.0f, 28.0f }
+                             : FaderCapLayout { 63.0f, 89.0f, 32.5f };
+}
 
 enum class ButtonIcon { rew, stop, play, pause, ffw, rec };
 const juce::Image& buttonImage (ButtonIcon icon, bool pressed, bool active);

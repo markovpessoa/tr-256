@@ -105,12 +105,13 @@ void MasterStrip::resized()
     // pixel column. The light faceplate bakes one black meter slot for the
     // master; the stereo L/R bars share the wider 23.95 px slot side by side
     // (9 px each, 2 px gap, 2 px inset from each slot edge).
+    const auto capLayout = skin3d::faderCapLayout (skin3d::activeSkin());
     const float trackLocalX = skin3d::masterFaderCanvasX - (float) getX();
     const float faderTop = skin3d::masterFaderTopCanvasY - (float) getY();
     const float faderH = skin3d::masterFaderBottomCanvasY - skin3d::masterFaderTopCanvasY;
-    const float faderX = trackLocalX - skin3d::faderCapBodyCenterFromLeft;
+    const float faderX = trackLocalX - capLayout.bodyCenterFromLeft;
 
-    fader.setBounds (toIntRect (faderX, faderTop, skin3d::faderCapWidth, faderH));
+    fader.setBounds (toIntRect (faderX, faderTop, capLayout.width, faderH));
 
     const float meterCenterX = skin3d::masterMeterCanvasX - (float) getX();
     const float meterTop = skin3d::meterSlotTopCanvasY + 4.0f - (float) getY();

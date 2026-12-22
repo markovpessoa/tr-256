@@ -65,7 +65,8 @@ Cada pista tem:
   verticalmente nela; sobre o metal claro o laranja e o azul usam tons
   escurecidos para contraste.
 - **Fader**: cap 3D renderizado (`export_ui-def/Fader/Fader_0162.png`, 63 × 89 px,
-  já exportado com transparência/alfa) deslizando sobre o trilho claro assado
+  já exportado com transparência/alfa; no skin SSL, `export_ui-ssl/Fader/Fader_0162.png`,
+  56 × 80 px) deslizando sobre o trilho claro assado
   no painel, sem overlay por cima do cap; o corpo visível do cap é centralizado
   na coluna de pixels exata de cada trilho (mapeamento novo do SVG/render) e o
   curso vertical acompanha o trilho (canais e master 698..916 px lógicos).
@@ -663,9 +664,11 @@ a 1 brilhante; damping do Freeverb), no painel **em cima do master**.
   proporção **1820:1080** e escala o fundo uniformemente, então a imagem
   preenche a janela inteira sem cortes nem distorção.
 - **Skins (Light / SSL)**: o botão **SKIN: LIGHT** / **SKIN: SSL** na barra
-  superior alterna o skin em tempo real; a escolha também pode ser passada na
-  linha de comando com `--skin ssl` (ou `--skin light`) e o preview aceita o
-  mesmo parâmetro. O skin Light usa `assets/ui3d` (fundo/recessos claros,
+  superior alterna o skin em tempo real; a escolha feita no app é **persistida**
+  em `appData/Seis/skin.txt` e restaurada ao abrir o app na próxima vez. A
+  linha de comando `--skin ssl` (ou `--skin light`) sobrescreve a preferência
+  apenas naquela sessão, e o preview aceita o mesmo parâmetro. O skin Light
+  usa `assets/ui3d` (fundo/recessos claros,
   waveform laranja, ponteiros grafite, nomes laranja/azuis escurecidos e
   medidores dos canais em recesso claro). O skin SSL usa `assets/ui3d-ssl`
   (fundo escuro sem os knobs baked, **9 sequências de rotação de knob** com
@@ -700,16 +703,19 @@ a 1 brilhante; damping do Freeverb), no painel **em cima do master**.
   - no pacote `export_ui-ssl/`, `areas_clique.svg` e `coordenadas_imagens.txt`
     têm a mesma geometria do skin padrão e `Tape/` traz os mesmos **139
     quadros** (`Tape_0001..0139.png`, 628×391), embutidos como RCDATA com IDs
-    2000+. O novo `background_completo.png` veio sem os knobs e sem os
-    pontinhos de escala ao redor deles; os knobs chegam nas 9 pastas `Knob-*`
-    (100 PNGs de ~74×74/75×75 por série, com o ponteiro já renderizado), mas
-    os pontinhos de escala não estão nem no fundo nem nas sequências.
+    2000+. O `background_completo.png` atual não traz mais os corpos dos knobs
+    (ficam nas 9 pastas `Knob-*`, 100 PNGs de ~74×74/75×75 por série, com o
+    ponteiro já renderizado), mas traz os pontinhos de escala ao redor de cada
+    knob; o fader SSL agora é `Fader_0162.png` de **56×80 px** (corpo visível
+    centrado a 28 px da esquerda), contra 63×89 px no skin Light.
 - Janela: abre em ~**1456×864** de conteúdo (escala 0,8; proporção exata do
   fundo), limitada à área útil da tela.
 - `Seis.exe --render-preview saida.png [largura altura] [--skin ssl]` gera a
   prévia off-screen (usada para QA visual e para `preview.png` / `preview-ssl.png`).
-- `Seis.exe --skin ssl` abre o app já no skin SSL (o padrão é Light); dentro do
-  app o botão SKIN na barra superior alterna entre os dois.
+- `Seis.exe --skin ssl` abre o app já no skin SSL; o botão SKIN na barra
+  superior alterna entre os dois e grava a preferência em
+  `appData/Seis/skin.txt`, restaurada nas próximas aberturas (o argumento
+  `--skin` sobrescreve apenas a sessão atual).
 - `Seis.exe --project-folder "D:\pasta\do\projeto"` abre uma pasta de projeto
   específica apenas nesta sessão, sem alterar o último projeto lembrado (útil
   para testes isolados ou uso portátil).
@@ -886,7 +892,7 @@ assets/
   ui3d/tape/Tape_0001..0139.png      139 quadros da animação dos carretéis (628x391, embutidos como RCDATA)
   ui3d/{rew,stop,play,pause,ffw,rec}_{inactive,pressed,active}.png  estados das teclas 3D do skin Light
   ui3d-ssl/faceplate.png             fundo 3D completo do skin SSL (1820x1080, sem recorte)
-  ui3d-ssl/fader.png                 cap 3D do fader SSL (63x89, de export_ui-ssl/Fader/Fader_0162.png com alfa)
+  ui3d-ssl/fader.png                 cap 3D do fader SSL (56x80, de export_ui-ssl/Fader/Fader_0162.png com alfa)
   ui3d-ssl/tape/Tape_0001..0139.png  139 quadros SSL da animação dos carretéis (628x391, RCDATA IDs 2000+)
   ui3d-ssl/knobs/Knob-{input,HPF,HIGH,MID,LOW,COMP,REVERB,PAN,Outros}/Knob-*_0001..0100.png  9 séries × 100 quadros de rotação dos knobs SSL (RCDATA IDs 3000..3899)
   ui3d-ssl/{rew,stop,play,pause,ffw,rec}_{inactive,pressed,active}.png  estados das teclas 3D do skin SSL

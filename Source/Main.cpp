@@ -18,8 +18,10 @@
 namespace
 {
 
-void applySkinArgument (const juce::StringArray& arguments)
+bool applySkinArgument (const juce::StringArray& arguments)
 {
+    bool applied = false;
+
     for (int i = 0; i < arguments.size(); ++i)
     {
         juce::String value;
@@ -35,8 +37,12 @@ void applySkinArgument (const juce::StringArray& arguments)
                 seis::skin3d::setActiveSkin (seis::skin3d::Skin::ssl);
             else
                 seis::skin3d::setActiveSkin (seis::skin3d::Skin::light);
+
+            applied = true;
         }
     }
+
+    return applied;
 }
 
 juce::Image loadAppIcon()
@@ -1232,7 +1238,7 @@ public:
     void initialise (const juce::String&) override
     {
         const auto arguments = getCommandLineParameterArray();
-        applySkinArgument (arguments);
+        const bool skinFromCommandLine = applySkinArgument (arguments);
 
         if (arguments.contains ("--metronome-selftest"))
         {
@@ -1298,6 +1304,11 @@ public:
 
             startupProjectFolder = folder.getFullPathName();
         }
+
+        // Live startup: restore the last skin chosen with the SKIN button
+        // unless an explicit --skin argument overrides it for this session.
+        if (! skinFromCommandLine)
+            seis::skin3d::setActiveSkin (seis::skin3d::readPersistedSkin());
 
         mainWindow = std::make_unique<MainWindow> ("Seis - 6-track tape recorder", startupProjectFolder);
     }
