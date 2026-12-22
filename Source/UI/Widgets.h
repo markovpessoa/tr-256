@@ -155,14 +155,16 @@ private:
 class GrLeds final : public juce::Component
 {
 public:
-    GrLeds() = default;
+    GrLeds() { setInterceptsMouseClicks (false, false); }
 
     void setReductionDb (float reductionDb);
+    void setSslCompMeter (bool on) { sslCompMeter = on; repaint(); }
     void paint (juce::Graphics&) override;
 
 private:
     float reductionDb { 0.0f };
     int litCount { 0 };
+    bool sslCompMeter { false };
 
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (GrLeds)
 };

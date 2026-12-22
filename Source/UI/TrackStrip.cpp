@@ -59,6 +59,7 @@ TrackStrip::TrackStrip (int trackIndex, Parameters& parameters)
     // The HPF knob is light silver on the SSL background, so its fallback
     // vector marker stroke uses dark gray.
     hpKnob.setDarkKnobMarker (true);
+    grLeds.setSslCompMeter (true);
 
     fader.setSkin3D (true);
 
@@ -214,7 +215,7 @@ void TrackStrip::resized()
     const int channel = juce::jlimit (0, 5, index);
 
     for (const auto& slot : knobSlots)
-        placeKnob (*slot.first, skin3d::channelKnobCenters[channel][slot.second]);
+        placeKnob (*slot.first, skin3d::channelKnobCenter (skin3d::activeSkin(), channel, slot.second));
 
     // Fader / meter / arm-mute-solo area below the baked PAN label. The
     // exported cap bitmap is centred on the measured groove column of the
@@ -249,8 +250,19 @@ void TrackStrip::resized()
     muteButton.setBounds (toRect (btnX, btnTop + btnGap, btnSize, btnSize));
     soloButton.setBounds (toRect (btnX, btnTop + 2.0f * btnGap, btnSize, btnSize));
 
-    // Compressor gain-reduction LEDs between the PAN label and the fader top.
-    grLeds.setBounds (toRect (trackLocalX - 20.0f, faderTop - 27.0f, 40.0f, 6.0f));
+    // Compressor gain-reduction meter: SSL uses the exported 30-frame LED
+    // sequence in the left column; Light keeps the four small dots near the
+    // fader top.
+    if (skin3d::isDark())
+    {
+        const float compX = skin3d::channelCompMeterCanvasX[channel] - (float) getX();
+        const float compY = skin3d::compMeterCanvasY - (float) getY();
+        grLeds.setBounds (toRect (compX, compY, skin3d::compMeterWidth, skin3d::compMeterHeight));
+    }
+    else
+    {
+        grLeds.setBounds (toRect (trackLocalX - 20.0f, faderTop - 27.0f, 40.0f, 6.0f));
+    }
 
     // Name / input source inside the rendered light track-name recess
     // (export_ui/areas_clique.svg track-name-1..6, matching the background).

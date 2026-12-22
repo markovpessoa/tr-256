@@ -152,6 +152,21 @@ if(WIN32)
         endforeach()
         math(EXPR seis_knob_series_index "${seis_knob_series_index} + 1")
     endforeach()
+
+    # SSL compressor LED meter: 30 frames, RCDATA IDs 4000..4029.
+    file(GLOB SEIS_SSL_COMP_METER_FRAMES CONFIGURE_DEPENDS
+        "${CMAKE_CURRENT_SOURCE_DIR}/assets/ui3d-ssl/comp-meter/comp-meter_*.png")
+    list(SORT SEIS_SSL_COMP_METER_FRAMES)
+    foreach(frame_file IN LISTS SEIS_SSL_COMP_METER_FRAMES)
+        get_filename_component(frame_name "${frame_file}" NAME_WE)
+        string(REGEX REPLACE "^.*_" "" frame_number "${frame_name}")
+        string(REGEX REPLACE "^0*" "" frame_number "${frame_number}")
+        if(frame_number STREQUAL "")
+            set(frame_number 1)
+        endif()
+        math(EXPR frame_id "3999 + ${frame_number}")
+        file(APPEND "${SEIS_TAPE_RC}" "${frame_id} RCDATA \"${frame_file}\"\n")
+    endforeach()
 endif()
 
 set(SEIS_SOURCES

@@ -336,10 +336,11 @@ void Fader::paint (juce::Graphics& g)
         if (cap.isNull())
             return;
 
-        const float capW = (float) cap.getWidth();   // 63 px
-        const float capH = (float) cap.getHeight();  // 89 px
-        const float travel = juce::jmax (1.0f, h - capH);
-        const float cy = capH * 0.5f + (1.0f - value) * travel;
+        const float capW = (float) cap.getWidth();   // 63 (Light) / 56 (SSL)
+        const float capH = (float) cap.getHeight();  // 89 (Light) / 80 (SSL)
+        const float topInset = skin3d::isDark() ? 5.5f : 0.0f;
+        const float travel = juce::jmax (1.0f, h - capH - topInset);
+        const float cy = capH * 0.5f + topInset + (1.0f - value) * travel;
 
         g.setImageResamplingQuality (juce::Graphics::highResamplingQuality);
         g.drawImageAt (cap,
@@ -394,8 +395,9 @@ float Fader::valueFromY (float y) const noexcept
 {
     const float effectiveThumb = skin3D ? (float) juce::jmax (1, skin3d::faderCap().getHeight())
                                         : thumbHeight;
-    const float travel = juce::jmax (1.0f, (float) getHeight() - effectiveThumb);
-    const float relative = (y - effectiveThumb * 0.5f) / travel;
+    const float topInset = skin3D && skin3d::isDark() ? 5.5f : 0.0f;
+    const float travel = juce::jmax (1.0f, (float) getHeight() - effectiveThumb - topInset);
+    const float relative = (y - topInset - effectiveThumb * 0.5f) / travel;
     return clamp01 (1.0f - relative);
 }
 
@@ -543,6 +545,21 @@ void GrLeds::setReductionDb (float reductionDbIn)
 
 void GrLeds::paint (juce::Graphics& g)
 {
+    if (sslCompMeter && skin3d::isDark())
+    {
+        const auto frame = skin3d::compMeterFrame (reductionDb);
+
+        if (! frame.isNull())
+        {
+            g.setImageResamplingQuality (juce::Graphics::highResamplingQuality);
+            g.drawImageAt (frame,
+                           (getWidth() - frame.getWidth()) / 2,
+                           (getHeight() - frame.getHeight()) / 2,
+                           false);
+            return;
+        }
+    }
+
     const float diameter = 6.0f;
     const float gap = 5.0f;
     const float total = 4.0f * diameter + 3.0f * gap;

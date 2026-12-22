@@ -57,9 +57,9 @@ struct KnobCenter
     float y;
 };
 
-/** Channel knobs in zigue-zague order: INPUT, HPF, HIGH, MID, LOW, COMP,
-    REVERB, PAN, from export_ui/areas_clique.svg. */
-inline constexpr KnobCenter channelKnobCenters[6][8] = {
+/** Light skin channel knobs in zig-zag order: INPUT, HPF, HIGH, MID, LOW,
+    COMP, REVERB, PAN, from export_ui-def/areas_clique.svg. */
+inline constexpr KnobCenter channelKnobCentersLight[6][8] = {
     {
         { 89.84f, 156.75f }, { 149.57f, 223.00f },
         { 89.50f, 289.21f }, { 148.89f, 354.75f },
@@ -97,6 +97,57 @@ inline constexpr KnobCenter channelKnobCenters[6][8] = {
         { 847.12f, 552.72f }, { 906.85f, 617.90f }
     }
 };
+
+/** SSL skin channel knobs, in order INPUT, HPF, HIGH, MID, LOW, COMP,
+    REVERB, PAN, from export_ui-ssl/areas_clique.svg: paired knobs in the
+    upper and lower rows (INPUT/HPF shared row, REVERB/PAN shared row) with
+    HIGH/LOW on the left and MID/COMP on the right in between. */
+inline constexpr KnobCenter channelKnobCentersSsl[6][8] = {
+    {
+        { 89.84f, 156.75f }, { 153.85f, 156.77f },
+        { 89.21f, 261.52f }, { 148.99f, 342.32f },
+        { 88.47f, 420.62f }, { 148.77f, 513.97f },
+        { 88.46f, 618.35f }, { 149.45f, 618.60f },
+    },
+    {
+        { 241.51f, 156.75f }, { 305.54f, 156.95f },
+        { 240.88f, 261.74f }, { 300.72f, 342.35f },
+        { 240.48f, 420.62f }, { 300.85f, 514.09f },
+        { 240.15f, 618.65f }, { 301.12f, 618.60f },
+    },
+    {
+        { 393.14f, 156.75f }, { 457.17f, 156.95f },
+        { 392.51f, 261.74f }, { 452.35f, 342.35f },
+        { 392.11f, 420.62f }, { 452.48f, 514.09f },
+        { 391.78f, 618.65f }, { 452.75f, 618.60f },
+    },
+    {
+        { 544.60f, 156.75f }, { 608.63f, 156.95f },
+        { 543.98f, 261.74f }, { 603.81f, 342.35f },
+        { 543.58f, 420.62f }, { 603.94f, 514.09f },
+        { 543.24f, 618.65f }, { 604.21f, 618.60f },
+    },
+    {
+        { 696.24f, 156.75f }, { 760.27f, 156.95f },
+        { 695.61f, 261.74f }, { 755.45f, 342.35f },
+        { 695.21f, 420.62f }, { 755.58f, 514.09f },
+        { 694.88f, 618.65f }, { 755.85f, 618.60f },
+    },
+    {
+        { 847.81f, 156.75f }, { 911.84f, 156.95f },
+        { 847.18f, 261.74f }, { 907.01f, 342.35f },
+        { 846.78f, 420.62f }, { 907.15f, 514.09f },
+        { 846.44f, 618.65f }, { 907.42f, 618.60f },
+    }
+};
+
+inline KnobCenter channelKnobCenter (Skin skin, int channel, int slot) noexcept
+{
+    const int c = juce::jlimit (0, 5, channel);
+    const int s = juce::jlimit (0, 7, slot);
+    return skin == Skin::ssl ? channelKnobCentersSsl[c][s]
+                             : channelKnobCentersLight[c][s];
+}
 
 inline constexpr KnobCenter reverbLevelCenter { 1005.30f, 126.16f };
 inline constexpr KnobCenter reverbTimeCenter { 1084.42f, 126.16f };
@@ -176,6 +227,16 @@ constexpr int transportButtonCanvasY = 861;
 inline constexpr int transportButtonWidth[6] = { 102, 103, 102, 102, 102, 102 };
 constexpr int transportButtonHeight = 76;
 
+/** SSL compressor LED meter sequences (assets/ui3d-ssl/comp-meter,
+    30 frames of 34x94; frame 1 = dark, frame 30 = full reduction). The
+    export_ui-ssl mapping lists the ch1 rectangle (68,475); per-channel
+    X positions below keep the 5 LEDs aligned with the baked dark LEDs of
+    the background (measured at X=67 + channel offset). */
+inline constexpr float channelCompMeterCanvasX[6] = { 67.0f, 219.0f, 370.0f, 522.0f, 673.0f, 825.0f };
+constexpr float compMeterCanvasY = 475.0f;
+constexpr float compMeterWidth = 34.0f;
+constexpr float compMeterHeight = 94.0f;
+
 // Embedded artwork (assets/ui3d).
 const juce::Image& faceplate();
 const juce::Image& faderCap();
@@ -192,7 +253,7 @@ struct FaderCapLayout
 
 inline FaderCapLayout faderCapLayout (Skin skin) noexcept
 {
-    return skin == Skin::ssl ? FaderCapLayout { 56.0f, 80.0f, 28.0f }
+    return skin == Skin::ssl ? FaderCapLayout { 56.0f, 80.0f, 28.5f }
                              : FaderCapLayout { 63.0f, 89.0f, 32.5f };
 }
 
@@ -203,5 +264,9 @@ const juce::Image& buttonImage (ButtonIcon icon, bool pressed, bool active);
 int availableTapeFrameCount();
 int tapeLoopFrameCount();
 juce::Image tapeFrame (int frameNumber);
+
+/** SSL channel compressor meter frame for reductionDb (0..6 dB saturates
+    frame 30), keyed to a transparent LED sprite over the background. */
+juce::Image compMeterFrame (float reductionDb);
 
 } // namespace seis::skin3d

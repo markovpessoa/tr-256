@@ -40,6 +40,9 @@ namespace
     constexpr int tapeMaxFramesSsl = 139;
     constexpr int knobResourceBase = 3000;
     constexpr int knobFramesPerSeries = 100;
+    constexpr int compMeterResourceBase = 4000;
+    constexpr int compMeterFrames = 30;
+    constexpr float compMeterFullScaleDb = 6.0f;
 
     const char* const knobSeriesNames[] = {
         "Knob-input", "Knob-HPF", "Knob-HIGH", "Knob-MID", "Knob-LOW",
@@ -155,6 +158,78 @@ namespace
        #endif
 
         const auto file = tapeFrameFile (skin, number);
+
+        if (file.existsAsFile())
+        {
+            juce::MemoryBlock block;
+
+            if (file.loadFileAsData (block))
+                return decodePng (block.getData(), block.getSize());
+        }
+
+        return {};
+    }
+
+    juce::File compMeterFrameFile (int frameNumber)
+    {
+        const auto name = "comp-meter_" + juce::String (frameNumber).paddedLeft ('0', 4) + ".png";
+        const auto relative = juce::File ("assets")
+                                  .getChildFile ("ui3d-ssl")
+                                  .getChildFile ("comp-meter")
+                                  .getChildFile (name);
+        const auto cwdFile = juce::File::getCurrentWorkingDirectory().getChildFile (relative.getFullPathName());
+        if (cwdFile.existsAsFile())
+            return cwdFile;
+
+        const auto exeDir = juce::File::getSpecialLocation (juce::File::currentExecutableFile).getParentDirectory();
+        return exeDir.getChildFile (relative.getFullPathName());
+    }
+
+    juce::Image keyCompMeterFrame (const juce::Image& source)
+    {
+        const int w = source.getWidth();
+        const int h = source.getHeight();
+        juce::Image out (juce::Image::ARGB, w, h, true);
+
+        if (source.isNull() || w <= 0 || h <= 0)
+            return out;
+
+        for (int y = 0; y < h; ++y)
+        {
+            for (int x = 0; x < w; ++x)
+            {
+                const auto c = source.getPixelAt (x, y);
+                const int chroma = (int) c.getGreen() - juce::jmax ((int) c.getRed(), (int) c.getBlue());
+
+                if (chroma >= 2)
+                    out.setPixelAt (x, y, c.withAlpha ((juce::uint8) 255));
+                else
+                    out.setPixelAt (x, y, juce::Colours::transparentBlack);
+            }
+        }
+
+        return out;
+    }
+
+    juce::Image decodeCompMeterFrame (int frameNumber)
+    {
+       #if JUCE_WINDOWS
+        const auto id = compMeterResourceBase + (frameNumber - 1);
+        const auto module = ::GetModuleHandle (nullptr);
+        const auto res = ::FindResource (module, MAKEINTRESOURCE (id), RT_RCDATA);
+
+        if (res != nullptr)
+        {
+            const auto handle = ::LoadResource (module, res);
+            const auto bytes = handle != nullptr ? ::LockResource (handle) : nullptr;
+            const auto size = ::SizeofResource (module, res);
+
+            if (bytes != nullptr && size > 0)
+                return decodePng (bytes, (size_t) size);
+        }
+       #endif
+
+        const auto file = compMeterFrameFile (frameNumber);
 
         if (file.existsAsFile())
         {
@@ -395,6 +470,33 @@ juce::Image knobFrame (KnobSeries series, float normalizedValue)
 
     cache.emplace (cacheKey, image);
     return image;
+}
+
+juce::Image compMeterFrame (float reductionDb)
+{
+    if (activeSkin() != Skin::ssl)
+        return {};
+
+    const float norm = juce::jlimit (0.0f, 1.0f, reductionDb / compMeterFullScaleDb);
+    const int frameNumber = 1 + juce::jlimit (0, compMeterFrames - 1,
+                                              (int) std::lround (norm * (float) (compMeterFrames - 1)));
+    static std::unordered_map<int, juce::Image> cache;
+
+    if (const auto it = cache.find (frameNumber); it != cache.end())
+        return it->second;
+
+    const auto source = decodeCompMeterFrame (frameNumber);
+
+    if (source.isNull())
+        return {};
+
+    auto sprite = keyCompMeterFrame (source);
+
+    if (sprite.isNull())
+        return {};
+
+    cache.emplace (frameNumber, sprite);
+    return sprite;
 }
 
 } // namespace seis::skin3d
