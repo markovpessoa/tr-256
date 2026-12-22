@@ -106,29 +106,28 @@ void Knob::paint (juce::Graphics& g)
     if (skin3D)
     {
         // The 3D knob is baked into the Blender faceplate; draw only a short
-        // pointer following the value (dark graphite on Light, light grey on SSL).
+        // pointer following the value. Light: graphite stroke with a soft dark
+        // shadow. SSL: a single flat light stroke with square ends, running all
+        // the way from the centre to the rim and with no outline/shadow/glow.
         const auto b = getLocalBounds().toFloat();
         const float cx = b.getCentreX();
         const float cy = b.getCentreY();
         const float d = juce::jmin (b.getWidth(), b.getHeight());
         const float pa = (-135.0f + value * 270.0f) * juce::MathConstants<float>::pi / 180.0f;
-        const float rInner = d * 0.20f;
+        const bool dark = skin3d::isDark();
+        const float rInner = dark ? 0.0f : d * 0.20f;
         const float rOuter = d * 0.32f;
 
         juce::Path pointer;
         pointer.startNewSubPath (cx + std::sin (pa) * rInner, cy - std::cos (pa) * rInner);
         pointer.lineTo (cx + std::sin (pa) * rOuter, cy - std::cos (pa) * rOuter);
 
-        if (skin3d::isDark())
+        if (dark)
         {
-            g.setColour (juce::Colours::black.withAlpha (0.60f));
-            g.strokePath (pointer, juce::PathStrokeType (4.8f,
-                                                         juce::PathStrokeType::curved,
-                                                         juce::PathStrokeType::rounded));
             g.setColour (juce::Colour (0xffd7dae2));
             g.strokePath (pointer, juce::PathStrokeType (2.8f,
-                                                         juce::PathStrokeType::curved,
-                                                         juce::PathStrokeType::rounded));
+                                                         juce::PathStrokeType::mitered,
+                                                         juce::PathStrokeType::butt));
         }
         else
         {
@@ -231,9 +230,13 @@ void Knob::paint (juce::Graphics& g)
         pointer.lineTo (px, py);
 
         g.setColour (accent);
-        g.strokePath (pointer, juce::PathStrokeType (2.0f,
-                                                     juce::PathStrokeType::curved,
-                                                     juce::PathStrokeType::rounded));
+        g.strokePath (pointer, skin3d::isDark()
+                                   ? juce::PathStrokeType (2.0f,
+                                                           juce::PathStrokeType::mitered,
+                                                           juce::PathStrokeType::butt)
+                                   : juce::PathStrokeType (2.0f,
+                                                           juce::PathStrokeType::curved,
+                                                           juce::PathStrokeType::rounded));
     }
 
     // Caption below the knob.

@@ -670,7 +670,8 @@ a 1 brilhante; damping do Freeverb), no painel **em cima do master**.
   medidores dos canais em recesso claro). O skin SSL usa `assets/ui3d-ssl`
   (fundo escuro, knobs coloridos, waveform verde fósforo sobre preto, nomes e
   badges em verde de display antigo, contador vermelho, medidores clássicos
-  verde/amarelo/vermelho, ponteiros claros e botões de transporte próprios).
+  verde/amarelo/vermelho, ponteiros claros retos do centro à borda sem
+  contorno/sombra/brilho e com pontas retas, e botões de transporte próprios).
   As duas artes são embutidas separadamente
   (`SeisData` e `SeisDataSsl`) e os quadros de tape usam recursos RCDATA
   próprios (IDs 1000+ no Light, 2000+ no SSL).
