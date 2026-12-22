@@ -4,6 +4,7 @@
 
 #include <juce_gui_basics/juce_gui_basics.h>
 
+#include "Skin3D.h"
 #include "Theme.h"
 
 namespace seis
@@ -36,6 +37,15 @@ public:
         so the component only draws the live coloured pointer on top. */
     void setSkin3D (bool on) { skin3D = on; repaint(); }
 
+    /** SSL skin: draw this exported knob rotation sequence (100 frames)
+        instead of the vector pointer. */
+    void setSslKnobSeries (skin3d::KnobSeries series)
+    {
+        sslSeries = series;
+        useSslSeries = true;
+        repaint();
+    }
+
     /** With setSkin3D(true): draws a complete small virtual 3D knob + caption
         (used for controls that have no baked knob in the render). */
     void setSkinOwnHead (bool on) { skinOwnHead = on; repaint(); }
@@ -66,6 +76,8 @@ private:
     bool skinOwnHead { false };
     bool lightSurface { false };
     bool darkKnobMarker { false };
+    bool useSslSeries { false };
+    skin3d::KnobSeries sslSeries { skin3d::KnobSeries::other };
     float preferredWidth { 40.0f };
     bool dragging { false };
     float dragStartY { 0.0f };

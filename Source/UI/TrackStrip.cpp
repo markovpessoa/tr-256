@@ -47,8 +47,17 @@ TrackStrip::TrackStrip (int trackIndex, Parameters& parameters)
     for (auto* knob : { &inputKnob, &hpKnob, &highKnob, &midKnob, &lowKnob, &compKnob, &reverbKnob, &panKnob })
         knob->setSkin3D (true);
 
-    // The HPF knob is light silver on the SSL background, so its SSL marker
-    // stroke uses dark gray instead of the default light gray.
+    inputKnob.setSslKnobSeries (skin3d::KnobSeries::input);
+    hpKnob.setSslKnobSeries (skin3d::KnobSeries::hpf);
+    highKnob.setSslKnobSeries (skin3d::KnobSeries::high);
+    midKnob.setSslKnobSeries (skin3d::KnobSeries::mid);
+    lowKnob.setSslKnobSeries (skin3d::KnobSeries::low);
+    compKnob.setSslKnobSeries (skin3d::KnobSeries::comp);
+    reverbKnob.setSslKnobSeries (skin3d::KnobSeries::reverb);
+    panKnob.setSslKnobSeries (skin3d::KnobSeries::pan);
+
+    // The HPF knob is light silver on the SSL background, so its fallback
+    // vector marker stroke uses dark gray.
     hpKnob.setDarkKnobMarker (true);
 
     fader.setSkin3D (true);

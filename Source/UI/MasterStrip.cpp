@@ -30,7 +30,10 @@ MasterStrip::MasterStrip (Parameters& parameters)
       fader (theme::colours::coral, 0.72f)
 {
     for (auto* knob : { &eqHighKnob, &eqMidKnob, &eqLowKnob, &compThreshKnob, &satKnob })
+    {
         knob->setSkin3D (true);
+        knob->setSslKnobSeries (skin3d::KnobSeries::other);
+    }
 
     fader.setSkin3D (true);
 

@@ -57,6 +57,23 @@ void Knob::setValue (float newValue, bool notify)
 
 void Knob::paint (juce::Graphics& g)
 {
+    if (skin3D && useSslSeries && skin3d::isDark())
+    {
+        // SSL exported knob frames already contain the lit 3D knob and pointer
+        // (frame 1 = value 0, frame 100 = value 1). Draw only the frame.
+        const auto frame = skin3d::knobFrame (sslSeries, value);
+
+        if (! frame.isNull())
+        {
+            g.setImageResamplingQuality (juce::Graphics::highResamplingQuality);
+            g.drawImageAt (frame,
+                           juce::roundToInt (((float) getWidth() - (float) frame.getWidth()) * 0.5f),
+                           juce::roundToInt (((float) getHeight() - (float) frame.getHeight()) * 0.5f),
+                           false);
+            return;
+        }
+    }
+
     if (skin3D && skinOwnHead)
     {
         // Small virtual 3D knob for controls that are not present on the

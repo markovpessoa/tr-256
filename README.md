@@ -668,14 +668,15 @@ a 1 brilhante; damping do Freeverb), no painel **em cima do master**.
   mesmo parâmetro. O skin Light usa `assets/ui3d` (fundo/recessos claros,
   waveform laranja, ponteiros grafite, nomes laranja/azuis escurecidos e
   medidores dos canais em recesso claro). O skin SSL usa `assets/ui3d-ssl`
-  (fundo escuro, knobs coloridos, waveform verde fósforo sobre preto, nomes e
-  badges em verde de display antigo, contador vermelho, medidores clássicos
-  verde/amarelo/vermelho, ponteiros claros retos do centro à borda sem
-  contorno/sombra/brilho e com pontas retas — exceto o HPF, cujo knob prateado
-  usa ponteiro em cinza escuro — e botões de transporte próprios).
+  (fundo escuro sem os knobs baked, **9 sequências de rotação de knob** com
+  100 quadros cada em `assets/ui3d-ssl/knobs/` — INPUT, HPF, HIGH, MID, LOW,
+  COMP, REVERB, PAN para as pistas e `Knob-Outros` para reverb/master; quadro
+  1 = valor 0 e quadro 100 = valor 1 —, waveform verde fósforo sobre preto,
+  nomes e badges em verde de display antigo, contador vermelho, medidores
+  clássicos verde/amarelo/vermelho e botões de transporte próprios).
   As duas artes são embutidas separadamente
-  (`SeisData` e `SeisDataSsl`) e os quadros de tape usam recursos RCDATA
-  próprios (IDs 1000+ no Light, 2000+ no SSL).
+  (`SeisData` e `SeisDataSsl`); os quadros de tape usam RCDATA IDs 1000+ no
+  Light e 2000+ no SSL, e os 900 quadros de knob SSL usam IDs 3000..3899.
 - Observações sobre o pacote `export_ui-def/` atual (o que não veio mapeado):
   - `areas_clique.svg` traz só **um** hitbox `Rec-mute-solo-chN` por pista
     (o recesso de baixo), embora o fundo tenha **três** botões vazios em relevo
@@ -699,7 +700,10 @@ a 1 brilhante; damping do Freeverb), no painel **em cima do master**.
   - no pacote `export_ui-ssl/`, `areas_clique.svg` e `coordenadas_imagens.txt`
     têm a mesma geometria do skin padrão e `Tape/` traz os mesmos **139
     quadros** (`Tape_0001..0139.png`, 628×391), embutidos como RCDATA com IDs
-    2000+.
+    2000+. O novo `background_completo.png` veio sem os knobs e sem os
+    pontinhos de escala ao redor deles; os knobs chegam nas 9 pastas `Knob-*`
+    (100 PNGs de ~74×74/75×75 por série, com o ponteiro já renderizado), mas
+    os pontinhos de escala não estão nem no fundo nem nas sequências.
 - Janela: abre em ~**1456×864** de conteúdo (escala 0,8; proporção exata do
   fundo), limitada à área útil da tela.
 - `Seis.exe --render-preview saida.png [largura altura] [--skin ssl]` gera a
@@ -884,9 +888,10 @@ assets/
   ui3d-ssl/faceplate.png             fundo 3D completo do skin SSL (1820x1080, sem recorte)
   ui3d-ssl/fader.png                 cap 3D do fader SSL (63x89, de export_ui-ssl/Fader/Fader_0162.png com alfa)
   ui3d-ssl/tape/Tape_0001..0139.png  139 quadros SSL da animação dos carretéis (628x391, RCDATA IDs 2000+)
+  ui3d-ssl/knobs/Knob-{input,HPF,HIGH,MID,LOW,COMP,REVERB,PAN,Outros}/Knob-*_0001..0100.png  9 séries × 100 quadros de rotação dos knobs SSL (RCDATA IDs 3000..3899)
   ui3d-ssl/{rew,stop,play,pause,ffw,rec}_{inactive,pressed,active}.png  estados das teclas 3D do skin SSL
 export_ui-def/                       export do Blender do skin Light (background_completo.png 1820x1080, coordenadas_imagens.txt, areas_clique.svg, Fader/, Tape/, estados dos botões)
-export_ui-ssl/                       export do Blender do skin SSL (mesma geometria; fundo escuro, knobs coloridos, 18 botões, Fader/ e 139 quadros de Tape/)
+export_ui-ssl/                       export do Blender do skin SSL (mesma geometria; fundo escuro sem knobs, 9 pastas Knob-* com 100 quadros cada, 18 botões, Fader/ e 139 quadros de Tape/)
 gravador-6-pistas-v3.html            referência visual original
 preview.png                          prévia renderizada do skin Light
 preview-ssl.png                      prévia renderizada do skin SSL
@@ -910,8 +915,8 @@ Source/
     Transport.h
   UI/
     Theme.h/.cpp                     paleta escura dos painéis + paleta clara do redesign (metal, tinta, visor laranja) e acentos com contraste em superfície clara
-    Skin3D.h/.cpp                    canvas 1820x1080, coordenadas do layout (comuns aos dois skins), skin ativo Light/SSL, carga das imagens embutidas (faceplates, caps, botões, tape) e separação dos recursos RCDATA
-    Widgets.h/.cpp                   Knob (traço curto em grafite no Light / claro no SSL), Fader com cap 3D, LedMeter (laranja no Light; verde/amarelo/vermelho no SSL), GrLeds, MarkerButton (pílula escura sobre laranja ou contorno dark), MiniToggleButton, InlineName, InputBadge (azul escurecido no Light / verde de display no SSL; dropdown de fonte: chevron, menu INPUTS/INSTRUMENTS/DRUMS com dicas de notas GM, item marcado)
+    Skin3D.h/.cpp                    canvas 1820x1080, coordenadas do layout (comuns aos dois skins), skin ativo Light/SSL, carga das imagens embutidas (faceplates, caps, botões, tape e as 9 séries de 100 quadros de knob SSL por valor 0..1) e separação dos recursos RCDATA
+    Widgets.h/.cpp                   Knob (Light: traço curto em grafite; SSL: quadro da sequência exportada de 100 imagens conforme o valor), Fader com cap 3D, LedMeter (laranja no Light; verde/amarelo/vermelho no SSL), GrLeds, MarkerButton (pílula escura sobre laranja ou contorno dark), MiniToggleButton, InlineName, InputBadge (azul escurecido no Light / verde de display no SSL; dropdown de fonte: chevron, menu INPUTS/INSTRUMENTS/DRUMS com dicas de notas GM, item marcado)
     TrackStrip.h/.cpp                overlay da pista sobre a coluna 3D clara (8 knobs em zigue-zague, fader 698..916, medidor no recesso claro de 18 px, M/S/rec nos 3 recessos medidos, nome/entrada mapeados por `trackNameBounds` do SVG/fundo)
     MasterStrip.h/.cpp               overlay do master 3D (HIGH/MID/LOW/COMP/SAT, fader, 2 medidores L/R de 9 px na fenda preta de 23,95 px, GR; sem knob GAIN)
     ReverbPanel.h/.cpp               overlay do reverb 3D (LEVEL/TIME/PRE-DELAY/TONE)

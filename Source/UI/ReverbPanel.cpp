@@ -23,6 +23,7 @@ ReverbPanel::ReverbPanel (Parameters& parameters)
     for (auto* knob : { &levelKnob, &timeKnob, &preDelayKnob, &toneKnob })
     {
         knob->setSkin3D (true);
+        knob->setSslKnobSeries (skin3d::KnobSeries::other);
         addAndMakeVisible (*knob);
     }
 

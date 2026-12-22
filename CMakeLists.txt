@@ -129,6 +129,29 @@ if(WIN32)
         math(EXPR frame_id "2000 + ${frame_number}")
         file(APPEND "${SEIS_TAPE_RC}" "${frame_id} RCDATA \"${frame_file}\"\n")
     endforeach()
+
+    # SSL knob rotation sequences: 9 series x 100 frames, RCDATA IDs
+    # 3000..3899 (seriesIndex * 100 + frame - 1).
+    set(SEIS_SSL_KNOB_SERIES
+        Knob-input Knob-HPF Knob-HIGH Knob-MID Knob-LOW
+        Knob-COMP Knob-REVERB Knob-PAN Knob-Outros)
+    set(seis_knob_series_index 0)
+    foreach(knob_series IN LISTS SEIS_SSL_KNOB_SERIES)
+        file(GLOB knob_frame_files CONFIGURE_DEPENDS
+            "${CMAKE_CURRENT_SOURCE_DIR}/assets/ui3d-ssl/knobs/${knob_series}/${knob_series}_*.png")
+        list(SORT knob_frame_files)
+        foreach(frame_file IN LISTS knob_frame_files)
+            get_filename_component(frame_name "${frame_file}" NAME_WE)
+            string(REGEX REPLACE "^.*_" "" frame_number "${frame_name}")
+            string(REGEX REPLACE "^0*" "" frame_number "${frame_number}")
+            if(frame_number STREQUAL "")
+                set(frame_number 1)
+            endif()
+            math(EXPR frame_id "2999 + ${seis_knob_series_index} * 100 + ${frame_number}")
+            file(APPEND "${SEIS_TAPE_RC}" "${frame_id} RCDATA \"${frame_file}\"\n")
+        endforeach()
+        math(EXPR seis_knob_series_index "${seis_knob_series_index} + 1")
+    endforeach()
 endif()
 
 set(SEIS_SOURCES

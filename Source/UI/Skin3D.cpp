@@ -1,6 +1,7 @@
 #include "Skin3D.h"
 
 #include <array>
+#include <cmath>
 #include <deque>
 #include <unordered_map>
 
@@ -35,6 +36,68 @@ namespace
     constexpr int tapeFrameResourceBaseSsl = 2000;
     constexpr int tapeMaxFramesLight = 139;
     constexpr int tapeMaxFramesSsl = 139;
+    constexpr int knobResourceBase = 3000;
+    constexpr int knobFramesPerSeries = 100;
+
+    const char* const knobSeriesNames[] = {
+        "Knob-input", "Knob-HPF", "Knob-HIGH", "Knob-MID", "Knob-LOW",
+        "Knob-COMP", "Knob-REVERB", "Knob-PAN", "Knob-Outros"
+    };
+
+    int knobSeriesIndex (KnobSeries series) noexcept
+    {
+        return juce::jlimit (0, 8, (int) series);
+    }
+
+    juce::File knobFrameFile (KnobSeries series, int frameNumber)
+    {
+        const auto name = juce::String (knobSeriesNames[knobSeriesIndex (series)]);
+        const auto relative = juce::File ("assets")
+                                  .getChildFile ("ui3d-ssl")
+                                  .getChildFile ("knobs")
+                                  .getChildFile (name)
+                                  .getChildFile (name + "_"
+                                                 + juce::String (frameNumber).paddedLeft ('0', 4)
+                                                 + ".png");
+        const auto cwdFile = juce::File::getCurrentWorkingDirectory().getChildFile (relative.getFullPathName());
+        if (cwdFile.existsAsFile())
+            return cwdFile;
+
+        const auto exeDir = juce::File::getSpecialLocation (juce::File::currentExecutableFile).getParentDirectory();
+        return exeDir.getChildFile (relative.getFullPathName());
+    }
+
+    juce::Image decodeKnobFrame (KnobSeries series, int frameNumber)
+    {
+       #if JUCE_WINDOWS
+        const auto id = knobResourceBase + knobSeriesIndex (series) * knobFramesPerSeries
+                        + (frameNumber - 1);
+        const auto module = ::GetModuleHandle (nullptr);
+        const auto res = ::FindResource (module, MAKEINTRESOURCE (id), RT_RCDATA);
+
+        if (res != nullptr)
+        {
+            const auto handle = ::LoadResource (module, res);
+            const auto bytes = handle != nullptr ? ::LockResource (handle) : nullptr;
+            const auto size = ::SizeofResource (module, res);
+
+            if (bytes != nullptr && size > 0)
+                return decodePng (bytes, (size_t) size);
+        }
+       #endif
+
+        const auto file = knobFrameFile (series, frameNumber);
+
+        if (file.existsAsFile())
+        {
+            juce::MemoryBlock block;
+
+            if (file.loadFileAsData (block))
+                return decodePng (block.getData(), block.getSize());
+        }
+
+        return {};
+    }
 
     juce::File tapeFrameFile (Skin skin, int number)
     {
@@ -276,6 +339,29 @@ juce::Image tapeFrame (int frameNumber)
 
     cache.emplace (cacheKey, image);
     cacheOrder.push_back (cacheKey);
+    return image;
+}
+
+juce::Image knobFrame (KnobSeries series, float normalizedValue)
+{
+    if (activeSkin() != Skin::ssl)
+        return {};
+
+    const int frameNumber = 1 + juce::jlimit (0, knobFramesPerSeries - 1,
+                                              (int) std::lround (juce::jlimit (0.0f, 1.0f, normalizedValue)
+                                                                 * (float) (knobFramesPerSeries - 1)));
+    const int cacheKey = knobSeriesIndex (series) * knobFramesPerSeries + (frameNumber - 1);
+    static std::unordered_map<int, juce::Image> cache;
+
+    if (const auto it = cache.find (cacheKey); it != cache.end())
+        return it->second;
+
+    auto image = decodeKnobFrame (series, frameNumber);
+
+    if (image.isNull())
+        return {};
+
+    cache.emplace (cacheKey, image);
     return image;
 }
 

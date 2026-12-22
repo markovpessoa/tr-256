@@ -14,6 +14,11 @@ void setActiveSkin (Skin skin) noexcept;
 const char* skinDisplayName (Skin skin) noexcept;
 inline bool isDark() noexcept { return activeSkin() == Skin::ssl; }
 
+/** SSL exported knob rotation sequences (export_ui-ssl/Knob-*): 100 frames
+    per series, frame 1 = value 0 and frame 100 = value 1. */
+enum class KnobSeries { input, hpf, high, mid, low, comp, reverb, pan, other };
+juce::Image knobFrame (KnobSeries series, float normalizedValue);
+
 /** Logical canvas matches the full exported background image (1820 x 1080):
     the window aspect is locked to the image so it fills the window without
     cropping or distortion. */
