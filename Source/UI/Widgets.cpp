@@ -105,8 +105,8 @@ void Knob::paint (juce::Graphics& g)
 
     if (skin3D)
     {
-        // The 3D knob is baked into the light-metal Blender faceplate; draw
-        // only a dark graphite pointer from the centre following the value.
+        // The 3D knob is baked into the Blender faceplate; draw only a short
+        // pointer following the value (dark graphite on Light, light grey on SSL).
         const auto b = getLocalBounds().toFloat();
         const float cx = b.getCentreX();
         const float cy = b.getCentreY();
@@ -119,18 +119,32 @@ void Knob::paint (juce::Graphics& g)
         pointer.startNewSubPath (cx + std::sin (pa) * rInner, cy - std::cos (pa) * rInner);
         pointer.lineTo (cx + std::sin (pa) * rOuter, cy - std::cos (pa) * rOuter);
 
-        g.setColour (juce::Colours::black.withAlpha (0.28f));
-        g.strokePath (pointer, juce::PathStrokeType (4.6f,
-                                                     juce::PathStrokeType::curved,
-                                                     juce::PathStrokeType::rounded));
-        g.setColour (theme::light::ink);
-        g.strokePath (pointer, juce::PathStrokeType (2.8f,
-                                                     juce::PathStrokeType::curved,
-                                                     juce::PathStrokeType::rounded));
+        if (skin3d::isDark())
+        {
+            g.setColour (juce::Colours::black.withAlpha (0.60f));
+            g.strokePath (pointer, juce::PathStrokeType (4.8f,
+                                                         juce::PathStrokeType::curved,
+                                                         juce::PathStrokeType::rounded));
+            g.setColour (juce::Colour (0xffd7dae2));
+            g.strokePath (pointer, juce::PathStrokeType (2.8f,
+                                                         juce::PathStrokeType::curved,
+                                                         juce::PathStrokeType::rounded));
+        }
+        else
+        {
+            g.setColour (juce::Colours::black.withAlpha (0.28f));
+            g.strokePath (pointer, juce::PathStrokeType (4.6f,
+                                                         juce::PathStrokeType::curved,
+                                                         juce::PathStrokeType::rounded));
+            g.setColour (theme::light::ink);
+            g.strokePath (pointer, juce::PathStrokeType (2.8f,
+                                                         juce::PathStrokeType::curved,
+                                                         juce::PathStrokeType::rounded));
+        }
         return;
     }
 
-    if (lightSurface)
+    if (lightSurface && ! skin3d::isDark())
     {
         // Compact vector knob for the light metal toolbar (metronome volume).
         const float d = diameter;
@@ -493,7 +507,8 @@ void GrLeds::paint (juce::Graphics& g)
 
         if (on)
         {
-            const auto lit = theme::accentOnLight (theme::colours::coral);
+            const auto lit = skin3d::isDark() ? theme::colours::coral
+                                              : theme::accentOnLight (theme::colours::coral);
             g.setColour (lit.withAlpha (0.20f));
             g.fillEllipse (juce::Rectangle<float> (diameter + 6.0f, diameter + 6.0f).withCentre (centre));
             g.setColour (lit);
@@ -501,7 +516,8 @@ void GrLeds::paint (juce::Graphics& g)
         }
         else
         {
-            g.setColour (theme::light::line.withAlpha (0.72f));
+            g.setColour (skin3d::isDark() ? theme::colours::dim
+                                          : theme::light::line.withAlpha (0.72f));
             g.fillEllipse (juce::Rectangle<float> (diameter, diameter).withCentre (centre));
         }
     }
@@ -530,13 +546,17 @@ void MiniToggleButton::paint (juce::Graphics& g)
 {
     const auto area = getLocalBounds().toFloat().reduced (0.75f);
     const float alpha = isEnabled() ? 1.0f : 0.4f;
-    const auto base = theme::accentOnLight (accent);
+    const bool dark = skin3d::isDark();
+    const auto base = dark ? accent : theme::accentOnLight (accent);
 
-    juce::Colour border = base.withAlpha (toggled ? 1.0f : (hover ? 0.90f : 0.62f));
-    juce::Colour fill = toggled ? base.withAlpha (0.24f) : juce::Colours::transparentBlack;
+    juce::Colour border = dark ? accent.withAlpha (toggled ? 1.0f : (hover ? 0.85f : 0.5f))
+                               : base.withAlpha (toggled ? 1.0f : (hover ? 0.90f : 0.62f));
+    juce::Colour fill = toggled ? base.withAlpha (dark ? 0.16f : 0.24f)
+                                : juce::Colours::transparentBlack;
 
     if (pressed && isEnabled())
-        fill = fill.overlaidWith (juce::Colours::black.withAlpha (0.10f));
+        fill = fill.overlaidWith ((dark ? juce::Colours::white : juce::Colours::black)
+                                      .withAlpha (dark ? 0.05f : 0.10f));
 
     if (! fill.isTransparent())
     {
@@ -547,7 +567,8 @@ void MiniToggleButton::paint (juce::Graphics& g)
     g.setColour (border.withMultipliedAlpha (alpha));
     g.drawRoundedRectangle (area, 6.0f, 1.5f);
 
-    const juce::Colour glyph = (toggled ? base : base.withAlpha (hover ? 1.0f : 0.88f))
+    const juce::Colour glyph = (dark ? accent
+                                     : (toggled ? base : base.withAlpha (hover ? 1.0f : 0.88f)))
                                    .withMultipliedAlpha (alpha);
     const auto centre = area.getCentre();
 
@@ -641,7 +662,7 @@ void MarkerButton::paint (juce::Graphics& g)
     const auto area = getLocalBounds().toFloat().reduced (0.75f);
     const float alpha = enabled ? 1.0f : 0.38f;
 
-    if (onOrangeSurface)
+    if (onOrangeSurface && ! skin3d::isDark())
     {
         // Marker strip over the orange display: dark pill with cream text so
         // GRID/SNAP/IN/OUT/PUNCH stay readable and match the light hardware.
@@ -888,7 +909,8 @@ void InputBadge::setSelectionEnabled (bool shouldEnable)
 void InputBadge::paint (juce::Graphics& g)
 {
     const auto area = getLocalBounds().toFloat().reduced (0.5f);
-    const auto blue = theme::accentOnLight (theme::colours::blue);
+    const auto blue = skin3d::isDark() ? theme::colours::blue
+                                       : theme::accentOnLight (theme::colours::blue);
     const bool active = menuOpen || pressed;
 
     if (selectionEnabled && (active || hover))

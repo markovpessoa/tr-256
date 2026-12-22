@@ -50,9 +50,6 @@ TrackStrip::TrackStrip (int trackIndex, Parameters& parameters)
     fader.setSkin3D (true);
 
     nameLabel.setFont (theme::font (theme::Weight::semibold, 11.0f, 0.06f));
-    nameLabel.setColour (juce::Label::textColourId,
-                         theme::accentOnLight (theme::colours::orange));
-    meter.setLightSlot (true);
 
     addAndMakeVisible (nameLabel);
     addAndMakeVisible (inputBadge);
@@ -123,7 +120,18 @@ TrackStrip::TrackStrip (int trackIndex, Parameters& parameters)
     };
 
     juce::ignoreUnused (tp);
+    applySkin();
     syncFromParameters();
+}
+
+void TrackStrip::applySkin()
+{
+    const bool dark = skin3d::isDark();
+    nameLabel.setColour (juce::Label::textColourId,
+                         dark ? theme::colours::orange
+                              : theme::accentOnLight (theme::colours::orange));
+    meter.setLightSlot (! dark);
+    repaint();
 }
 
 void TrackStrip::notifyChanged()
@@ -257,12 +265,14 @@ void TrackStrip::paint (juce::Graphics& g)
     // Channel number inside the rendered light track-name recess (the 3D
     // faceplate itself is painted once by Stage behind all strips).
     const auto nameBox = skin3d::trackNameBounds (juce::jlimit (0, 5, index));
+    const bool dark = skin3d::isDark();
     theme::drawText (g, juce::String (index + 1),
                      { (float) nameBox.getX() - (float) getX() + 9.0f,
                        (float) nameBox.getY() - (float) getY(), 12.0f, (float) nameBox.getHeight() },
                      juce::Justification::centred,
                      theme::font (theme::Weight::semibold, 11.0f, 0.0f),
-                     theme::accentOnLight (theme::colours::orange));
+                     dark ? theme::colours::orange
+                          : theme::accentOnLight (theme::colours::orange));
 }
 
 } // namespace seis

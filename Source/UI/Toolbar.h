@@ -11,7 +11,8 @@ namespace seis
 {
 
 /** Small pill button used in the top toolbar. */
-class ToolbarButton final : public juce::Component
+class ToolbarButton final : public juce::Component,
+                            public juce::SettableTooltipClient
 {
 public:
     ToolbarButton (const juce::String& text, juce::Colour accentColour);
@@ -109,6 +110,7 @@ public:
     void setBeatIndicator (bool active, int beatIndex, float brightness);
     void setExportState (bool active, float progress);
     void setCommandEnabled (bool projectEnabled, bool exportEnabled);
+    void setSkinName (const juce::String& name);
 
     std::function<void()> onChooseProject;
     std::function<void()> onExport;
@@ -117,6 +119,7 @@ public:
     std::function<void()> onMetronomeToggled;
     std::function<void (float)> onBpmChanged;
     std::function<void (float)> onMetronomeVolumeChanged;
+    std::function<void()> onSkinToggled;
 
     void paint (juce::Graphics&) override;
     void resized() override;
@@ -126,6 +129,7 @@ private:
     ToolbarButton projectButton;
     ToolbarButton exportButton;
     ToolbarButton audioButton;
+    ToolbarButton skinButton;
 
     ToolbarButton metronomeButton;
     BpmControl bpmControl;

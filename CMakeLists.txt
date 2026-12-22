@@ -75,14 +75,42 @@ juce_add_binary_data(SeisData
         assets/samples/toms.pack
         assets/samples/cymbals.pack)
 
+juce_add_binary_data(SeisDataSsl
+    HEADER_NAME "SeisDataSsl.h"
+    NAMESPACE seis::assets_ssl
+    SOURCES
+        assets/ui3d-ssl/faceplate.png
+        assets/ui3d-ssl/fader.png
+        assets/ui3d-ssl/rew_inactive.png
+        assets/ui3d-ssl/rew_pressed.png
+        assets/ui3d-ssl/rew_active.png
+        assets/ui3d-ssl/stop_inactive.png
+        assets/ui3d-ssl/stop_pressed.png
+        assets/ui3d-ssl/stop_active.png
+        assets/ui3d-ssl/play_inactive.png
+        assets/ui3d-ssl/play_pressed.png
+        assets/ui3d-ssl/play_active.png
+        assets/ui3d-ssl/pause_inactive.png
+        assets/ui3d-ssl/pause_pressed.png
+        assets/ui3d-ssl/pause_active.png
+        assets/ui3d-ssl/ffw_inactive.png
+        assets/ui3d-ssl/ffw_pressed.png
+        assets/ui3d-ssl/ffw_active.png
+        assets/ui3d-ssl/rec_inactive.png
+        assets/ui3d-ssl/rec_pressed.png
+        assets/ui3d-ssl/rec_active.png)
+
 if(WIN32)
     # Embed every available Tape_XXXX.png animation frame as RCDATA
-    # (resource id = 1000 + frame number, loaded by Skin3D::tapeFrame).
+    # (default skin: id = 1000 + frame; SSL skin: id = 2000 + frame).
     file(GLOB SEIS_TAPE_FRAMES CONFIGURE_DEPENDS
         "${CMAKE_CURRENT_SOURCE_DIR}/assets/ui3d/tape/Tape_*.png")
     list(SORT SEIS_TAPE_FRAMES)
+    file(GLOB SEIS_TAPE_FRAMES_SSL CONFIGURE_DEPENDS
+        "${CMAKE_CURRENT_SOURCE_DIR}/assets/ui3d-ssl/tape/Tape_*.png")
+    list(SORT SEIS_TAPE_FRAMES_SSL)
     set(SEIS_TAPE_RC "${CMAKE_CURRENT_BINARY_DIR}/seis_tape_resources.rc")
-    file(WRITE "${SEIS_TAPE_RC}" "// Generated from assets/ui3d/tape/Tape_*.png\n")
+    file(WRITE "${SEIS_TAPE_RC}" "// Generated from assets/ui3d/tape and assets/ui3d-ssl/tape\n")
     foreach(frame_file IN LISTS SEIS_TAPE_FRAMES)
         get_filename_component(frame_name "${frame_file}" NAME_WE)
         string(REGEX REPLACE "^Tape_0*" "" frame_number "${frame_name}")
@@ -90,6 +118,15 @@ if(WIN32)
             set(frame_number 0)
         endif()
         math(EXPR frame_id "1000 + ${frame_number}")
+        file(APPEND "${SEIS_TAPE_RC}" "${frame_id} RCDATA \"${frame_file}\"\n")
+    endforeach()
+    foreach(frame_file IN LISTS SEIS_TAPE_FRAMES_SSL)
+        get_filename_component(frame_name "${frame_file}" NAME_WE)
+        string(REGEX REPLACE "^Tape_0*" "" frame_number "${frame_name}")
+        if(frame_number STREQUAL "")
+            set(frame_number 0)
+        endif()
+        math(EXPR frame_id "2000 + ${frame_number}")
         file(APPEND "${SEIS_TAPE_RC}" "${frame_id} RCDATA \"${frame_file}\"\n")
     endforeach()
 endif()
@@ -139,6 +176,7 @@ target_compile_definitions(Seis PRIVATE
 
 target_link_libraries(Seis PRIVATE
     SeisData
+    SeisDataSsl
     juce::juce_audio_basics
     juce::juce_audio_devices
     juce::juce_audio_formats

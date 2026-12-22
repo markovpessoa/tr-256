@@ -9,7 +9,11 @@ VUs, contador, waveform, transporte e retorno de reverb.
 
 ![Interface do Seis](preview.png)
 
-A interface usa o **redesign em metal claro** gerado no **Blender** (`export_ui/background_completo.png`, 1820×1080, embutido **sem recorte** em `assets/ui3d/faceplate.png`): painel cinza escovado, nomes das pistas e medidores dos canais em recessos claros, contador e fenda do medidor master em preto, VUs escuros e visor da waveform em laranja; os pixels RGB do fundo são **idênticos** aos da imagem original e o JUCE desenha por cima apenas as partes vivas: **traços curtos em grafite** como marcadores dos knobs (posições vindas do `export_ui/areas_clique.svg`), cap 3D do fader (`export_ui/Fader/Fader_0162.png`, 63×89 px, já exportado com alfa) sobre os trilhos claros do render, agulhas dos VUs, dígitos do contador, os 139 quadros do tape (`export_ui/Tape/Tape_0001..0139.png`, animação dos carretéis), os bitmaps de estado dos botões de transporte (`export_ui/<BOTÃO>/*.png`, alinhados pixel a pixel conforme `coordenadas_imagens.txt` e medição do fundo), medidores de LED, arme/M/S, nomes/entrada e a waveform em tinta escura sobre o visor laranja. Os controles da barra superior (projeto/status, metrônomo, MONITOR/PROJECT/EXPORT/AUDIO) ficam em vetor (Rubik) **sobrepostos à barra de título já renderizada** (`top-bar`, à direita de “Multitrack Tape Recorder”), sem faixa extra acima da imagem, com contraste adaptado à superfície clara; o desenho usa reamostragem de alta qualidade quando a janela é redimensionada.
+A interface usa um **redesign em metal claro** gerado no **Blender** (`export_ui-def/background_completo.png`, 1820×1080, embutido **sem recorte** em `assets/ui3d/faceplate.png`): painel cinza escovado, nomes das pistas e medidores dos canais em recessos claros, contador e fenda do medidor master em preto, VUs escuros e visor da waveform em laranja; os pixels RGB do fundo são **idênticos** aos da imagem original e o JUCE desenha por cima apenas as partes vivas: **traços curtos em grafite** como marcadores dos knobs (posições vindas do `export_ui-def/areas_clique.svg`), cap 3D do fader (`export_ui-def/Fader/Fader_0162.png`, 63×89 px, já exportado com alfa) sobre os trilhos claros do render, agulhas dos VUs, dígitos do contador, os 139 quadros do tape (`export_ui-def/Tape/Tape_0001..0139.png`, animação dos carretéis), os bitmaps de estado dos botões de transporte (`export_ui-def/<BOTÃO>/*.png`, alinhados pixel a pixel conforme `coordenadas_imagens.txt` e medição do fundo), medidores de LED, arme/M/S, nomes/entrada e a waveform em tinta escura sobre o visor laranja. Os controles da barra superior (projeto/status, metrônomo, SKIN, MONITOR/PROJECT/EXPORT/AUDIO) ficam em vetor (Rubik) **sobrepostos à barra de título já renderizada** (`top-bar`, à direita de “Multitrack Tape Recorder”), sem faixa extra acima da imagem, com contraste adaptado a cada superfície; o desenho usa reamostragem de alta qualidade quando a janela é redimensionada.
+
+Além do skin **Light** (padrão, `export_ui-def` → `assets/ui3d`), o projeto traz o skin **SSL** (`export_ui-ssl` → `assets/ui3d-ssl`): console escuro em carvão com knobs coloridos (HPF claro, HIGH vermelho, MID verde, LOW azul, REVERB laranja, PAN azul), janelas e medidores em recessos escuros, waveform laranja sobre preto e botões de transporte próprios.
+
+![Interface do Seis — skin SSL](preview-ssl.png)
 
 ---
 
@@ -60,7 +64,7 @@ Cada pista tem:
   e do fundo (`trackNameBounds`), com número, nome e badge centralizados
   verticalmente nela; sobre o metal claro o laranja e o azul usam tons
   escurecidos para contraste.
-- **Fader**: cap 3D renderizado (`export_ui/Fader/Fader_0162.png`, 63 × 89 px,
+- **Fader**: cap 3D renderizado (`export_ui-def/Fader/Fader_0162.png`, 63 × 89 px,
   já exportado com transparência/alfa) deslizando sobre o trilho claro assado
   no painel, sem overlay por cima do cap; o corpo visível do cap é centralizado
   na coluna de pixels exata de cada trilho (mapeamento novo do SVG/render) e o
@@ -95,7 +99,7 @@ a 1 brilhante; damping do Freeverb), no painel **em cima do master**.
 ### Deck e transporte
 
 - **Carretéis animados** no tape 3D: os 139 quadros exportados
-  (`export_ui/Tape/Tape_0001.png`..`Tape_0139.png`, 628 × 391 px lógicos cada,
+  (`export_ui-def/Tape/Tape_0001.png`..`Tape_0139.png`, 628 × 391 px lógicos cada,
   embutidos como recursos RCDATA do executável) são desenhados na janela do
   tape em PLAY/REC (~200°/s, 1,8 s por volta) e acompanham REW/FFW com
   aceleração/desaceleração suaves. Como o carretel tem 3 janelas simétricas, o
@@ -140,7 +144,7 @@ a 1 brilhante; damping do Freeverb), no painel **em cima do master**.
 - **Transporte**: seis teclas na base do deck — REW, STOP (parar/rewind),
   PLAY (play/pause), **PAUSE** (pausa/retoma), FFW e REC. Cada estado
   (inactive/pressed/active) usa diretamente o bitmap correspondente exportado
-  em `export_ui/<BOTÃO>/*.png` (102×76 px; STOP 103×76), colocado pixel a pixel
+  em `export_ui-def/<BOTÃO>/*.png` (102×76 px; STOP 103×76), colocado pixel a pixel
   sobre a tecla renderizada em `X=1137/1242/1348/1457/1564/1672`, `Y=861`
   (sem realces vetoriais por cima).
   - **REW/FFW** são contínuos enquanto segurados (mouse ou setas), a 10× a
@@ -645,7 +649,7 @@ a 1 brilhante; damping do Freeverb), no painel **em cima do master**.
   de arquivos/pastas do projeto continuam os mesmos para compatibilidade
   (`Pista N.wav`, `Backups/`, `Mix/`, `.rec`).
 - Canvas lógico fixo de **1820 × 1080**: a imagem de fundo 3D completa do
-  Blender (`export_ui/background_completo.png`, embutida sem recorte em
+  Blender (`export_ui-def/background_completo.png`, embutida sem recorte em
   `assets/ui3d/faceplate.png`), sem faixa extra acima da imagem. O redesign
   claro usa painel em metal escovado cinza (`#c0bfbd`), recessos claros para
   nomes das pistas e medidores dos canais, contador e fenda do medidor master
@@ -658,7 +662,18 @@ a 1 brilhante; damping do Freeverb), no painel **em cima do master**.
   grafite** como marcadores vivos. A janela trava a
   proporção **1820:1080** e escala o fundo uniformemente, então a imagem
   preenche a janela inteira sem cortes nem distorção.
-- Observações sobre o pacote `export_ui/` atual (o que não veio mapeado):
+- **Skins (Light / SSL)**: o botão **SKIN: LIGHT** / **SKIN: SSL** na barra
+  superior alterna o skin em tempo real; a escolha também pode ser passada na
+  linha de comando com `--skin ssl` (ou `--skin light`) e o preview aceita o
+  mesmo parâmetro. O skin Light usa `assets/ui3d` (fundo/recessos claros,
+  waveform laranja, ponteiros grafite, nomes laranja/azuis escurecidos e
+  medidores dos canais em recesso claro). O skin SSL usa `assets/ui3d-ssl`
+  (fundo escuro, knobs coloridos, waveform laranja sobre preto, ponteiros
+  claros, nomes laranja/azuis vivos, medidores em fenda escura e botões de
+  transporte próprios). As duas artes são embutidas separadamente
+  (`SeisData` e `SeisDataSsl`) e os quadros de tape usam recursos RCDATA
+  próprios (IDs 1000+ no Light, 2000+ no SSL).
+- Observações sobre o pacote `export_ui-def/` atual (o que não veio mapeado):
   - `areas_clique.svg` traz só **um** hitbox `Rec-mute-solo-chN` por pista
     (o recesso de baixo), embora o fundo tenha **três** botões vazios em relevo
     por canal; os centros dos três recessos (y = 712/741/770 px no canvas)
@@ -677,11 +692,17 @@ a 1 brilhante; damping do Freeverb), no painel **em cima do master**.
     knobs, segmentos de LED, agulhas de VU, dígitos do contador, glifos REC/M/S,
     waveform/clipes/marcadores, barra superior e painel de projetos); eles são
     vetoriais no JUCE, não assets faltantes do Blender. Ícones, fontes e sons
-    das teclas continuam em `assets/` (fora de `export_ui/`).
+    das teclas continuam em `assets/` (fora de `export_ui-def/`).
+  - no pacote `export_ui-ssl/`, `areas_clique.svg` e `coordenadas_imagens.txt`
+    têm a mesma geometria do skin padrão e `Tape/` traz os mesmos **139
+    quadros** (`Tape_0001..0139.png`, 628×391), embutidos como RCDATA com IDs
+    2000+.
 - Janela: abre em ~**1456×864** de conteúdo (escala 0,8; proporção exata do
   fundo), limitada à área útil da tela.
-- `Seis.exe --render-preview saida.png [largura altura]` gera a prévia
-  off-screen (usada para QA visual e para o `preview.png`).
+- `Seis.exe --render-preview saida.png [largura altura] [--skin ssl]` gera a
+  prévia off-screen (usada para QA visual e para `preview.png` / `preview-ssl.png`).
+- `Seis.exe --skin ssl` abre o app já no skin SSL (o padrão é Light); dentro do
+  app o botão SKIN na barra superior alterna entre os dois.
 - `Seis.exe --project-folder "D:\pasta\do\projeto"` abre uma pasta de projeto
   específica apenas nesta sessão, sem alterar o último projeto lembrado (útil
   para testes isolados ou uso portátil).
@@ -836,7 +857,7 @@ compatíveis (camada 0 e `sourceStart = start`).
 ## Estrutura do código
 
 ```
-CMakeLists.txt / CMakePresets.json   build JUCE + BinaryData (fontes Rubik, cliques, ícone, arte 3D e packs de samples)
+CMakeLists.txt / CMakePresets.json   build JUCE + BinaryData (fontes Rubik, cliques, ícone, arte 3D Light e SSL e packs de samples; RCDATA dos tapes)
 assets/
   samples/piano.pack                 piano sampleado Salamander Grand Piano V3 (CC-BY 3.0; 180 amostras/zonas: 30 notas × 6 velocidades, mono 16-bit 48 kHz FLAC, caudas limitadas a 6 s, ~14,4 MB, embutido via BinaryData)
   samples/bass.pack                  baixo sampleado CC0 Finger Bass YR (12 amostras/zonas, mono 16-bit 32 kHz FLAC, ~0,8 MB, embutido via BinaryData)
@@ -854,15 +875,21 @@ assets/
   icon/seisicon-1024.png              fonte rasterizada do ícone (1024x1024, carretel laranja sobre tile escuro)
   icon/Seis.rc                        recurso Windows IDI_SEIS_ICON do executável/Explorer
   ui3d/faceplate.png                 fundo 3D completo do Blender (1820x1080, sem recorte)
-  ui3d/fader.png                     cap 3D do fader (63x89, de export_ui/Fader/Fader_0162.png com alfa)
+  ui3d/fader.png                     cap 3D do fader (63x89, de export_ui-def/Fader/Fader_0162.png com alfa)
   ui3d/tape/Tape_0001..0139.png      139 quadros da animação dos carretéis (628x391, embutidos como RCDATA)
-  ui3d/{rew,stop,play,pause,ffw,rec}_{inactive,pressed,active}.png  estados das teclas 3D
-export_ui/                            export do Blender atualizado (background_completo.png 1820x1080, coordenadas_imagens.txt, areas_clique.svg, Fader/, Tape/, estados dos botões)
+  ui3d/{rew,stop,play,pause,ffw,rec}_{inactive,pressed,active}.png  estados das teclas 3D do skin Light
+  ui3d-ssl/faceplate.png             fundo 3D completo do skin SSL (1820x1080, sem recorte)
+  ui3d-ssl/fader.png                 cap 3D do fader SSL (63x89, de export_ui-ssl/Fader/Fader_0162.png com alfa)
+  ui3d-ssl/tape/Tape_0001..0139.png  139 quadros SSL da animação dos carretéis (628x391, RCDATA IDs 2000+)
+  ui3d-ssl/{rew,stop,play,pause,ffw,rec}_{inactive,pressed,active}.png  estados das teclas 3D do skin SSL
+export_ui-def/                       export do Blender do skin Light (background_completo.png 1820x1080, coordenadas_imagens.txt, areas_clique.svg, Fader/, Tape/, estados dos botões)
+export_ui-ssl/                       export do Blender do skin SSL (mesma geometria; fundo escuro, knobs coloridos, 18 botões, Fader/ e 139 quadros de Tape/)
 gravador-6-pistas-v3.html            referência visual original
-preview.png                          prévia renderizada pelo próprio app
+preview.png                          prévia renderizada do skin Light
+preview-ssl.png                      prévia renderizada do skin SSL
 Source/
-  Main.cpp                           JUCEApplication, janela com proporção travada, --render-preview, --metronome-selftest, --piano-selftest, --sampled-selftest, --drums-selftest, --clips-selftest
-  MainComponent.h/.cpp               Stage 1820x1080, timer 60 Hz, projeto, autosave, biblioteca de projetos (painel central, scan de subpastas, criar/trocar), comandos, atalhos, IN/OUT/PUNCH IN/PUNCH OUT, clipes/Solo (mover, aparar, fatiar, duplicar, deletar)
+  Main.cpp                           JUCEApplication, janela com proporção travada, --render-preview, --skin light|ssl, --metronome-selftest, --piano-selftest, --sampled-selftest, --drums-selftest, --clips-selftest
+  MainComponent.h/.cpp               Stage 1820x1080, troca de skin (Light/SSL), timer 60 Hz, projeto, autosave, biblioteca de projetos (painel central, scan de subpastas, criar/trocar), comandos, atalhos, IN/OUT/PUNCH IN/PUNCH OUT, clipes/Solo (mover, aparar, fatiar, duplicar, deletar)
   AppInfo.h
   Audio/
     MixSettings.h                    structs normalizados + mapeamentos (trim, fader, dB, Hz...)
@@ -880,14 +907,14 @@ Source/
     Transport.h
   UI/
     Theme.h/.cpp                     paleta escura dos painéis + paleta clara do redesign (metal, tinta, visor laranja) e acentos com contraste em superfície clara
-    Skin3D.h/.cpp                    canvas 1820x1080, coordenadas do layout claro (knobs, faders 698..916, fendas de medidor, botões, VUs, transporte) e carga das imagens embutidas (faceplate, cap, botões, tape)
+    Skin3D.h/.cpp                    canvas 1820x1080, coordenadas do layout (comuns aos dois skins), skin ativo Light/SSL, carga das imagens embutidas (faceplates, caps, botões, tape) e separação dos recursos RCDATA
     Widgets.h/.cpp                   Knob (traço curto em grafite no skin 3D e nos knobs vetoriais/virtuais), Fader com cap 3D, LedMeter (fenda clara nos canais, fenda preta no master), GrLeds, MarkerButton (pílula escura sobre laranja ou contorno dark), MiniToggleButton com acento escuro, InlineName, InputBadge (azul escurecido sobre o metal claro; dropdown de fonte: chevron, menu INPUTS/INSTRUMENTS/DRUMS com dicas de notas GM, item marcado)
     TrackStrip.h/.cpp                overlay da pista sobre a coluna 3D clara (8 knobs em zigue-zague, fader 698..916, medidor no recesso claro de 18 px, M/S/rec nos 3 recessos medidos, nome/entrada mapeados por `trackNameBounds` do SVG/fundo)
     MasterStrip.h/.cpp               overlay do master 3D (HIGH/MID/LOW/COMP/SAT, fader, 2 medidores L/R de 9 px na fenda preta de 23,95 px, GR; sem knob GAIN)
     ReverbPanel.h/.cpp               overlay do reverb 3D (LEVEL/TIME/PRE-DELAY/TONE)
     DeckPanel.h/.cpp                 ReelPanel (quadros Tape_XXXX.png), VuPanel (agulha), CounterPanel (dígitos), TransportButton 3D (REW/STOP/PLAY/PAUSE/FFW/REC em X/Y do export_ui, STOP 103 px)
-    WaveformPanel.h/.cpp             visor laranja full-width do painel 3D (1702x86) com waveform/tinta escura, grid de compassos, faixas de clipes no Solo (linhas empilhadas por camada; arrastar corpo para mover, laterais para aparar, fatiar no playhead, duplicar, deletar; snap ao grid), marcadores escuros e botões GRID/SNAP/IN/OUT/PUNCH IN/PUNCH OUT em pílula escura no canto superior direito
-    Toolbar.h/.cpp                   barra de comandos sobreposta à top-bar clara do render (projeto, status, METRÔNOMO + volume em knob claro + LEDs de tempo + BPM, MONITOR/PROJETO/EXPORTAR/ÁUDIO com contraste para metal claro; PROJECT acende quando o painel de projetos está aberto)
+    WaveformPanel.h/.cpp             visor full-width (1702x86): waveform em tinta escura no Light e laranja sobre preto no SSL, grid de compassos, faixas de clipes no Solo (linhas empilhadas por camada; arrastar corpo para mover, laterais para aparar, fatiar no playhead, duplicar, deletar; snap ao grid), marcadores e botões GRID/SNAP/IN/OUT/PUNCH IN/PUNCH OUT com cores por skin
+    Toolbar.h/.cpp                   barra de comandos sobreposta à top-bar do render (projeto, status, METRÔNOMO + volume + LEDs de tempo + BPM, botão SKIN: LIGHT/SSL, MONITOR/PROJETO/EXPORTAR/ÁUDIO) com paleta clara no Light e escura no SSL
     ProjectsPanel.h/.cpp             janela central compacta (420x700 lógicos) vetorial da biblioteca de projetos (pasta-base, CHANGE FOLDER, REFRESH, lista clicável com OPEN, campo de nome + NEW PROJECT, status, X)
     LookAndFeel.h/.cpp               cores dos widgets JUCE + popups/menus compactos no tema escuro (Rubik, cartão arredondado, cabeçalhos de seção com ponto, item selecionado com ponto azul, dica à direita)
     AudioSettingsWindow.h/.cpp       AudioDeviceSelectorComponent + seletor/status/REFRESH de entrada MIDI (instrumentos virtuais PIANO/S.PIANO/S.BASS/KICK/SNARE/HI-HAT/TOMS/CYMBAL) em janela própria
@@ -1022,7 +1049,7 @@ todas as pistas → soma no bus master + retorno do reverb (Freeverb com pré-de
   refletidos no `.rec` e nos overlays; PLAY, PAUSE e STOP funcionaram (contador,
   status e botões com as imagens 3D); clique na waveform moveu o playhead para
   ~1,99 s; botões IN/OUT/PUNCH na tela full-width marcaram 0,999 s / 2,000 s no
-  `.rec`. O faceplate vem de `export_ui/background_completo.png` (render 3D do
+  `.rec`. O faceplate vem de `export_ui-def/background_completo.png` (render 3D do
   Blender, 1820×1080) embutido inteiro em `assets/ui3d/faceplate.png` (sem
   recorte) e os overlays são posicionados pelo mapeamento novo
   (`areas_clique.svg`, `coordenadas_imagens.txt` e medição dos pixels do

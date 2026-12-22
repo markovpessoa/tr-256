@@ -14,6 +14,7 @@
 #include "UI/DeckPanel.h"
 #include "UI/LookAndFeel.h"
 #include "UI/ReverbPanel.h"
+#include "UI/Skin3D.h"
 
 namespace seis
 {
@@ -43,6 +44,10 @@ public:
 
     /** Puts the panel in its resting pose for --render-preview. */
     void preparePreviewSnapshot();
+
+    /** Switches the interface skin at runtime (Light / SSL). */
+    void setSkin (skin3d::Skin skin);
+    void toggleSkin();
 
     double getPreferredAspectRatio() const noexcept
     {

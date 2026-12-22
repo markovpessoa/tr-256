@@ -24,6 +24,7 @@ public:
     void setName (const juce::String& name);
     void setArmEnabled (bool shouldEnable);
     void setMeters (float peakLinear, float reductionDb, float dt);
+    void applySkin();
 
     std::function<void()> onParameterChanged;
     std::function<void (int, const juce::String&)> onNameChanged;

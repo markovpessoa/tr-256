@@ -137,9 +137,7 @@ namespace
 
     juce::Colour clipColourForTrack (int track)
     {
-        // Deep tones that keep contrast over the orange waveform display of
-        // the light-metal redesign.
-        static const juce::Colour palette[] = {
+        static const juce::Colour lightPalette[] = {
             juce::Colour (0xff1b110c),
             juce::Colour (0xff14365c),
             juce::Colour (0xff0d4a3b),
@@ -147,8 +145,17 @@ namespace
             juce::Colour (0xff3c2457),
             juce::Colour (0xff3a322a)
         };
+        static const juce::Colour darkPalette[] = {
+            theme::colours::orange,
+            theme::colours::blue,
+            theme::colours::green,
+            theme::colours::coral,
+            theme::colours::orange.interpolatedWith (juce::Colours::white, 0.30f),
+            theme::colours::blue.interpolatedWith (juce::Colours::white, 0.30f)
+        };
 
-        return palette[juce::jlimit (0, numTracks - 1, track)];
+        const auto i = juce::jlimit (0, numTracks - 1, track);
+        return skin3d::isDark() ? darkPalette[i] : lightPalette[i];
     }
 }
 
@@ -203,6 +210,7 @@ public:
         toolbar.onMetronomeToggled = [this] { owner.metronomeToggled(); };
         toolbar.onBpmChanged = [this] (float bpm) { owner.metronomeBpmChanged (bpm); };
         toolbar.onMetronomeVolumeChanged = [this] (float volume) { owner.metronomeVolumeChanged (volume); };
+        toolbar.onSkinToggled = [this] { owner.toggleSkin(); };
 
         for (auto& strip : strips)
         {
@@ -251,6 +259,27 @@ public:
         {
             toolbar.setStatus (text, colour);
         };
+
+        applySkin (skin3d::activeSkin());
+    }
+
+    void applySkin (skin3d::Skin skin)
+    {
+        skin3d::setActiveSkin (skin);
+        toolbar.setSkinName (skin3d::skinDisplayName (skin));
+
+        for (auto& strip : strips)
+            strip->applySkin();
+
+        auto refreshTree = [] (auto&& self, juce::Component& c) -> void
+        {
+            c.repaint();
+
+            for (int i = 0; i < c.getNumChildComponents(); ++i)
+                self (self, *c.getChildComponent (i));
+        };
+
+        refreshTree (refreshTree, *this);
     }
 
     void paint (juce::Graphics& g) override
@@ -420,6 +449,33 @@ void MainComponent::preparePreviewSnapshot()
         strip->setMeters (0.0f, 0.0f, 0.016f);
 
     stage->master.setMeters (0.0f, 0.0f, 0.0f, 0.016f);
+}
+
+void MainComponent::setSkin (skin3d::Skin skin)
+{
+    if (stage == nullptr)
+        return;
+
+    stage->applySkin (skin);
+
+    if (mode == Mode::live)
+    {
+        syncUiFromParameters();
+        syncWaveformMarkers();
+        syncClipOverlay (engine.getTransportState());
+        stage->toolbar.setStatus (juce::String ("Skin: ") + skin3d::skinDisplayName (skin),
+                                  theme::colours::mute);
+    }
+    else
+    {
+        preparePreviewSnapshot();
+    }
+}
+
+void MainComponent::toggleSkin()
+{
+    setSkin (skin3d::activeSkin() == skin3d::Skin::light ? skin3d::Skin::ssl
+                                                         : skin3d::Skin::light);
 }
 
 void MainComponent::paint (juce::Graphics& g)

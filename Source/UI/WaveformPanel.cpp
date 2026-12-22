@@ -4,6 +4,7 @@
 #include <cmath>
 
 #include "../Audio/ClipEditing.h"
+#include "Skin3D.h"
 
 namespace seis
 {
@@ -452,10 +453,12 @@ void WaveformPanel::drawClipLanes (juce::Graphics& g, float waveX, float waveW) 
             const bool isHovered = hoverLane == li && hoverClip == ci;
             const bool isSelected = selectedLane == li && selectedClip == ci;
 
+            const bool dark = skin3d::isDark();
             const auto ink = theme::light::waveformInk;
-            g.setColour (ink.withAlpha (isDragged || isSelected ? 0.24f : 0.14f));
+            g.setColour (dark ? lane.colour.withAlpha (isDragged || isSelected ? 0.18f : 0.11f)
+                              : ink.withAlpha (isDragged || isSelected ? 0.24f : 0.14f));
             g.fillRoundedRectangle (rect, radius);
-            g.setColour (lane.colour.withAlpha (isDragged || isHovered || isSelected ? 1.0f : 0.88f));
+            g.setColour (lane.colour.withAlpha (isDragged || isHovered || isSelected ? 1.0f : (dark ? 0.85f : 0.88f)));
             g.drawRoundedRectangle (rect, radius,
                                     isSelected ? 2.4f : (isDragged || isHovered ? 2.0f : 1.6f));
 
@@ -490,7 +493,7 @@ void WaveformPanel::drawClipLanes (juce::Graphics& g, float waveX, float waveW) 
                                    rect.getWidth() - 16.0f, juce::jmin (12.0f, rect.getHeight() - 4.0f) },
                                  juce::Justification::centredLeft,
                                  theme::font (theme::Weight::medium, 8.5f, 0.08f),
-                                 lane.colour.withAlpha (0.95f));
+                                 lane.colour.withAlpha (dark ? 0.90f : 0.95f));
             }
         }
     }
@@ -661,6 +664,7 @@ void WaveformPanel::paint (juce::Graphics& g)
 
     const float cy = waveY + waveH * 0.5f;
     const float ampScale = (18.0f / 40.0f) * waveH;
+    const bool dark = skin3d::isDark();
 
     std::vector<float> values;
 
@@ -677,7 +681,8 @@ void WaveformPanel::paint (juce::Graphics& g)
     if (values.size() < 2)
     {
         // Empty state: a flat centre line instead of a row of dots.
-        g.setColour (theme::light::waveformInk.withAlpha (0.62f));
+        g.setColour (dark ? theme::colours::orange.withAlpha (0.65f)
+                          : theme::light::waveformInk.withAlpha (0.62f));
         g.fillRoundedRectangle (waveX, cy - 1.0f, waveW, 2.0f, 1.0f);
     }
     else
@@ -706,10 +711,10 @@ void WaveformPanel::paint (juce::Graphics& g)
 
         shape.closeSubPath();
 
-        const auto ink = theme::light::waveformInk;
-        g.setColour (ink.withAlpha (0.76f));
+        const auto waveColour = dark ? theme::colours::orange : theme::light::waveformInk;
+        g.setColour (waveColour.withAlpha (dark ? 0.80f : 0.76f));
         g.fillPath (shape);
-        g.setColour (ink);
+        g.setColour (waveColour);
         g.strokePath (shape, juce::PathStrokeType (1.1f,
                                                    juce::PathStrokeType::curved,
                                                    juce::PathStrokeType::rounded));
@@ -724,7 +729,8 @@ void WaveformPanel::paint (juce::Graphics& g)
         const float gridTop = 2.0f;
         const float gridBottom = (float) getHeight() - 2.0f;
 
-        g.setColour (theme::light::waveformInk.withAlpha (0.22f));
+        g.setColour (dark ? theme::colours::text.withAlpha (0.18f)
+                          : theme::light::waveformInk.withAlpha (0.22f));
 
         for (int bar = 0; bar <= lastBar; ++bar)
         {
@@ -754,8 +760,9 @@ void WaveformPanel::paint (juce::Graphics& g)
         // faceplate behind this component.
         if (hasTrimIn)
         {
-            const auto trimColour = theme::light::waveformTrim;
-            g.setColour (theme::light::waveformInk.withAlpha (0.40f));
+            const auto trimColour = dark ? theme::colours::coral : theme::light::waveformTrim;
+            g.setColour (dark ? theme::colours::bg.withAlpha (0.78f)
+                              : theme::light::waveformInk.withAlpha (0.40f));
             g.fillRect (juce::Rectangle<float> (waveX, lineTop, inX - waveX, lineBottom - lineTop));
             g.setColour (trimColour);
             g.drawLine (inX, lineTop, inX, lineBottom, 1.8f);
@@ -770,8 +777,9 @@ void WaveformPanel::paint (juce::Graphics& g)
 
         if (hasTrimOut)
         {
-            const auto trimColour = theme::light::waveformTrim;
-            g.setColour (theme::light::waveformInk.withAlpha (0.40f));
+            const auto trimColour = dark ? theme::colours::coral : theme::light::waveformTrim;
+            g.setColour (dark ? theme::colours::bg.withAlpha (0.78f)
+                              : theme::light::waveformInk.withAlpha (0.40f));
             g.fillRect (juce::Rectangle<float> (outX, lineTop, waveX + waveW - outX, lineBottom - lineTop));
             g.setColour (trimColour);
             g.drawLine (outX, lineTop, outX, lineBottom, 1.8f);
@@ -787,7 +795,8 @@ void WaveformPanel::paint (juce::Graphics& g)
         if (punchMarkerVisible)
         {
             const float punchX = waveX + (float) punchMarker * waveW;
-            const juce::Colour punchColour = theme::light::waveformPunch;
+            const juce::Colour punchColour = dark ? juce::Colour (0xffffa53a)
+                                                  : theme::light::waveformPunch;
 
             g.setColour (punchColour.withAlpha (0.22f));
             g.drawLine (punchX, lineTop, punchX, lineBottom, 4.0f);
@@ -805,7 +814,8 @@ void WaveformPanel::paint (juce::Graphics& g)
         if (punchOutMarkerVisible)
         {
             const float punchOutX = waveX + (float) punchOutMarker * waveW;
-            const juce::Colour punchOutColour = theme::light::waveformPunch;
+            const juce::Colour punchOutColour = dark ? juce::Colour (0xffffa53a)
+                                                     : theme::light::waveformPunch;
 
             g.setColour (punchOutColour.withAlpha (0.22f));
             g.drawLine (punchOutX, lineTop, punchOutX, lineBottom, 4.0f);
@@ -824,7 +834,8 @@ void WaveformPanel::paint (juce::Graphics& g)
     if (! rollingMode && hasAudio)
     {
         const float px = waveX + juce::jlimit (0.0f, 1.0f, (float) playheadNormalised) * waveW;
-        g.setColour (theme::light::waveformInk.withAlpha (0.90f));
+        g.setColour (dark ? theme::colours::text.withAlpha (0.85f)
+                          : theme::light::waveformInk.withAlpha (0.90f));
         g.drawLine (px, waveY - 4.0f, px, waveY + waveH + 4.0f, 1.8f);
     }
 }

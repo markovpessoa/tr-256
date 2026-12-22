@@ -12,10 +12,32 @@
 #include "Audio/SampledInstrument.h"
 #include "Audio/VirtualPiano.h"
 #include "MainComponent.h"
+#include "UI/Skin3D.h"
 #include "UI/Theme.h"
 
 namespace
 {
+
+void applySkinArgument (const juce::StringArray& arguments)
+{
+    for (int i = 0; i < arguments.size(); ++i)
+    {
+        juce::String value;
+
+        if (arguments[i] == "--skin" && i + 1 < arguments.size())
+            value = arguments[i + 1];
+        else if (arguments[i].startsWith ("--skin="))
+            value = arguments[i].fromFirstOccurrenceOf ("=", false, false);
+
+        if (value.isNotEmpty())
+        {
+            if (value.equalsIgnoreCase ("ssl") || value.equalsIgnoreCase ("dark"))
+                seis::skin3d::setActiveSkin (seis::skin3d::Skin::ssl);
+            else
+                seis::skin3d::setActiveSkin (seis::skin3d::Skin::light);
+        }
+    }
+}
 
 juce::Image loadAppIcon()
 {
@@ -1210,6 +1232,7 @@ public:
     void initialise (const juce::String&) override
     {
         const auto arguments = getCommandLineParameterArray();
+        applySkinArgument (arguments);
 
         if (arguments.contains ("--metronome-selftest"))
         {

@@ -5,6 +5,15 @@
 namespace seis::skin3d
 {
 
+/** Selectable faceplate skins. The default light skin uses assets/ui3d
+    (export_ui-def); the SSL skin uses assets/ui3d-ssl (export_ui-ssl). */
+enum class Skin { light, ssl };
+
+Skin activeSkin() noexcept;
+void setActiveSkin (Skin skin) noexcept;
+const char* skinDisplayName (Skin skin) noexcept;
+inline bool isDark() noexcept { return activeSkin() == Skin::ssl; }
+
 /** Logical canvas matches the full exported background image (1820 x 1080):
     the window aspect is locked to the image so it fills the window without
     cropping or distortion. */

@@ -5,6 +5,7 @@
 #include <unordered_map>
 
 #include <SeisData.h>
+#include <SeisDataSsl.h>
 
 #if JUCE_WINDOWS
  #ifndef NOMINMAX
@@ -21,6 +22,8 @@ namespace seis::skin3d
 
 namespace
 {
+    Skin currentSkin = Skin::light;
+
     juce::Image decodePng (const void* data, size_t size)
     {
         juce::MemoryInputStream stream (data, size, false);
@@ -28,13 +31,15 @@ namespace
         return png.decodeImage (stream);
     }
 
-    constexpr int tapeFrameResourceBase = 1000;
-    constexpr int tapeMaxFrames = 139;
+    constexpr int tapeFrameResourceBaseLight = 1000;
+    constexpr int tapeFrameResourceBaseSsl = 2000;
+    constexpr int tapeMaxFramesLight = 139;
+    constexpr int tapeMaxFramesSsl = 139;
 
-    juce::File tapeFrameFile (int number)
+    juce::File tapeFrameFile (Skin skin, int number)
     {
         const auto name = juce::String::formatted ("Tape_%04d.png", number);
-        const auto relative = juce::File ("assets").getChildFile ("ui3d")
+        const auto relative = juce::File ("assets").getChildFile (skin == Skin::ssl ? "ui3d-ssl" : "ui3d")
                                                      .getChildFile ("tape")
                                                      .getChildFile (name);
         const auto cwdFile = juce::File::getCurrentWorkingDirectory().getChildFile (relative.getFullPathName());
@@ -45,21 +50,31 @@ namespace
         return exeDir.getChildFile (relative.getFullPathName());
     }
 
-    bool hasTapeFrameResource (int number)
+    int tapeMaxFramesForSkin (Skin skin) noexcept
     {
-       #if JUCE_WINDOWS
-        if (number >= 1 && number <= tapeMaxFrames)
-            return ::FindResource (::GetModuleHandle (nullptr),
-                                   MAKEINTRESOURCE (tapeFrameResourceBase + number),
-                                   RT_RCDATA) != nullptr;
-       #endif
-        return tapeFrameFile (number).existsAsFile();
+        return skin == Skin::ssl ? tapeMaxFramesSsl : tapeMaxFramesLight;
     }
 
-    juce::Image decodeTapeFrame (int number)
+    int tapeResourceBaseForSkin (Skin skin) noexcept
+    {
+        return skin == Skin::ssl ? tapeFrameResourceBaseSsl : tapeFrameResourceBaseLight;
+    }
+
+    bool hasTapeFrameResource (Skin skin, int number)
     {
        #if JUCE_WINDOWS
-        const auto id = tapeFrameResourceBase + number;
+        if (number >= 1 && number <= tapeMaxFramesForSkin (skin))
+            return ::FindResource (::GetModuleHandle (nullptr),
+                                   MAKEINTRESOURCE (tapeResourceBaseForSkin (skin) + number),
+                                   RT_RCDATA) != nullptr;
+       #endif
+        return tapeFrameFile (skin, number).existsAsFile();
+    }
+
+    juce::Image decodeTapeFrame (Skin skin, int number)
+    {
+       #if JUCE_WINDOWS
+        const auto id = tapeResourceBaseForSkin (skin) + number;
         const auto module = ::GetModuleHandle (nullptr);
         const auto res = ::FindResource (module, MAKEINTRESOURCE (id), RT_RCDATA);
 
@@ -74,7 +89,7 @@ namespace
         }
        #endif
 
-        const auto file = tapeFrameFile (number);
+        const auto file = tapeFrameFile (skin, number);
 
         if (file.existsAsFile())
         {
@@ -86,23 +101,69 @@ namespace
 
         return {};
     }
+
+    int countTapeFramesForSkin (Skin skin)
+    {
+        int available = 0;
+
+        for (int i = 1; i <= tapeMaxFramesForSkin (skin); ++i)
+        {
+            if (! hasTapeFrameResource (skin, i))
+                break;
+
+            available = i;
+        }
+
+        return available;
+    }
+}
+
+Skin activeSkin() noexcept
+{
+    return currentSkin;
+}
+
+void setActiveSkin (Skin skin) noexcept
+{
+    currentSkin = skin;
+}
+
+const char* skinDisplayName (Skin skin) noexcept
+{
+    return skin == Skin::ssl ? "SSL" : "Light";
 }
 
 const juce::Image& faceplate()
 {
-    static const juce::Image image = decodePng (assets::faceplate_png, (size_t) assets::faceplate_pngSize);
+    if (activeSkin() == Skin::ssl)
+    {
+        static juce::Image image;
+        if (image.isNull())
+            image = decodePng (assets_ssl::faceplate_png, (size_t) assets_ssl::faceplate_pngSize);
+        return image;
+    }
+
+    static juce::Image image = decodePng (assets::faceplate_png, (size_t) assets::faceplate_pngSize);
     return image;
 }
 
 const juce::Image& faderCap()
 {
-    static const juce::Image image = decodePng (assets::fader_png, (size_t) assets::fader_pngSize);
+    if (activeSkin() == Skin::ssl)
+    {
+        static juce::Image image;
+        if (image.isNull())
+            image = decodePng (assets_ssl::fader_png, (size_t) assets_ssl::fader_pngSize);
+        return image;
+    }
+
+    static juce::Image image = decodePng (assets::fader_png, (size_t) assets::fader_pngSize);
     return image;
 }
 
 const juce::Image& buttonImage (ButtonIcon icon, bool pressed, bool active)
 {
-    static const std::array<const void*, 18> data {
+    static const std::array<const void*, 18> dataLight {
         assets::rew_inactive_png, assets::rew_pressed_png, assets::rew_active_png,
         assets::stop_inactive_png, assets::stop_pressed_png, assets::stop_active_png,
         assets::play_inactive_png, assets::play_pressed_png, assets::play_active_png,
@@ -110,7 +171,7 @@ const juce::Image& buttonImage (ButtonIcon icon, bool pressed, bool active)
         assets::ffw_inactive_png, assets::ffw_pressed_png, assets::ffw_active_png,
         assets::rec_inactive_png, assets::rec_pressed_png, assets::rec_active_png
     };
-    static const std::array<size_t, 18> sizes {
+    static const std::array<size_t, 18> sizesLight {
         (size_t) assets::rew_inactive_pngSize, (size_t) assets::rew_pressed_pngSize, (size_t) assets::rew_active_pngSize,
         (size_t) assets::stop_inactive_pngSize, (size_t) assets::stop_pressed_pngSize, (size_t) assets::stop_active_pngSize,
         (size_t) assets::play_inactive_pngSize, (size_t) assets::play_pressed_pngSize, (size_t) assets::play_active_pngSize,
@@ -118,58 +179,74 @@ const juce::Image& buttonImage (ButtonIcon icon, bool pressed, bool active)
         (size_t) assets::ffw_inactive_pngSize, (size_t) assets::ffw_pressed_pngSize, (size_t) assets::ffw_active_pngSize,
         (size_t) assets::rec_inactive_pngSize, (size_t) assets::rec_pressed_pngSize, (size_t) assets::rec_active_pngSize
     };
-    static std::array<juce::Image, 18> images;
+    static const std::array<const void*, 18> dataSsl {
+        assets_ssl::rew_inactive_png, assets_ssl::rew_pressed_png, assets_ssl::rew_active_png,
+        assets_ssl::stop_inactive_png, assets_ssl::stop_pressed_png, assets_ssl::stop_active_png,
+        assets_ssl::play_inactive_png, assets_ssl::play_pressed_png, assets_ssl::play_active_png,
+        assets_ssl::pause_inactive_png, assets_ssl::pause_pressed_png, assets_ssl::pause_active_png,
+        assets_ssl::ffw_inactive_png, assets_ssl::ffw_pressed_png, assets_ssl::ffw_active_png,
+        assets_ssl::rec_inactive_png, assets_ssl::rec_pressed_png, assets_ssl::rec_active_png
+    };
+    static const std::array<size_t, 18> sizesSsl {
+        (size_t) assets_ssl::rew_inactive_pngSize, (size_t) assets_ssl::rew_pressed_pngSize, (size_t) assets_ssl::rew_active_pngSize,
+        (size_t) assets_ssl::stop_inactive_pngSize, (size_t) assets_ssl::stop_pressed_pngSize, (size_t) assets_ssl::stop_active_pngSize,
+        (size_t) assets_ssl::play_inactive_pngSize, (size_t) assets_ssl::play_pressed_pngSize, (size_t) assets_ssl::play_active_pngSize,
+        (size_t) assets_ssl::pause_inactive_pngSize, (size_t) assets_ssl::pause_pressed_pngSize, (size_t) assets_ssl::pause_active_pngSize,
+        (size_t) assets_ssl::ffw_inactive_pngSize, (size_t) assets_ssl::ffw_pressed_pngSize, (size_t) assets_ssl::ffw_active_pngSize,
+        (size_t) assets_ssl::rec_inactive_pngSize, (size_t) assets_ssl::rec_pressed_pngSize, (size_t) assets_ssl::rec_active_pngSize
+    };
+
+    const bool ssl = activeSkin() == Skin::ssl;
+    const auto& data = ssl ? dataSsl : dataLight;
+    const auto& sizes = ssl ? sizesSsl : sizesLight;
+    static std::array<juce::Image, 36> images;
     const auto iconIndex = (size_t) icon;
     const auto stateIndex = active ? 2u : (pressed ? 1u : 0u);
-    const auto index = iconIndex * 3u + stateIndex;
+    const auto localIndex = iconIndex * 3u + stateIndex;
+    const auto index = (ssl ? 18u : 0u) + localIndex;
 
     if (images[index].isNull())
-        images[index] = decodePng (data[index], sizes[index]);
+        images[index] = decodePng (data[localIndex], sizes[localIndex]);
 
     return images[index];
 }
 
 int availableTapeFrameCount()
 {
-    static const int count = []
-    {
-        int available = 0;
+    static std::array<int, 2> counts { -1, -1 };
+    const int skinIndex = activeSkin() == Skin::ssl ? 1 : 0;
 
-        for (int i = 1; i <= tapeMaxFrames; ++i)
-        {
-            if (! hasTapeFrameResource (i))
-                break;
+    if (counts[(size_t) skinIndex] < 0)
+        counts[(size_t) skinIndex] = countTapeFramesForSkin (activeSkin());
 
-            available = i;
-        }
-
-        return available;
-    }();
-
-    return count;
+    return counts[(size_t) skinIndex];
 }
 
 int tapeLoopFrameCount()
 {
-    static const int loop = []
+    static std::array<int, 2> loops { -1, -1 };
+    const int skinIndex = activeSkin() == Skin::ssl ? 1 : 0;
+
+    if (loops[(size_t) skinIndex] < 0)
     {
         const int available = availableTapeFrameCount();
 
         if (available <= 0)
-            return 0;
+            loops[(size_t) skinIndex] = 0;
+        else if (available >= 138)
+            loops[(size_t) skinIndex] = available;
+        else
+        {
+            // The reel has three identical slots, so 46 exported frames are one
+            // seamless visual period (120 degrees). With a partial set use the
+            // largest multiple of 46 available for a clean loop.
+            const int period = 46;
+            const int usable = (available / period) * period;
+            loops[(size_t) skinIndex] = usable > 0 ? usable : available;
+        }
+    }
 
-        if (available >= 138)
-            return available;
-
-        // The reel has three identical slots, so 46 exported frames are one
-        // seamless visual period (120 degrees). With a partial set use the
-        // largest multiple of 46 available for a clean loop.
-        const int period = 46;
-        const int usable = (available / period) * period;
-        return usable > 0 ? usable : available;
-    }();
-
-    return loop;
+    return loops[(size_t) skinIndex];
 }
 
 juce::Image tapeFrame (int frameNumber)
@@ -180,11 +257,12 @@ juce::Image tapeFrame (int frameNumber)
     static std::unordered_map<int, juce::Image> cache;
     static std::deque<int> cacheOrder;
     constexpr size_t maxCachedFrames = 24;
+    const int cacheKey = (activeSkin() == Skin::ssl ? 100000 : 0) + frameNumber;
 
-    if (const auto it = cache.find (frameNumber); it != cache.end())
+    if (const auto it = cache.find (cacheKey); it != cache.end())
         return it->second;
 
-    auto image = decodeTapeFrame (frameNumber);
+    auto image = decodeTapeFrame (activeSkin(), frameNumber);
 
     if (image.isNull())
         return {};
@@ -196,8 +274,8 @@ juce::Image tapeFrame (int frameNumber)
         cache.erase (old);
     }
 
-    cache.emplace (frameNumber, image);
-    cacheOrder.push_back (frameNumber);
+    cache.emplace (cacheKey, image);
+    cacheOrder.push_back (cacheKey);
     return image;
 }
 
