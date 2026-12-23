@@ -111,8 +111,10 @@ public:
     void setExportState (bool active, float progress);
     void setCommandEnabled (bool projectEnabled, bool exportEnabled);
     void setSkinName (const juce::String& name);
+    void setLyricsPanelOpen (bool open);
 
     std::function<void()> onChooseProject;
+    std::function<void()> onLyricsToggled;
     std::function<void()> onExport;
     std::function<void()> onAudioSettings;
     std::function<void()> onMonitorToggled;
@@ -127,6 +129,7 @@ public:
 private:
     ToolbarButton monitorButton;
     ToolbarButton projectButton;
+    ToolbarButton lyricsButton;
     ToolbarButton exportButton;
     ToolbarButton audioButton;
     ToolbarButton skinButton;

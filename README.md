@@ -170,6 +170,14 @@ a 1 brilhante; damping do Freeverb), no painel **em cima do master**.
     quando há trim).
   - **REC** inicia/termina a gravação (precisa de ao menos uma pista armada) e
     finaliza e salva as pistas gravadas.
+- **LETRAS E ANOTAÇÕES**: o botão **LYRICS** na barra superior abre um
+  **painel lateral direito** (430 × 887 lógicos, sobre a mesa, sem cobrir a
+  waveform) com dois editores multilinha: **LYRICS** (letra da música) e
+  **NOTES** (anotações/arranjo). O texto fica salvo automaticamente no `.rec`
+  do projeto nos campos opcionais `lyrics` e `notes` (junto com o autosave
+  normal, ~0,8 s após a última digitação), é recarregado ao trocar/abrir o
+  projeto e não interfere nos atalhos de teclado enquanto o editor está em
+  foco. O botão fica aceso quando o painel está aberto; o X no topo fecha.
 - **GRID / IN / OUT / PUNCH IN / PUNCH OUT**: botões compactos (18 px de
   altura) no **canto superior direito da tela da waveform** — `GRID` ativa o
   grid minimalista de compassos, `IN`/`OUT` marcam o trim, `PUNCH IN`/`PUNCH OUT`
@@ -852,6 +860,8 @@ $cmake = "C:\Program Files\Microsoft Visual Studio\18\Community\Common7\IDE\Comm
   "metronome": { "enabled": false, "bpm": 120.0, "volume": 0.8 },
   "trimStart": 0.0,
   "trimEnd": 0.0,
+  "lyrics": "Letra da música...",
+  "notes": "Anotações do arranjo...",
   "tracks": [
     { "index": 1, "name": "VIOLÃO", "file": "Pista 1.wav",
       "sampleRate": 44100.0, "bitDepth": 24, "channels": 2,
@@ -943,7 +953,7 @@ Source/
     SampledInstrument.h/.cpp         instrumento sample-based leve (packs SEISPK01 em FLAC: Salamander Grand Piano V3 180 zonas/6 velocidades, Finger Bass YR 12 zonas e bateria MuldjordKit 892 zonas/5 packs; amostras em int16; modo melódico com pitch-shift, interpolação cúbica, velocity, sustain CC64 e release; modos drums/hiHat one-shot com round-robin aleatório por camada de velocidade e choke de hi-hat aberto; sem alocação no callback)
     AudioEngine.h/.cpp               dispositivo (ASIO/WASAPI/DS), callback RT, MIDI In + buffers dos 8 instrumentos (PIANO/S.PIANO/S.BASS/KICK/SNARE/HI-HAT/TOMS/CYMBAL), camadas por pista (base + punch em WAVs próprios), resolução da camada mais alta por clipe (mapeamento sourceStart/duração incluindo fins de clipe em playback, picos e export), transporte, range IN/OUT, punch-in pré-roll/punch-out por amostra, save em thread
     Exporter.h/.cpp                  MixdownExporter: render offline pelo mesmo MixProcessor (respeita IN/OUT)
-    ProjectState.h/.cpp              leitura/escrita do .rec (SeisProject schema 3, trimStart/trimEnd, clips com layer/sourceStart e layers de punch; compatível com schemas 1 e 2)
+    ProjectState.h/.cpp              leitura/escrita do .rec (SeisProject schema 3, trimStart/trimEnd, lyrics/notes opcionais, clips com layer/sourceStart e layers de punch; compatível com schemas 1 e 2)
     Transport.h
   UI/
     Theme.h/.cpp                     paleta escura dos painéis + paleta clara do redesign (metal, tinta, visor laranja) e acentos com contraste em superfície clara
@@ -956,6 +966,7 @@ Source/
     WaveformPanel.h/.cpp             visor full-width (1702x86): waveform em tinta escura no Light e verde de display antigo sobre preto no SSL, grid de compassos, faixas de clipes no Solo (linhas empilhadas por camada; arrastar corpo para mover, laterais para aparar, fatiar no playhead, duplicar, deletar; snap ao grid), marcadores e botões GRID/SNAP/IN/OUT/PUNCH IN/PUNCH OUT com cores por skin
     Toolbar.h/.cpp                   barra de comandos sobreposta à top-bar do render (projeto, status, METRÔNOMO + volume + LEDs de tempo + BPM, botão SKIN: LIGHT/SSL, MONITOR/PROJETO/EXPORTAR/ÁUDIO) com paleta clara no Light e escura no SSL
     ProjectsPanel.h/.cpp             janela central compacta (420x700 lógicos) vetorial da biblioteca de projetos (pasta-base, CHANGE FOLDER, REFRESH, lista clicável com OPEN, campo de nome + NEW PROJECT, status, X)
+    LyricsPanel.h/.cpp               painel lateral direito (430x887) com editores multilinha de LYRICS e NOTES, contadores de caracteres, X para fechar e salvamento automático no `.rec`
     LookAndFeel.h/.cpp               cores dos widgets JUCE + popups/menus compactos no tema escuro (Rubik, cartão arredondado, cabeçalhos de seção com ponto, item selecionado com ponto azul, dica à direita)
     AudioSettingsWindow.h/.cpp       AudioDeviceSelectorComponent + seletor/status/REFRESH de entrada MIDI (instrumentos virtuais PIANO/S.PIANO/S.BASS/KICK/SNARE/HI-HAT/TOMS/CYMBAL) em janela própria
 ```

@@ -184,6 +184,7 @@ set(SEIS_SOURCES
     Source/UI/AudioSettingsWindow.cpp
     Source/UI/DeckPanel.cpp
     Source/UI/LookAndFeel.cpp
+    Source/UI/LyricsPanel.cpp
     Source/UI/MasterStrip.cpp
     Source/UI/ProjectsPanel.cpp
     Source/UI/ReverbPanel.cpp

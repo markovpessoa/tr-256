@@ -5,6 +5,7 @@
 
 #include "Audio/ClipEditing.h"
 #include "UI/DeckPanel.h"
+#include "UI/LyricsPanel.h"
 #include "UI/MasterStrip.h"
 #include "UI/ProjectsPanel.h"
 #include "UI/Skin3D.h"
@@ -173,7 +174,8 @@ public:
           master (params),
           deck (params),
           reverbPanel (params),
-          waveform()
+          waveform(),
+          lyricsPanel()
     {
         for (int i = 0; i < numTracks; ++i)
             strips[(size_t) i] = std::make_unique<TrackStrip> (i, params);
@@ -203,7 +205,13 @@ public:
             owner.openProjectFromLibrary (folder);
         };
 
+        addAndMakeVisible (lyricsPanel);
+        lyricsPanel.setVisible (false);
+        lyricsPanel.onCloseRequested = [this] { owner.setLyricsPanelOpen (false); };
+        lyricsPanel.onTextChanged = [this] { owner.handleLyricsChanged(); };
+
         toolbar.onChooseProject = [this] { owner.toggleProjectsPanel(); };
+        toolbar.onLyricsToggled = [this] { owner.toggleLyricsPanel(); };
         toolbar.onExport = [this] { owner.exportMix(); };
         toolbar.onAudioSettings = [this] { owner.openAudioSettings(); };
         toolbar.onMonitorToggled = [this] { owner.monitorToggled(); };
@@ -317,6 +325,8 @@ public:
         projectsPanel.setBounds (
             juce::Rectangle<int> (ProjectsPanel::preferredWidth, ProjectsPanel::preferredHeight)
                 .withCentre (getLocalBounds().getCentre()));
+        lyricsPanel.setBounds ((int) skin3d::canvasWidth - 15 - LyricsPanel::preferredWidth,
+                               55, LyricsPanel::preferredWidth, LyricsPanel::preferredHeight);
     }
 
     MainComponent& owner;
@@ -327,6 +337,7 @@ public:
     ReverbPanel reverbPanel;
     WaveformPanel waveform;
     ProjectsPanel projectsPanel;
+    LyricsPanel lyricsPanel;
 };
 
 // ===========================================================================
@@ -1766,6 +1777,7 @@ void MainComponent::loadProject (const juce::File& requested, bool isInitial)
     updateProjectDurationsFromEngine();
 
     syncUiFromParameters();
+    stage->lyricsPanel.setContent (project.songLyrics, project.songNotes);
     stage->toolbar.setProjectName (project.projectName);
     stage->waveform.setRollingMode (false);
     stage->deck.setCounterSeconds (0.0);
@@ -1835,6 +1847,9 @@ void MainComponent::saveProjectNow()
     project.metronomeEnabled = parameters.metronomeEnabled.load (std::memory_order_relaxed);
     project.metronomeBpm = juce::jlimit (30.0f, 300.0f, parameters.metronomeBpm.load (std::memory_order_relaxed));
     project.metronomeVolume = juce::jlimit (0.0f, 1.0f, parameters.metronomeVolume.load (std::memory_order_relaxed));
+
+    project.songLyrics = stage->lyricsPanel.getLyrics();
+    project.songNotes = stage->lyricsPanel.getNotes();
 
     if (project.projectName.isEmpty())
         project.projectName = projectFolder.getFileName().isNotEmpty() ? projectFolder.getFileName() : juce::String ("My Project");
@@ -1910,6 +1925,12 @@ void MainComponent::setProjectsPanelOpen (bool shouldOpen)
     if (mode != Mode::live || stage == nullptr)
         return;
 
+    if (shouldOpen && stage->lyricsPanel.isVisible())
+    {
+        stage->lyricsPanel.setVisible (false);
+        stage->toolbar.setLyricsPanelOpen (false);
+    }
+
     stage->projectsPanel.setVisible (shouldOpen);
     stage->toolbar.setProjectPanelOpen (shouldOpen);
 
@@ -1922,6 +1943,46 @@ void MainComponent::setProjectsPanelOpen (bool shouldOpen)
     {
         grabKeyboardFocus();
     }
+}
+
+void MainComponent::toggleLyricsPanel()
+{
+    if (mode != Mode::live || stage == nullptr)
+        return;
+
+    setLyricsPanelOpen (! stage->lyricsPanel.isVisible());
+}
+
+void MainComponent::setLyricsPanelOpen (bool shouldOpen)
+{
+    if (mode != Mode::live || stage == nullptr)
+        return;
+
+    if (shouldOpen && stage->projectsPanel.isVisible())
+        setProjectsPanelOpen (false);
+
+    stage->lyricsPanel.setVisible (shouldOpen);
+    stage->toolbar.setLyricsPanelOpen (shouldOpen);
+
+    if (shouldOpen)
+    {
+        stage->lyricsPanel.setContent (project.songLyrics, project.songNotes);
+        stage->lyricsPanel.toFront (false);
+    }
+    else
+    {
+        grabKeyboardFocus();
+    }
+}
+
+void MainComponent::handleLyricsChanged()
+{
+    if (mode != Mode::live || stage == nullptr)
+        return;
+
+    project.songLyrics = stage->lyricsPanel.getLyrics();
+    project.songNotes = stage->lyricsPanel.getNotes();
+    markProjectDirty();
 }
 
 void MainComponent::refreshProjectsPanel()

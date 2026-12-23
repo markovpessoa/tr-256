@@ -125,6 +125,9 @@ private:
     // ---- Projects side panel ------------------------------------------------
     void toggleProjectsPanel();
     void setProjectsPanelOpen (bool shouldOpen);
+    void toggleLyricsPanel();
+    void setLyricsPanelOpen (bool shouldOpen);
+    void handleLyricsChanged();
     void refreshProjectsPanel();
     void chooseLibraryFolder();
     bool createNewProject (const juce::String& requestedName);

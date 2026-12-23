@@ -326,15 +326,19 @@ void BpmControl::mouseExit (const juce::MouseEvent&)
 Toolbar::Toolbar()
     : monitorButton ("Monitor", theme::colours::blue),
       projectButton ("Project", theme::colours::blue),
+      lyricsButton ("Lyrics", theme::colours::orange),
       exportButton ("Export", theme::colours::blue),
       audioButton ("Audio", theme::colours::blue),
       skinButton ("Skin: Light", theme::colours::orange),
       metronomeButton ("Metronome", theme::colours::green),
       metronomeVolumeKnob (juce::String(), theme::colours::green, 0.8f, false, false, 26.0f)
 {
-    for (auto* b : { &monitorButton, &projectButton, &exportButton, &audioButton, &skinButton, &metronomeButton })
+    for (auto* b : { &monitorButton, &projectButton, &lyricsButton, &exportButton,
+                     &audioButton, &skinButton, &metronomeButton })
         addAndMakeVisible (*b);
+
     skinButton.setTooltip ("Switch interface skin (Light / SSL)");
+    lyricsButton.setTooltip ("Open the lyrics and notes side panel");
 
     addAndMakeVisible (bpmControl);
     addAndMakeVisible (metronomeVolumeKnob);
@@ -356,6 +360,7 @@ Toolbar::Toolbar()
     };
 
     projectButton.onClick = [this] { if (onChooseProject != nullptr) onChooseProject(); };
+    lyricsButton.onClick = [this] { if (onLyricsToggled != nullptr) onLyricsToggled(); };
     exportButton.onClick = [this] { if (onExport != nullptr) onExport(); };
     audioButton.onClick = [this] { if (onAudioSettings != nullptr) onAudioSettings(); };
     skinButton.onClick = [this] { if (onSkinToggled != nullptr) onSkinToggled(); };
@@ -368,6 +373,11 @@ void Toolbar::setSkinName (const juce::String& name)
     skinButton.setText ("Skin: " + name);
     resized();
     repaint();
+}
+
+void Toolbar::setLyricsPanelOpen (bool open)
+{
+    lyricsButton.setToggled (open);
 }
 
 void Toolbar::setProjectName (const juce::String& name)
@@ -456,9 +466,9 @@ void Toolbar::resized()
     const int y = (getHeight() - h) / 2;
     int x = getWidth() - sideMargin;
 
-    // Right group: AUDIO, EXPORT, PROJECT, MONITOR, SKIN (from right to left).
-    ToolbarButton* order[5] = { &audioButton, &exportButton, &projectButton,
-                                &monitorButton, &skinButton };
+    // Right group: AUDIO, EXPORT, PROJECT, LYRICS, MONITOR, SKIN (right to left).
+    ToolbarButton* order[6] = { &audioButton, &exportButton, &projectButton,
+                                &lyricsButton, &monitorButton, &skinButton };
 
     for (auto* b : order)
     {
@@ -519,6 +529,7 @@ void Toolbar::paint (juce::Graphics& g)
     int controlsLeft = getWidth();
 
     for (auto* comp : { (juce::Component*) &monitorButton, (juce::Component*) &projectButton,
+                        (juce::Component*) &lyricsButton,
                         (juce::Component*) &exportButton, (juce::Component*) &audioButton,
                         (juce::Component*) &skinButton, (juce::Component*) &metronomeButton,
                         (juce::Component*) &bpmControl, (juce::Component*) &metronomeVolumeKnob })

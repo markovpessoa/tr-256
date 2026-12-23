@@ -48,6 +48,10 @@ struct ProjectState
         export stay inside it; the raw track WAVs are never trimmed. */
     double trimStartSeconds { 0.0 };
     double trimEndSeconds { 0.0 };
+    /** Free-form songwriting text edited in the right-side Lyrics & Notes
+        drawer; optional fields in the .rec file (default empty). */
+    juce::String songLyrics;
+    juce::String songNotes;
     juce::String createdAt;
     juce::String modifiedAt;
 
