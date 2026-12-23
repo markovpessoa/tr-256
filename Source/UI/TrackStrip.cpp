@@ -197,10 +197,20 @@ void TrackStrip::resized()
     // Everything visual (panel, knob bodies, printed labels, fader track) is
     // baked into the Blender render; the children are transparent hit/overlay
     // controls positioned over the rendered controls.
-    const float knobBox = skin3d::knobOverlayBox (skin3d::activeSkin());
+    const auto skin = skin3d::activeSkin();
+    const float knobBox = skin3d::knobOverlayBox (skin);
 
-    auto placeKnob = [this, knobBox] (Knob& knob, const skin3d::KnobCenter& canvasCenter)
+    auto placeKnob = [this, skin, knobBox] (Knob& knob, const skin3d::KnobCenter& canvasCenter,
+                                            int channel, int slot)
     {
+        if (skin == skin3d::Skin::test)
+        {
+            const auto topLeft = skin3d::testChannelKnobTopLeft (channel, slot);
+            knob.setBounds (toRect (topLeft.x - (float) getX(), topLeft.y - (float) getY(),
+                                    knobBox, knobBox));
+            return;
+        }
+
         knob.setBounds (toRect (canvasCenter.x - (float) getX() - knobBox * 0.5f,
                                 canvasCenter.y - (float) getY() - knobBox * 0.5f,
                                 knobBox, knobBox));
@@ -216,13 +226,14 @@ void TrackStrip::resized()
     const int channel = juce::jlimit (0, 5, index);
 
     for (const auto& slot : knobSlots)
-        placeKnob (*slot.first, skin3d::channelKnobCenter (skin3d::activeSkin(), channel, slot.second));
+        placeKnob (*slot.first, skin3d::channelKnobCenter (skin, channel, slot.second),
+                   channel, slot.second);
 
     // Fader / meter / arm-mute-solo area below the baked PAN label. The
     // exported cap bitmap is centred on the measured groove column of the
-    // light faceplate (fader hit area y=698.44..915.91).
-    const auto capLayout = skin3d::faderCapLayout (skin3d::activeSkin());
-    const float trackLocalX = skin3d::channelFaderCanvasX[juce::jlimit (0, 5, index)]
+    // faceplate (fader hit area y=698.44..915.91).
+    const auto capLayout = skin3d::faderCapLayout (skin);
+    const float trackLocalX = skin3d::channelFaderCenterX (skin, index)
                               - (float) getX();
     const float faderTop = skin3d::channelFaderTopCanvasY - (float) getY();
     const float faderH = skin3d::channelFaderBottomCanvasY - skin3d::channelFaderTopCanvasY;
@@ -231,26 +242,24 @@ void TrackStrip::resized()
     fader.setBounds (toRect (faderX, faderTop, capLayout.width, faderH));
 
     // Use the centred column inside the skin's LED slot (Light 18.34 px,
-    // SSL re-exported ~15.9 px), inset 4 px vertically.
-    const float meterCenterX = skin3d::channelMeterCenterX (skin3d::activeSkin(), index)
+    // SSL/Test ~15.9 px), inset 4 px vertically.
+    const float meterCenterX = skin3d::channelMeterCenterX (skin, index)
                                - (float) getX();
     const float meterTop = skin3d::meterSlotTopCanvasY + 4.0f - (float) getY();
     const float meterH = (skin3d::meterSlotBottomCanvasY - skin3d::meterSlotTopCanvasY) - 8.0f;
-    const float meterW = skin3d::channelMeterSlotWidth (skin3d::activeSkin()) - 4.0f;
+    const float meterW = skin3d::channelMeterSlotWidth (skin) - 4.0f;
 
     meter.setBounds (toRect (meterCenterX - meterW * 0.5f, meterTop, meterW, meterH));
 
-    // Blank recessed buttons baked into the light faceplate: top = REC/arm,
-    // middle = MUTE, bottom = SOLO, 22 px square centred on the recesses.
+    // Blank recessed buttons baked into the faceplate: top = REC/arm,
+    // middle = MUTE, bottom = SOLO.
     const float btnSize = MiniToggleButton::preferredSize;
-    const float btnX = skin3d::channelButtonCanvasX[juce::jlimit (0, 5, index)]
+    const float btnX = skin3d::channelButtonCenterX (skin, index)
                        - (float) getX() - btnSize * 0.5f;
-    const float btnTop = skin3d::channelButtonCanvasY[0] - (float) getY() - btnSize * 0.5f;
-    const float btnGap = skin3d::channelButtonCanvasY[1] - skin3d::channelButtonCanvasY[0];
 
-    armButton.setBounds (toRect (btnX, btnTop, btnSize, btnSize));
-    muteButton.setBounds (toRect (btnX, btnTop + btnGap, btnSize, btnSize));
-    soloButton.setBounds (toRect (btnX, btnTop + 2.0f * btnGap, btnSize, btnSize));
+    armButton.setBounds (toRect (btnX, skin3d::channelButtonCenterY (skin, 0) - (float) getY() - btnSize * 0.5f, btnSize, btnSize));
+    muteButton.setBounds (toRect (btnX, skin3d::channelButtonCenterY (skin, 1) - (float) getY() - btnSize * 0.5f, btnSize, btnSize));
+    soloButton.setBounds (toRect (btnX, skin3d::channelButtonCenterY (skin, 2) - (float) getY() - btnSize * 0.5f, btnSize, btnSize));
 
     // Compressor gain-reduction meter: SSL uses the exported 30-frame LED
     // sequence in the left column; Light keeps the four small dots near the

@@ -202,40 +202,53 @@ inline KnobCenter channelKnobCenter (Skin skin, int channel, int slot) noexcept
                              : channelKnobCentersLight[c][s];
 }
 
-/** Test export knob sprite box: the 69/70 px PNGs include asymmetric
-    transparent margins, so the live box is slightly larger and the sprites are
-    placed by their measured visual centre. */
+/** Test export knob sprite box: 70x70 placement rectangles from
+    export_ui-teste/coordenadas_imagens.txt. */
 inline float knobOverlayBox (Skin skin) noexcept
 {
-    return skin == Skin::test ? 78.0f : 62.0f;
+    return skin == Skin::test ? 70.0f : 62.0f;
 }
 
-/** Visual centre (pivot/ring centre) of each Test knob frame inside its
-    69/70 px PNG; the files are not centred in their image rectangles. */
-inline KnobCenter testKnobFrameVisualCenter (KnobSeries series) noexcept
+/** Top-left placement (canvas coordinates) taken from
+    export_ui-teste/coordenadas_imagens.txt Bounds for each unique knob.
+    Channel bounds correspond to channel 4 and are shifted by the channel
+    offsets below. */
+inline KnobCenter testKnobBoundsTopLeft (KnobSeries series) noexcept
 {
-    static constexpr KnobCenter centers[18] = {
-        { 37.00f, 37.50f },  // input
-        { 37.00f, 37.50f },  // HPF
-        { 36.00f, 39.70f },  // eq high
-        { 37.00f, 40.50f },  // eq mid
-        { 36.70f, 39.00f },  // eq low
-        { 38.50f, 40.00f },  // comp
-        { 37.70f, 40.00f },  // ch reverb
-        { 38.00f, 41.70f },  // pan
-        { 35.00f, 35.00f },  // unused
-        { 35.00f, 33.50f },  // reverb level
-        { 35.50f, 33.50f },  // reverb time
-        { 35.00f, 34.00f },  // reverb pre-delay
-        { 35.50f, 34.00f },  // reverb tone
-        { 31.00f, 36.70f },  // master high
-        { 32.50f, 37.80f },  // master mid
-        { 32.00f, 37.00f },  // master low
-        { 32.70f, 38.50f },  // master comp
-        { 32.30f, 36.50f },  // master sat
+    static constexpr KnobCenter bounds[18] = {
+        { 510.0f, 116.0f },  // input
+        { 574.0f, 116.0f },  // HPF
+        { 509.0f, 226.0f },  // eq high
+        { 569.0f, 303.0f },  // eq mid
+        { 508.0f, 385.0f },  // eq low
+        { 568.0f, 478.0f },  // comp
+        { 509.0f, 584.0f },  // ch reverb
+        { 569.0f, 584.0f },  // pan
+        { 510.0f, 116.0f },  // unused
+        { 973.0f, 91.0f },   // reverb level
+        { 1053.0f, 91.0f },  // reverb time
+        { 973.0f, 175.0f },  // reverb pre-delay
+        { 1053.0f, 175.0f }, // reverb tone
+        { 976.0f, 320.0f },  // master high
+        { 1055.0f, 380.0f }, // master mid
+        { 975.0f, 450.0f },  // master low
+        { 1054.0f, 517.0f }, // master comp
+        { 975.0f, 591.0f },  // master sat
     };
 
-    return centers[(size_t) juce::jlimit (0, 17, (int) series)];
+    return bounds[(size_t) juce::jlimit (0, 17, (int) series)];
+}
+
+inline KnobCenter testChannelKnobTopLeft (int channel, int slot) noexcept
+{
+    static constexpr float channelOffsets[6] = {
+        -454.75f, -303.09f, -151.46f, 0.0f, 151.64f, 303.21f
+    };
+
+    const int c = juce::jlimit (0, 5, channel);
+    const int s = juce::jlimit (0, 7, slot);
+    const auto base = testKnobBoundsTopLeft ((KnobSeries) s);
+    return { base.x + channelOffsets[c], base.y };
 }
 
 inline constexpr KnobCenter reverbLevelCenter { 1005.30f, 126.16f };
@@ -310,11 +323,24 @@ constexpr float tapeWindowHeight = 391.0f;
     (measured from the grooves in export_ui/background_completo.png; the SVG
     fader-area boxes are centered on the same columns). */
 inline constexpr float channelFaderCanvasX[6] = { 120.8f, 272.3f, 424.0f, 575.6f, 727.1f, 878.8f };
+inline constexpr float channelFaderCanvasXTest[6] = { 121.53f, 273.12f, 424.70f, 576.28f, 727.87f, 879.44f };
 constexpr float channelFaderTopCanvasY = 698.44f;
 constexpr float channelFaderBottomCanvasY = 915.91f;
 constexpr float masterFaderCanvasX = 1044.0f;
+constexpr float masterFaderCanvasXTest = 1044.77f;
 constexpr float masterFaderTopCanvasY = 698.44f;
 constexpr float masterFaderBottomCanvasY = 915.91f;
+
+inline float channelFaderCenterX (Skin skin, int channel) noexcept
+{
+    const int c = juce::jlimit (0, 5, channel);
+    return skin == Skin::test ? channelFaderCanvasXTest[c] : channelFaderCanvasX[c];
+}
+
+inline float masterFaderCenterX (Skin skin) noexcept
+{
+    return skin == Skin::test ? masterFaderCanvasXTest : masterFaderCanvasX;
+}
 
 /** LED meter slots baked into each faceplate (export_ui-def vs
     export_ui-ssl Meter-chN / Meter-Master). Light slots are 18.34 px wide
@@ -332,32 +358,51 @@ constexpr float meterSlotWidthSsl = 15.90f;
 constexpr float masterMeterSlotWidthLight = 23.95f;
 constexpr float masterMeterSlotWidthSsl = 29.60f;
 
+inline bool usesWideMeterLayout (Skin skin) noexcept
+{
+    return skin == Skin::ssl || skin == Skin::test;
+}
+
 inline float channelMeterCenterX (Skin skin, int channel) noexcept
 {
     const int c = juce::jlimit (0, 5, channel);
-    return skin == Skin::ssl ? channelMeterCanvasXSsl[c] : channelMeterCanvasXLight[c];
+    return usesWideMeterLayout (skin) ? channelMeterCanvasXSsl[c] : channelMeterCanvasXLight[c];
 }
 
 inline float channelMeterSlotWidth (Skin skin) noexcept
 {
-    return skin == Skin::ssl ? meterSlotWidthSsl : meterSlotWidthLight;
+    return usesWideMeterLayout (skin) ? meterSlotWidthSsl : meterSlotWidthLight;
 }
 
 inline float masterMeterCenterX (Skin skin) noexcept
 {
-    return skin == Skin::ssl ? masterMeterCanvasXSsl : masterMeterCanvasXLight;
+    return usesWideMeterLayout (skin) ? masterMeterCanvasXSsl : masterMeterCanvasXLight;
 }
 
 inline float masterMeterSlotWidth (Skin skin) noexcept
 {
-    return skin == Skin::ssl ? masterMeterSlotWidthSsl : masterMeterSlotWidthLight;
+    return usesWideMeterLayout (skin) ? masterMeterSlotWidthSsl : masterMeterSlotWidthLight;
 }
 
 /** Rec / Mute / Solo recess centres (top, middle, bottom) measured from the
-    light faceplate: the SVG only maps the bottom recess (Rec-mute-solo-chN),
-    and the three baked recesses are evenly stacked 29 px apart. */
+    light faceplate; the Test export moves them right (x≈162.5..920.5) and
+    slightly adjusts the vertical rows. */
 inline constexpr float channelButtonCanvasX[6] = { 157.0f, 308.7f, 460.1f, 612.4f, 763.0f, 915.2f };
 inline constexpr float channelButtonCanvasY[3] = { 712.0f, 741.0f, 770.0f };
+inline constexpr float channelButtonCanvasXTest[6] = { 162.5f, 314.5f, 465.5f, 617.5f, 768.5f, 920.5f };
+inline constexpr float channelButtonCanvasYTest[3] = { 712.5f, 742.0f, 770.5f };
+
+inline float channelButtonCenterX (Skin skin, int channel) noexcept
+{
+    const int c = juce::jlimit (0, 5, channel);
+    return skin == Skin::test ? channelButtonCanvasXTest[c] : channelButtonCanvasX[c];
+}
+
+inline float channelButtonCenterY (Skin skin, int row) noexcept
+{
+    const int r = juce::jlimit (0, 2, row);
+    return skin == Skin::test ? channelButtonCanvasYTest[r] : channelButtonCanvasY[r];
+}
 
 /** Transport button placement from export_ui/coordenadas_imagens.txt (canvas
     px). STOP is exported 103 px wide while the text file lists 102 px, so the

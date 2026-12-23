@@ -747,14 +747,18 @@ a 1 brilhante; damping do Freeverb), no painel **em cima do master**.
   (`knob-master-eq-hi/mid/low`, `knob-master-comp`, `knob-master-sat`; as
   pastas internas do export com nomes antigos foram normalizadas) —, os 139
   quadros de tape (`7000+`), 30 quadros de comp-meter (`6700..6729`) e 17×100
-  quadros de knob (`5000..6699`). Como os PNGs dos knobs têm margens
-  transparentes assimétricas (o centro visual varia de ~31 a ~38,5 px dentro da
-  imagem 69/70 px), o app posiciona cada quadro pelo **centro visual medido**
-  de cada série, e não pelo retângulo da imagem; assim todos os knobs ficam
-  centrados no slot do SVG (inclusive o **COMP** dos canais, cujo espaço existe
-  entre a coluna de LEDs/escala à esquerda e o rótulo COMP abaixo). Os switches
-  `EQ—IN`/`IN DYN` continuam sendo arte do fundo, sem parâmetro de áudio
-  próprio.
+  quadros de knob (`5000..6699`). Nesse skin os knobs são posicionados pelo
+  **`coordenadas_imagens.txt`**: cada série usa seu retângulo `Bounds` (X,Y,
+  70×70) como posição do PNG, e os knobs de canal (cujo Bounds do arquivo
+  corresponde à coluna 4) são repetidos nas demais colunas pelo passo das
+  pistas; reverb/master usam diretamente os Bounds de cada controle. O **COMP**
+  dos canais fica visível no espaço entre a coluna de LEDs/escala e o rótulo
+  COMP (os switches `EQ—IN`/`IN DYN` são arte do fundo, sem parâmetro de áudio
+  próprio). A área do fader usa centros próprios do export Test: trilhos em
+  `x≈121,5/273,1/424,7/576,3/727,9/879,4` (master `1044,8`), botões
+  Rec/Mute/Solo em `x≈162,5/314,5/465,5/617,5/768,5/920,5` (linhas
+  `712,5/742/770,5`) e medidores nos slots largos de ~15,9 px (master 29,6 px),
+  como no SSL.
   As três artes são embutidas separadamente
   (`SeisData`, `SeisDataSsl` e `SeisDataTeste`), incluindo a arte do painel
   lateral `Painel-lateral.png` de cada skin; os quadros de tape usam RCDATA IDs
@@ -1030,7 +1034,7 @@ Source/
     Theme.h/.cpp                     paleta escura dos painéis + paleta clara do redesign (metal, tinta, visor laranja) e acentos com contraste em superfície clara
     Skin3D.h/.cpp                    canvas 1820x1080 (+441 do painel lateral quando aberto), coordenadas dos layouts Light (zigue-zague), SSL (knobs pareados) e Test (17 sequências dedicadas, 70x70), skin ativo/persistido (light/ssl/teste), carga das imagens embutidas (3 faceplates, painel lateral Painel-lateral.png de cada skin, caps, botões, tape, 9 séries de knobs SSL + 17 séries Test e comp-meter SSL/Test) com sprites transparentes e separação dos recursos RCDATA
     Widgets.h/.cpp                   Knob (Light: traço curto em grafite; SSL/Test: quadro da sequência exportada de 100 imagens conforme o valor), Fader com cap 3D (geometria por skin), LedMeter (laranja no Light; verde/amarelo/vermelho nos skins escuros), GrLeds (4 pontos no Light/master; sequência comp-meter de 30 quadros nos canais SSL/Test), MarkerButton (pílula escura sobre laranja ou contorno dark), MiniToggleButton, InlineName, InputBadge (azul escurecido no Light / verde de display nos skins escuros; dropdown de fonte: chevron, menu INPUTS/INSTRUMENTS/DRUMS com dicas de notas GM, item marcado)
-    TrackStrip.h/.cpp                overlay da pista sobre a coluna 3D (8 knobs por skin, fader 698..916, medidor no recesso claro de 18 px, M/S/rec nos 3 recessos medidos, nome/entrada mapeados por `trackNameBounds` do SVG/fundo, medidor de compressor SSL/Test; no Test os knobs usam centro visual medido por série)
+    TrackStrip.h/.cpp                overlay da pista sobre a coluna 3D (8 knobs por skin, fader 698..916, medidor no recesso claro de 18 px, M/S/rec nos 3 recessos medidos, nome/entrada mapeados por `trackNameBounds` do SVG/fundo, medidor de compressor SSL/Test; no Test usa Bounds do `coordenadas_imagens.txt`, trilhos/botões/medidores próprios do export)
     MasterStrip.h/.cpp               overlay do master 3D (HIGH/MID/LOW/COMP/SAT, fader, 2 medidores L/R de 9 px na fenda preta de 23,95 px, GR; sem knob GAIN)
     ReverbPanel.h/.cpp               overlay do reverb 3D (LEVEL/TIME/PRE-DELAY/TONE)
     DeckPanel.h/.cpp                 ReelPanel (quadros Tape_XXXX.png), VuPanel (agulha), CounterPanel (dígitos), TransportButton 3D (REW/STOP/PLAY/PAUSE/FFW/REC em X/Y do export_ui, STOP 103 px)

@@ -68,12 +68,10 @@ void Knob::paint (juce::Graphics& g)
             g.setImageResamplingQuality (juce::Graphics::highResamplingQuality);
             const bool testSkin = skin3d::activeSkin() == skin3d::Skin::test;
             const int drawX = testSkin
-                                  ? juce::roundToInt ((float) getWidth() * 0.5f
-                                                      - skin3d::testKnobFrameVisualCenter (sslSeries).x)
+                                  ? 0
                                   : juce::roundToInt (((float) getWidth() - (float) frame.getWidth()) * 0.5f);
             const int drawY = testSkin
-                                  ? juce::roundToInt ((float) getHeight() * 0.5f
-                                                      - skin3d::testKnobFrameVisualCenter (sslSeries).y)
+                                  ? 0
                                   : juce::roundToInt (((float) getHeight() - (float) frame.getHeight()) * 0.5f);
             g.drawImageAt (frame, drawX, drawY, false);
             return;

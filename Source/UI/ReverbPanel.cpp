@@ -83,17 +83,31 @@ void ReverbPanel::resized()
     const auto skin = skin3d::activeSkin();
     const float box = skin3d::knobOverlayBox (skin);
 
-    auto placeKnob = [this, box] (Knob& knob, const skin3d::KnobCenter& canvasCenter)
+    auto placeKnob = [this, skin, box] (Knob& knob, skin3d::KnobSeries series,
+                                         const skin3d::KnobCenter& canvasCenter)
     {
+        if (skin == skin3d::Skin::test)
+        {
+            const auto topLeft = skin3d::testKnobBoundsTopLeft (series);
+            knob.setBounds ((int) std::lround (topLeft.x - (float) getX()),
+                            (int) std::lround (topLeft.y - (float) getY()),
+                            (int) std::lround (box), (int) std::lround (box));
+            return;
+        }
+
         knob.setBounds ((int) std::lround (canvasCenter.x - (float) getX() - box * 0.5f),
                         (int) std::lround (canvasCenter.y - (float) getY() - box * 0.5f),
                         (int) std::lround (box), (int) std::lround (box));
     };
 
-    placeKnob (levelKnob,    skin3d::reverbLevelCenterFor (skin));
-    placeKnob (timeKnob,     skin3d::reverbTimeCenterFor (skin));
-    placeKnob (preDelayKnob, skin3d::reverbPreDelayCenterFor (skin));
-    placeKnob (toneKnob,     skin3d::reverbToneCenterFor (skin));
+    placeKnob (levelKnob,    skin3d::KnobSeries::reverbLevel,
+               skin3d::reverbLevelCenterFor (skin));
+    placeKnob (timeKnob,     skin3d::KnobSeries::reverbTime,
+               skin3d::reverbTimeCenterFor (skin));
+    placeKnob (preDelayKnob, skin3d::KnobSeries::reverbPreDelay,
+               skin3d::reverbPreDelayCenterFor (skin));
+    placeKnob (toneKnob,     skin3d::KnobSeries::reverbTone,
+               skin3d::reverbToneCenterFor (skin));
 
     titleArea = {};
 }

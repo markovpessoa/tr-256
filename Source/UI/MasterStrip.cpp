@@ -91,34 +91,44 @@ void MasterStrip::resized()
     // 3D faceplate skin: the master column (labels/knobs/fader track) is
     // baked into the Blender render. Place transparent overlay controls over
     // the rendered knobs (the old virtual GAIN knob was removed).
-    const float box = skin3d::knobOverlayBox (skin3d::activeSkin());
+    const auto skin = skin3d::activeSkin();
+    const float box = skin3d::knobOverlayBox (skin);
 
-    auto placeKnob = [this, box] (Knob& knob, const skin3d::KnobCenter& canvasCenter)
+    auto placeKnob = [this, skin, box] (Knob& knob, skin3d::KnobSeries series,
+                                        const skin3d::KnobCenter& canvasCenter)
     {
+        if (skin == skin3d::Skin::test)
+        {
+            const auto topLeft = skin3d::testKnobBoundsTopLeft (series);
+            knob.setBounds (toIntRect (topLeft.x - (float) getX(), topLeft.y - (float) getY(),
+                                       box, box));
+            return;
+        }
+
         knob.setBounds (toIntRect (canvasCenter.x - (float) getX() - box * 0.5f,
                                    canvasCenter.y - (float) getY() - box * 0.5f,
                                    box, box));
     };
 
-    placeKnob (eqHighKnob,     skin3d::masterHighCenter);
-    placeKnob (eqMidKnob,      skin3d::masterMidCenter);
-    placeKnob (eqLowKnob,      skin3d::masterLowCenter);
-    placeKnob (compThreshKnob, skin3d::masterCompCenter);
-    placeKnob (satKnob,        skin3d::masterSatCenter);
+    placeKnob (eqHighKnob,     skin3d::KnobSeries::masterHigh, skin3d::masterHighCenter);
+    placeKnob (eqMidKnob,      skin3d::KnobSeries::masterMid,  skin3d::masterMidCenter);
+    placeKnob (eqLowKnob,      skin3d::KnobSeries::masterLow,  skin3d::masterLowCenter);
+    placeKnob (compThreshKnob, skin3d::KnobSeries::masterComp, skin3d::masterCompCenter);
+    placeKnob (satKnob,        skin3d::KnobSeries::masterSat,  skin3d::masterSatCenter);
 
     // Fader + LED meters beside the baked track, centred on its measured
     // pixel column. The SSL faceplate bakes one wider black meter slot for
     // the master (30.32 px in the updated mapping); the stereo L/R bars share
     // it side by side (12 px each, 2 px gap, ~2 px inset from each edge).
-    const auto capLayout = skin3d::faderCapLayout (skin3d::activeSkin());
-    const float trackLocalX = skin3d::masterFaderCanvasX - (float) getX();
+    const auto activeSkin = skin3d::activeSkin();
+    const auto capLayout = skin3d::faderCapLayout (activeSkin);
+    const float trackLocalX = skin3d::masterFaderCenterX (activeSkin) - (float) getX();
     const float faderTop = skin3d::masterFaderTopCanvasY - (float) getY();
     const float faderH = skin3d::masterFaderBottomCanvasY - skin3d::masterFaderTopCanvasY;
     const float faderX = trackLocalX - capLayout.bodyCenterFromLeft;
 
     fader.setBounds (toIntRect (faderX, faderTop, capLayout.width, faderH));
 
-    const auto activeSkin = skin3d::activeSkin();
     const float meterCenterX = skin3d::masterMeterCenterX (activeSkin) - (float) getX();
     const float meterTop = skin3d::meterSlotTopCanvasY + 4.0f - (float) getY();
     const float meterH = (skin3d::meterSlotBottomCanvasY - skin3d::meterSlotTopCanvasY) - 8.0f;
