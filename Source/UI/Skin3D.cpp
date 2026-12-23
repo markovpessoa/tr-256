@@ -54,11 +54,11 @@ namespace
         "Knob-COMP", "Knob-REVERB", "Knob-PAN", "Knob-Outros"
     };
 
-    // Test export dedicated per-control knob sequences, indexed by KnobSeries
-    // enum value (0..7 channel, 9..12 reverb, 13..17 master; slot 8 unused).
-    const char* const knobSeriesNamesTest[18] = {
+    // Test export dedicated per-control knob sequences in export order
+    // (CMake assigns one 100-frame RCDATA block per entry).
+    const char* const knobSeriesNamesTest[17] = {
         "knob-input", "knob-HPF", "knob-eq-hi", "knob-eq-mid", "knob-eq-low",
-        "knob-comp", "knob-ch-reverb", "knob-ch-pan", "knob-input",
+        "knob-comp", "knob-ch-reverb", "knob-ch-pan",
         "knob-reverb-level", "knob-reverb-time", "knob-reverb-pre-delay",
         "knob-reverb-tone", "knob-master-eq-hi", "knob-master-eq-mid",
         "knob-master-eq-low", "knob-master-comp", "knob-master-sat"
@@ -72,7 +72,29 @@ namespace
 
     int testKnobSeriesIndex (KnobSeries series) noexcept
     {
-        return juce::jlimit (0, 17, (int) series);
+        switch (series)
+        {
+            case KnobSeries::input:        return 0;
+            case KnobSeries::hpf:          return 1;
+            case KnobSeries::high:         return 2;
+            case KnobSeries::mid:          return 3;
+            case KnobSeries::low:          return 4;
+            case KnobSeries::comp:         return 5;
+            case KnobSeries::reverb:       return 6;
+            case KnobSeries::pan:          return 7;
+            case KnobSeries::other:        return 0;
+            case KnobSeries::reverbLevel:  return 8;
+            case KnobSeries::reverbTime:   return 9;
+            case KnobSeries::reverbPreDelay: return 10;
+            case KnobSeries::reverbTone:   return 11;
+            case KnobSeries::masterHigh:   return 12;
+            case KnobSeries::masterMid:    return 13;
+            case KnobSeries::masterLow:    return 14;
+            case KnobSeries::masterComp:   return 15;
+            case KnobSeries::masterSat:    return 16;
+        }
+
+        return 0;
     }
 
     juce::File knobFrameFile (KnobSeries series, int frameNumber)
