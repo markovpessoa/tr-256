@@ -229,13 +229,13 @@ void TrackStrip::resized()
 
     fader.setBounds (toRect (faderX, faderTop, capLayout.width, faderH));
 
-    // Use the centred column inside the SSL/Light LED slot (the SSL export
-    // widened/changed the slots; Light keeps 18.34 px), inset 4 px vertically.
-    const float meterCenterX = skin3d::channelMeterCanvasX[juce::jlimit (0, 5, index)]
+    // Use the centred column inside the skin's LED slot (Light 18.34 px,
+    // SSL re-exported ~15.9 px), inset 4 px vertically.
+    const float meterCenterX = skin3d::channelMeterCenterX (skin3d::activeSkin(), index)
                                - (float) getX();
     const float meterTop = skin3d::meterSlotTopCanvasY + 4.0f - (float) getY();
     const float meterH = (skin3d::meterSlotBottomCanvasY - skin3d::meterSlotTopCanvasY) - 8.0f;
-    const float meterW = juce::jmax (4.0f, (skin3d::isDark() ? skin3d::meterSlotWidth : 18.34f) - 4.0f);
+    const float meterW = skin3d::channelMeterSlotWidth (skin3d::activeSkin()) - 4.0f;
 
     meter.setBounds (toRect (meterCenterX - meterW * 0.5f, meterTop, meterW, meterH));
 

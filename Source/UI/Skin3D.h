@@ -202,16 +202,42 @@ constexpr float masterFaderCanvasX = 1044.0f;
 constexpr float masterFaderTopCanvasY = 698.44f;
 constexpr float masterFaderBottomCanvasY = 915.91f;
 
-/** LED meter slots baked into the light faceplate (export_ui/areas_clique.svg
-    Meter-chN / Meter-Master). Each channel strip has an 18.34 px slot; the
-    master slot was widened by the user mapping to 23.95 px (x 987.02..1010.97)
-    and carries the two stereo bars side by side. */
-inline constexpr float channelMeterCanvasX[6] = { 83.09f, 235.00f, 386.31f, 537.91f, 689.59f, 841.42f };
-constexpr float masterMeterCanvasX = 999.00f;
+/** LED meter slots baked into each faceplate (export_ui-def vs
+    export_ui-ssl Meter-chN / Meter-Master). Light slots are 18.34 px wide
+    at the original centers; SSL slots were re-exported ~15.9 px wide at
+    slightly shifted centers, and the master slot is 23.95 px (Light) or
+    29.60 px (SSL). */
+inline constexpr float channelMeterCanvasXLight[6] = { 79.96f, 231.88f, 383.18f, 534.78f, 686.45f, 838.29f };
+inline constexpr float channelMeterCanvasXSsl[6]   = { 83.28f, 234.90f, 386.57f, 538.14f, 689.75f, 841.35f };
+constexpr float masterMeterCanvasXLight = 998.995f;
+constexpr float masterMeterCanvasXSsl = 999.00f;
 constexpr float meterSlotTopCanvasY = 698.90f;
 constexpr float meterSlotBottomCanvasY = 915.35f;
-constexpr float meterSlotWidth = 16.34f;
-constexpr float masterMeterSlotWidth = 30.32f;
+constexpr float meterSlotWidthLight = 18.34f;
+constexpr float meterSlotWidthSsl = 15.90f;
+constexpr float masterMeterSlotWidthLight = 23.95f;
+constexpr float masterMeterSlotWidthSsl = 29.60f;
+
+inline float channelMeterCenterX (Skin skin, int channel) noexcept
+{
+    const int c = juce::jlimit (0, 5, channel);
+    return skin == Skin::ssl ? channelMeterCanvasXSsl[c] : channelMeterCanvasXLight[c];
+}
+
+inline float channelMeterSlotWidth (Skin skin) noexcept
+{
+    return skin == Skin::ssl ? meterSlotWidthSsl : meterSlotWidthLight;
+}
+
+inline float masterMeterCenterX (Skin skin) noexcept
+{
+    return skin == Skin::ssl ? masterMeterCanvasXSsl : masterMeterCanvasXLight;
+}
+
+inline float masterMeterSlotWidth (Skin skin) noexcept
+{
+    return skin == Skin::ssl ? masterMeterSlotWidthSsl : masterMeterSlotWidthLight;
+}
 
 /** Rec / Mute / Solo recess centres (top, middle, bottom) measured from the
     light faceplate: the SVG only maps the bottom recess (Rec-mute-solo-chN),

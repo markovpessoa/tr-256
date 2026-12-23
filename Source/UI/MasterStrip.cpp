@@ -113,11 +113,12 @@ void MasterStrip::resized()
 
     fader.setBounds (toIntRect (faderX, faderTop, capLayout.width, faderH));
 
-    const float meterCenterX = skin3d::masterMeterCanvasX - (float) getX();
+    const auto activeSkin = skin3d::activeSkin();
+    const float meterCenterX = skin3d::masterMeterCenterX (activeSkin) - (float) getX();
     const float meterTop = skin3d::meterSlotTopCanvasY + 4.0f - (float) getY();
     const float meterH = (skin3d::meterSlotBottomCanvasY - skin3d::meterSlotTopCanvasY) - 8.0f;
 
-    const float usableW = skin3d::masterMeterSlotWidth - 4.0f;
+    const float usableW = skin3d::masterMeterSlotWidth (activeSkin) - 4.0f;
     const float meterGap = 2.0f;
     const float meterW = (usableW - meterGap) * 0.5f;
     const float barsLeft = meterCenterX - usableW * 0.5f;

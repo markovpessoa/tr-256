@@ -85,8 +85,8 @@ Cada pista tem:
   render (segmentos apagados discretos em cinza e acesos em laranja
   escurecido, com os dois últimos em tom mais forte para contraste no metal
   claro), com pico pós-cadeia da pista. No SSL atual os canais usam fendas de
-  16,34 px (segmentos com ~12 px) e o master uma fenda única preta de
-  **30,32 px** (x 983,84..1014,16, centro 999,00); os dois medidores estéreo
+  ~15,9 px (segmentos com ~12 px) e o master uma fenda única preta de
+  **29,60 px** (x 984,20..1013,80, centro 999,00); os dois medidores estéreo
   L/R (12 px cada, com 2 px de espaço e ~2 px de margem em cada borda) dividem
   essa mesma fenda lado a lado.
 
@@ -721,12 +721,12 @@ a 1 brilhante; damping do Freeverb), no painel **em cima do master**.
     9 pastas `Knob-*`, 100 PNGs de ~74×74/75×75 por série, com o ponteiro já
     renderizado), traz os pontinhos de escala na nova disposição, as colunas
     de LEDs escuros do compressor e as fendas de medidor atualizadas
-    (canais com 16,34 px de largura, centros 83,09/235,00/386,31/537,91/
-    689,59/841,42; master com 30,32 px de largura e centro 999,00); o fader
+    (canais com ~15,9 px de largura, centros 83,28/234,90/386,57/538,14/
+    689,75/841,35; master com 29,60 px de largura e centro 999,00); o fader
     SSL é `Fader_0162.png` de **56×80 px** (corpo visível centrado a 28,5 px da
     esquerda, recuo superior de 5,5 px no desenho), contra 63×89 px no Light;
-    os 18 bitmaps de transporte e os 30 quadros do `comp-meter` também foram
-    reexportados.
+    - os 18 bitmaps de transporte, os 30 quadros do `comp-meter` e os 139
+    quadros de `Tape/` também foram reexportados.
   - `coordenadas_imagens.txt` e `areas_clique.svg` listam só **uma** região
     `comp-meter` (X=68, Y=475, 34×94 px, 30 quadros) para o compressor da
     pista 1, embora o fundo tenha a coluna de LEDs nos seis canais; o app
