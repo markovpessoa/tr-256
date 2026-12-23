@@ -204,6 +204,10 @@ public:
         {
             owner.openProjectFromLibrary (folder);
         };
+        projectsPanel.onDeleteProject = [this] (const juce::File& folder)
+        {
+            owner.deleteProjectRequested (folder);
+        };
 
         addAndMakeVisible (lyricsPanel);
         lyricsPanel.setVisible (false);
@@ -2498,6 +2502,196 @@ void MainComponent::openProjectFromLibrary (const juce::File& folder)
 
     loadProject (folder, false);
     stage->projectsPanel.setStatus ("Opened: " + folder.getFileName(), theme::colours::green);
+}
+
+void MainComponent::deleteProjectRequested (const juce::File& requestedFolder)
+{
+    if (mode != Mode::live || stage == nullptr)
+        return;
+
+    if (exporting)
+    {
+        stage->projectsPanel.setStatus ("Wait for the export to finish", theme::colours::coral);
+        stage->toolbar.setStatus ("Wait for the export to finish", theme::colours::coral);
+        return;
+    }
+
+    if (engine.getTransportState() == TransportState::recording)
+    {
+        stage->projectsPanel.setStatus ("Stop recording before deleting a project", theme::colours::coral);
+        stage->toolbar.setStatus ("Stop recording before deleting a project", theme::colours::coral);
+        return;
+    }
+
+    if (engine.isSavingTracks())
+    {
+        stage->projectsPanel.setStatus ("Wait for the tracks to finish saving", theme::colours::coral);
+        stage->toolbar.setStatus ("Wait for the tracks to finish saving", theme::colours::coral);
+        return;
+    }
+
+    const auto folder = requestedFolder;
+    const bool directChild = libraryRootFolder.isDirectory()
+                             && folder.getParentDirectory().getFullPathName()
+                                    .equalsIgnoreCase (libraryRootFolder.getFullPathName());
+
+    if (! folder.isDirectory() || ! directChild || ! isSeisProjectFolder (folder))
+    {
+        refreshProjectsPanel();
+        stage->projectsPanel.setStatus ("Project folder not found", theme::colours::coral);
+        return;
+    }
+
+    if (folder.getFullPathName().equalsIgnoreCase (libraryRootFolder.getChildFile ("Backups").getFullPathName()))
+    {
+        stage->projectsPanel.setStatus ("Cannot delete the library Backups folder", theme::colours::coral);
+        return;
+    }
+
+    const bool isCurrent = folder.getFullPathName()
+                               .equalsIgnoreCase (projectFolder.getFullPathName());
+    juce::File nextProject;
+
+    if (isCurrent)
+    {
+        const auto projects = scanLibraryProjects();
+
+        for (const auto& candidate : projects)
+            if (! candidate.getFullPathName().equalsIgnoreCase (folder.getFullPathName()))
+            {
+                nextProject = candidate;
+                break;
+            }
+
+        if (nextProject == juce::File())
+        {
+            stage->projectsPanel.setStatus ("Open or create another project before deleting the current one",
+                                            theme::colours::coral);
+            stage->toolbar.setStatus ("Open or create another project before deleting the current one",
+                                      theme::colours::coral);
+            return;
+        }
+    }
+
+    juce::String message = "Delete project \"" + folder.getFileName()
+                           + "\"?\n\nIts project file, recordings, punch layers and mixes will be "
+                             "moved to Backups inside the library folder (recoverable manually there).";
+
+    if (isCurrent)
+        message << "\n\nThe next project in the library (\"" << nextProject.getFileName()
+                << "\") will be opened.";
+
+    auto options = juce::MessageBoxOptions()
+                       .withIconType (juce::MessageBoxIconType::QuestionIcon)
+                       .withTitle ("Delete project")
+                       .withMessage (message)
+                       .withButton ("Delete", 1)
+                       .withButton ("Cancel", 0)
+                       .withAssociatedComponent (this);
+
+    juce::Component::SafePointer<MainComponent> safe (this);
+
+    juce::AlertWindow::showAsync (options, [safe, folder, isCurrent, nextProject] (int result)
+    {
+        if (safe == nullptr || result != 1)
+            return;
+
+        if (safe->exporting
+            || safe->engine.getTransportState() == TransportState::recording
+            || safe->engine.isSavingTracks())
+        {
+            safe->stage->projectsPanel.setStatus ("Stop the transport before deleting a project",
+                                                  theme::colours::coral);
+            return;
+        }
+
+        if (! folder.isDirectory() || ! safe->libraryRootFolder.isDirectory())
+        {
+            safe->refreshProjectsPanel();
+            safe->stage->projectsPanel.setStatus ("Project folder not found", theme::colours::coral);
+            return;
+        }
+
+        const auto backups = safe->libraryRootFolder.getChildFile ("Backups");
+
+        if (! backups.createDirectory())
+        {
+            safe->stage->projectsPanel.setStatus ("Could not create the Backups folder - project kept",
+                                                  theme::colours::coral);
+            safe->stage->toolbar.setStatus ("Could not create the Backups folder - project kept",
+                                            theme::colours::coral);
+            return;
+        }
+
+        const auto timestamp = juce::Time::getCurrentTime().formatted ("%Y-%m-%d %H-%M-%S");
+        const auto baseName = folder.getFileName() + " apagado " + timestamp;
+        auto target = backups.getChildFile (baseName);
+
+        for (int suffix = 2; suffix < 1000 && target.exists(); ++suffix)
+            target = backups.getChildFile (baseName + " " + juce::String (suffix));
+
+        if (target.exists())
+        {
+            safe->stage->projectsPanel.setStatus ("Could not find a free name in Backups - project kept",
+                                                  theme::colours::coral);
+            return;
+        }
+
+        bool moved = folder.moveFileTo (target);
+
+        if (! moved && folder.copyDirectoryTo (target))
+        {
+            if (folder.deleteRecursively())
+                moved = true;
+            else
+                target.deleteRecursively();
+        }
+
+        if (! moved)
+        {
+            safe->stage->projectsPanel.setStatus ("Could not delete the project - it was kept",
+                                                  theme::colours::coral);
+            safe->stage->toolbar.setStatus ("Could not delete the project - it was kept",
+                                            theme::colours::coral);
+            return;
+        }
+
+        if (isCurrent
+            && safe->projectFolder.getFullPathName().equalsIgnoreCase (folder.getFullPathName()))
+        {
+            auto next = nextProject;
+
+            if (! next.isDirectory())
+            {
+                next = juce::File();
+
+                for (const auto& candidate : safe->scanLibraryProjects())
+                    if (! candidate.getFullPathName().equalsIgnoreCase (folder.getFullPathName()))
+                    {
+                        next = candidate;
+                        break;
+                    }
+            }
+
+            if (next.isDirectory())
+                safe->loadProject (next, false);
+            else
+                safe->createNewProject ("New Project");
+        }
+        else
+        {
+            safe->refreshProjectsPanel();
+        }
+
+        const auto deletedName = folder.getFileName();
+        safe->stage->projectsPanel.setStatus ("Project deleted: " + deletedName
+                                                  + " (moved to Backups)",
+                                              theme::colours::green);
+        safe->stage->toolbar.setStatus ("Project deleted: " + deletedName
+                                            + " (moved to Backups)",
+                                        theme::colours::mute);
+        safe->grabKeyboardFocus();
+    });
 }
 
 void MainComponent::reloadSkinAssets()

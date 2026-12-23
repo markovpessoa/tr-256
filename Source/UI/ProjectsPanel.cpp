@@ -9,6 +9,8 @@ namespace
 {
     constexpr int sidePadding = 32;
     constexpr int rowHeight = 44;
+    constexpr float rowDeleteWidth = 62.0f;
+    constexpr float rowDeleteMargin = 8.0f;
 
     juce::String projectNameFor (const juce::File& folder)
     {
@@ -193,12 +195,25 @@ void ProjectsPanel::paintListBoxItem (int rowNumber, juce::Graphics& g, int widt
     }
 
     const auto accent = isCurrent ? theme::colours::orange : theme::colours::blue;
-
     theme::drawDot (g, { 18.0f, (float) height * 0.5f }, 7.0f, accent.withAlpha (isCurrent ? 1.0f : 0.78f));
 
-    const float tagWidth = isCurrent ? 50.0f : 0.0f;
+    const float deleteLeft = (float) width - rowDeleteMargin - rowDeleteWidth;
+    const auto deleteArea = juce::Rectangle<float> (deleteLeft,
+                                                    ((float) height - 24.0f) * 0.5f,
+                                                    rowDeleteWidth, 24.0f);
+    g.setColour (theme::colours::coral.withAlpha (0.13f));
+    g.fillRoundedRectangle (deleteArea, 4.0f);
+    g.setColour (theme::colours::coral.withAlpha (0.45f));
+    g.drawRoundedRectangle (deleteArea, 4.0f, 1.0f);
+    theme::drawText (g, "DELETE", deleteArea,
+                     juce::Justification::centred,
+                     theme::font (theme::Weight::semibold, 8.8f, 0.12f),
+                     theme::colours::coral.withAlpha (0.95f));
+
+    const float tagWidth = isCurrent ? 46.0f : 0.0f;
+    const float nameRight = deleteLeft - 6.0f - tagWidth;
     const auto nameArea = juce::Rectangle<float> (32.0f, 0.0f,
-                                                  (float) width - 44.0f - tagWidth,
+                                                  juce::jmax (20.0f, nameRight - 32.0f),
                                                   (float) height);
 
     g.setFont (theme::font (theme::Weight::semibold, 13.5f, 0.04f));
@@ -209,7 +224,7 @@ void ProjectsPanel::paintListBoxItem (int rowNumber, juce::Graphics& g, int widt
     if (isCurrent)
     {
         theme::drawText (g, "OPEN",
-                         { (float) width - 60.0f, 0.0f, 48.0f, (float) height },
+                         { deleteLeft - 6.0f - 46.0f, 0.0f, 46.0f, (float) height },
                          juce::Justification::centredRight,
                          theme::font (theme::Weight::semibold, 9.5f, 0.12f),
                          theme::colours::orange);
@@ -219,10 +234,21 @@ void ProjectsPanel::paintListBoxItem (int rowNumber, juce::Graphics& g, int widt
     g.fillRect (10, height - 1, width - 20, 1);
 }
 
-void ProjectsPanel::listBoxItemClicked (int row, const juce::MouseEvent&)
+void ProjectsPanel::listBoxItemClicked (int row, const juce::MouseEvent& e)
 {
     if (row < 0 || row >= (int) projects.size())
         return;
+
+    const int rowWidth = projectList.getRowPosition (row, true).getWidth();
+    const float deleteLeft = (float) rowWidth - rowDeleteMargin - rowDeleteWidth;
+
+    if ((float) e.x >= deleteLeft)
+    {
+        if (onDeleteProject != nullptr)
+            onDeleteProject (projects[(size_t) row]);
+
+        return;
+    }
 
     openProjectRow (projects[(size_t) row]);
 }

@@ -150,6 +150,7 @@ private:
     void chooseLibraryFolder();
     bool createNewProject (const juce::String& requestedName);
     void openProjectFromLibrary (const juce::File& folder);
+    void deleteProjectRequested (const juce::File& folder);
 
     // ---- Commands -----------------------------------------------------------
     void reloadSkinAssets();

@@ -629,6 +629,16 @@ a 1 brilhante; damping do Freeverb), no painel **em cima do master**.
     camadas de punch e atualiza o painel). Se a pasta escolhida contiver um
     projeto solto na raiz, ele não é listado como subpasta — escolha a pasta
     que contém as pastas dos projetos.
+  - **DELETE** (botão vermelho à direita de cada projeto na lista) apaga o
+    projeto com confirmação: a pasta inteira (`.rec`, WAVs das pistas, camadas
+    de punch, `Mix/` e `Backups/`) é movida para
+    `<pasta-base>/Backups/<nome> apagado <AAAA-MM-DD HH-MM-SS>/`, podendo ser
+    restaurada manualmente pelo Explorer; a pasta `Backups` não entra na lista.
+    Se o projeto apagado for o **aberto**, o app abre automaticamente o próximo
+    projeto da biblioteca; se for o único projeto restante, a exclusão é
+    recusada com aviso para criar/abrir outro antes. A lista e o status são
+    atualizados (`Project deleted: <nome> (moved to Backups)`), e a ação é
+    bloqueada durante gravação, exportação ou salvamento de pistas.
   - **NEW PROJECT** cria uma subpasta nova dentro da pasta-base e já a abre: o
     campo de texto aceita o nome (vazio ou só espaços usa `New Project`;
     caracteres inválidos do Windows são substituídos, o nome é limitado a 60
@@ -638,8 +648,8 @@ a 1 brilhante; damping do Freeverb), no painel **em cima do master**.
     também cria. Se não houver `.rec` num projeto aberto/adotado (por exemplo
     `--project-folder`), um projeto novo é criado e eventuais `Pista N.wav`
     existentes são adotados.
-  - Trocar de projeto, escolher pasta ou criar projeto é bloqueado com aviso
-    no painel/barra de status enquanto houver gravação, exportação ou
+  - Trocar de projeto, escolher pasta, criar ou apagar projeto é bloqueado com
+    aviso no painel/barra de status enquanto houver gravação, exportação ou
     salvamento em andamento. Sessões iniciadas com `--project-folder` não
     gravam `projects-folder.txt` nem `last-project.txt` (a pasta-base inicial é
     a pasta-mãe do projeto aberto).
@@ -1013,7 +1023,7 @@ preview.png                          prévia renderizada do skin Light
 preview-Analog_01.png                prévia renderizada do skin Analog_01
 Source/
   Main.cpp                           JUCEApplication, janela com proporção travada, --render-preview, --skin light|analog_01, --metronome-selftest, --piano-selftest, --sampled-selftest, --drums-selftest, --clips-selftest
-  MainComponent.h/.cpp               Stage 1820x1080, troca de skin (Light/Analog_01), timer 60 Hz, projeto, autosave, histórico undo/redo (até 50 passos, Ctrl+Z/Ctrl+Y), biblioteca de projetos (painel lateral, scan de subpastas, criar/trocar), comandos, atalhos, IN/OUT/PUNCH IN/PUNCH OUT, clipes/Solo (mover, aparar, fatiar, duplicar, deletar)
+  MainComponent.h/.cpp               Stage 1820x1080, troca de skin (Light/Analog_01), timer 60 Hz, projeto, autosave, histórico undo/redo (até 50 passos, Ctrl+Z/Ctrl+Y), biblioteca de projetos (painel lateral, scan de subpastas, criar/trocar/apagar com confirmação e Backups), comandos, atalhos, IN/OUT/PUNCH IN/PUNCH OUT, clipes/Solo (mover, aparar, fatiar, duplicar, deletar)
   AppInfo.h
   Audio/
     MixSettings.h                    structs normalizados + mapeamentos (trim, fader, dB, Hz...)
@@ -1039,7 +1049,7 @@ Source/
     DeckPanel.h/.cpp                 ReelPanel (quadros Tape_XXXX.png), VuPanel (agulha), CounterPanel (dígitos), TransportButton 3D (REW/STOP/PLAY/PAUSE/FFW/REC em X/Y do export_ui, STOP 103 px)
     WaveformPanel.h/.cpp             visor full-width (1702x86): waveform em tinta escura no Light e verde de display antigo sobre preto no Analog_01, zoom pela roda do mouse e pan arrastando com o botão do meio (duplo clique restaura a visão completa), grid de compassos, faixas de clipes no Solo (linhas empilhadas por camada; arrastar corpo para mover, laterais para aparar, fatiar no playhead, duplicar, deletar; snap ao grid), marcadores e botões GRID/SNAP/IN/OUT/PUNCH IN/PUNCH OUT com cores por skin
     Toolbar.h/.cpp                   barra de comandos sobreposta à top-bar do render (projeto, status, METRÔNOMO + volume + LEDs de tempo + BPM, UNDO/REDO, botão SKIN: LIGHT/ANALOG_01, LYRICS, MONITOR/PROJETO/EXPORTAR/ÁUDIO) com paleta clara no Light e escura no Analog_01
-    ProjectsPanel.h/.cpp             painel lateral direito real (441x1080, mesma arte Painel-lateral.png do skin ativo) da biblioteca de projetos: CURRENT PROJECT, caminho da pasta-base, CHANGE FOLDER/REFRESH, lista de projetos clicável com OPEN, campo de nome + NEW PROJECT, status, X (mutuamente exclusivo com LyricsPanel; alterna sem redimensionar a janela)
+    ProjectsPanel.h/.cpp             painel lateral direito real (441x1080, mesma arte Painel-lateral.png do skin ativo) da biblioteca de projetos: CURRENT PROJECT, caminho da pasta-base, CHANGE FOLDER/REFRESH, lista de projetos clicável com OPEN e DELETE por linha (confirmação move a pasta para Backups; o projeto aberto abre o próximo), campo de nome + NEW PROJECT, status, X (mutuamente exclusivo com LyricsPanel; alterna sem redimensionar a janela)
     LyricsPanel.h/.cpp               painel lateral direito real (441x1080, arte Painel-lateral.png do skin ativo) com um único editor multilinha para letras e anotações, contagem de caracteres, X para fechar e salvamento automático no campo `lyrics` do `.rec`
     LookAndFeel.h/.cpp               cores dos widgets JUCE + popups/menus compactos no tema escuro (Rubik, cartão arredondado, cabeçalhos de seção com ponto, item selecionado com ponto azul, dica à direita)
     AudioSettingsWindow.h/.cpp       AudioDeviceSelectorComponent + seletor/status/REFRESH de entrada MIDI (instrumentos virtuais PIANO/S.PIANO/S.BASS/KICK/SNARE/HI-HAT/TOMS/CYMBAL) em janela própria
@@ -1436,9 +1446,10 @@ todas as pistas → soma no bus master + retorno do reverb (Freeverb com pré-de
   sobrescrito por um REC normal posterior; apagar todos os clipes de todas as
   camadas deixa a pista em silêncio.
 - A biblioteca do painel de projetos lista apenas as **subpastas imediatas** da
-  pasta-base que contenham `.rec` ou `Pista *.wav`; não há renomear/excluir
-  projetos pelo painel nem listagem recursiva (use o Explorer/REFRESH). Um
-  projeto solto na própria pasta-base não é listado.
+  pasta-base que contenham `.rec` ou `Pista *.wav`; não há renomear projetos
+  pelo painel nem listagem recursiva (use o Explorer/REFRESH); apagar move a
+  pasta do projeto para `<pasta-base>/Backups/`. Um projeto solto na própria
+  pasta-base não é listado.
 - A gravação fica em RAM até o STOP/REC (o WAV é escrito ao finalizar); não há
   gravação contínua em disco, então um travamento durante a gravação perde o
   trecho ainda não finalizado.

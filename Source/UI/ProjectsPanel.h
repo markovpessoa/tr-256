@@ -42,6 +42,7 @@ public:
     std::function<void()> onRefreshRequested;
     std::function<bool (const juce::String&)> onNewProject;
     std::function<void (const juce::File&)> onOpenProject;
+    std::function<void (const juce::File&)> onDeleteProject;
 
     void paint (juce::Graphics&) override;
     void paintOverChildren (juce::Graphics&) override;
