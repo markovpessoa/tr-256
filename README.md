@@ -15,6 +15,10 @@ Além do skin **Light** (padrão, `export_ui-def` → `assets/ui3d`), o projeto 
 
 ![Interface do Seis — skin SSL](preview-ssl.png)
 
+O pacote em teste **`export_ui-teste`** foi integrado como terceiro skin selecionável **Test** (`export_ui-teste` → `assets/ui3d-teste`, `--skin teste`): mantém a mesa escura com knobs coloridos e acrescenta texturas de knob 70×70 próprias por controle (17 séries de 100 quadros), displays de nome/entrada em verde, botões de transporte e comp-meter próprios. O botão **SKIN** alterna **Light → SSL → Test → Light** e a barra de título Windows fica preta nos dois skins escuros.
+
+![Interface do Seis — skin Test](preview-teste.png)
+
 ---
 
 ## O que já funciona
@@ -715,11 +719,12 @@ a 1 brilhante; damping do Freeverb), no painel **em cima do master**.
   **2261:1080** (console 1820 + painel lateral 441). O fundo é sempre escalado
   uniformemente, então a imagem preenche a janela inteira sem cortes nem
   distorção.
-- **Skins (Light / SSL)**: o botão **SKIN: LIGHT** / **SKIN: SSL** na barra
-  superior alterna o skin em tempo real; a escolha feita no app é **persistida**
+- **Skins (Light / SSL / Test)**: o botão **SKIN** na barra superior alterna
+  **Light → SSL → Test → Light** em tempo real; a escolha feita no app é **persistida**
   em `appData/Seis/skin.txt` e restaurada ao abrir o app na próxima vez. A
-  linha de comando `--skin ssl` (ou `--skin light`) sobrescreve a preferência
-  apenas naquela sessão, e o preview aceita o mesmo parâmetro. O skin Light
+  linha de comando `--skin ssl`, `--skin teste` (ou `--skin light`/`--skin test`)
+  sobrescreve a preferência apenas naquela sessão, e o preview aceita o mesmo
+  parâmetro. O skin Light
   usa `assets/ui3d` (fundo/recessos claros,
   waveform laranja, ponteiros grafite, nomes laranja/azuis escurecidos e
   medidores dos canais em recesso claro). O skin SSL usa `assets/ui3d-ssl`
@@ -733,12 +738,22 @@ a 1 brilhante; damping do Freeverb), no painel **em cima do master**.
   Windows, o skin SSL também deixa a **barra de título nativa da janela preta**
   (`DwmSetWindowAttribute`: cores de legenda/texto/borda no Windows 11 e modo
   escuro imersivo como fallback no Windows 10); ao voltar para o Light a barra
-  é restaurada ao padrão do sistema.
-  As duas artes são embutidas separadamente
-  (`SeisData` e `SeisDataSsl`), incluindo a arte do painel lateral
-  `Painel-lateral.png` de cada skin; os quadros de tape usam RCDATA IDs 1000+
-  no Light e 2000+ no SSL, os 900 quadros de knob SSL usam IDs 3000..3899 e os
-  30 quadros do medidor de compressor SSL usam IDs 4000..4029.
+  é restaurada ao padrão do sistema. O skin **Test** (`assets/ui3d-teste`)
+  usa o fundo `Untitled.png` do `export_ui-teste` (com as tampas de fader
+  baked removidas nas trilhas por patch das mesmas trilhas limpas do SSL, para
+  os faders continuarem móveis), **17 séries de knobs** de 70×70 px — 8 por
+  canal (`knob-input`, `knob-HPF`, `knob-eq-hi/mid/low`, `knob-comp`,
+  `knob-ch-reverb`, `knob-ch-pan`), 4 de reverb e 5 de master —, os 139 quadros
+  de tape (`7000+`), 30 quadros de comp-meter (`6700..6729`) e 17×100 quadros de
+  knob (`5000..6699`); como a arte desse export troca o knob COMP pelo switch
+  `IN/DYN` + coluna de 5 LEDs, o knob COMP não é desenhado nesse skin (os
+  switches `EQ—IN`/`IN DYN` são arte do fundo, sem parâmetro de áudio próprio).
+  As três artes são embutidas separadamente
+  (`SeisData`, `SeisDataSsl` e `SeisDataTeste`), incluindo a arte do painel
+  lateral `Painel-lateral.png` de cada skin; os quadros de tape usam RCDATA IDs
+  1000+ no Light, 2000+ no SSL e 7000+ no Test, os knobs SSL usam IDs
+  3000..3899, os knobs Test 5000..6699, o comp-meter SSL 4000..4029 e o comp-meter
+  Test 6700..6729.
 - Observações sobre o pacote `export_ui-def/` atual (o que não veio mapeado):
   - `areas_clique.svg` traz só **um** hitbox `Rec-mute-solo-chN` por pista
     (o recesso de baixo), embora o fundo tenha **três** botões vazios em relevo
@@ -782,11 +797,12 @@ a 1 brilhante; damping do Freeverb), no painel **em cima do master**.
     do quadro para transparência.
 - Janela: abre em ~**1456×864** de conteúdo (escala 0,8; proporção exata do
   fundo), limitada à área útil da tela.
-- `Seis.exe --render-preview saida.png [largura altura] [--skin ssl]` gera a
-  prévia off-screen (usada para QA visual e para `preview.png` / `preview-ssl.png`).
-- `Seis.exe --skin ssl` abre o app já no skin SSL; o botão SKIN na barra
-  superior alterna entre os dois e grava a preferência em
-  `appData/Seis/skin.txt`, restaurada nas próximas aberturas (o argumento
+- `Seis.exe --render-preview saida.png [largura altura] [--skin light|ssl|teste]`
+  gera a prévia off-screen (usada para QA visual e para `preview.png` /
+  `preview-ssl.png` / `preview-teste.png`).
+- `Seis.exe --skin ssl` (ou `--skin teste`) abre o app já no skin escolhido; o
+  botão SKIN na barra superior alterna **Light → SSL → Test → Light** e grava a
+  preferência em `appData/Seis/skin.txt`, restaurada nas próximas aberturas (o argumento
   `--skin` sobrescreve apenas a sessão atual).
 - `Seis.exe --project-folder "D:\pasta\do\projeto"` abre uma pasta de projeto
   específica apenas nesta sessão, sem alterar o último projeto lembrado (útil
@@ -971,14 +987,23 @@ assets/
   ui3d-ssl/knobs/Knob-{input,HPF,HIGH,MID,LOW,COMP,REVERB,PAN,Outros}/Knob-*_0001..0100.png  9 séries × 100 quadros de rotação dos knobs SSL (RCDATA IDs 3000..3899)
   ui3d-ssl/comp-meter/comp-meter_0001..0030.png  30 quadros do medidor de compressor SSL (34x94, RCDATA IDs 4000..4029)
   ui3d-ssl/{rew,stop,play,pause,ffw,rec}_{inactive,pressed,active}.png  estados das teclas 3D do skin SSL
+  ui3d-teste/faceplate.png           fundo 3D do skin Test (Untitled.png 1820x1080 com as trilhas de fader limpas para o cap dinâmico)
+  ui3d-teste/fader.png               cap 3D do fader Test (56x80, reaproveitado do export SSL)
+  ui3d-teste/tape/Tape_0001..0139.png  139 quadros Test da animação dos carretéis (RCDATA IDs 7000+)
+  ui3d-teste/knobs/<17 séries>/<série>_0001..0100.png  17 séries × 100 quadros de knobs 70x70 (RCDATA IDs 5000..6699)
+  ui3d-teste/comp-meter/comp-meter_0001..0030.png  30 quadros do comp-meter Test (34x94, RCDATA IDs 6700..6729)
+  ui3d-teste/{rew,stop,play,pause,ffw,rec}_{inactive,pressed,active}.png  estados das teclas 3D do skin Test
+  ui3d-teste/lyrics_panel.png        arte Painel-lateral reutilizada no painel lateral do skin Test
 export_ui-def/                       export do Blender do skin Light (background_completo.png 1820x1080, coordenadas_imagens.txt, areas_clique.svg, Fader/, Tape/, estados dos botões)
 export_ui-ssl/                       export do Blender do skin SSL (nova disposição de knobs, fundo escuro sem knobs, 9 pastas Knob-* com 100 quadros cada, comp-meter/ com 30 quadros, 18 botões, Fader/ e 139 quadros de Tape/)
+export_ui-teste/                     export em teste do skin Test (Untitled.png 1820x1080, areas_clique.svg/coordenadas_imagens.txt atualizados, 17 pastas knob-* com 100 quadros cada, comp-meter/ com 30 quadros, botões e 139 quadros de Tape/)
 gravador-6-pistas-v3.html            referência visual original
 preview.png                          prévia renderizada do skin Light
 preview-ssl.png                      prévia renderizada do skin SSL
+preview-teste.png                    prévia renderizada do skin Test
 Source/
-  Main.cpp                           JUCEApplication, janela com proporção travada, --render-preview, --skin light|ssl, --metronome-selftest, --piano-selftest, --sampled-selftest, --drums-selftest, --clips-selftest
-  MainComponent.h/.cpp               Stage 1820x1080, troca de skin (Light/SSL), timer 60 Hz, projeto, autosave, histórico undo/redo (até 50 passos, Ctrl+Z/Ctrl+Y), biblioteca de projetos (painel central, scan de subpastas, criar/trocar), comandos, atalhos, IN/OUT/PUNCH IN/PUNCH OUT, clipes/Solo (mover, aparar, fatiar, duplicar, deletar)
+  Main.cpp                           JUCEApplication, janela com proporção travada, --render-preview, --skin light|ssl|teste, --metronome-selftest, --piano-selftest, --sampled-selftest, --drums-selftest, --clips-selftest
+  MainComponent.h/.cpp               Stage 1820x1080, troca de skin (Light/SSL/Test), timer 60 Hz, projeto, autosave, histórico undo/redo (até 50 passos, Ctrl+Z/Ctrl+Y), biblioteca de projetos (painel lateral, scan de subpastas, criar/trocar), comandos, atalhos, IN/OUT/PUNCH IN/PUNCH OUT, clipes/Solo (mover, aparar, fatiar, duplicar, deletar)
   AppInfo.h
   Audio/
     MixSettings.h                    structs normalizados + mapeamentos (trim, fader, dB, Hz...)
@@ -996,9 +1021,9 @@ Source/
     Transport.h
   UI/
     Theme.h/.cpp                     paleta escura dos painéis + paleta clara do redesign (metal, tinta, visor laranja) e acentos com contraste em superfície clara
-    Skin3D.h/.cpp                    canvas 1820x1080 (+441 do painel lateral quando aberto), coordenadas dos layouts Light (zigue-zague) e SSL (knobs pareados), skin ativo/persistido, carga das imagens embutidas (faceplates, painel lateral Painel-lateral.png de cada skin, caps, botões, tape, 9 séries de knobs SSL e comp-meter SSL) com sprites transparentes e separação dos recursos RCDATA
-    Widgets.h/.cpp                   Knob (Light: traço curto em grafite; SSL: quadro da sequência exportada de 100 imagens conforme o valor), Fader com cap 3D (geometria por skin), LedMeter (laranja no Light; verde/amarelo/vermelho no SSL), GrLeds (4 pontos no Light/master; sequência comp-meter de 30 quadros nos canais SSL), MarkerButton (pílula escura sobre laranja ou contorno dark), MiniToggleButton, InlineName, InputBadge (azul escurecido no Light / verde de display no SSL; dropdown de fonte: chevron, menu INPUTS/INSTRUMENTS/DRUMS com dicas de notas GM, item marcado)
-    TrackStrip.h/.cpp                overlay da pista sobre a coluna 3D clara (8 knobs por skin, fader 698..916, medidor no recesso claro de 18 px, M/S/rec nos 3 recessos medidos, nome/entrada mapeados por `trackNameBounds` do SVG/fundo, medidor de compressor SSL)
+    Skin3D.h/.cpp                    canvas 1820x1080 (+441 do painel lateral quando aberto), coordenadas dos layouts Light (zigue-zague), SSL (knobs pareados) e Test (17 sequências dedicadas, 70x70), skin ativo/persistido (light/ssl/teste), carga das imagens embutidas (3 faceplates, painel lateral Painel-lateral.png de cada skin, caps, botões, tape, 9 séries de knobs SSL + 17 séries Test e comp-meter SSL/Test) com sprites transparentes e separação dos recursos RCDATA
+    Widgets.h/.cpp                   Knob (Light: traço curto em grafite; SSL/Test: quadro da sequência exportada de 100 imagens conforme o valor), Fader com cap 3D (geometria por skin), LedMeter (laranja no Light; verde/amarelo/vermelho nos skins escuros), GrLeds (4 pontos no Light/master; sequência comp-meter de 30 quadros nos canais SSL/Test), MarkerButton (pílula escura sobre laranja ou contorno dark), MiniToggleButton, InlineName, InputBadge (azul escurecido no Light / verde de display nos skins escuros; dropdown de fonte: chevron, menu INPUTS/INSTRUMENTS/DRUMS com dicas de notas GM, item marcado)
+    TrackStrip.h/.cpp                overlay da pista sobre a coluna 3D (8 knobs por skin, fader 698..916, medidor no recesso claro de 18 px, M/S/rec nos 3 recessos medidos, nome/entrada mapeados por `trackNameBounds` do SVG/fundo, medidor de compressor SSL/Test; no skin Test o knob COMP fica oculto porque a arte usa switches IN/DYN + LEDs)
     MasterStrip.h/.cpp               overlay do master 3D (HIGH/MID/LOW/COMP/SAT, fader, 2 medidores L/R de 9 px na fenda preta de 23,95 px, GR; sem knob GAIN)
     ReverbPanel.h/.cpp               overlay do reverb 3D (LEVEL/TIME/PRE-DELAY/TONE)
     DeckPanel.h/.cpp                 ReelPanel (quadros Tape_XXXX.png), VuPanel (agulha), CounterPanel (dígitos), TransportButton 3D (REW/STOP/PLAY/PAUSE/FFW/REC em X/Y do export_ui, STOP 103 px)

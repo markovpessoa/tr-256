@@ -102,6 +102,32 @@ juce_add_binary_data(SeisDataSsl
         assets/ui3d-ssl/rec_pressed.png
         assets/ui3d-ssl/rec_active.png)
 
+juce_add_binary_data(SeisDataTeste
+    HEADER_NAME "SeisDataTeste.h"
+    NAMESPACE seis::assets_teste
+    SOURCES
+        assets/ui3d-teste/faceplate.png
+        assets/ui3d-teste/lyrics_panel.png
+        assets/ui3d-teste/fader.png
+        assets/ui3d-teste/rew_inactive.png
+        assets/ui3d-teste/rew_pressed.png
+        assets/ui3d-teste/rew_active.png
+        assets/ui3d-teste/stop_inactive.png
+        assets/ui3d-teste/stop_pressed.png
+        assets/ui3d-teste/stop_active.png
+        assets/ui3d-teste/play_inactive.png
+        assets/ui3d-teste/play_pressed.png
+        assets/ui3d-teste/play_active.png
+        assets/ui3d-teste/pause_inactive.png
+        assets/ui3d-teste/pause_pressed.png
+        assets/ui3d-teste/pause_active.png
+        assets/ui3d-teste/ffw_inactive.png
+        assets/ui3d-teste/ffw_pressed.png
+        assets/ui3d-teste/ffw_active.png
+        assets/ui3d-teste/rec_inactive.png
+        assets/ui3d-teste/rec_pressed.png
+        assets/ui3d-teste/rec_active.png)
+
 if(WIN32)
     # Embed every available Tape_XXXX.png animation frame as RCDATA
     # (default skin: id = 1000 + frame; SSL skin: id = 2000 + frame).
@@ -111,6 +137,9 @@ if(WIN32)
     file(GLOB SEIS_TAPE_FRAMES_SSL CONFIGURE_DEPENDS
         "${CMAKE_CURRENT_SOURCE_DIR}/assets/ui3d-ssl/tape/Tape_*.png")
     list(SORT SEIS_TAPE_FRAMES_SSL)
+    file(GLOB SEIS_TAPE_FRAMES_TEST CONFIGURE_DEPENDS
+        "${CMAKE_CURRENT_SOURCE_DIR}/assets/ui3d-teste/tape/Tape_*.png")
+    list(SORT SEIS_TAPE_FRAMES_TEST)
     set(SEIS_TAPE_RC "${CMAKE_CURRENT_BINARY_DIR}/seis_tape_resources.rc")
     file(WRITE "${SEIS_TAPE_RC}" "// Generated from assets/ui3d/tape and assets/ui3d-ssl/tape\n")
     foreach(frame_file IN LISTS SEIS_TAPE_FRAMES)
@@ -129,6 +158,15 @@ if(WIN32)
             set(frame_number 0)
         endif()
         math(EXPR frame_id "2000 + ${frame_number}")
+        file(APPEND "${SEIS_TAPE_RC}" "${frame_id} RCDATA \"${frame_file}\"\n")
+    endforeach()
+    foreach(frame_file IN LISTS SEIS_TAPE_FRAMES_TEST)
+        get_filename_component(frame_name "${frame_file}" NAME_WE)
+        string(REGEX REPLACE "^Tape_0*" "" frame_number "${frame_name}")
+        if(frame_number STREQUAL "")
+            set(frame_number 0)
+        endif()
+        math(EXPR frame_id "7000 + ${frame_number}")
         file(APPEND "${SEIS_TAPE_RC}" "${frame_id} RCDATA \"${frame_file}\"\n")
     endforeach()
 
@@ -167,6 +205,47 @@ if(WIN32)
             set(frame_number 1)
         endif()
         math(EXPR frame_id "3999 + ${frame_number}")
+        file(APPEND "${SEIS_TAPE_RC}" "${frame_id} RCDATA \"${frame_file}\"\n")
+    endforeach()
+
+    # Test export knob sequences: 17 dedicated series x 100 frames,
+    # RCDATA IDs 5000..6699 (index * 100 + frame - 1 + 5000).
+    set(SEIS_TESTE_KNOB_SERIES
+        knob-input knob-HPF knob-eq-hi knob-eq-mid knob-eq-low
+        knob-comp knob-ch-reverb knob-ch-pan
+        knob-reverb-level knob-reverb-time knob-reverb-pre-delay knob-reverb-tone
+        knob-master-eq-hi knob-rmaster-eq-mid knob-master-eq-low
+        knob-master-com knob-master-sat)
+    set(seis_teste_series_index 0)
+    foreach(knob_series IN LISTS SEIS_TESTE_KNOB_SERIES)
+        file(GLOB knob_frame_files CONFIGURE_DEPENDS
+            "${CMAKE_CURRENT_SOURCE_DIR}/assets/ui3d-teste/knobs/${knob_series}/${knob_series}_*.png")
+        list(SORT knob_frame_files)
+        foreach(frame_file IN LISTS knob_frame_files)
+            get_filename_component(frame_name "${frame_file}" NAME_WE)
+            string(REGEX REPLACE "^.*_" "" frame_number "${frame_name}")
+            string(REGEX REPLACE "^0*" "" frame_number "${frame_number}")
+            if(frame_number STREQUAL "")
+                set(frame_number 1)
+            endif()
+            math(EXPR frame_id "4999 + ${seis_teste_series_index} * 100 + ${frame_number}")
+            file(APPEND "${SEIS_TAPE_RC}" "${frame_id} RCDATA \"${frame_file}\"\n")
+        endforeach()
+        math(EXPR seis_teste_series_index "${seis_teste_series_index} + 1")
+    endforeach()
+
+    # Test compressor LED meter: 30 frames, RCDATA IDs 6700..6729.
+    file(GLOB SEIS_TESTE_COMP_METER_FRAMES CONFIGURE_DEPENDS
+        "${CMAKE_CURRENT_SOURCE_DIR}/assets/ui3d-teste/comp-meter/comp-meter_*.png")
+    list(SORT SEIS_TESTE_COMP_METER_FRAMES)
+    foreach(frame_file IN LISTS SEIS_TESTE_COMP_METER_FRAMES)
+        get_filename_component(frame_name "${frame_file}" NAME_WE)
+        string(REGEX REPLACE "^.*_" "" frame_number "${frame_name}")
+        string(REGEX REPLACE "^0*" "" frame_number "${frame_number}")
+        if(frame_number STREQUAL "")
+            set(frame_number 1)
+        endif()
+        math(EXPR frame_id "6699 + ${frame_number}")
         file(APPEND "${SEIS_TAPE_RC}" "${frame_id} RCDATA \"${frame_file}\"\n")
     endforeach()
 endif()
@@ -218,6 +297,7 @@ target_compile_definitions(Seis PRIVATE
 target_link_libraries(Seis PRIVATE
     SeisData
     SeisDataSsl
+    SeisDataTeste
     juce::juce_audio_basics
     juce::juce_audio_devices
     juce::juce_audio_formats

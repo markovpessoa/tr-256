@@ -10,10 +10,9 @@ namespace seis
 
 namespace
 {
-    // Knobs are baked into the 3D faceplate; the live component is a square
-    // hit/pointer box centred on the rendered knob.
-    constexpr float knobBox = 62.0f;
-
+    // Knobs are baked/overlaid on the 3D faceplate; the live component is a
+    // square hit/pointer box centred on the knob (70 px for the Test export's
+    // larger transparent sprites, 62 px for SSL/Light).
     juce::Rectangle<int> toRect (float x, float y, float w, float h)
     {
         return juce::Rectangle<int> ((int) std::lround (x), (int) std::lround (y),
@@ -145,6 +144,9 @@ void TrackStrip::applySkin()
                          dark ? theme::ssl::displayGreen
                               : theme::accentOnLight (theme::colours::orange));
     meter.setLightSlot (! dark);
+    // The Test export replaces the rotary COMP knob with the IN/DYN switch
+    // and the 5-LED gain-reduction column baked into the faceplate.
+    compKnob.setVisible (skin3d::activeSkin() != skin3d::Skin::test);
     resized();
     repaint();
 }
@@ -198,7 +200,9 @@ void TrackStrip::resized()
     // Everything visual (panel, knob bodies, printed labels, fader track) is
     // baked into the Blender render; the children are transparent hit/overlay
     // controls positioned over the rendered controls.
-    auto placeKnob = [this] (Knob& knob, const skin3d::KnobCenter& canvasCenter)
+    const float knobBox = skin3d::knobOverlayBox (skin3d::activeSkin());
+
+    auto placeKnob = [this, knobBox] (Knob& knob, const skin3d::KnobCenter& canvasCenter)
     {
         knob.setBounds (toRect (canvasCenter.x - (float) getX() - knobBox * 0.5f,
                                 canvasCenter.y - (float) getY() - knobBox * 0.5f,

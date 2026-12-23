@@ -499,8 +499,10 @@ void MainComponent::setSkin (skin3d::Skin skin)
 
 void MainComponent::toggleSkin()
 {
-    setSkin (skin3d::activeSkin() == skin3d::Skin::light ? skin3d::Skin::ssl
-                                                         : skin3d::Skin::light);
+    const auto current = skin3d::activeSkin();
+    setSkin (current == skin3d::Skin::light ? skin3d::Skin::ssl
+                                            : (current == skin3d::Skin::ssl ? skin3d::Skin::test
+                                                                            : skin3d::Skin::light));
 }
 
 void MainComponent::paint (juce::Graphics& g)

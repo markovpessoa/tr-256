@@ -9,8 +9,6 @@ namespace seis
 
 namespace
 {
-    constexpr float masterKnobBox = 62.0f;
-
     juce::Rectangle<int> toIntRect (float x, float y, float w, float h)
     {
         return juce::Rectangle<int> ((int) std::lround (x), (int) std::lround (y),
@@ -32,8 +30,13 @@ MasterStrip::MasterStrip (Parameters& parameters)
     for (auto* knob : { &eqHighKnob, &eqMidKnob, &eqLowKnob, &compThreshKnob, &satKnob })
     {
         knob->setSkin3D (true);
-        knob->setSslKnobSeries (skin3d::KnobSeries::other);
     }
+
+    eqHighKnob.setSslKnobSeries (skin3d::KnobSeries::masterHigh);
+    eqMidKnob.setSslKnobSeries (skin3d::KnobSeries::masterMid);
+    eqLowKnob.setSslKnobSeries (skin3d::KnobSeries::masterLow);
+    compThreshKnob.setSslKnobSeries (skin3d::KnobSeries::masterComp);
+    satKnob.setSslKnobSeries (skin3d::KnobSeries::masterSat);
 
     fader.setSkin3D (true);
 
@@ -88,18 +91,20 @@ void MasterStrip::resized()
     // 3D faceplate skin: the master column (labels/knobs/fader track) is
     // baked into the Blender render. Place transparent overlay controls over
     // the rendered knobs (the old virtual GAIN knob was removed).
-    auto placeKnob = [this] (Knob& knob, const skin3d::KnobCenter& canvasCenter, float box)
+    const float box = skin3d::knobOverlayBox (skin3d::activeSkin());
+
+    auto placeKnob = [this, box] (Knob& knob, const skin3d::KnobCenter& canvasCenter)
     {
         knob.setBounds (toIntRect (canvasCenter.x - (float) getX() - box * 0.5f,
                                    canvasCenter.y - (float) getY() - box * 0.5f,
                                    box, box));
     };
 
-    placeKnob (eqHighKnob,     skin3d::masterHighCenter, masterKnobBox);
-    placeKnob (eqMidKnob,      skin3d::masterMidCenter,  masterKnobBox);
-    placeKnob (eqLowKnob,      skin3d::masterLowCenter,  masterKnobBox);
-    placeKnob (compThreshKnob, skin3d::masterCompCenter, masterKnobBox);
-    placeKnob (satKnob,        skin3d::masterSatCenter,  masterKnobBox);
+    placeKnob (eqHighKnob,     skin3d::masterHighCenter);
+    placeKnob (eqMidKnob,      skin3d::masterMidCenter);
+    placeKnob (eqLowKnob,      skin3d::masterLowCenter);
+    placeKnob (compThreshKnob, skin3d::masterCompCenter);
+    placeKnob (satKnob,        skin3d::masterSatCenter);
 
     // Fader + LED meters beside the baked track, centred on its measured
     // pixel column. The SSL faceplate bakes one wider black meter slot for

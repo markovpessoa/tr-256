@@ -7,6 +7,7 @@
 
 #include <SeisData.h>
 #include <SeisDataSsl.h>
+#include <SeisDataTeste.h>
 
 #include "../Audio/ProjectState.h"
 
@@ -36,29 +37,52 @@ namespace
 
     constexpr int tapeFrameResourceBaseLight = 1000;
     constexpr int tapeFrameResourceBaseSsl = 2000;
+    constexpr int tapeFrameResourceBaseTest = 7000;
     constexpr int tapeMaxFramesLight = 139;
     constexpr int tapeMaxFramesSsl = 139;
-    constexpr int knobResourceBase = 3000;
+    constexpr int tapeMaxFramesTest = 139;
+    constexpr int knobResourceBaseSsl = 3000;
+    constexpr int knobResourceBaseTest = 5000;
     constexpr int knobFramesPerSeries = 100;
-    constexpr int compMeterResourceBase = 4000;
+    constexpr int compMeterResourceBaseSsl = 4000;
+    constexpr int compMeterResourceBaseTest = 6700;
     constexpr int compMeterFrames = 30;
     constexpr float compMeterFullScaleDb = 6.0f;
 
-    const char* const knobSeriesNames[] = {
+    const char* const knobSeriesNamesSsl[9] = {
         "Knob-input", "Knob-HPF", "Knob-HIGH", "Knob-MID", "Knob-LOW",
         "Knob-COMP", "Knob-REVERB", "Knob-PAN", "Knob-Outros"
     };
 
-    int knobSeriesIndex (KnobSeries series) noexcept
+    // Test export dedicated per-control knob sequences, indexed by KnobSeries
+    // enum value (0..7 channel, 9..12 reverb, 13..17 master; slot 8 unused).
+    const char* const knobSeriesNamesTest[18] = {
+        "knob-input", "knob-HPF", "knob-eq-hi", "knob-eq-mid", "knob-eq-low",
+        "knob-comp", "knob-ch-reverb", "knob-ch-pan", "knob-input",
+        "knob-reverb-level", "knob-reverb-time", "knob-reverb-pre-delay",
+        "knob-reverb-tone", "knob-master-eq-hi", "knob-rmaster-eq-mid",
+        "knob-master-eq-low", "knob-master-com", "knob-master-sat"
+    };
+
+    int sslKnobSeriesIndex (KnobSeries series) noexcept
     {
-        return juce::jlimit (0, 8, (int) series);
+        const int value = (int) series;
+        return value >= 0 && value <= 7 ? value : 8;
+    }
+
+    int testKnobSeriesIndex (KnobSeries series) noexcept
+    {
+        return juce::jlimit (0, 17, (int) series);
     }
 
     juce::File knobFrameFile (KnobSeries series, int frameNumber)
     {
-        const auto name = juce::String (knobSeriesNames[knobSeriesIndex (series)]);
+        const bool testSkin = activeSkin() == Skin::test;
+        const auto name = juce::String (testSkin
+                                            ? knobSeriesNamesTest[testKnobSeriesIndex (series)]
+                                            : knobSeriesNamesSsl[sslKnobSeriesIndex (series)]);
         const auto relative = juce::File ("assets")
-                                  .getChildFile ("ui3d-ssl")
+                                  .getChildFile (testSkin ? "ui3d-teste" : "ui3d-ssl")
                                   .getChildFile ("knobs")
                                   .getChildFile (name)
                                   .getChildFile (name + "_"
@@ -75,7 +99,10 @@ namespace
     juce::Image decodeKnobFrame (KnobSeries series, int frameNumber)
     {
        #if JUCE_WINDOWS
-        const auto id = knobResourceBase + knobSeriesIndex (series) * knobFramesPerSeries
+        const bool testSkin = activeSkin() == Skin::test;
+        const auto id = (testSkin ? knobResourceBaseTest : knobResourceBaseSsl)
+                        + (testSkin ? testKnobSeriesIndex (series) : sslKnobSeriesIndex (series))
+                              * knobFramesPerSeries
                         + (frameNumber - 1);
         const auto module = ::GetModuleHandle (nullptr);
         const auto res = ::FindResource (module, MAKEINTRESOURCE (id), RT_RCDATA);
@@ -104,10 +131,21 @@ namespace
         return {};
     }
 
+    const char* skinFolderName (Skin skin) noexcept
+    {
+        switch (skin)
+        {
+            case Skin::ssl:  return "ui3d-ssl";
+            case Skin::test: return "ui3d-teste";
+            case Skin::light:
+            default:         return "ui3d";
+        }
+    }
+
     juce::File tapeFrameFile (Skin skin, int number)
     {
         const auto name = juce::String::formatted ("Tape_%04d.png", number);
-        const auto relative = juce::File ("assets").getChildFile (skin == Skin::ssl ? "ui3d-ssl" : "ui3d")
+        const auto relative = juce::File ("assets").getChildFile (skinFolderName (skin))
                                                      .getChildFile ("tape")
                                                      .getChildFile (name);
         const auto cwdFile = juce::File::getCurrentWorkingDirectory().getChildFile (relative.getFullPathName());
@@ -120,12 +158,19 @@ namespace
 
     int tapeMaxFramesForSkin (Skin skin) noexcept
     {
-        return skin == Skin::ssl ? tapeMaxFramesSsl : tapeMaxFramesLight;
+        return skin == Skin::light ? tapeMaxFramesLight
+                                   : (skin == Skin::ssl ? tapeMaxFramesSsl : tapeMaxFramesTest);
     }
 
     int tapeResourceBaseForSkin (Skin skin) noexcept
     {
-        return skin == Skin::ssl ? tapeFrameResourceBaseSsl : tapeFrameResourceBaseLight;
+        switch (skin)
+        {
+            case Skin::ssl:  return tapeFrameResourceBaseSsl;
+            case Skin::test: return tapeFrameResourceBaseTest;
+            case Skin::light:
+            default:         return tapeFrameResourceBaseLight;
+        }
     }
 
     bool hasTapeFrameResource (Skin skin, int number)
@@ -174,7 +219,7 @@ namespace
     {
         const auto name = "comp-meter_" + juce::String (frameNumber).paddedLeft ('0', 4) + ".png";
         const auto relative = juce::File ("assets")
-                                  .getChildFile ("ui3d-ssl")
+                                  .getChildFile (skinFolderName (activeSkin()))
                                   .getChildFile ("comp-meter")
                                   .getChildFile (name);
         const auto cwdFile = juce::File::getCurrentWorkingDirectory().getChildFile (relative.getFullPathName());
@@ -214,7 +259,9 @@ namespace
     juce::Image decodeCompMeterFrame (int frameNumber)
     {
        #if JUCE_WINDOWS
-        const auto id = compMeterResourceBase + (frameNumber - 1);
+        const auto id = (activeSkin() == Skin::test ? compMeterResourceBaseTest
+                                                    : compMeterResourceBaseSsl)
+                        + (frameNumber - 1);
         const auto module = ::GetModuleHandle (nullptr);
         const auto res = ::FindResource (module, MAKEINTRESOURCE (id), RT_RCDATA);
 
@@ -270,7 +317,13 @@ void setActiveSkin (Skin skin) noexcept
 
 const char* skinDisplayName (Skin skin) noexcept
 {
-    return skin == Skin::ssl ? "SSL" : "Light";
+    switch (skin)
+    {
+        case Skin::ssl:  return "SSL";
+        case Skin::test: return "Test";
+        case Skin::light:
+        default:         return "Light";
+    }
 }
 
 juce::File skinPreferenceFile()
@@ -286,8 +339,11 @@ Skin readPersistedSkin()
     {
         const auto text = file.loadFileAsString().trim();
 
-        if (text.equalsIgnoreCase ("ssl"))
+        if (text.equalsIgnoreCase ("ssl") || text.equalsIgnoreCase ("dark"))
             return Skin::ssl;
+
+        if (text.equalsIgnoreCase ("teste") || text.equalsIgnoreCase ("test"))
+            return Skin::test;
 
         if (text.equalsIgnoreCase ("light"))
             return Skin::light;
@@ -300,7 +356,8 @@ void persistSkin (Skin skin)
 {
     const auto file = skinPreferenceFile();
     file.getParentDirectory().createDirectory();
-    file.replaceWithText (skin == Skin::ssl ? "ssl" : "light");
+    file.replaceWithText (skin == Skin::ssl ? "ssl"
+                                           : (skin == Skin::test ? "teste" : "light"));
 }
 
 const juce::Image& faceplate()
@@ -310,6 +367,14 @@ const juce::Image& faceplate()
         static juce::Image image;
         if (image.isNull())
             image = decodePng (assets_ssl::faceplate_png, (size_t) assets_ssl::faceplate_pngSize);
+        return image;
+    }
+
+    if (activeSkin() == Skin::test)
+    {
+        static juce::Image image;
+        if (image.isNull())
+            image = decodePng (assets_teste::faceplate_png, (size_t) assets_teste::faceplate_pngSize);
         return image;
     }
 
@@ -327,6 +392,14 @@ const juce::Image& lyricsPanelImage()
         return image;
     }
 
+    if (activeSkin() == Skin::test)
+    {
+        static juce::Image image;
+        if (image.isNull())
+            image = decodePng (assets_teste::lyrics_panel_png, (size_t) assets_teste::lyrics_panel_pngSize);
+        return image;
+    }
+
     static juce::Image image = decodePng (assets::lyrics_panel_png, (size_t) assets::lyrics_panel_pngSize);
     return image;
 }
@@ -338,6 +411,14 @@ const juce::Image& faderCap()
         static juce::Image image;
         if (image.isNull())
             image = decodePng (assets_ssl::fader_png, (size_t) assets_ssl::fader_pngSize);
+        return image;
+    }
+
+    if (activeSkin() == Skin::test)
+    {
+        static juce::Image image;
+        if (image.isNull())
+            image = decodePng (assets_teste::fader_png, (size_t) assets_teste::fader_pngSize);
         return image;
     }
 
@@ -379,15 +460,32 @@ const juce::Image& buttonImage (ButtonIcon icon, bool pressed, bool active)
         (size_t) assets_ssl::ffw_inactive_pngSize, (size_t) assets_ssl::ffw_pressed_pngSize, (size_t) assets_ssl::ffw_active_pngSize,
         (size_t) assets_ssl::rec_inactive_pngSize, (size_t) assets_ssl::rec_pressed_pngSize, (size_t) assets_ssl::rec_active_pngSize
     };
+    static const std::array<const void*, 18> dataTest {
+        assets_teste::rew_inactive_png, assets_teste::rew_pressed_png, assets_teste::rew_active_png,
+        assets_teste::stop_inactive_png, assets_teste::stop_pressed_png, assets_teste::stop_active_png,
+        assets_teste::play_inactive_png, assets_teste::play_pressed_png, assets_teste::play_active_png,
+        assets_teste::pause_inactive_png, assets_teste::pause_pressed_png, assets_teste::pause_active_png,
+        assets_teste::ffw_inactive_png, assets_teste::ffw_pressed_png, assets_teste::ffw_active_png,
+        assets_teste::rec_inactive_png, assets_teste::rec_pressed_png, assets_teste::rec_active_png
+    };
+    static const std::array<size_t, 18> sizesTest {
+        (size_t) assets_teste::rew_inactive_pngSize, (size_t) assets_teste::rew_pressed_pngSize, (size_t) assets_teste::rew_active_pngSize,
+        (size_t) assets_teste::stop_inactive_pngSize, (size_t) assets_teste::stop_pressed_pngSize, (size_t) assets_teste::stop_active_pngSize,
+        (size_t) assets_teste::play_inactive_pngSize, (size_t) assets_teste::play_pressed_pngSize, (size_t) assets_teste::play_active_pngSize,
+        (size_t) assets_teste::pause_inactive_pngSize, (size_t) assets_teste::pause_pressed_pngSize, (size_t) assets_teste::pause_active_pngSize,
+        (size_t) assets_teste::ffw_inactive_pngSize, (size_t) assets_teste::ffw_pressed_pngSize, (size_t) assets_teste::ffw_active_pngSize,
+        (size_t) assets_teste::rec_inactive_pngSize, (size_t) assets_teste::rec_pressed_pngSize, (size_t) assets_teste::rec_active_pngSize
+    };
 
-    const bool ssl = activeSkin() == Skin::ssl;
-    const auto& data = ssl ? dataSsl : dataLight;
-    const auto& sizes = ssl ? sizesSsl : sizesLight;
-    static std::array<juce::Image, 36> images;
+    const auto skin = activeSkin();
+    const auto& data = skin == Skin::ssl ? dataSsl : (skin == Skin::test ? dataTest : dataLight);
+    const auto& sizes = skin == Skin::ssl ? sizesSsl : (skin == Skin::test ? sizesTest : sizesLight);
+    static std::array<juce::Image, 54> images;
     const auto iconIndex = (size_t) icon;
     const auto stateIndex = active ? 2u : (pressed ? 1u : 0u);
     const auto localIndex = iconIndex * 3u + stateIndex;
-    const auto index = (ssl ? 18u : 0u) + localIndex;
+    const auto skinOffset = skin == Skin::ssl ? 18u : (skin == Skin::test ? 36u : 0u);
+    const auto index = skinOffset + localIndex;
 
     if (images[index].isNull())
         images[index] = decodePng (data[localIndex], sizes[localIndex]);
@@ -397,19 +495,21 @@ const juce::Image& buttonImage (ButtonIcon icon, bool pressed, bool active)
 
 int availableTapeFrameCount()
 {
-    static std::array<int, 2> counts { -1, -1 };
-    const int skinIndex = activeSkin() == Skin::ssl ? 1 : 0;
+    static std::array<int, 3> counts { -1, -1, -1 };
+    const auto skin = activeSkin();
+    const int skinIndex = skin == Skin::ssl ? 1 : (skin == Skin::test ? 2 : 0);
 
     if (counts[(size_t) skinIndex] < 0)
-        counts[(size_t) skinIndex] = countTapeFramesForSkin (activeSkin());
+        counts[(size_t) skinIndex] = countTapeFramesForSkin (skin);
 
     return counts[(size_t) skinIndex];
 }
 
 int tapeLoopFrameCount()
 {
-    static std::array<int, 2> loops { -1, -1 };
-    const int skinIndex = activeSkin() == Skin::ssl ? 1 : 0;
+    static std::array<int, 3> loops { -1, -1, -1 };
+    const auto skin = activeSkin();
+    const int skinIndex = skin == Skin::ssl ? 1 : (skin == Skin::test ? 2 : 0);
 
     if (loops[(size_t) skinIndex] < 0)
     {
@@ -441,7 +541,9 @@ juce::Image tapeFrame (int frameNumber)
     static std::unordered_map<int, juce::Image> cache;
     static std::deque<int> cacheOrder;
     constexpr size_t maxCachedFrames = 24;
-    const int cacheKey = (activeSkin() == Skin::ssl ? 100000 : 0) + frameNumber;
+    const int cacheKey = (activeSkin() == Skin::ssl ? 100000
+                                                   : (activeSkin() == Skin::test ? 200000 : 0))
+                         + frameNumber;
 
     if (const auto it = cache.find (cacheKey); it != cache.end())
         return it->second;
@@ -465,13 +567,18 @@ juce::Image tapeFrame (int frameNumber)
 
 juce::Image knobFrame (KnobSeries series, float normalizedValue)
 {
-    if (activeSkin() != Skin::ssl)
+    const auto skin = activeSkin();
+
+    if (skin == Skin::light)
         return {};
 
     const int frameNumber = 1 + juce::jlimit (0, knobFramesPerSeries - 1,
                                               (int) std::lround (juce::jlimit (0.0f, 1.0f, normalizedValue)
                                                                  * (float) (knobFramesPerSeries - 1)));
-    const int cacheKey = knobSeriesIndex (series) * knobFramesPerSeries + (frameNumber - 1);
+    const int seriesIndex = skin == Skin::test ? testKnobSeriesIndex (series)
+                                               : sslKnobSeriesIndex (series);
+    const int cacheKey = (skin == Skin::test ? 10000 : 0)
+                         + seriesIndex * knobFramesPerSeries + (frameNumber - 1);
     static std::unordered_map<int, juce::Image> cache;
 
     if (const auto it = cache.find (cacheKey); it != cache.end())
@@ -488,15 +595,16 @@ juce::Image knobFrame (KnobSeries series, float normalizedValue)
 
 juce::Image compMeterFrame (float reductionDb)
 {
-    if (activeSkin() != Skin::ssl)
+    if (! isDark())
         return {};
 
     const float norm = juce::jlimit (0.0f, 1.0f, reductionDb / compMeterFullScaleDb);
     const int frameNumber = 1 + juce::jlimit (0, compMeterFrames - 1,
                                               (int) std::lround (norm * (float) (compMeterFrames - 1)));
+    const int cacheKey = (activeSkin() == Skin::test ? 10000 : 0) + frameNumber;
     static std::unordered_map<int, juce::Image> cache;
 
-    if (const auto it = cache.find (frameNumber); it != cache.end())
+    if (const auto it = cache.find (cacheKey); it != cache.end())
         return it->second;
 
     const auto source = decodeCompMeterFrame (frameNumber);
@@ -509,7 +617,7 @@ juce::Image compMeterFrame (float reductionDb)
     if (sprite.isNull())
         return {};
 
-    cache.emplace (frameNumber, sprite);
+    cache.emplace (cacheKey, sprite);
     return sprite;
 }
 

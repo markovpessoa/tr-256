@@ -35,6 +35,8 @@ bool applySkinArgument (const juce::StringArray& arguments)
         {
             if (value.equalsIgnoreCase ("ssl") || value.equalsIgnoreCase ("dark"))
                 seis::skin3d::setActiveSkin (seis::skin3d::Skin::ssl);
+            else if (value.equalsIgnoreCase ("teste") || value.equalsIgnoreCase ("test"))
+                seis::skin3d::setActiveSkin (seis::skin3d::Skin::test);
             else
                 seis::skin3d::setActiveSkin (seis::skin3d::Skin::light);
 
@@ -1255,7 +1257,7 @@ private:
     {
        #if JUCE_WINDOWS
         if (auto* peer = getPeer())
-            applyNativeTitleBarTheme (peer, seis::skin3d::activeSkin() == seis::skin3d::Skin::ssl);
+            applyNativeTitleBarTheme (peer, seis::skin3d::isDark());
        #endif
     }
 

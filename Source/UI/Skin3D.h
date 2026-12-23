@@ -6,17 +6,25 @@ namespace seis::skin3d
 {
 
 /** Selectable faceplate skins. The default light skin uses assets/ui3d
-    (export_ui-def); the SSL skin uses assets/ui3d-ssl (export_ui-ssl). */
-enum class Skin { light, ssl };
+    (export_ui-def); the SSL skin uses assets/ui3d-ssl (export_ui-ssl); the
+    Test skin uses assets/ui3d-teste (export_ui-teste) as a trial integration. */
+enum class Skin { light, ssl, test };
 
 Skin activeSkin() noexcept;
 void setActiveSkin (Skin skin) noexcept;
 const char* skinDisplayName (Skin skin) noexcept;
-inline bool isDark() noexcept { return activeSkin() == Skin::ssl; }
+inline bool isDark() noexcept { return activeSkin() != Skin::light; }
 
-/** SSL exported knob rotation sequences (export_ui-ssl/Knob-*): 100 frames
-    per series, frame 1 = value 0 and frame 100 = value 1. */
-enum class KnobSeries { input, hpf, high, mid, low, comp, reverb, pan, other };
+/** Exported knob rotation sequences (100 frames per series, frame 1 = value 0
+    and frame 100 = value 1). SSL shares 9 series across channels/reverb/master;
+    the Test export has dedicated sequences for every channel, reverb and
+    master control (17 series). */
+enum class KnobSeries
+{
+    input, hpf, high, mid, low, comp, reverb, pan, other,
+    reverbLevel, reverbTime, reverbPreDelay, reverbTone,
+    masterHigh, masterMid, masterLow, masterComp, masterSat
+};
 juce::Image knobFrame (KnobSeries series, float normalizedValue);
 
 /** Persisted skin preference (app data folder / Seis / skin.txt). */
@@ -141,18 +149,94 @@ inline constexpr KnobCenter channelKnobCentersSsl[6][8] = {
     }
 };
 
+/** Test skin (export_ui-teste) channel knobs: same paired layout as SSL with
+    the INPUT/HPF row moved ~6 px up; measured from export_ui-teste SVG. */
+inline constexpr KnobCenter channelKnobCentersTest[6][8] = {
+    {
+        { 89.84f, 150.57f }, { 153.85f, 150.59f },
+        { 89.21f, 261.52f }, { 148.99f, 338.82f },
+        { 88.47f, 420.62f }, { 148.77f, 513.97f },
+        { 88.46f, 618.35f }, { 149.45f, 618.60f },
+    },
+    {
+        { 241.51f, 150.57f }, { 305.54f, 150.77f },
+        { 240.88f, 261.74f }, { 300.72f, 338.85f },
+        { 240.48f, 420.62f }, { 300.85f, 514.09f },
+        { 240.15f, 618.65f }, { 301.12f, 618.60f },
+    },
+    {
+        { 393.14f, 150.57f }, { 457.17f, 150.77f },
+        { 392.51f, 261.74f }, { 452.35f, 338.85f },
+        { 392.11f, 420.62f }, { 452.48f, 514.09f },
+        { 391.78f, 618.65f }, { 452.75f, 618.60f },
+    },
+    {
+        { 544.60f, 150.57f }, { 608.63f, 150.77f },
+        { 543.98f, 261.74f }, { 603.81f, 338.85f },
+        { 543.58f, 420.62f }, { 603.94f, 514.09f },
+        { 543.24f, 618.65f }, { 604.21f, 618.60f },
+    },
+    {
+        { 696.24f, 150.57f }, { 760.27f, 150.77f },
+        { 695.61f, 261.74f }, { 755.45f, 338.85f },
+        { 695.21f, 420.62f }, { 755.58f, 514.09f },
+        { 694.88f, 618.65f }, { 755.85f, 618.60f },
+    },
+    {
+        { 847.81f, 150.57f }, { 911.84f, 150.77f },
+        { 847.18f, 261.74f }, { 907.01f, 338.85f },
+        { 846.78f, 420.62f }, { 907.15f, 514.09f },
+        { 846.44f, 618.65f }, { 907.42f, 618.60f },
+    }
+};
+
 inline KnobCenter channelKnobCenter (Skin skin, int channel, int slot) noexcept
 {
     const int c = juce::jlimit (0, 5, channel);
     const int s = juce::jlimit (0, 7, slot);
+
+    if (skin == Skin::test)
+        return channelKnobCentersTest[c][s];
+
     return skin == Skin::ssl ? channelKnobCentersSsl[c][s]
                              : channelKnobCentersLight[c][s];
+}
+
+/** Test export knob sprite box (70x70 sprites) vs SSL 62x62 hit boxes. */
+inline float knobOverlayBox (Skin skin) noexcept
+{
+    return skin == Skin::test ? 70.0f : 62.0f;
 }
 
 inline constexpr KnobCenter reverbLevelCenter { 1005.30f, 126.16f };
 inline constexpr KnobCenter reverbTimeCenter { 1084.42f, 126.16f };
 inline constexpr KnobCenter reverbPreDelayCenter { 1005.30f, 208.27f };
 inline constexpr KnobCenter reverbToneCenter { 1084.42f, 208.27f };
+
+inline constexpr KnobCenter testReverbLevelCenter { 1005.30f, 121.94f };
+inline constexpr KnobCenter testReverbTimeCenter { 1085.91f, 121.94f };
+inline constexpr KnobCenter testReverbPreDelayCenter { 1005.30f, 205.28f };
+inline constexpr KnobCenter testReverbToneCenter { 1085.91f, 205.28f };
+
+inline KnobCenter reverbLevelCenterFor (Skin skin) noexcept
+{
+    return skin == Skin::test ? testReverbLevelCenter : reverbLevelCenter;
+}
+
+inline KnobCenter reverbTimeCenterFor (Skin skin) noexcept
+{
+    return skin == Skin::test ? testReverbTimeCenter : reverbTimeCenter;
+}
+
+inline KnobCenter reverbPreDelayCenterFor (Skin skin) noexcept
+{
+    return skin == Skin::test ? testReverbPreDelayCenter : reverbPreDelayCenter;
+}
+
+inline KnobCenter reverbToneCenterFor (Skin skin) noexcept
+{
+    return skin == Skin::test ? testReverbToneCenter : reverbToneCenter;
+}
 
 inline constexpr KnobCenter masterHighCenter { 1008.70f, 352.62f };
 inline constexpr KnobCenter masterMidCenter { 1084.14f, 409.38f };
