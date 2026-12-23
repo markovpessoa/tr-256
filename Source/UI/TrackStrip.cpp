@@ -144,9 +144,6 @@ void TrackStrip::applySkin()
                          dark ? theme::ssl::displayGreen
                               : theme::accentOnLight (theme::colours::orange));
     meter.setLightSlot (! dark);
-    // The Test export replaces the rotary COMP knob with the IN/DYN switch
-    // and the 5-LED gain-reduction column baked into the faceplate.
-    compKnob.setVisible (skin3d::activeSkin() != skin3d::Skin::test);
     resized();
     repaint();
 }

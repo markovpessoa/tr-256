@@ -202,10 +202,40 @@ inline KnobCenter channelKnobCenter (Skin skin, int channel, int slot) noexcept
                              : channelKnobCentersLight[c][s];
 }
 
-/** Test export knob sprite box (70x70 sprites) vs SSL 62x62 hit boxes. */
+/** Test export knob sprite box: the 69/70 px PNGs include asymmetric
+    transparent margins, so the live box is slightly larger and the sprites are
+    placed by their measured visual centre. */
 inline float knobOverlayBox (Skin skin) noexcept
 {
-    return skin == Skin::test ? 70.0f : 62.0f;
+    return skin == Skin::test ? 78.0f : 62.0f;
+}
+
+/** Visual centre (pivot/ring centre) of each Test knob frame inside its
+    69/70 px PNG; the files are not centred in their image rectangles. */
+inline KnobCenter testKnobFrameVisualCenter (KnobSeries series) noexcept
+{
+    static constexpr KnobCenter centers[18] = {
+        { 37.00f, 37.50f },  // input
+        { 37.00f, 37.50f },  // HPF
+        { 36.00f, 39.70f },  // eq high
+        { 37.00f, 40.50f },  // eq mid
+        { 36.70f, 39.00f },  // eq low
+        { 38.50f, 40.00f },  // comp
+        { 37.70f, 40.00f },  // ch reverb
+        { 38.00f, 41.70f },  // pan
+        { 35.00f, 35.00f },  // unused
+        { 35.00f, 33.50f },  // reverb level
+        { 35.50f, 33.50f },  // reverb time
+        { 35.00f, 34.00f },  // reverb pre-delay
+        { 35.50f, 34.00f },  // reverb tone
+        { 31.00f, 36.70f },  // master high
+        { 32.50f, 37.80f },  // master mid
+        { 32.00f, 37.00f },  // master low
+        { 32.70f, 38.50f },  // master comp
+        { 32.30f, 36.50f },  // master sat
+    };
+
+    return centers[(size_t) juce::jlimit (0, 17, (int) series)];
 }
 
 inline constexpr KnobCenter reverbLevelCenter { 1005.30f, 126.16f };
@@ -364,8 +394,13 @@ struct FaderCapLayout
 
 inline FaderCapLayout faderCapLayout (Skin skin) noexcept
 {
-    return skin == Skin::ssl ? FaderCapLayout { 56.0f, 80.0f, 28.5f }
-                             : FaderCapLayout { 63.0f, 89.0f, 32.5f };
+    switch (skin)
+    {
+        case Skin::ssl:  return FaderCapLayout { 56.0f, 80.0f, 28.5f };
+        case Skin::test: return FaderCapLayout { 69.0f, 100.0f, 34.8f };
+        case Skin::light:
+        default:         return FaderCapLayout { 63.0f, 89.0f, 32.5f };
+    }
 }
 
 enum class ButtonIcon { rew, stop, play, pause, ffw, rec };

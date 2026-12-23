@@ -60,8 +60,8 @@ namespace
         "knob-input", "knob-HPF", "knob-eq-hi", "knob-eq-mid", "knob-eq-low",
         "knob-comp", "knob-ch-reverb", "knob-ch-pan", "knob-input",
         "knob-reverb-level", "knob-reverb-time", "knob-reverb-pre-delay",
-        "knob-reverb-tone", "knob-master-eq-hi", "knob-rmaster-eq-mid",
-        "knob-master-eq-low", "knob-master-com", "knob-master-sat"
+        "knob-reverb-tone", "knob-master-eq-hi", "knob-master-eq-mid",
+        "knob-master-eq-low", "knob-master-comp", "knob-master-sat"
     };
 
     int sslKnobSeriesIndex (KnobSeries series) noexcept

@@ -739,15 +739,22 @@ a 1 brilhante; damping do Freeverb), no painel **em cima do master**.
   (`DwmSetWindowAttribute`: cores de legenda/texto/borda no Windows 11 e modo
   escuro imersivo como fallback no Windows 10); ao voltar para o Light a barra
   é restaurada ao padrão do sistema. O skin **Test** (`assets/ui3d-teste`)
-  usa o fundo `Untitled.png` do `export_ui-teste` (com as tampas de fader
-  baked removidas nas trilhas por patch das mesmas trilhas limpas do SSL, para
-  os faders continuarem móveis), **17 séries de knobs** de 70×70 px — 8 por
-  canal (`knob-input`, `knob-HPF`, `knob-eq-hi/mid/low`, `knob-comp`,
-  `knob-ch-reverb`, `knob-ch-pan`), 4 de reverb e 5 de master —, os 139 quadros
-  de tape (`7000+`), 30 quadros de comp-meter (`6700..6729`) e 17×100 quadros de
-  knob (`5000..6699`); como a arte desse export troca o knob COMP pelo switch
-  `IN/DYN` + coluna de 5 LEDs, o knob COMP não é desenhado nesse skin (os
-  switches `EQ—IN`/`IN DYN` são arte do fundo, sem parâmetro de áudio próprio).
+  usa o `background_completo.png` do `export_ui-teste` (trilhas de fader já
+  limpas no próprio export) e o cap `knob-fader.png` (69×100 px, corpo visível
+  centrado em x≈34,8 px), **17 séries de knobs** de 69/70 px — 8 por canal
+  (`knob-input`, `knob-HPF`, `knob-eq-hi/mid/low`, `knob-comp`,
+  `knob-ch-reverb`, `knob-ch-pan`), 4 de reverb e 5 de master
+  (`knob-master-eq-hi/mid/low`, `knob-master-comp`, `knob-master-sat`; as
+  pastas internas do export com nomes antigos foram normalizadas) —, os 139
+  quadros de tape (`7000+`), 30 quadros de comp-meter (`6700..6729`) e 17×100
+  quadros de knob (`5000..6699`). Como os PNGs dos knobs têm margens
+  transparentes assimétricas (o centro visual varia de ~31 a ~38,5 px dentro da
+  imagem 69/70 px), o app posiciona cada quadro pelo **centro visual medido**
+  de cada série, e não pelo retângulo da imagem; assim todos os knobs ficam
+  centrados no slot do SVG (inclusive o **COMP** dos canais, cujo espaço existe
+  entre a coluna de LEDs/escala à esquerda e o rótulo COMP abaixo). Os switches
+  `EQ—IN`/`IN DYN` continuam sendo arte do fundo, sem parâmetro de áudio
+  próprio.
   As três artes são embutidas separadamente
   (`SeisData`, `SeisDataSsl` e `SeisDataTeste`), incluindo a arte do painel
   lateral `Painel-lateral.png` de cada skin; os quadros de tape usam RCDATA IDs
@@ -987,16 +994,16 @@ assets/
   ui3d-ssl/knobs/Knob-{input,HPF,HIGH,MID,LOW,COMP,REVERB,PAN,Outros}/Knob-*_0001..0100.png  9 séries × 100 quadros de rotação dos knobs SSL (RCDATA IDs 3000..3899)
   ui3d-ssl/comp-meter/comp-meter_0001..0030.png  30 quadros do medidor de compressor SSL (34x94, RCDATA IDs 4000..4029)
   ui3d-ssl/{rew,stop,play,pause,ffw,rec}_{inactive,pressed,active}.png  estados das teclas 3D do skin SSL
-  ui3d-teste/faceplate.png           fundo 3D do skin Test (Untitled.png 1820x1080 com as trilhas de fader limpas para o cap dinâmico)
-  ui3d-teste/fader.png               cap 3D do fader Test (56x80, reaproveitado do export SSL)
+  ui3d-teste/faceplate.png           fundo 3D do skin Test (background_completo.png 1820x1080 do export_ui-teste, trilhas de fader sem cap)
+  ui3d-teste/fader.png               cap 3D do fader Test (69x100, de export_ui-teste/knob-fader.png com alfa)
   ui3d-teste/tape/Tape_0001..0139.png  139 quadros Test da animação dos carretéis (RCDATA IDs 7000+)
-  ui3d-teste/knobs/<17 séries>/<série>_0001..0100.png  17 séries × 100 quadros de knobs 70x70 (RCDATA IDs 5000..6699)
+  ui3d-teste/knobs/<17 séries>/<série>_0001..0100.png  17 séries × 100 quadros de knobs 69/70x70 (RCDATA IDs 5000..6699; centros visuais mapeados por série)
   ui3d-teste/comp-meter/comp-meter_0001..0030.png  30 quadros do comp-meter Test (34x94, RCDATA IDs 6700..6729)
   ui3d-teste/{rew,stop,play,pause,ffw,rec}_{inactive,pressed,active}.png  estados das teclas 3D do skin Test
   ui3d-teste/lyrics_panel.png        arte Painel-lateral reutilizada no painel lateral do skin Test
 export_ui-def/                       export do Blender do skin Light (background_completo.png 1820x1080, coordenadas_imagens.txt, areas_clique.svg, Fader/, Tape/, estados dos botões)
 export_ui-ssl/                       export do Blender do skin SSL (nova disposição de knobs, fundo escuro sem knobs, 9 pastas Knob-* com 100 quadros cada, comp-meter/ com 30 quadros, 18 botões, Fader/ e 139 quadros de Tape/)
-export_ui-teste/                     export em teste do skin Test (Untitled.png 1820x1080, areas_clique.svg/coordenadas_imagens.txt atualizados, 17 pastas knob-* com 100 quadros cada, comp-meter/ com 30 quadros, botões e 139 quadros de Tape/)
+export_ui-teste/                     export em teste do skin Test (background_completo.png 1820x1080, knob-fader.png 69x100, areas_clique.svg/coordenadas_imagens.txt, 17 pastas knob-* com 100 quadros cada, comp-meter/ com 30 quadros, botões e 139 quadros de Tape/)
 gravador-6-pistas-v3.html            referência visual original
 preview.png                          prévia renderizada do skin Light
 preview-ssl.png                      prévia renderizada do skin SSL
@@ -1023,7 +1030,7 @@ Source/
     Theme.h/.cpp                     paleta escura dos painéis + paleta clara do redesign (metal, tinta, visor laranja) e acentos com contraste em superfície clara
     Skin3D.h/.cpp                    canvas 1820x1080 (+441 do painel lateral quando aberto), coordenadas dos layouts Light (zigue-zague), SSL (knobs pareados) e Test (17 sequências dedicadas, 70x70), skin ativo/persistido (light/ssl/teste), carga das imagens embutidas (3 faceplates, painel lateral Painel-lateral.png de cada skin, caps, botões, tape, 9 séries de knobs SSL + 17 séries Test e comp-meter SSL/Test) com sprites transparentes e separação dos recursos RCDATA
     Widgets.h/.cpp                   Knob (Light: traço curto em grafite; SSL/Test: quadro da sequência exportada de 100 imagens conforme o valor), Fader com cap 3D (geometria por skin), LedMeter (laranja no Light; verde/amarelo/vermelho nos skins escuros), GrLeds (4 pontos no Light/master; sequência comp-meter de 30 quadros nos canais SSL/Test), MarkerButton (pílula escura sobre laranja ou contorno dark), MiniToggleButton, InlineName, InputBadge (azul escurecido no Light / verde de display nos skins escuros; dropdown de fonte: chevron, menu INPUTS/INSTRUMENTS/DRUMS com dicas de notas GM, item marcado)
-    TrackStrip.h/.cpp                overlay da pista sobre a coluna 3D (8 knobs por skin, fader 698..916, medidor no recesso claro de 18 px, M/S/rec nos 3 recessos medidos, nome/entrada mapeados por `trackNameBounds` do SVG/fundo, medidor de compressor SSL/Test; no skin Test o knob COMP fica oculto porque a arte usa switches IN/DYN + LEDs)
+    TrackStrip.h/.cpp                overlay da pista sobre a coluna 3D (8 knobs por skin, fader 698..916, medidor no recesso claro de 18 px, M/S/rec nos 3 recessos medidos, nome/entrada mapeados por `trackNameBounds` do SVG/fundo, medidor de compressor SSL/Test; no Test os knobs usam centro visual medido por série)
     MasterStrip.h/.cpp               overlay do master 3D (HIGH/MID/LOW/COMP/SAT, fader, 2 medidores L/R de 9 px na fenda preta de 23,95 px, GR; sem knob GAIN)
     ReverbPanel.h/.cpp               overlay do reverb 3D (LEVEL/TIME/PRE-DELAY/TONE)
     DeckPanel.h/.cpp                 ReelPanel (quadros Tape_XXXX.png), VuPanel (agulha), CounterPanel (dígitos), TransportButton 3D (REW/STOP/PLAY/PAUSE/FFW/REC em X/Y do export_ui, STOP 103 px)
