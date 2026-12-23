@@ -8,8 +8,8 @@ namespace seis
 namespace
 {
     constexpr int sideMargin = 28;
-    constexpr int editorTop = 80;
-    constexpr int footerHeight = 42;
+    constexpr int editorTop = 90;
+    constexpr int footerHeight = 48;
     constexpr int innerInset = 6;
 
     void styleEditor (juce::TextEditor& text)
@@ -21,7 +21,7 @@ namespace
         text.setScrollbarsShown (true);
         text.setPopupMenuEnabled (true);
         text.setLineSpacing (1.35f);
-        text.setFont (theme::font (theme::Weight::regular, 13.0f, 0.01f));
+        text.setFont (theme::font (theme::Weight::regular, 16.0f, 0.01f));
         text.setIndents (innerInset, innerInset);
         text.setTextToShowWhenEmpty ("Write song lyrics and notes here...", cream.withAlpha (0.45f));
         text.setColour (juce::TextEditor::backgroundColourId, juce::Colours::transparentBlack);
@@ -79,7 +79,7 @@ void LyricsPanel::focusEditor()
 
 void LyricsPanel::resized()
 {
-    closeButton.setBounds (preferredWidth - 34 - 28, 26, 28, 26);
+    closeButton.setBounds (preferredWidth - 34 - 30, 24, 30, 28);
 
     editorArea = { sideMargin, editorTop,
                    preferredWidth - 2 * sideMargin,
@@ -108,32 +108,32 @@ void LyricsPanel::paint (juce::Graphics& g)
     const float contentWidth = right - left;
 
     theme::drawText (g, "LYRICS & NOTES",
-                     { left, 27.0f, contentWidth - 40.0f, 22.0f },
+                     { left, 24.0f, contentWidth - 46.0f, 28.0f },
                      juce::Justification::centredLeft,
-                     theme::font (theme::Weight::semibold, 14.5f, 0.08f),
+                     theme::font (theme::Weight::semibold, 18.0f, 0.08f),
                      cream);
 
     theme::drawText (g, "WRITE LYRICS AND NOTES",
-                     { left, 49.0f, contentWidth - 40.0f, 12.0f },
+                     { left, 53.0f, contentWidth - 46.0f, 16.0f },
                      juce::Justification::centredLeft,
-                     theme::font (theme::Weight::medium, 8.0f, 0.14f),
-                     cream.withAlpha (0.52f));
+                     theme::font (theme::Weight::medium, 10.5f, 0.14f),
+                     cream.withAlpha (0.58f));
 
     g.setColour (cream.withAlpha (0.14f));
-    g.fillRect (left, 70.0f, contentWidth, 1.0f);
+    g.fillRect (left, 78.0f, contentWidth, 1.0f);
 
     theme::drawText (g, "Saved automatically with the project.",
-                     { left, (float) (getHeight() - 32), contentWidth - 90.0f, 14.0f },
+                     { left, (float) (getHeight() - 40), contentWidth - 96.0f, 18.0f },
                      juce::Justification::centredLeft,
-                     theme::font (theme::Weight::regular, 8.5f, 0.03f),
-                     cream.withAlpha (0.55f));
+                     theme::font (theme::Weight::regular, 10.5f, 0.03f),
+                     cream.withAlpha (0.58f));
 
     const auto count = juce::String (editor.getText().length()) + " chars";
     theme::drawText (g, count,
-                     { left, (float) (getHeight() - 32), contentWidth, 14.0f },
+                     { left, (float) (getHeight() - 40), contentWidth, 18.0f },
                      juce::Justification::centredRight,
-                     theme::font (theme::Weight::regular, 8.5f, 0.04f),
-                     cream.withAlpha (0.55f));
+                     theme::font (theme::Weight::regular, 10.5f, 0.04f),
+                     cream.withAlpha (0.58f));
 }
 
 } // namespace seis

@@ -178,7 +178,9 @@ a 1 brilhante; damping do Freeverb), no painel **em cima do master**.
   cresce para **2261 × 1080** e a janela alarga para a direita mantendo a escala
   do console (sem cobrir nem cortar o painel principal); ao fechar, a janela
   volta à proporção 1820:1080. Há **um único espaço multilinha** para escrever
-  letras e anotações juntas, com contagem de caracteres, X no topo para fechar
+  letras e anotações juntas, com contagem de caracteres, fontes ampliadas para
+  leitura à distância (texto 16 px, título 18 px e rodapé 10,5 px lógicos), X
+  no topo para fechar
   e salvamento automático no campo `lyrics` do `.rec` (junto com o autosave
   normal, ~0,8 s após a última digitação). Projetos antigos que tenham `notes`
   separado mesclam esse conteúdo no espaço único ao abrir; o texto é recarregado
