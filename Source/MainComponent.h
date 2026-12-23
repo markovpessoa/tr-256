@@ -61,6 +61,7 @@ public:
     bool isLyricsPanelOpen() const noexcept { return lyricsPanelOpen; }
 
     std::function<void()> onContentAspectChanged;
+    std::function<void()> onSkinChanged;
 
     void paint (juce::Graphics&) override;
     void resized() override;

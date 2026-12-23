@@ -705,7 +705,11 @@ a 1 brilhante; damping do Freeverb), no painel **em cima do master**.
   1 = valor 0 e quadro 100 = valor 1 —, waveform verde fósforo sobre preto,
   nomes e badges em verde de display antigo, contador vermelho, medidores
   clássicos verde/amarelo/vermelho, medidor de compressor de 5 LEDs com
-  sequência de 30 quadros por pista e botões de transporte próprios).
+  sequência de 30 quadros por pista e botões de transporte próprios). No
+  Windows, o skin SSL também deixa a **barra de título nativa da janela preta**
+  (`DwmSetWindowAttribute`: cores de legenda/texto/borda no Windows 11 e modo
+  escuro imersivo como fallback no Windows 10); ao voltar para o Light a barra
+  é restaurada ao padrão do sistema.
   As duas artes são embutidas separadamente
   (`SeisData` e `SeisDataSsl`), incluindo a arte do painel lateral
   `Painel-lateral.png` de cada skin; os quadros de tape usam RCDATA IDs 1000+

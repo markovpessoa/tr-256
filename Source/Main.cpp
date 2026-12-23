@@ -1122,6 +1122,57 @@ juce::String runClipsSelfTest()
     return report;
 }
 
+#if JUCE_WINDOWS
+ #ifndef NOMINMAX
+  #define NOMINMAX
+ #endif
+ #ifndef WIN32_LEAN_AND_MEAN
+  #define WIN32_LEAN_AND_MEAN
+ #endif
+ #include <windows.h>
+ #include <dwmapi.h>
+
+/** Paints the native Windows title bar pitch black for the SSL skin (using
+    DWM caption/text/border colours on Windows 11 and the immersive dark-mode
+    fallback on Windows 10), restoring the default bar for the Light skin. */
+void applyNativeTitleBarTheme (juce::ComponentPeer* peer, bool dark)
+{
+    if (peer == nullptr)
+        return;
+
+    auto* hwnd = reinterpret_cast<HWND> (peer->getNativeHandle());
+
+    if (hwnd == nullptr)
+        return;
+
+    constexpr DWORD useImmersiveDarkMode = 20;
+    constexpr DWORD useImmersiveDarkModeLegacy = 19;
+    constexpr DWORD borderColor = 34;
+    constexpr DWORD captionColor = 35;
+    constexpr DWORD textColor = 36;
+    constexpr COLORREF colorDefault = 0xFFFFFFFFu;
+    constexpr COLORREF colorBlack = 0x00000000u;
+    constexpr COLORREF colorWhite = 0x00FFFFFFu;
+
+    const BOOL darkMode = dark ? TRUE : FALSE;
+
+    if (FAILED (DwmSetWindowAttribute (hwnd, useImmersiveDarkMode, &darkMode, sizeof (darkMode))))
+        DwmSetWindowAttribute (hwnd, useImmersiveDarkModeLegacy, &darkMode, sizeof (darkMode));
+
+    const COLORREF caption = dark ? colorBlack : colorDefault;
+    const COLORREF text = dark ? colorWhite : colorDefault;
+    const COLORREF border = dark ? colorBlack : colorDefault;
+
+    const HRESULT captionResult = DwmSetWindowAttribute (hwnd, captionColor, &caption, sizeof (caption));
+    DwmSetWindowAttribute (hwnd, textColor, &text, sizeof (text));
+    const HRESULT borderResult = DwmSetWindowAttribute (hwnd, borderColor, &border, sizeof (border));
+
+    if (SUCCEEDED (captionResult) || SUCCEEDED (borderResult))
+        SetWindowPos (hwnd, nullptr, 0, 0, 0, 0,
+                      SWP_NOMOVE | SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE | SWP_FRAMECHANGED);
+}
+#endif
+
 class MainWindow final : public juce::DocumentWindow
 {
 public:
@@ -1135,6 +1186,7 @@ public:
         auto* content = new seis::MainComponent (seis::MainComponent::Mode::live, startupProjectFolder);
         setContentOwned (content, true);
         content->onContentAspectChanged = [this] { updateWindowForContentAspect(); };
+        content->onSkinChanged = [this] { updateTitleBarTheme(); };
 
         if (const auto icon = loadAppIcon(); icon.isValid())
             setIcon (icon);
@@ -1181,6 +1233,7 @@ public:
         }
 
         setVisible (true);
+        updateTitleBarTheme();
 
         if (auto* rootContent = getContentComponent())
             rootContent->grabKeyboardFocus();
@@ -1198,6 +1251,14 @@ public:
     }
 
 private:
+    void updateTitleBarTheme()
+    {
+       #if JUCE_WINDOWS
+        if (auto* peer = getPeer())
+            applyNativeTitleBarTheme (peer, seis::skin3d::activeSkin() == seis::skin3d::Skin::ssl);
+       #endif
+    }
+
     void getFrameSize (int& frameW, int& frameH) const
     {
         frameW = 0;

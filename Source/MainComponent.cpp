@@ -492,6 +492,9 @@ void MainComponent::setSkin (skin3d::Skin skin)
     {
         preparePreviewSnapshot();
     }
+
+    if (onSkinChanged != nullptr)
+        onSkinChanged();
 }
 
 void MainComponent::toggleSkin()

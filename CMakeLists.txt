@@ -226,6 +226,10 @@ target_link_libraries(Seis PRIVATE
     juce::juce_recommended_config_flags
     juce::juce_recommended_warning_flags)
 
+if(WIN32)
+    target_link_libraries(Seis PRIVATE dwmapi)
+endif()
+
 if(MSVC)
     target_compile_options(Seis PRIVATE /utf-8 /permissive- /Zc:__cplusplus)
     set_property(DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}" PROPERTY VS_STARTUP_PROJECT Seis)
