@@ -207,6 +207,8 @@ public:
 
         addAndMakeVisible (lyricsPanel);
         lyricsPanel.setVisible (false);
+        lyricsPanel.setBounds ((int) skin3d::canvasWidth, 0,
+                               LyricsPanel::preferredWidth, LyricsPanel::preferredHeight);
         lyricsPanel.onCloseRequested = [this] { owner.setLyricsPanelOpen (false); };
         lyricsPanel.onTextChanged = [this] { owner.handleLyricsChanged(); };
 
@@ -323,10 +325,13 @@ public:
         deck.setBounds (skin3d::deckBounds());
         waveform.setBounds (skin3d::waveformBounds());
         projectsPanel.setBounds (
-            juce::Rectangle<int> (ProjectsPanel::preferredWidth, ProjectsPanel::preferredHeight)
-                .withCentre (getLocalBounds().getCentre()));
-        lyricsPanel.setBounds ((int) skin3d::canvasWidth - 15 - LyricsPanel::preferredWidth,
-                               55, LyricsPanel::preferredWidth, LyricsPanel::preferredHeight);
+            juce::Rectangle<int> ((int) skin3d::canvasWidth, (int) skin3d::canvasHeight)
+                .withCentre ({ (int) (skin3d::canvasWidth * 0.5f),
+                               (int) (skin3d::canvasHeight * 0.5f) }));
+        // The lyrics/notes panel sits physically beside the main console
+        // (right edge, same height), using its full exported artwork.
+        lyricsPanel.setBounds ((int) skin3d::canvasWidth, 0,
+                               LyricsPanel::preferredWidth, LyricsPanel::preferredHeight);
     }
 
     MainComponent& owner;
@@ -505,12 +510,14 @@ void MainComponent::resized()
     if (stage == nullptr)
         return;
 
-    const double scale = juce::jmin ((double) getWidth() / (double) canvasWidth,
-                                     (double) getHeight() / (double) canvasHeight);
-    const double ox = ((double) getWidth() - (double) canvasWidth * scale) * 0.5;
-    const double oy = ((double) getHeight() - (double) canvasHeight * scale) * 0.5;
+    const double logicalWidth = (double) canvasWidth + (lyricsPanelOpen ? (double) sidePanelWidth : 0.0);
+    const double logicalHeight = (double) canvasHeight;
+    const double scale = juce::jmin ((double) getWidth() / logicalWidth,
+                                     (double) getHeight() / logicalHeight);
+    const double ox = ((double) getWidth() - logicalWidth * scale) * 0.5;
+    const double oy = ((double) getHeight() - logicalHeight * scale) * 0.5;
 
-    stage->setBounds (0, 0, canvasWidth, canvasHeight);
+    stage->setBounds (0, 0, (int) std::lround (logicalWidth), canvasHeight);
     stage->setTransform (juce::AffineTransform::scale ((float) scale).translated ((float) ox, (float) oy));
 }
 
@@ -1695,6 +1702,19 @@ void MainComponent::loadProject (const juce::File& requested, bool isInitial)
 
     project = loaded;
 
+    // Backward compatibility: older projects may have separate "lyrics" and
+    // "notes" fields. The UI now offers a single lyrics/notes space, so merge
+    // both into the main text field on load.
+    if (project.songNotes.isNotEmpty())
+    {
+        if (project.songLyrics.isEmpty())
+            project.songLyrics = project.songNotes;
+        else
+            project.songLyrics += "\n\n" + project.songNotes;
+
+        project.songNotes.clear();
+    }
+
     if (project.projectName.isEmpty())
         project.projectName = folder.getFileName().isNotEmpty() ? folder.getFileName() : juce::String ("My Project");
 
@@ -1777,7 +1797,7 @@ void MainComponent::loadProject (const juce::File& requested, bool isInitial)
     updateProjectDurationsFromEngine();
 
     syncUiFromParameters();
-    stage->lyricsPanel.setContent (project.songLyrics, project.songNotes);
+    stage->lyricsPanel.setContent (project.songLyrics);
     stage->toolbar.setProjectName (project.projectName);
     stage->waveform.setRollingMode (false);
     stage->deck.setCounterSeconds (0.0);
@@ -1848,8 +1868,8 @@ void MainComponent::saveProjectNow()
     project.metronomeBpm = juce::jlimit (30.0f, 300.0f, parameters.metronomeBpm.load (std::memory_order_relaxed));
     project.metronomeVolume = juce::jlimit (0.0f, 1.0f, parameters.metronomeVolume.load (std::memory_order_relaxed));
 
-    project.songLyrics = stage->lyricsPanel.getLyrics();
-    project.songNotes = stage->lyricsPanel.getNotes();
+    project.songLyrics = stage->lyricsPanel.getContent();
+    project.songNotes.clear();
 
     if (project.projectName.isEmpty())
         project.projectName = projectFolder.getFileName().isNotEmpty() ? projectFolder.getFileName() : juce::String ("My Project");
@@ -1925,11 +1945,8 @@ void MainComponent::setProjectsPanelOpen (bool shouldOpen)
     if (mode != Mode::live || stage == nullptr)
         return;
 
-    if (shouldOpen && stage->lyricsPanel.isVisible())
-    {
-        stage->lyricsPanel.setVisible (false);
-        stage->toolbar.setLyricsPanelOpen (false);
-    }
+    if (shouldOpen && lyricsPanelOpen)
+        setLyricsPanelOpen (false);
 
     stage->projectsPanel.setVisible (shouldOpen);
     stage->toolbar.setProjectPanelOpen (shouldOpen);
@@ -1950,7 +1967,7 @@ void MainComponent::toggleLyricsPanel()
     if (mode != Mode::live || stage == nullptr)
         return;
 
-    setLyricsPanelOpen (! stage->lyricsPanel.isVisible());
+    setLyricsPanelOpen (! lyricsPanelOpen);
 }
 
 void MainComponent::setLyricsPanelOpen (bool shouldOpen)
@@ -1961,18 +1978,33 @@ void MainComponent::setLyricsPanelOpen (bool shouldOpen)
     if (shouldOpen && stage->projectsPanel.isVisible())
         setProjectsPanelOpen (false);
 
-    stage->lyricsPanel.setVisible (shouldOpen);
-    stage->toolbar.setLyricsPanelOpen (shouldOpen);
+    if (lyricsPanelOpen == shouldOpen)
+        return;
+
+    lyricsPanelOpen = shouldOpen;
 
     if (shouldOpen)
     {
-        stage->lyricsPanel.setContent (project.songLyrics, project.songNotes);
+        stage->lyricsPanel.setContent (project.songLyrics);
+        stage->lyricsPanel.setVisible (true);
         stage->lyricsPanel.toFront (false);
     }
     else
     {
-        grabKeyboardFocus();
+        stage->lyricsPanel.setVisible (false);
     }
+
+    stage->toolbar.setLyricsPanelOpen (shouldOpen);
+
+    // The side panel sits beside the console, so the preferred aspect ratio
+    // changes and the window widens/shrinks around the main panel.
+    resized();
+
+    if (onContentAspectChanged != nullptr)
+        onContentAspectChanged();
+
+    if (! shouldOpen)
+        grabKeyboardFocus();
 }
 
 void MainComponent::handleLyricsChanged()
@@ -1980,8 +2012,8 @@ void MainComponent::handleLyricsChanged()
     if (mode != Mode::live || stage == nullptr)
         return;
 
-    project.songLyrics = stage->lyricsPanel.getLyrics();
-    project.songNotes = stage->lyricsPanel.getNotes();
+    project.songLyrics = stage->lyricsPanel.getContent();
+    project.songNotes.clear();
     markProjectDirty();
 }
 

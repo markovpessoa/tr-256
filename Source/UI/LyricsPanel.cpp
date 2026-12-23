@@ -1,31 +1,38 @@
 #include "LyricsPanel.h"
 
+#include "Skin3D.h"
+
 namespace seis
 {
 
 namespace
 {
-    constexpr int sidePadding = 20;
-    constexpr int headerHeight = 64;
-    constexpr int footerHeight = 28;
-    constexpr int labelHeight = 16;
-    constexpr int editorGap = 8;
+    constexpr int sideMargin = 28;
+    constexpr int editorTop = 80;
+    constexpr int footerHeight = 42;
+    constexpr int innerInset = 6;
 
-    void styleEditor (juce::TextEditor& editor, const juce::String& placeholder)
+    void styleEditor (juce::TextEditor& text)
     {
-        editor.setMultiLine (true, true);
-        editor.setReturnKeyStartsNewLine (true);
-        editor.setScrollbarsShown (true);
-        editor.setPopupMenuEnabled (true);
-        editor.setLineSpacing (1.25f);
-        editor.setFont (theme::font (theme::Weight::regular, 12.0f, 0.01f));
-        editor.setTextToShowWhenEmpty (placeholder, theme::colours::mute.withAlpha (0.72f));
-        editor.setColour (juce::TextEditor::backgroundColourId, theme::colours::windowBackground);
-        editor.setColour (juce::TextEditor::textColourId, theme::colours::text);
-        editor.setColour (juce::TextEditor::outlineColourId, theme::colours::stroke2);
-        editor.setColour (juce::TextEditor::focusedOutlineColourId, theme::colours::blue.withAlpha (0.85f));
-        editor.setColour (juce::TextEditor::highlightColourId, theme::colours::blue.withAlpha (0.35f));
-        editor.setColour (juce::TextEditor::highlightedTextColourId, theme::colours::text);
+        const auto cream = theme::light::cream;
+
+        text.setMultiLine (true, true);
+        text.setReturnKeyStartsNewLine (true);
+        text.setScrollbarsShown (true);
+        text.setPopupMenuEnabled (true);
+        text.setLineSpacing (1.35f);
+        text.setFont (theme::font (theme::Weight::regular, 13.0f, 0.01f));
+        text.setIndents (innerInset, innerInset);
+        text.setTextToShowWhenEmpty ("Write song lyrics and notes here...", cream.withAlpha (0.45f));
+        text.setColour (juce::TextEditor::backgroundColourId, juce::Colours::transparentBlack);
+        text.setColour (juce::TextEditor::textColourId, cream);
+        text.setColour (juce::TextEditor::outlineColourId, juce::Colours::transparentBlack);
+        text.setColour (juce::TextEditor::focusedOutlineColourId, juce::Colours::transparentBlack);
+        text.setColour (juce::TextEditor::highlightColourId, theme::colours::blue.withAlpha (0.38f));
+        text.setColour (juce::TextEditor::highlightedTextColourId, juce::Colours::white);
+        text.setColour (juce::CaretComponent::caretColourId, cream);
+        text.setColour (juce::ScrollBar::thumbColourId, theme::colours::mute.withAlpha (0.55f));
+        text.setColour (juce::ScrollBar::trackColourId, juce::Colours::transparentBlack);
     }
 }
 
@@ -34,24 +41,18 @@ LyricsPanel::LyricsPanel()
 {
     setMouseCursor (juce::MouseCursor::NormalCursor);
 
-    styleEditor (lyricsEditor, "Write the song lyrics here...");
-    styleEditor (notesEditor, "Song notes, arrangement ideas, credits...");
-
-    addAndMakeVisible (lyricsEditor);
-    addAndMakeVisible (notesEditor);
+    styleEditor (editor);
+    addAndMakeVisible (editor);
     addAndMakeVisible (closeButton);
 
     closeButton.setTooltip ("Close lyrics and notes panel");
 
-    auto changed = [this]
+    editor.onTextChange = [this]
     {
         repaint();
         if (onTextChanged != nullptr)
             onTextChanged();
     };
-
-    lyricsEditor.onTextChange = changed;
-    notesEditor.onTextChange = changed;
 
     closeButton.onClick = [this]
     {
@@ -60,108 +61,79 @@ LyricsPanel::LyricsPanel()
     };
 }
 
-void LyricsPanel::setContent (const juce::String& lyrics, const juce::String& notes)
+void LyricsPanel::setContent (const juce::String& text)
 {
-    lyricsEditor.setText (lyrics, false);
-    notesEditor.setText (notes, false);
+    editor.setText (text, false);
     repaint();
 }
 
-juce::String LyricsPanel::getLyrics() const
+juce::String LyricsPanel::getContent() const
 {
-    return lyricsEditor.getText();
+    return editor.getText();
 }
 
-juce::String LyricsPanel::getNotes() const
+void LyricsPanel::focusEditor()
 {
-    return notesEditor.getText();
-}
-
-void LyricsPanel::focusLyricsEditor()
-{
-    lyricsEditor.grabKeyboardFocus();
+    editor.grabKeyboardFocus();
 }
 
 void LyricsPanel::resized()
 {
-    const int w = getWidth();
-    const int h = getHeight();
-    const int contentW = w - 2 * sidePadding;
+    closeButton.setBounds (preferredWidth - 34 - 28, 26, 28, 26);
 
-    closeButton.setBounds (w - sidePadding - 28, 14, 28, 24);
-
-    const int sectionsTop = headerHeight + 10;
-    const int availableH = h - sectionsTop - footerHeight;
-    const int sectionH = juce::jmax (60, (availableH - 12) / 2);
-    const int editorH = juce::jmax (40, sectionH - labelHeight - editorGap);
-
-    const int lyricsTop = sectionsTop;
-    lyricsLabelArea = { sidePadding, lyricsTop, contentW, labelHeight };
-    lyricsEditor.setBounds (sidePadding, lyricsTop + labelHeight + editorGap,
-                            contentW, editorH);
-
-    const int notesTop = lyricsTop + sectionH + 12;
-    notesLabelArea = { sidePadding, notesTop, contentW, labelHeight };
-    notesEditor.setBounds (sidePadding, notesTop + labelHeight + editorGap,
-                           contentW, juce::jmax (40, h - footerHeight - (notesTop + labelHeight + editorGap)));
+    editorArea = { sideMargin, editorTop,
+                   preferredWidth - 2 * sideMargin,
+                   preferredHeight - editorTop - footerHeight };
+    editor.setBounds (editorArea);
 }
 
 void LyricsPanel::paint (juce::Graphics& g)
 {
-    const auto local = getLocalBounds().toFloat();
-    const auto panel = local.reduced (4.0f);
+    const auto& artwork = skin3d::lyricsPanelImage();
 
-    g.setColour (juce::Colours::black.withAlpha (0.45f));
-    g.fillRoundedRectangle (panel.translated (3.0f, 4.0f), 12.0f);
+    if (! artwork.isNull())
+    {
+        g.setImageResamplingQuality (juce::Graphics::highResamplingQuality);
+        g.drawImageWithin (artwork, 0, 0, getWidth(), getHeight(),
+                           juce::Justification::centred, false);
+    }
+    else
+    {
+        g.fillAll (theme::colours::windowBackground);
+    }
 
-    g.setColour (theme::colours::bg.withAlpha (0.985f));
-    g.fillRoundedRectangle (panel, 12.0f);
-    theme::drawPanel (g, panel, 12.0f, 1.4f, theme::colours::blue.withAlpha (0.55f));
-
-    const int w = getWidth();
-    const int contentW = w - 2 * sidePadding;
-    const float x = (float) sidePadding;
-    const float contentRW = (float) contentW;
+    const auto cream = theme::light::cream;
+    const float left = 34.0f;
+    const float right = (float) getWidth() - 34.0f;
+    const float contentWidth = right - left;
 
     theme::drawText (g, "LYRICS & NOTES",
-                     { x, 14.0f, contentRW - 38.0f, 24.0f },
+                     { left, 27.0f, contentWidth - 40.0f, 22.0f },
                      juce::Justification::centredLeft,
-                     theme::font (theme::Weight::semibold, 15.0f, 0.08f),
-                     theme::colours::text);
+                     theme::font (theme::Weight::semibold, 14.5f, 0.08f),
+                     cream);
 
-    theme::drawText (g, "SONGWRITING PANEL",
-                     { x, 38.0f, contentRW, 12.0f },
+    theme::drawText (g, "WRITE LYRICS AND NOTES",
+                     { left, 49.0f, contentWidth - 40.0f, 12.0f },
                      juce::Justification::centredLeft,
-                     theme::font (theme::Weight::medium, 8.5f, 0.14f),
-                     theme::colours::mute);
+                     theme::font (theme::Weight::medium, 8.0f, 0.14f),
+                     cream.withAlpha (0.52f));
 
-    g.setColour (theme::colours::stroke2);
-    g.fillRect (x, 58.0f, contentRW, 1.0f);
-
-    const auto labelFont = theme::font (theme::Weight::medium, 8.5f, 0.12f);
-    const auto countFont = theme::font (theme::Weight::regular, 8.5f, 0.04f);
-
-    auto drawLabel = [&] (const juce::Rectangle<int>& area, const juce::String& title,
-                          const juce::String& text)
-    {
-        theme::drawText (g, title, area.toFloat(),
-                         juce::Justification::centredLeft, labelFont,
-                         theme::colours::mute);
-
-        const auto count = juce::String (text.length()) + " chars";
-        theme::drawText (g, count, area.toFloat(),
-                         juce::Justification::centredRight, countFont,
-                         theme::colours::mute.withAlpha (0.75f));
-    };
-
-    drawLabel (lyricsLabelArea, "LYRICS", lyricsEditor.getText());
-    drawLabel (notesLabelArea, "NOTES", notesEditor.getText());
+    g.setColour (cream.withAlpha (0.14f));
+    g.fillRect (left, 70.0f, contentWidth, 1.0f);
 
     theme::drawText (g, "Saved automatically with the project.",
-                     { x, (float) (getHeight() - footerHeight + 6), contentRW, 14.0f },
+                     { left, (float) (getHeight() - 32), contentWidth - 90.0f, 14.0f },
                      juce::Justification::centredLeft,
                      theme::font (theme::Weight::regular, 8.5f, 0.03f),
-                     theme::colours::mute.withAlpha (0.80f));
+                     cream.withAlpha (0.55f));
+
+    const auto count = juce::String (editor.getText().length()) + " chars";
+    theme::drawText (g, count,
+                     { left, (float) (getHeight() - 32), contentWidth, 14.0f },
+                     juce::Justification::centredRight,
+                     theme::font (theme::Weight::regular, 8.5f, 0.04f),
+                     cream.withAlpha (0.55f));
 }
 
 } // namespace seis

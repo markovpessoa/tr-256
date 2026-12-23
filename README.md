@@ -171,13 +171,19 @@ a 1 brilhante; damping do Freeverb), no painel **em cima do master**.
   - **REC** inicia/termina a gravação (precisa de ao menos uma pista armada) e
     finaliza e salva as pistas gravadas.
 - **LETRAS E ANOTAÇÕES**: o botão **LYRICS** na barra superior abre um
-  **painel lateral direito** (430 × 887 lógicos, sobre a mesa, sem cobrir a
-  waveform) com dois editores multilinha: **LYRICS** (letra da música) e
-  **NOTES** (anotações/arranjo). O texto fica salvo automaticamente no `.rec`
-  do projeto nos campos opcionais `lyrics` e `notes` (junto com o autosave
-  normal, ~0,8 s após a última digitação), é recarregado ao trocar/abrir o
-  projeto e não interfere nos atalhos de teclado enquanto o editor está em
-  foco. O botão fica aceso quando o painel está aberto; o X no topo fecha.
+  **painel lateral direito real** (441 × 1080 lógicos), encostado na borda
+  direita do painel principal e usando exatamente a arte
+  `Painel-lateral.png` do skin ativo (embutida em `assets/ui3d/lyrics_panel.png`
+  e `assets/ui3d-ssl/lyrics_panel.png`). Com o painel aberto o canvas lógico
+  cresce para **2261 × 1080** e a janela alarga para a direita mantendo a escala
+  do console (sem cobrir nem cortar o painel principal); ao fechar, a janela
+  volta à proporção 1820:1080. Há **um único espaço multilinha** para escrever
+  letras e anotações juntas, com contagem de caracteres, X no topo para fechar
+  e salvamento automático no campo `lyrics` do `.rec` (junto com o autosave
+  normal, ~0,8 s após a última digitação). Projetos antigos que tenham `notes`
+  separado mesclam esse conteúdo no espaço único ao abrir; o texto é recarregado
+  ao trocar/abrir o projeto e não interfere nos atalhos de teclado enquanto o
+  editor está em foco. O botão fica aceso quando o painel está aberto.
 - **GRID / IN / OUT / PUNCH IN / PUNCH OUT**: botões compactos (18 px de
   altura) no **canto superior direito da tela da waveform** — `GRID` ativa o
   grid minimalista de compassos, `IN`/`OUT` marcam o trim, `PUNCH IN`/`PUNCH OUT`
@@ -678,9 +684,11 @@ a 1 brilhante; damping do Freeverb), no painel **em cima do master**.
   grafite e acentos escurecidos para contraste; o mesmo vale para botões
   REC/M/S, LEDs de GR, nomes/badges das pistas, medidores dos canais e pílulas
   de marcadores sobre o laranja, enquanto os knobs usam **traços curtos em
-  grafite** como marcadores vivos. A janela trava a
-  proporção **1820:1080** e escala o fundo uniformemente, então a imagem
-  preenche a janela inteira sem cortes nem distorção.
+  grafite** como marcadores vivos. Com o painel de letras/anotações fechado a
+  janela trava a proporção **1820:1080**; com ele aberto, a proporção passa a
+  **2261:1080** (console 1820 + painel lateral 441). O fundo é sempre escalado
+  uniformemente, então a imagem preenche a janela inteira sem cortes nem
+  distorção.
 - **Skins (Light / SSL)**: o botão **SKIN: LIGHT** / **SKIN: SSL** na barra
   superior alterna o skin em tempo real; a escolha feita no app é **persistida**
   em `appData/Seis/skin.txt` e restaurada ao abrir o app na próxima vez. A
@@ -697,8 +705,9 @@ a 1 brilhante; damping do Freeverb), no painel **em cima do master**.
   clássicos verde/amarelo/vermelho, medidor de compressor de 5 LEDs com
   sequência de 30 quadros por pista e botões de transporte próprios).
   As duas artes são embutidas separadamente
-  (`SeisData` e `SeisDataSsl`); os quadros de tape usam RCDATA IDs 1000+ no
-  Light e 2000+ no SSL, os 900 quadros de knob SSL usam IDs 3000..3899 e os
+  (`SeisData` e `SeisDataSsl`), incluindo a arte do painel lateral
+  `Painel-lateral.png` de cada skin; os quadros de tape usam RCDATA IDs 1000+
+  no Light e 2000+ no SSL, os 900 quadros de knob SSL usam IDs 3000..3899 e os
   30 quadros do medidor de compressor SSL usam IDs 4000..4029.
 - Observações sobre o pacote `export_ui-def/` atual (o que não veio mapeado):
   - `areas_clique.svg` traz só **um** hitbox `Rec-mute-solo-chN` por pista
@@ -860,8 +869,8 @@ $cmake = "C:\Program Files\Microsoft Visual Studio\18\Community\Common7\IDE\Comm
   "metronome": { "enabled": false, "bpm": 120.0, "volume": 0.8 },
   "trimStart": 0.0,
   "trimEnd": 0.0,
-  "lyrics": "Letra da música...",
-  "notes": "Anotações do arranjo...",
+  "lyrics": "Letra da música e anotações...",
+  "notes": "",
   "tracks": [
     { "index": 1, "name": "VIOLÃO", "file": "Pista 1.wav",
       "sampleRate": 44100.0, "bitDepth": 24, "channels": 2,
@@ -953,20 +962,20 @@ Source/
     SampledInstrument.h/.cpp         instrumento sample-based leve (packs SEISPK01 em FLAC: Salamander Grand Piano V3 180 zonas/6 velocidades, Finger Bass YR 12 zonas e bateria MuldjordKit 892 zonas/5 packs; amostras em int16; modo melódico com pitch-shift, interpolação cúbica, velocity, sustain CC64 e release; modos drums/hiHat one-shot com round-robin aleatório por camada de velocidade e choke de hi-hat aberto; sem alocação no callback)
     AudioEngine.h/.cpp               dispositivo (ASIO/WASAPI/DS), callback RT, MIDI In + buffers dos 8 instrumentos (PIANO/S.PIANO/S.BASS/KICK/SNARE/HI-HAT/TOMS/CYMBAL), camadas por pista (base + punch em WAVs próprios), resolução da camada mais alta por clipe (mapeamento sourceStart/duração incluindo fins de clipe em playback, picos e export), transporte, range IN/OUT, punch-in pré-roll/punch-out por amostra, save em thread
     Exporter.h/.cpp                  MixdownExporter: render offline pelo mesmo MixProcessor (respeita IN/OUT)
-    ProjectState.h/.cpp              leitura/escrita do .rec (SeisProject schema 3, trimStart/trimEnd, lyrics/notes opcionais, clips com layer/sourceStart e layers de punch; compatível com schemas 1 e 2)
+    ProjectState.h/.cpp              leitura/escrita do .rec (SeisProject schema 3, trimStart/trimEnd, lyrics como espaço único de letras/anotações e notes legado mesclado ao abrir, clips com layer/sourceStart e layers de punch; compatível com schemas 1 e 2)
     Transport.h
   UI/
     Theme.h/.cpp                     paleta escura dos painéis + paleta clara do redesign (metal, tinta, visor laranja) e acentos com contraste em superfície clara
-    Skin3D.h/.cpp                    canvas 1820x1080, coordenadas dos layouts Light (zigue-zague) e SSL (knobs pareados), skin ativo/persistido, carga das imagens embutidas (faceplates, caps, botões, tape, 9 séries de knobs SSL e comp-meter SSL) com sprites transparentes e separação dos recursos RCDATA
+    Skin3D.h/.cpp                    canvas 1820x1080 (+441 do painel lateral quando aberto), coordenadas dos layouts Light (zigue-zague) e SSL (knobs pareados), skin ativo/persistido, carga das imagens embutidas (faceplates, painel lateral Painel-lateral.png de cada skin, caps, botões, tape, 9 séries de knobs SSL e comp-meter SSL) com sprites transparentes e separação dos recursos RCDATA
     Widgets.h/.cpp                   Knob (Light: traço curto em grafite; SSL: quadro da sequência exportada de 100 imagens conforme o valor), Fader com cap 3D (geometria por skin), LedMeter (laranja no Light; verde/amarelo/vermelho no SSL), GrLeds (4 pontos no Light/master; sequência comp-meter de 30 quadros nos canais SSL), MarkerButton (pílula escura sobre laranja ou contorno dark), MiniToggleButton, InlineName, InputBadge (azul escurecido no Light / verde de display no SSL; dropdown de fonte: chevron, menu INPUTS/INSTRUMENTS/DRUMS com dicas de notas GM, item marcado)
     TrackStrip.h/.cpp                overlay da pista sobre a coluna 3D clara (8 knobs por skin, fader 698..916, medidor no recesso claro de 18 px, M/S/rec nos 3 recessos medidos, nome/entrada mapeados por `trackNameBounds` do SVG/fundo, medidor de compressor SSL)
     MasterStrip.h/.cpp               overlay do master 3D (HIGH/MID/LOW/COMP/SAT, fader, 2 medidores L/R de 9 px na fenda preta de 23,95 px, GR; sem knob GAIN)
     ReverbPanel.h/.cpp               overlay do reverb 3D (LEVEL/TIME/PRE-DELAY/TONE)
     DeckPanel.h/.cpp                 ReelPanel (quadros Tape_XXXX.png), VuPanel (agulha), CounterPanel (dígitos), TransportButton 3D (REW/STOP/PLAY/PAUSE/FFW/REC em X/Y do export_ui, STOP 103 px)
     WaveformPanel.h/.cpp             visor full-width (1702x86): waveform em tinta escura no Light e verde de display antigo sobre preto no SSL, grid de compassos, faixas de clipes no Solo (linhas empilhadas por camada; arrastar corpo para mover, laterais para aparar, fatiar no playhead, duplicar, deletar; snap ao grid), marcadores e botões GRID/SNAP/IN/OUT/PUNCH IN/PUNCH OUT com cores por skin
-    Toolbar.h/.cpp                   barra de comandos sobreposta à top-bar do render (projeto, status, METRÔNOMO + volume + LEDs de tempo + BPM, botão SKIN: LIGHT/SSL, MONITOR/PROJETO/EXPORTAR/ÁUDIO) com paleta clara no Light e escura no SSL
+    Toolbar.h/.cpp                   barra de comandos sobreposta à top-bar do render (projeto, status, METRÔNOMO + volume + LEDs de tempo + BPM, botão SKIN: LIGHT/SSL, LYRICS, MONITOR/PROJETO/EXPORTAR/ÁUDIO) com paleta clara no Light e escura no SSL
     ProjectsPanel.h/.cpp             janela central compacta (420x700 lógicos) vetorial da biblioteca de projetos (pasta-base, CHANGE FOLDER, REFRESH, lista clicável com OPEN, campo de nome + NEW PROJECT, status, X)
-    LyricsPanel.h/.cpp               painel lateral direito (430x887) com editores multilinha de LYRICS e NOTES, contadores de caracteres, X para fechar e salvamento automático no `.rec`
+    LyricsPanel.h/.cpp               painel lateral direito real (441x1080, arte Painel-lateral.png do skin ativo) com um único editor multilinha para letras e anotações, contagem de caracteres, X para fechar e salvamento automático no campo `lyrics` do `.rec`
     LookAndFeel.h/.cpp               cores dos widgets JUCE + popups/menus compactos no tema escuro (Rubik, cartão arredondado, cabeçalhos de seção com ponto, item selecionado com ponto azul, dica à direita)
     AudioSettingsWindow.h/.cpp       AudioDeviceSelectorComponent + seletor/status/REFRESH de entrada MIDI (instrumentos virtuais PIANO/S.PIANO/S.BASS/KICK/SNARE/HI-HAT/TOMS/CYMBAL) em janela própria
 ```

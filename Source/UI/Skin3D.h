@@ -265,6 +265,7 @@ constexpr float compMeterHeight = 94.0f;
 
 // Embedded artwork (assets/ui3d).
 const juce::Image& faceplate();
+const juce::Image& lyricsPanelImage();
 const juce::Image& faderCap();
 
 /** Fader cap bitmap geometry for the active skin. Light cap: 63 x 89 px,

@@ -317,6 +317,20 @@ const juce::Image& faceplate()
     return image;
 }
 
+const juce::Image& lyricsPanelImage()
+{
+    if (activeSkin() == Skin::ssl)
+    {
+        static juce::Image image;
+        if (image.isNull())
+            image = decodePng (assets_ssl::lyrics_panel_png, (size_t) assets_ssl::lyrics_panel_pngSize);
+        return image;
+    }
+
+    static juce::Image image = decodePng (assets::lyrics_panel_png, (size_t) assets::lyrics_panel_pngSize);
+    return image;
+}
+
 const juce::Image& faderCap()
 {
     if (activeSkin() == Skin::ssl)

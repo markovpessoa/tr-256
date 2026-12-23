@@ -34,9 +34,12 @@ public:
     enum class Mode { live, preview };
 
     /** Fixed logical canvas: the full Blender 3D background image
-        (1820 x 1080, no crop), including the header bar and waveform display. */
+        (1820 x 1080, no crop), including the header bar and waveform display.
+        The lyrics/notes side panel is attached to its right edge (441 px), so
+        the logical canvas grows to 2261 x 1080 while that panel is open. */
     static constexpr int canvasWidth = 1820;
     static constexpr int canvasHeight = 1080;
+    static constexpr int sidePanelWidth = 441;
 
     explicit MainComponent (Mode mode = Mode::live,
                             const juce::File& startupProjectFolder = juce::File());
@@ -51,8 +54,11 @@ public:
 
     double getPreferredAspectRatio() const noexcept
     {
-        return (double) canvasWidth / (double) canvasHeight;
+        const int logicalWidth = canvasWidth + (lyricsPanelOpen ? sidePanelWidth : 0);
+        return (double) logicalWidth / (double) canvasHeight;
     }
+
+    bool isLyricsPanelOpen() const noexcept { return lyricsPanelOpen; }
 
     std::function<void()> onContentAspectChanged;
 
@@ -169,6 +175,7 @@ private:
     bool rawPeaksDirty { true };
     std::array<std::vector<float>, numTracks> trackRawPeaks;
     bool projectDirty { false };
+    bool lyricsPanelOpen { false };
     double rollingAccumMs { 0.0 };
     float rollingPeak { 0.0f };
     double overviewTimeline { -1.0 };

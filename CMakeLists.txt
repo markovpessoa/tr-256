@@ -48,6 +48,7 @@ juce_add_binary_data(SeisData
         assets/transport-sounds/click-release.wav
         assets/icon/seisicon.png
         assets/ui3d/faceplate.png
+        assets/ui3d/lyrics_panel.png
         assets/ui3d/fader.png
         assets/ui3d/rew_inactive.png
         assets/ui3d/rew_pressed.png
@@ -80,6 +81,7 @@ juce_add_binary_data(SeisDataSsl
     NAMESPACE seis::assets_ssl
     SOURCES
         assets/ui3d-ssl/faceplate.png
+        assets/ui3d-ssl/lyrics_panel.png
         assets/ui3d-ssl/fader.png
         assets/ui3d-ssl/rew_inactive.png
         assets/ui3d-ssl/rew_pressed.png

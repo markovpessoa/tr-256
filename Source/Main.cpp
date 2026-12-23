@@ -1134,6 +1134,7 @@ public:
 
         auto* content = new seis::MainComponent (seis::MainComponent::Mode::live, startupProjectFolder);
         setContentOwned (content, true);
+        content->onContentAspectChanged = [this] { updateWindowForContentAspect(); };
 
         if (const auto icon = loadAppIcon(); icon.isValid())
             setIcon (icon);
@@ -1197,6 +1198,21 @@ public:
     }
 
 private:
+    void getFrameSize (int& frameW, int& frameH) const
+    {
+        frameW = 0;
+        frameH = 0;
+
+        if (auto* peer = getPeer())
+        {
+            if (const auto frame = peer->getFrameSizeIfPresent())
+            {
+                frameW = frame->getLeftAndRight();
+                frameH = frame->getTopAndBottom();
+            }
+        }
+    }
+
     void updateConstrainerAspect()
     {
         auto* content = dynamic_cast<seis::MainComponent*> (getContentComponent());
@@ -1206,23 +1222,68 @@ private:
             return;
 
         const double contentAspect = content->getPreferredAspectRatio();
-        const double referenceHeight = getHeight() > 0 ? (double) getHeight() : 864.0;
-        const double referenceWidth = referenceHeight * contentAspect;
+        const double referenceContentHeight = content->getHeight() > 0 ? (double) content->getHeight() : 864.0;
+        const double referenceContentWidth = referenceContentHeight * contentAspect;
 
-        double frameWidth = 0.0;
-        double frameHeight = 0.0;
+        int frameWidth = 0;
+        int frameHeight = 0;
+        getFrameSize (frameWidth, frameHeight);
 
-        if (auto* peer = getPeer())
+        boundsConstrainer->setFixedAspectRatio ((referenceContentWidth + (double) frameWidth)
+                                                / (referenceContentHeight + (double) frameHeight));
+    }
+
+    /** Grows/shrinks the window horizontally when the lyrics/notes panel is
+        toggled, keeping the same scale and extending to the right of the main
+        console while staying inside the display work area. */
+    void updateWindowForContentAspect()
+    {
+        auto* content = dynamic_cast<seis::MainComponent*> (getContentComponent());
+
+        if (content == nullptr)
+            return;
+
+        int frameW = 0;
+        int frameH = 0;
+        getFrameSize (frameW, frameH);
+
+        const double aspect = content->getPreferredAspectRatio();
+        double contentH = content->getHeight() > 0 ? (double) content->getHeight() : 864.0;
+        double contentW = contentH * aspect;
+
+        auto* display = juce::Desktop::getInstance().getDisplays().getDisplayForRect (getBounds());
+
+        if (display == nullptr)
+            display = juce::Desktop::getInstance().getDisplays().getPrimaryDisplay();
+
+        if (display != nullptr)
         {
-            if (const auto frame = peer->getFrameSizeIfPresent())
-            {
-                frameWidth = (double) frame->getLeftAndRight();
-                frameHeight = (double) frame->getTopAndBottom();
-            }
+            const auto workArea = display->userBounds.toNearestInt();
+            const double maxContentW = juce::jmax (1.0, (double) workArea.getWidth() - 48.0 - (double) frameW);
+            const double maxContentH = juce::jmax (1.0, (double) workArea.getHeight() - 48.0 - (double) frameH);
+            const double fit = juce::jmin (1.0, maxContentW / contentW, maxContentH / contentH);
+            contentW *= fit;
+            contentH *= fit;
         }
 
-        boundsConstrainer->setFixedAspectRatio ((referenceWidth + frameWidth)
-                                                / (referenceHeight + frameHeight));
+        const int newClientW = (int) std::lround (contentW);
+        const int newClientH = (int) std::lround (contentH);
+        auto bounds = getBounds().withSize (newClientW, newClientH);
+
+        if (display != nullptr)
+        {
+            const auto workArea = display->userBounds.toNearestInt();
+            bounds.setX (juce::jlimit (workArea.getX(), juce::jmax (workArea.getX(), workArea.getRight() - newClientW),
+                                       bounds.getX()));
+            bounds.setY (juce::jlimit (workArea.getY(), juce::jmax (workArea.getY(), workArea.getBottom() - newClientH),
+                                       bounds.getY()));
+        }
+
+        // Must update the constrainer before moving the native window: JUCE
+        // applies the current fixed aspect ratio to WM_WINDOWPOSCHANGING.
+        updateConstrainerAspect();
+        setBounds (bounds);
+        updateConstrainerAspect();
     }
 
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (MainWindow)

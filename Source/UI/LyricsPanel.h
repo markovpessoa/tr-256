@@ -10,22 +10,22 @@
 namespace seis
 {
 
-/** Right-side drawer for song lyrics and project notes. The two multiline
-    editors are stored in the project .rec (schema 3 optional fields) and
-    autosaved together with the rest of the project. */
+/** Right-side panel attached next to the 1820x1080 console, using the skin's
+    embedded Painel-lateral.png artwork (441x1080) as its background. A single
+    multiline editor holds both lyrics and notes; the text is stored in the
+    project .rec and autosaved with the rest of the project. */
 class LyricsPanel final : public juce::Component
 {
 public:
-    static constexpr int preferredWidth = 430;
-    static constexpr int preferredHeight = 887;
+    static constexpr int preferredWidth = 441;
+    static constexpr int preferredHeight = 1080;
 
     LyricsPanel();
 
-    void setContent (const juce::String& lyrics, const juce::String& notes);
-    juce::String getLyrics() const;
-    juce::String getNotes() const;
+    void setContent (const juce::String& text);
+    juce::String getContent() const;
 
-    void focusLyricsEditor();
+    void focusEditor();
 
     std::function<void()> onCloseRequested;
     std::function<void()> onTextChanged;
@@ -34,12 +34,10 @@ public:
     void resized() override;
 
 private:
-    juce::TextEditor lyricsEditor;
-    juce::TextEditor notesEditor;
+    juce::TextEditor editor;
     MarkerButton closeButton;
 
-    juce::Rectangle<int> lyricsLabelArea;
-    juce::Rectangle<int> notesLabelArea;
+    juce::Rectangle<int> editorArea;
 
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (LyricsPanel)
 };
