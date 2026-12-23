@@ -7,6 +7,25 @@
 namespace seis
 {
 
+namespace
+{
+    // Top bar palette: every toolbar button/pill is filled light gray with
+    // dark-gray text; text painted directly on the dark Analog_01 bar is a
+    // very light gray for contrast.
+    namespace toolbarStyle
+    {
+        const juce::Colour buttonFill       { 0xffdedede };
+        const juce::Colour buttonFillActive { 0xffe8e8e8 };
+        const juce::Colour buttonFillHover  { 0xffededed };
+        const juce::Colour buttonFillDown   { 0xffc6c6c6 };
+        const juce::Colour buttonBorder     { 0xff8c8c8c };
+        const juce::Colour buttonBorderHover{ 0xff5c5c5c };
+        const juce::Colour buttonText       { 0xff333333 };
+        const juce::Colour buttonTextHover  { 0xff202020 };
+        const juce::Colour barTextLight     { 0xffededed };
+    }
+}
+
 // ---------------------------------------------------------------------------
 // ToolbarButton
 // ---------------------------------------------------------------------------
@@ -47,41 +66,34 @@ int ToolbarButton::getPreferredWidth() const
 void ToolbarButton::paint (juce::Graphics& g)
 {
     const auto area = getLocalBounds().toFloat().reduced (0.75f);
-    const float alpha = isEnabled() ? 1.0f : 0.38f;
-    const bool dark = skin3d::isDark();
-    const auto accentLight = theme::accentOnLight (accent);
+    const bool hovered = hover && isEnabled();
+    const bool down = pressed && isEnabled();
 
-    juce::Colour border = dark ? (toggled ? accent : theme::colours::stroke)
-                               : (toggled ? accentLight : theme::light::line);
-    juce::Colour textColour = dark ? (toggled ? accent : theme::colours::mute)
-                                   : (toggled ? accentLight : theme::light::muted);
+    // Accent colours only outline toggled buttons; fill/text follow the
+    // requested light-gray button with dark-gray label style.
+    const auto accentBorder = theme::accentOnLight (accent);
+    const auto fill = down ? toolbarStyle::buttonFillDown
+                           : (hovered ? toolbarStyle::buttonFillHover
+                                      : (toggled ? toolbarStyle::buttonFillActive
+                                                 : toolbarStyle::buttonFill));
+    const auto border = toggled ? accentBorder
+                                : (hovered ? toolbarStyle::buttonBorderHover
+                                           : toolbarStyle::buttonBorder);
+    const auto textColour = (hovered || down) ? toolbarStyle::buttonTextHover
+                                               : toolbarStyle::buttonText;
+    const float fillAlpha = isEnabled() ? 1.0f : 0.42f;
+    const float textAlpha = isEnabled() ? 1.0f : 0.62f;
 
-    if (isEnabled() && hover)
-    {
-        border = dark ? (toggled ? accent : theme::colours::mute)
-                      : (toggled ? accentLight : theme::light::ink);
-        textColour = dark ? (toggled ? accent : theme::colours::text)
-                          : (toggled ? accentLight : theme::light::ink);
-    }
+    g.setColour (fill.withMultipliedAlpha (fillAlpha));
+    g.fillRoundedRectangle (area, 8.0f);
 
-    if (toggled)
-    {
-        g.setColour ((dark ? accent : accentLight).withAlpha (0.14f));
-        g.fillRoundedRectangle (area, 8.0f);
-    }
-    else if (pressed && isEnabled())
-    {
-        g.setColour ((dark ? juce::Colours::white : juce::Colours::black).withAlpha (dark ? 0.05f : 0.07f));
-        g.fillRoundedRectangle (area, 8.0f);
-    }
-
-    g.setColour (border.withMultipliedAlpha (alpha));
-    g.drawRoundedRectangle (area, 8.0f, 1.2f);
+    g.setColour (border.withMultipliedAlpha (fillAlpha));
+    g.drawRoundedRectangle (area, 8.0f, toggled ? 1.8f : 1.2f);
 
     theme::drawText (g, text, { 0.0f, 0.0f, (float) getWidth(), (float) getHeight() },
                      juce::Justification::centred,
                      theme::font (theme::Weight::medium, 10.5f, 0.07f),
-                     textColour.withMultipliedAlpha (alpha));
+                     textColour.withMultipliedAlpha (textAlpha));
 }
 
 void ToolbarButton::mouseDown (const juce::MouseEvent&)
@@ -183,28 +195,26 @@ void BpmControl::paint (juce::Graphics& g)
     const juce::Rectangle<float> valueArea (minusArea.getRight(), bounds.getY(),
                                             plusArea.getX() - minusArea.getRight(), bounds.getHeight());
 
-    // Pill body: dark inset on the Analog_01 skin, recessed light metal on Light.
-    g.setColour (dark ? c::bg : theme::light::controlFill);
+    // Light-gray pill with dark-gray glyphs/text, matching the toolbar buttons.
+    g.setColour (toolbarStyle::buttonFill);
     g.fillRoundedRectangle (area, 8.0f);
 
     if (minusDown || (hoverZone == Zone::minus && ! draggingValue))
     {
-        g.setColour ((dark ? juce::Colours::white : juce::Colours::black)
-                         .withAlpha (dark ? (minusDown ? 0.10f : 0.06f) : (minusDown ? 0.13f : 0.06f)));
+        g.setColour (juce::Colours::black.withAlpha (minusDown ? 0.14f : 0.08f));
         g.fillRoundedRectangle (minusArea.reduced (1.0f, 1.0f), 7.0f);
     }
 
     if (plusDown || (hoverZone == Zone::plus && ! draggingValue))
     {
-        g.setColour ((dark ? juce::Colours::white : juce::Colours::black)
-                         .withAlpha (dark ? (plusDown ? 0.10f : 0.06f) : (plusDown ? 0.13f : 0.06f)));
+        g.setColour (juce::Colours::black.withAlpha (plusDown ? 0.14f : 0.08f));
         g.fillRoundedRectangle (plusArea.reduced (1.0f, 1.0f), 7.0f);
     }
 
     const bool activeHover = hoverZone != Zone::none || draggingValue;
-    g.setColour (draggingValue ? (dark ? c::blue : theme::accentOnLight (c::blue))
-                               : (dark ? (activeHover ? c::mute : c::stroke)
-                                       : (activeHover ? theme::light::ink : theme::light::line)));
+    g.setColour (draggingValue ? theme::accentOnLight (c::blue)
+                               : (activeHover ? toolbarStyle::buttonBorderHover
+                                              : toolbarStyle::buttonBorder));
     g.drawRoundedRectangle (area, 8.0f, 1.2f);
 
     // − and + glyphs.
@@ -213,13 +223,13 @@ void BpmControl::paint (juce::Graphics& g)
     const float plusCx = plusArea.getCentreX();
 
     g.setColour ((minusDown || hoverZone == Zone::minus)
-                     ? (dark ? c::text : theme::light::ink)
-                     : (dark ? c::mute : theme::light::muted));
+                     ? toolbarStyle::buttonTextHover
+                     : toolbarStyle::buttonText);
     g.fillRect (minusCx - 4.0f, cy - 0.9f, 8.0f, 1.8f);
 
     g.setColour ((plusDown || hoverZone == Zone::plus)
-                     ? (dark ? c::text : theme::light::ink)
-                     : (dark ? c::mute : theme::light::muted));
+                     ? toolbarStyle::buttonTextHover
+                     : toolbarStyle::buttonText);
     g.fillRect (plusCx - 4.0f, cy - 0.9f, 8.0f, 1.8f);
     g.fillRect (plusCx - 0.9f, cy - 4.0f, 1.8f, 8.0f);
 
@@ -235,10 +245,11 @@ void BpmControl::paint (juce::Graphics& g)
 
     theme::drawText (g, number, { startX, 0.0f, numberW + 2.0f, bounds.getHeight() },
                      juce::Justification::centredLeft, numberFont,
-                     dark ? c::text : theme::light::ink);
+                     toolbarStyle::buttonText);
     theme::drawText (g, unit, { startX + numberW + gap, 0.0f, unitW + 2.0f, bounds.getHeight() },
                      juce::Justification::centredLeft, unitFont,
-                     dark ? c::mute : theme::light::muted);
+                     toolbarStyle::buttonText.withAlpha (0.72f));
+    juce::ignoreUnused (dark);
 }
 
 void BpmControl::mouseDown (const juce::MouseEvent& e)
@@ -416,7 +427,7 @@ void Toolbar::setProjectPanelOpen (bool open)
 
 void Toolbar::setStatus (const juce::String& text, juce::Colour colour)
 {
-    // Keep the dark-panel colour; paint() maps it on the light toolbar.
+    // Keep the dark-panel colour; paint() maps it for each toolbar surface.
     statusText = text;
     statusColour = colour;
     repaint();
@@ -540,14 +551,14 @@ void Toolbar::paint (juce::Graphics& g)
 
     theme::drawText (g, label, { x, 0.0f, labelW + 4.0f, H },
                      juce::Justification::centredLeft, labelFont,
-                     dark ? c::mute : theme::light::muted);
+                     dark ? toolbarStyle::barTextLight : theme::light::muted);
     x += labelW + 10.0f;
 
     const juce::String nameUpper = projectName.toUpperCase();
     const float nameW = theme::textWidth (nameFont, nameUpper);
     theme::drawText (g, nameUpper, { x, 0.0f, nameW + 4.0f, H },
                      juce::Justification::centredLeft, nameFont,
-                     dark ? c::text : theme::light::ink);
+                     dark ? toolbarStyle::barTextLight : theme::light::ink);
     x += nameW + 18.0f;
 
     // Status message (between the project block and the controls).
@@ -579,6 +590,10 @@ void Toolbar::paint (juce::Graphics& g)
                 shownColour = theme::light::ink;
             else
                 shownColour = theme::accentOnLight (shownColour);
+        }
+        else if (shownColour == c::mute || shownColour == c::text)
+        {
+            shownColour = toolbarStyle::barTextLight;
         }
 
         g.setFont (theme::font (theme::Weight::medium, 10.0f, 0.05f));

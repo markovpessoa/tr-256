@@ -818,6 +818,14 @@ a 1 brilhante; damping do Freeverb), no painel **em cima do master**.
     waveform/clipes/marcadores, barra superior e conteúdo dos painéis laterais); eles são
     vetoriais no JUCE, não assets faltantes do Blender. Ícones, fontes e sons
     das teclas continuam em `assets/` (fora de `export_ui-def/`).
+  - Barra superior: todos os botões e a pílula de BPM são preenchidos em
+    **cinza claro** (`#dedede`, hover `#ededed`, pressionado `#c6c6c6`) com
+    **texto cinza escuro** (`#333333`) e contorno mais escuro; botões ligados
+    (`MONITOR`, `PROJECT`, `LYRICS`, `METRONOME`, `SKIN` etc.) usam o contorno
+    accent para indicar o estado. No **Analog_01** os textos diretos da barra
+    (`PROJECT`, nome do projeto e status) ficam em **cinza muito claro**
+    (`#ededed`); no **Light** continuam em grafite para contraste sobre o metal
+    claro.
   - `coordenadas_imagens.txt` e `areas_clique.svg` listam só **uma** região
     `comp-meter` (X=68, Y=475, 34×94 px, 30 quadros) para o compressor da
     pista 1, embora o fundo tenha a coluna de LEDs nos seis canais; o app
@@ -1048,7 +1056,7 @@ Source/
     ReverbPanel.h/.cpp               overlay do reverb 3D (LEVEL/TIME/PRE-DELAY/TONE)
     DeckPanel.h/.cpp                 ReelPanel (quadros Tape_XXXX.png), VuPanel (agulha), CounterPanel (dígitos), TransportButton 3D (REW/STOP/PLAY/PAUSE/FFW/REC em X/Y do export_ui, STOP 103 px)
     WaveformPanel.h/.cpp             visor full-width (1702x86): waveform em tinta escura no Light e verde de display antigo sobre preto no Analog_01, zoom pela roda do mouse e pan arrastando com o botão do meio (duplo clique restaura a visão completa), grid de compassos, faixas de clipes no Solo (linhas empilhadas por camada; arrastar corpo para mover, laterais para aparar, fatiar no playhead, duplicar, deletar; snap ao grid), marcadores e botões GRID/SNAP/IN/OUT/PUNCH IN/PUNCH OUT com cores por skin
-    Toolbar.h/.cpp                   barra de comandos sobreposta à top-bar do render (projeto, status, METRÔNOMO + volume + LEDs de tempo + BPM, UNDO/REDO, botão SKIN: LIGHT/ANALOG_01, LYRICS, MONITOR/PROJETO/EXPORTAR/ÁUDIO) com paleta clara no Light e escura no Analog_01
+    Toolbar.h/.cpp                   barra de comandos sobreposta à top-bar do render (projeto, status, METRÔNOMO + volume + LEDs de tempo + BPM, UNDO/REDO, botão SKIN: LIGHT/ANALOG_01, LYRICS, MONITOR/PROJETO/EXPORTAR/ÁUDIO): botões e pílula de BPM preenchidos em cinza claro com texto cinza escuro e contorno accent nos ativos; textos diretos da barra em cinza muito claro no Analog_01 e em grafite no Light
     ProjectsPanel.h/.cpp             painel lateral direito real (441x1080, mesma arte Painel-lateral.png do skin ativo) da biblioteca de projetos: CURRENT PROJECT, caminho da pasta-base, CHANGE FOLDER/REFRESH, lista de projetos clicável com OPEN e DELETE por linha (confirmação move a pasta para Backups; o projeto aberto abre o próximo), campo de nome + NEW PROJECT, status, X (mutuamente exclusivo com LyricsPanel; alterna sem redimensionar a janela)
     LyricsPanel.h/.cpp               painel lateral direito real (441x1080, arte Painel-lateral.png do skin ativo) com um único editor multilinha para letras e anotações, contagem de caracteres, X para fechar e salvamento automático no campo `lyrics` do `.rec`
     LookAndFeel.h/.cpp               cores dos widgets JUCE + popups/menus compactos no tema escuro (Rubik, cartão arredondado, cabeçalhos de seção com ponto, item selecionado com ponto azul, dica à direita)
