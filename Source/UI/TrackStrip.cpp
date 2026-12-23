@@ -251,15 +251,33 @@ void TrackStrip::resized()
 
     meter.setBounds (toRect (meterCenterX - meterW * 0.5f, meterTop, meterW, meterH));
 
-    // Blank recessed buttons baked into the faceplate: top = REC/arm,
-    // middle = MUTE, bottom = SOLO.
-    const float btnSize = MiniToggleButton::preferredSize;
-    const float btnX = skin3d::channelButtonCenterX (skin, index)
-                       - (float) getX() - btnSize * 0.5f;
+    // External Rec/Mute/Solo sprites (Test export) use their exported
+    // position/size; otherwise keep the compact vector buttons centred on
+    // the baked recesses (top = REC/arm, middle = MUTE, bottom = SOLO).
+    auto placeToggle = [this, skin, channel] (MiniToggleButton& button,
+                                              skin3d::ChannelButton kind, int row)
+    {
+        const auto sprite = skin3d::channelButtonSpriteBounds (skin, kind, channel);
 
-    armButton.setBounds (toRect (btnX, skin3d::channelButtonCenterY (skin, 0) - (float) getY() - btnSize * 0.5f, btnSize, btnSize));
-    muteButton.setBounds (toRect (btnX, skin3d::channelButtonCenterY (skin, 1) - (float) getY() - btnSize * 0.5f, btnSize, btnSize));
-    soloButton.setBounds (toRect (btnX, skin3d::channelButtonCenterY (skin, 2) - (float) getY() - btnSize * 0.5f, btnSize, btnSize));
+        if (! sprite.isEmpty())
+        {
+            button.setBounds (toRect (sprite.getX() - (float) getX(),
+                                      sprite.getY() - (float) getY(),
+                                      sprite.getWidth(), sprite.getHeight()));
+            return;
+        }
+
+        const float btnSize = MiniToggleButton::preferredSize;
+        const float btnX = skin3d::channelButtonCenterX (skin, index)
+                           - (float) getX() - btnSize * 0.5f;
+        button.setBounds (toRect (btnX, skin3d::channelButtonCenterY (skin, row)
+                                         - (float) getY() - btnSize * 0.5f,
+                                  btnSize, btnSize));
+    };
+
+    placeToggle (armButton, skin3d::ChannelButton::rec, 0);
+    placeToggle (muteButton, skin3d::ChannelButton::mute, 1);
+    placeToggle (soloButton, skin3d::ChannelButton::solo, 2);
 
     // Compressor gain-reduction meter: SSL uses the exported 30-frame LED
     // sequence in the left column; Light keeps the four small dots near the

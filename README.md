@@ -757,19 +757,25 @@ a 1 brilhante; damping do Freeverb), no painel **em cima do master**.
   dos canais fica visível no espaço entre a coluna de LEDs/escala e o rótulo
   COMP (os switches `EQ—IN`/`IN DYN` são arte do fundo, sem parâmetro de áudio
   próprio). A área do fader usa centros próprios do export Test: trilhos em
-  `x≈121,5/273,1/424,7/576,3/727,9/879,4` (master `1044,8`), botões
-  Rec/Mute/Solo em `x≈162,5/314,5/465,5/617,5/768,5/920,5` (linhas
-  `712,5/742/770,5`) e medidores nos slots largos de ~15,9 px (master 29,6 px),
-  como no SSL. **Sobrescrita externa:** ao lado do `Seis.exe` (ou na pasta de
-  trabalho), o app procura `skins/light`, `skins/ssl` e `skins/teste` (também
-  aceita `skins/test`). Se a pasta existir, cada PNG encontrado nela substitui
-  o embutido — o layout bruto do export é aceito (`background_completo.png`,
-  `knob-fader.png`, `REW/REW_inactive.png`…, `Tape/`, `comp-meter/`,
-  `knob-*/` ou `knobs/knob-*/`, inclusive os nomes antigos
-  `knob-master-com_*`/`knob-rmaster-eq-mid_*`). Arquivos ausentes continuam
-  vindo do executável. Para atualizar imagens basta substituir os PNGs e
-  reiniciar; com o app aberto, **F5** recarrega os assets (os caches de textura
-  são invalidados) e alternar o skin também relê a pasta externa.
+  `x≈121,5/273,1/424,7/576,3/727,9/879,4` (master `1044,8`), medidores nos
+  slots largos de ~15,9 px (master 29,6 px), como no SSL. Os botões
+  **Rec/Mute/Solo** usam as imagens externas `rec-button/rec-button_*.png`
+  (28×30), `mute-button/mute-button_*.png` e `solo-button/solo-button_*.png`
+  (28×29), nos estados `inactive`/`pressed`/`active`; são posicionados pelas
+  origens medidas no fundo atual `x=155/307/458/610/761/913` e
+  `y=712/741/770` (Rec/Mute/Solo), com o quadro ativo tendo prioridade sobre
+  o pressionado. Sem essas imagens externas, o skin cai nos botões vetoriais
+  compactos sobre os recessos gravados. **Sobrescrita externa:** ao lado do
+  `Seis.exe` (ou na pasta de trabalho), o app procura `skins/light`,
+  `skins/ssl` e `skins/teste` (também aceita `skins/test`). Se a pasta
+  existir, cada PNG encontrado nela substitui o embutido — o layout bruto do
+  export é aceito (`background_completo.png`, `knob-fader.png`,
+  `REW/REW_inactive.png`…, `rec-button/`, `mute-button/`, `solo-button/`,
+  `Tape/`, `comp-meter/`, `knob-*/` ou `knobs/knob-*/`, inclusive os nomes
+  antigos `knob-master-com_*`/`knob-rmaster-eq-mid_*`). Arquivos ausentes
+  continuam vindo do executável. Para atualizar imagens basta substituir os
+  PNGs e reiniciar; com o app aberto, **F5** recarrega os assets (os caches de
+  textura são invalidados) e alternar o skin também relê a pasta externa.
   As três artes são embutidas separadamente
   (`SeisData`, `SeisDataSsl` e `SeisDataTeste`), incluindo a arte do painel
   lateral `Painel-lateral.png` de cada skin; os quadros de tape usam RCDATA IDs

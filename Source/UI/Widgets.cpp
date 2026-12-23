@@ -614,6 +614,20 @@ void MiniToggleButton::setToggled (bool on)
 
 void MiniToggleButton::paint (juce::Graphics& g)
 {
+    const auto buttonKind = icon == MiniButtonIcon::recordDot ? skin3d::ChannelButton::rec
+                           : icon == MiniButtonIcon::letterM   ? skin3d::ChannelButton::mute
+                                                               : skin3d::ChannelButton::solo;
+    const auto& sprite = skin3d::channelButtonImage (buttonKind, pressed, toggled);
+
+    if (! sprite.isNull())
+    {
+        g.setOpacity (isEnabled() ? 1.0f : 0.4f);
+        g.setImageResamplingQuality (juce::Graphics::highResamplingQuality);
+        g.drawImage (sprite, getLocalBounds().toFloat(),
+                     juce::RectanglePlacement::stretchToFit, false);
+        return;
+    }
+
     const auto area = getLocalBounds().toFloat().reduced (0.75f);
     const float alpha = isEnabled() ? 1.0f : 0.4f;
     const bool dark = skin3d::isDark();

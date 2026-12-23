@@ -177,6 +177,29 @@ namespace
         return file.existsAsFile() ? file : juce::File();
     }
 
+    juce::File externalChannelButtonFile (Skin skin, int buttonIndex, int stateIndex)
+    {
+        const auto dir = externalSkinDirectory (skin);
+
+        if (dir == juce::File())
+            return {};
+
+        static const char* const folderNames[] = { "rec-button", "mute-button", "solo-button" };
+        static const char* const stateNames[] = { "inactive", "pressed", "active" };
+        const int button = juce::jlimit (0, 2, buttonIndex);
+        const int state = juce::jlimit (0, 2, stateIndex);
+        const auto folder = juce::String (folderNames[button]);
+        const auto stateName = juce::String (stateNames[state]);
+        auto file = dir.getChildFile (folder)
+                       .getChildFile (folder + "_" + stateName + ".png");
+
+        if (file.existsAsFile())
+            return file;
+
+        file = dir.getChildFile (folder + "_" + stateName + ".png");
+        return file.existsAsFile() ? file : juce::File();
+    }
+
     juce::File externalTapeFile (Skin skin, int number)
     {
         const auto dir = externalSkinDirectory (skin);
@@ -820,6 +843,99 @@ const juce::Image& buttonImage (ButtonIcon icon, bool pressed, bool active)
     }
 
     return images[index];
+}
+
+const juce::Image& channelButtonImage (ChannelButton button, bool pressed, bool active)
+{
+    static std::array<juce::Image, 9> images;
+    static int loadedGeneration = -1;
+
+    if (loadedGeneration != assetGeneration)
+    {
+        images.fill ({});
+        loadedGeneration = assetGeneration;
+    }
+
+    const int buttonIndex = juce::jlimit (0, 2, (int) button);
+    const int stateIndex = active ? 2 : (pressed ? 1 : 0);
+    const int index = buttonIndex * 3 + stateIndex;
+
+    if (images[(size_t) index].isNull())
+    {
+        if (auto external = externalChannelButtonFile (activeSkin(), buttonIndex, stateIndex);
+            external != juce::File())
+            images[(size_t) index] = decodeImageFile (external);
+    }
+
+    return images[(size_t) index];
+}
+
+juce::Rectangle<float> channelButtonSpriteBounds (Skin skin, ChannelButton button,
+                                                  int channel)
+{
+    const int buttonIndex = juce::jlimit (0, 2, (int) button);
+    const auto dir = externalSkinDirectory (skin);
+
+    if (dir == juce::File())
+        return {};
+
+    bool hasSprite = false;
+
+    for (int state = 0; state < 3; ++state)
+        if (externalChannelButtonFile (skin, buttonIndex, state) != juce::File())
+        {
+            hasSprite = true;
+            break;
+        }
+
+    if (! hasSprite)
+        return {};
+
+    int width = 0;
+    int height = 0;
+
+    if (skin == activeSkin())
+    {
+        const auto& image = channelButtonImage (button, false, false);
+
+        if (! image.isNull())
+        {
+            width = image.getWidth();
+            height = image.getHeight();
+        }
+    }
+
+    for (int state = 0; state < 3 && width <= 0; ++state)
+    {
+        if (auto external = externalChannelButtonFile (skin, buttonIndex, state);
+            external != juce::File())
+        {
+            if (auto image = decodeImageFile (external); ! image.isNull())
+            {
+                width = image.getWidth();
+                height = image.getHeight();
+            }
+        }
+    }
+
+    if (width <= 0 || height <= 0)
+        return {};
+
+    const int c = juce::jlimit (0, 5, channel);
+
+    if (skin == Skin::test)
+    {
+        // Updated Test export: sprite origins measured against the baked
+        // inactive buttons in background_completo.png (channel 4 origin
+        // X=610 -> X=155 at channel 1, step ≈151.6 px).
+        static constexpr float xOrigins[6] = { 155.0f, 307.0f, 458.0f, 610.0f, 761.0f, 913.0f };
+        static constexpr float yOrigins[3] = { 712.0f, 741.0f, 770.0f };
+        return { xOrigins[c], yOrigins[buttonIndex], (float) width, (float) height };
+    }
+
+    return { channelButtonCenterX (skin, c) - (float) width * 0.5f,
+             channelButtonCenterY (skin, buttonIndex) - (float) height * 0.5f,
+             (float) width, (float) height };
 }
 
 int availableTapeFrameCount()
