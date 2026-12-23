@@ -221,6 +221,8 @@ public:
         toolbar.onBpmChanged = [this] (float bpm) { owner.metronomeBpmChanged (bpm); };
         toolbar.onMetronomeVolumeChanged = [this] (float volume) { owner.metronomeVolumeChanged (volume); };
         toolbar.onSkinToggled = [this] { owner.toggleSkin(); };
+        toolbar.onUndo = [this] { owner.undo(); };
+        toolbar.onRedo = [this] { owner.redo(); };
 
         for (auto& strip : strips)
         {
@@ -547,6 +549,15 @@ bool MainComponent::keyPressed (const juce::KeyPress& key)
     }
 
     const auto mods = key.getModifiers();
+
+    if (mods.isCommandDown() && ! mods.isAltDown())
+    {
+        if (code == 'Z' || code == 'z')
+            return mods.isShiftDown() ? redo() : undo();
+
+        if (code == 'Y' || code == 'y')
+            return redo();
+    }
 
     if (mods.isCommandDown() && (code == 'D' || code == 'd'))
     {
@@ -1095,6 +1106,7 @@ void MainComponent::setTrimInAtPlayhead()
     project.trimStartSeconds = start < 1.0e-6 ? 0.0 : start;
     project.trimEndSeconds = end >= timeline - 1.0e-6 ? 0.0 : end;
 
+    recordHistoryStep ("trim-in", false);
     applyTrimRangeToEngine();
     syncWaveformMarkers();
     updateMarkerUi();
@@ -1129,6 +1141,7 @@ void MainComponent::setTrimOutAtPlayhead()
     project.trimStartSeconds = start;
     project.trimEndSeconds = end >= timeline - 1.0e-6 ? 0.0 : end;
 
+    recordHistoryStep ("trim-out", false);
     applyTrimRangeToEngine();
     syncWaveformMarkers();
     updateMarkerUi();
@@ -1314,6 +1327,9 @@ void MainComponent::handleRecordingFinished()
     syncWaveformMarkers();
     updateMarkerUi();
     markProjectDirty();
+    // Recording added raw audio/layers that undo snapshots do not own, so the
+    // safe behavior is a fresh history baseline after each finished take.
+    resetHistory();
 }
 
 void MainComponent::handleClipTrimmed (int trackIndex, int clipIndex, double newStart, double newEnd)
@@ -1336,6 +1352,7 @@ void MainComponent::handleClipTrimmed (int trackIndex, int clipIndex, double new
     rawPeaksDirty = true;
     overviewTimeline = -1.0;
     lastOverviewMs = 0.0;
+    recordHistoryStep ("clip", false);
     markProjectDirty();
     saveProjectNow();
 
@@ -1363,6 +1380,7 @@ void MainComponent::handleClipMoved (int trackIndex, int clipIndex, double newSt
     rawPeaksDirty = true;
     overviewTimeline = -1.0;
     lastOverviewMs = 0.0;
+    recordHistoryStep ("clip", false);
     markProjectDirty();
     saveProjectNow();
 
@@ -1394,6 +1412,7 @@ void MainComponent::handleClipSliced (int trackIndex, int clipIndex, double cutS
     rawPeaksDirty = true;
     overviewTimeline = -1.0;
     lastOverviewMs = 0.0;
+    recordHistoryStep ("clip", false);
     markProjectDirty();
     saveProjectNow();
 
@@ -1426,6 +1445,7 @@ void MainComponent::handleClipDuplicated (int trackIndex, int clipIndex, double 
     rawPeaksDirty = true;
     overviewTimeline = -1.0;
     lastOverviewMs = 0.0;
+    recordHistoryStep ("clip", false);
     markProjectDirty();
     saveProjectNow();
 
@@ -1455,6 +1475,7 @@ void MainComponent::handleClipDeleted (int trackIndex, int clipIndex)
     rawPeaksDirty = true;
     overviewTimeline = -1.0;
     lastOverviewMs = 0.0;
+    recordHistoryStep ("clip", false);
     markProjectDirty();
     saveProjectNow();
 
@@ -1499,14 +1520,205 @@ void MainComponent::markProjectDirty()
     projectDirty = true;
 }
 
+// ---------------------------------------------------------------------------
+// Undo / Redo
+// ---------------------------------------------------------------------------
+
+ProjectState MainComponent::captureHistoryState()
+{
+    ProjectState state = project;
+    state.sampleRate = engine.getSampleRate() > 1000.0 ? engine.getSampleRate() : 48000.0;
+    state.bitDepth = 24;
+    state.channels = 2;
+
+    for (int t = 0; t < numTracks; ++t)
+    {
+        auto& track = state.tracks[(size_t) t];
+        track.durationSeconds = engine.getTrackDurationSeconds (t);
+        track.settings = parameters.tracks[(size_t) t].snapshot();
+        track.layers = engine.getTrackLayers (t);
+    }
+
+    state.master.eqHigh        = parameters.masterEqHigh.load (std::memory_order_relaxed);
+    state.master.eqMid         = parameters.masterEqMid.load (std::memory_order_relaxed);
+    state.master.eqLow         = parameters.masterEqLow.load (std::memory_order_relaxed);
+    state.master.compThreshold = parameters.masterCompThresh.load (std::memory_order_relaxed);
+    state.master.compMakeup    = parameters.masterCompMakeup.load (std::memory_order_relaxed);
+    state.master.saturation    = parameters.masterSaturation.load (std::memory_order_relaxed);
+    state.master.fader         = parameters.masterFader.load (std::memory_order_relaxed);
+
+    state.reverb.level    = parameters.reverbLevel.load (std::memory_order_relaxed);
+    state.reverb.time     = parameters.reverbTime.load (std::memory_order_relaxed);
+    state.reverb.preDelay = parameters.reverbPreDelay.load (std::memory_order_relaxed);
+    state.reverb.tone     = parameters.reverbTone.load (std::memory_order_relaxed);
+
+    state.metronomeEnabled = parameters.metronomeEnabled.load (std::memory_order_relaxed);
+    state.metronomeBpm = juce::jlimit (30.0f, 300.0f, parameters.metronomeBpm.load (std::memory_order_relaxed));
+    state.metronomeVolume = juce::jlimit (0.0f, 1.0f, parameters.metronomeVolume.load (std::memory_order_relaxed));
+
+    if (stage != nullptr)
+    {
+        state.songLyrics = stage->lyricsPanel.getContent();
+        state.songNotes.clear();
+    }
+
+    return state;
+}
+
+void MainComponent::updateUndoRedoButtons()
+{
+    if (mode != Mode::live || stage == nullptr)
+        return;
+
+    stage->toolbar.setUndoRedoEnabled (! undoHistory.empty(), ! redoHistory.empty());
+}
+
+void MainComponent::resetHistory()
+{
+    undoHistory.clear();
+    redoHistory.clear();
+    lastHistoryTag.clear();
+    lastHistoryTimeMs = -1.0e9;
+
+    if (mode == Mode::live && stage != nullptr)
+        historyCurrentState = captureHistoryState();
+
+    updateUndoRedoButtons();
+}
+
+void MainComponent::recordHistoryStep (const juce::String& tag, bool coalesce)
+{
+    if (mode != Mode::live || stage == nullptr || restoringHistory)
+        return;
+
+    const double now = juce::Time::getMillisecondCounterHiRes();
+    const bool mergeWithLast = coalesce && tag == lastHistoryTag
+                               && now - lastHistoryTimeMs <= 500.0;
+
+    if (! mergeWithLast)
+    {
+        undoHistory.push_back (historyCurrentState);
+
+        if (undoHistory.size() > maxHistoryEntries)
+            undoHistory.erase (undoHistory.begin());
+
+        redoHistory.clear();
+    }
+
+    lastHistoryTag = tag;
+    lastHistoryTimeMs = now;
+    historyCurrentState = captureHistoryState();
+    updateUndoRedoButtons();
+}
+
+void MainComponent::applyHistoryState (const ProjectState& state)
+{
+    if (mode != Mode::live || stage == nullptr)
+        return;
+
+    restoringHistory = true;
+    project = state;
+
+    MixSnapshot mix;
+    for (int t = 0; t < numTracks; ++t)
+        mix.tracks[t] = project.tracks[(size_t) t].settings;
+
+    mix.master = project.master;
+    mix.reverb = project.reverb;
+    mix.clampToRanges();
+    parameters.apply (mix);
+
+    parameters.metronomeEnabled.store (project.metronomeEnabled, std::memory_order_relaxed);
+    parameters.metronomeBpm.store (juce::jlimit (30.0f, 300.0f, project.metronomeBpm),
+                                   std::memory_order_relaxed);
+    parameters.metronomeVolume.store (juce::jlimit (0.0f, 1.0f, project.metronomeVolume),
+                                      std::memory_order_relaxed);
+
+    for (int t = 0; t < numTracks; ++t)
+        engine.setTrackClips (t, project.tracks[(size_t) t].clips);
+
+    updateProjectDurationsFromEngine();
+    stage->lyricsPanel.setContent (project.songLyrics);
+
+    applyTrimRangeToEngine();
+    syncUiFromParameters();
+    syncWaveformMarkers();
+    updateMarkerUi();
+    syncClipOverlay (engine.getTransportState());
+
+    peaksDirty = true;
+    rawPeaksDirty = true;
+    overviewTimeline = -1.0;
+    lastOverviewMs = 0.0;
+    mixPeaks.clear();
+
+    restoringHistory = false;
+    projectDirty = true;
+    saveProjectNow();
+}
+
+bool MainComponent::undo()
+{
+    if (mode != Mode::live || stage == nullptr || restoringHistory)
+        return false;
+
+    if (exporting || engine.isSavingTracks() || engine.getTransportState() == TransportState::recording)
+    {
+        stage->toolbar.setStatus ("Stop before undo", theme::colours::coral);
+        return false;
+    }
+
+    if (undoHistory.empty())
+        return false;
+
+    redoHistory.push_back (historyCurrentState);
+    historyCurrentState = undoHistory.back();
+    undoHistory.pop_back();
+    lastHistoryTag.clear();
+    lastHistoryTimeMs = -1.0e9;
+
+    applyHistoryState (historyCurrentState);
+    stage->toolbar.setStatus ("Edit undone", theme::colours::mute);
+    updateUndoRedoButtons();
+    return true;
+}
+
+bool MainComponent::redo()
+{
+    if (mode != Mode::live || stage == nullptr || restoringHistory)
+        return false;
+
+    if (exporting || engine.isSavingTracks() || engine.getTransportState() == TransportState::recording)
+    {
+        stage->toolbar.setStatus ("Stop before redo", theme::colours::coral);
+        return false;
+    }
+
+    if (redoHistory.empty())
+        return false;
+
+    undoHistory.push_back (historyCurrentState);
+    historyCurrentState = redoHistory.back();
+    redoHistory.pop_back();
+    lastHistoryTag.clear();
+    lastHistoryTimeMs = -1.0e9;
+
+    applyHistoryState (historyCurrentState);
+    stage->toolbar.setStatus ("Edit redone", theme::colours::mute);
+    updateUndoRedoButtons();
+    return true;
+}
+
 void MainComponent::parametersChanged()
 {
+    recordHistoryStep ("parameters", true);
     markProjectDirty();
     peaksDirty = true;
 }
 
 void MainComponent::reverbChanged()
 {
+    recordHistoryStep ("reverb", true);
     markProjectDirty();
 }
 
@@ -1515,6 +1727,7 @@ void MainComponent::trackNameChanged (int index, const juce::String& name)
     if (index >= 0 && index < numTracks)
     {
         project.tracks[(size_t) index].name = name;
+        recordHistoryStep ("track-name-" + juce::String (index), false);
         markProjectDirty();
     }
 }
@@ -1537,12 +1750,14 @@ void MainComponent::metronomeToggled()
     stage->toolbar.setStatus (enabled ? "Metronome on (plays in PLAY/REC)"
                                       : "Metronome off",
                               theme::colours::mute);
+    recordHistoryStep ("metronome", false);
     markProjectDirty();
 }
 
 void MainComponent::metronomeBpmChanged (float bpm)
 {
     parameters.metronomeBpm.store (juce::jlimit (30.0f, 300.0f, bpm), std::memory_order_relaxed);
+    recordHistoryStep ("metronome-bpm", true);
     markProjectDirty();
 }
 
@@ -1553,6 +1768,7 @@ void MainComponent::metronomeVolumeChanged (float volume)
     stage->toolbar.setStatus ("Metronome volume: "
                                   + juce::String ((int) std::lround (volume * 100.0f)) + "%",
                               theme::colours::mute);
+    recordHistoryStep ("metronome-volume", true);
     markProjectDirty();
 }
 
@@ -1834,6 +2050,8 @@ void MainComponent::loadProject (const juce::File& requested, bool isInitial)
         stage->toolbar.setStatus ("Project loaded: " + project.projectName, theme::colours::mute);
 
     refreshProjectsPanel();
+    stage->waveform.resetView();
+    resetHistory();
 }
 
 void MainComponent::saveProjectNow()
@@ -2017,6 +2235,7 @@ void MainComponent::handleLyricsChanged()
 
     project.songLyrics = stage->lyricsPanel.getContent();
     project.songNotes.clear();
+    recordHistoryStep ("lyrics", true);
     markProjectDirty();
 }
 
@@ -2446,6 +2665,7 @@ void MainComponent::importWavIntoTrack (int track)
         safe->overviewTimeline = -1.0;
         safe->lastOverviewMs = 0.0;
         safe->markProjectDirty();
+        safe->resetHistory();
         safe->stage->toolbar.setStatus ("WAV imported into Track " + juce::String (track + 1),
                                         theme::colours::mute);
         safe->grabKeyboardFocus();
@@ -2527,6 +2747,7 @@ void MainComponent::clearTrackRequested (int track)
         safe->lastOverviewMs = 0.0;
         safe->markProjectDirty();
         safe->saveProjectNow();
+        safe->resetHistory();
         safe->stage->toolbar.setStatus ("Track " + juce::String (track + 1) + " cleared - WAV saved in Backups/"
                                             + movedName,
                                         theme::colours::mute);

@@ -142,6 +142,12 @@ a 1 brilhante; damping do Freeverb), no painel **em cima do master**.
     seus faders) e linha de playhead; **clique ou arraste na waveform posiciona
     o playhead** (durante o PLAY o arraste faz fade/silencia a reprodução e o
     metrônomo, como o REW/FFW, para não gerar cliques);
+  - **Zoom e pan horizontais**: a **roda do mouse** sobre a waveform aproxima ou
+    afasta a visão em torno do ponteiro (até ~0,25 s visíveis); **arrastar com o
+    botão do meio** desloca a janela temporal como uma mão; **duplo clique**
+    volta à linha do tempo inteira. O zoom acompanha waveform, grid, clipes,
+    IN/OUT, punch e playhead (recortados ao visor), e fica suspenso no modo
+    rolante da gravação;
   - gravando: envelope rolante do sinal de saída.
   - **Grid de compassos**: o botão **GRID** no canto superior direito do visor
     ativa/desativa um grid minimalista **só de compassos** (4/4 no BPM do
@@ -152,6 +158,16 @@ a 1 brilhante; damping do Freeverb), no painel **em cima do master**.
     linha do tempo; fica oculto no modo rolante da gravação. Os botões
     **GRID/SNAP/IN/OUT/PUNCH IN/PUNCH OUT** ficam dentro de pílulas escuras com
     texto creme/realce para contraste sobre o laranja.
+- **UNDO / REDO (barra superior)**: os botões **UNDO** e **REDO**, à esquerda
+  de **SKIN**, desfazem e refazem até 50 passos de edição do projeto (mover,
+  aparar, fatiar, duplicar e deletar clipes; knobs, faders, M/S/arm e fontes;
+  reverb/master; nomes de pista; metrônomo; letras/anotações; trim IN/OUT). Cada
+  passo restaura o estado no motor e no `.rec`; edições contínuas do mesmo
+  controle em menos de 0,5 s viram um único passo. Os botões só ficam ativos
+  quando há o que desfazer/refazer; trocar de projeto, gravar, importar ou
+  limpar pista recomeça o histórico. Atalhos equivalentes: **Ctrl+Z** e
+  **Ctrl+Shift+Z** / **Ctrl+Y** (desativados enquanto um editor de texto está em
+  foco).
 - **Transporte**: seis teclas na base do deck — REW, STOP (parar/rewind),
   PLAY (play/pause), **PAUSE** (pausa/retoma), FFW e REC. Cada estado
   (inactive/pressed/active) usa diretamente o bitmap correspondente exportado
@@ -661,6 +677,9 @@ a 1 brilhante; damping do Freeverb), no painel **em cima do master**.
 - **Ctrl+D** — duplica o clipe selecionado no próximo espaço livre (no grid se
   o SNAP estiver ligado).
 - **Delete / Backspace** — deleta o clipe selecionado (modo de clipes/Solo).
+- **Ctrl+Z** — desfaz a última edição do projeto (clipes, parâmetros, trim,
+  nomes, metrônomo, letras).
+- **Ctrl+Shift+Z** / **Ctrl+Y** — refaz a edição desfeita.
 - **Alt** (durante o arraste de um clipe) — desliga temporariamente o snap do
   SNAP para posicionar/aparar livremente.
 - Atalhos são ignorados enquanto o nome de uma pista está sendo editado.
@@ -954,7 +973,7 @@ preview.png                          prévia renderizada do skin Light
 preview-ssl.png                      prévia renderizada do skin SSL
 Source/
   Main.cpp                           JUCEApplication, janela com proporção travada, --render-preview, --skin light|ssl, --metronome-selftest, --piano-selftest, --sampled-selftest, --drums-selftest, --clips-selftest
-  MainComponent.h/.cpp               Stage 1820x1080, troca de skin (Light/SSL), timer 60 Hz, projeto, autosave, biblioteca de projetos (painel central, scan de subpastas, criar/trocar), comandos, atalhos, IN/OUT/PUNCH IN/PUNCH OUT, clipes/Solo (mover, aparar, fatiar, duplicar, deletar)
+  MainComponent.h/.cpp               Stage 1820x1080, troca de skin (Light/SSL), timer 60 Hz, projeto, autosave, histórico undo/redo (até 50 passos, Ctrl+Z/Ctrl+Y), biblioteca de projetos (painel central, scan de subpastas, criar/trocar), comandos, atalhos, IN/OUT/PUNCH IN/PUNCH OUT, clipes/Solo (mover, aparar, fatiar, duplicar, deletar)
   AppInfo.h
   Audio/
     MixSettings.h                    structs normalizados + mapeamentos (trim, fader, dB, Hz...)
@@ -978,8 +997,8 @@ Source/
     MasterStrip.h/.cpp               overlay do master 3D (HIGH/MID/LOW/COMP/SAT, fader, 2 medidores L/R de 9 px na fenda preta de 23,95 px, GR; sem knob GAIN)
     ReverbPanel.h/.cpp               overlay do reverb 3D (LEVEL/TIME/PRE-DELAY/TONE)
     DeckPanel.h/.cpp                 ReelPanel (quadros Tape_XXXX.png), VuPanel (agulha), CounterPanel (dígitos), TransportButton 3D (REW/STOP/PLAY/PAUSE/FFW/REC em X/Y do export_ui, STOP 103 px)
-    WaveformPanel.h/.cpp             visor full-width (1702x86): waveform em tinta escura no Light e verde de display antigo sobre preto no SSL, grid de compassos, faixas de clipes no Solo (linhas empilhadas por camada; arrastar corpo para mover, laterais para aparar, fatiar no playhead, duplicar, deletar; snap ao grid), marcadores e botões GRID/SNAP/IN/OUT/PUNCH IN/PUNCH OUT com cores por skin
-    Toolbar.h/.cpp                   barra de comandos sobreposta à top-bar do render (projeto, status, METRÔNOMO + volume + LEDs de tempo + BPM, botão SKIN: LIGHT/SSL, LYRICS, MONITOR/PROJETO/EXPORTAR/ÁUDIO) com paleta clara no Light e escura no SSL
+    WaveformPanel.h/.cpp             visor full-width (1702x86): waveform em tinta escura no Light e verde de display antigo sobre preto no SSL, zoom pela roda do mouse e pan arrastando com o botão do meio (duplo clique restaura a visão completa), grid de compassos, faixas de clipes no Solo (linhas empilhadas por camada; arrastar corpo para mover, laterais para aparar, fatiar no playhead, duplicar, deletar; snap ao grid), marcadores e botões GRID/SNAP/IN/OUT/PUNCH IN/PUNCH OUT com cores por skin
+    Toolbar.h/.cpp                   barra de comandos sobreposta à top-bar do render (projeto, status, METRÔNOMO + volume + LEDs de tempo + BPM, UNDO/REDO, botão SKIN: LIGHT/SSL, LYRICS, MONITOR/PROJETO/EXPORTAR/ÁUDIO) com paleta clara no Light e escura no SSL
     ProjectsPanel.h/.cpp             janela central compacta (420x700 lógicos) vetorial da biblioteca de projetos (pasta-base, CHANGE FOLDER, REFRESH, lista clicável com OPEN, campo de nome + NEW PROJECT, status, X)
     LyricsPanel.h/.cpp               painel lateral direito real (441x1080, arte Painel-lateral.png do skin ativo) com um único editor multilinha para letras e anotações, contagem de caracteres, X para fechar e salvamento automático no campo `lyrics` do `.rec`
     LookAndFeel.h/.cpp               cores dos widgets JUCE + popups/menus compactos no tema escuro (Rubik, cartão arredondado, cabeçalhos de seção com ponto, item selecionado com ponto azul, dica à direita)

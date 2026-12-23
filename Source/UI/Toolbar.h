@@ -112,6 +112,7 @@ public:
     void setCommandEnabled (bool projectEnabled, bool exportEnabled);
     void setSkinName (const juce::String& name);
     void setLyricsPanelOpen (bool open);
+    void setUndoRedoEnabled (bool canUndo, bool canRedo);
 
     std::function<void()> onChooseProject;
     std::function<void()> onLyricsToggled;
@@ -122,6 +123,8 @@ public:
     std::function<void (float)> onBpmChanged;
     std::function<void (float)> onMetronomeVolumeChanged;
     std::function<void()> onSkinToggled;
+    std::function<void()> onUndo;
+    std::function<void()> onRedo;
 
     void paint (juce::Graphics&) override;
     void resized() override;
@@ -133,6 +136,8 @@ private:
     ToolbarButton exportButton;
     ToolbarButton audioButton;
     ToolbarButton skinButton;
+    ToolbarButton undoButton;
+    ToolbarButton redoButton;
 
     ToolbarButton metronomeButton;
     BpmControl bpmControl;

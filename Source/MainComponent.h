@@ -129,6 +129,15 @@ private:
     void updateProjectDurationsFromEngine();
     void markProjectDirty();
 
+    // ---- Undo / Redo (project edits, clips, parameters, lyrics) -------------
+    ProjectState captureHistoryState();
+    void resetHistory();
+    void recordHistoryStep (const juce::String& tag, bool coalesce = false);
+    void applyHistoryState (const ProjectState& state);
+    bool undo();
+    bool redo();
+    void updateUndoRedoButtons();
+
     // ---- Projects side panel ------------------------------------------------
     void toggleProjectsPanel();
     void setProjectsPanelOpen (bool shouldOpen);
@@ -177,6 +186,13 @@ private:
     std::array<std::vector<float>, numTracks> trackRawPeaks;
     bool projectDirty { false };
     bool lyricsPanelOpen { false };
+    static constexpr size_t maxHistoryEntries = 50;
+    std::vector<ProjectState> undoHistory;
+    std::vector<ProjectState> redoHistory;
+    ProjectState historyCurrentState;
+    juce::String lastHistoryTag;
+    double lastHistoryTimeMs { -1.0e9 };
+    bool restoringHistory { false };
     double rollingAccumMs { 0.0 };
     float rollingPeak { 0.0f };
     double overviewTimeline { -1.0 };

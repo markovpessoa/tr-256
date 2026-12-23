@@ -57,6 +57,7 @@ WaveformPanel::WaveformPanel()
     markOutButton.setTooltip ("Set OUT (trim end) at the playhead");
     punchButton.setTooltip ("Arm punch-in at the playhead: REC pre-rolls, then records from the punch-in point");
     punchOutButton.setTooltip ("Arm punch-out at the playhead: recording leaves REC automatically here and keeps playing");
+    setTooltip ("Waveform: mouse wheel zooms horizontally, middle-button drag pans, double-click fits the whole timeline");
 
     gridButton.onClick = [this] { setGridEnabled (! gridEnabled); };
     snapButton.onClick = [this] { setSnapEnabled (! snapEnabled); };
@@ -96,16 +97,109 @@ bool WaveformPanel::shouldSnap (const juce::ModifierKeys& mods) const noexcept
     return snapEnabled && ! mods.isAltDown();
 }
 
-double WaveformPanel::clipTimeFromX (float x) const noexcept
+bool WaveformPanel::isViewZoomed() const noexcept
 {
-    const float waveX = contentInset;
-    const float waveW = (float) getWidth() - 2.0f * contentInset;
+    if (timelineSeconds <= 1.0e-6)
+        return false;
 
-    if (waveW <= 1.0f || timelineSeconds <= 0.0)
+    return viewStartSeconds > 1.0e-5
+           || viewEndSeconds < timelineSeconds - 1.0e-5;
+}
+
+double WaveformPanel::visibleSpan() const noexcept
+{
+    if (timelineSeconds <= 1.0e-6)
         return 0.0;
 
-    const double normalised = juce::jlimit (0.0, 1.0, (double) (x - waveX) / (double) waveW);
-    return normalised * timelineSeconds;
+    return juce::jmax (1.0e-6, viewEndSeconds - viewStartSeconds);
+}
+
+double WaveformPanel::minimumVisibleSpan() const noexcept
+{
+    return juce::jmin (timelineSeconds, 0.25);
+}
+
+float WaveformPanel::xForTime (double seconds) const noexcept
+{
+    const float waveX = contentInset;
+    const float waveW = (float) juce::jmax (0, getWidth()) - 2.0f * contentInset;
+    const double span = visibleSpan();
+
+    if (waveW <= 1.0f || span <= 0.0)
+        return waveX;
+
+    return waveX + (float) ((seconds - viewStartSeconds) / span) * waveW;
+}
+
+double WaveformPanel::timeFromX (float x) const noexcept
+{
+    const float waveX = contentInset;
+    const float waveW = (float) juce::jmax (0, getWidth()) - 2.0f * contentInset;
+    const double span = visibleSpan();
+
+    if (waveW <= 1.0f || span <= 0.0)
+        return 0.0;
+
+    const double norm = juce::jlimit (0.0, 1.0, (double) (x - waveX) / (double) waveW);
+    return viewStartSeconds + norm * span;
+}
+
+double WaveformPanel::clipTimeFromX (float x) const noexcept
+{
+    if (timelineSeconds <= 0.0)
+        return 0.0;
+
+    return juce::jlimit (0.0, timelineSeconds, timeFromX (x));
+}
+
+void WaveformPanel::resetView()
+{
+    panning = false;
+    viewFollowsTimeline = true;
+    viewStartSeconds = 0.0;
+    viewEndSeconds = juce::jmax (0.0, timelineSeconds);
+    repaint();
+}
+
+void WaveformPanel::zoomAtX (float x, double zoomFactor)
+{
+    if (rollingMode || timelineSeconds <= 1.0e-6 || zoomFactor <= 0.0)
+        return;
+
+    const double oldSpan = visibleSpan();
+    const double minSpan = minimumVisibleSpan();
+    const double newSpan = juce::jlimit (minSpan, timelineSeconds, oldSpan / zoomFactor);
+
+    if (std::abs (newSpan - oldSpan) < 1.0e-9)
+        return;
+
+    const float waveX = contentInset;
+    const float waveW = (float) juce::jmax (0, getWidth()) - 2.0f * contentInset;
+    const double anchorFraction = waveW > 1.0f
+                                      ? juce::jlimit (0.0, 1.0, (double) (x - waveX) / (double) waveW)
+                                      : 0.5;
+    const double anchorTime = viewStartSeconds + anchorFraction * oldSpan;
+    double newStart = anchorTime - anchorFraction * newSpan;
+    newStart = juce::jlimit (0.0, juce::jmax (0.0, timelineSeconds - newSpan), newStart);
+
+    viewStartSeconds = newStart;
+    viewEndSeconds = newStart + newSpan;
+    viewFollowsTimeline = newSpan >= timelineSeconds - 1.0e-5
+                          && viewStartSeconds <= 1.0e-5;
+    repaint();
+}
+
+void WaveformPanel::beginPan (const juce::MouseEvent& e)
+{
+    panning = true;
+    seeking = false;
+    pendingClipClick = false;
+    pendingLane = -1;
+    pendingClip = -1;
+    panStartMouseX = e.position.x;
+    panStartViewStart = viewStartSeconds;
+    panStartViewEnd = viewEndSeconds;
+    setMouseCursor (juce::MouseCursor::DraggingHandCursor);
 }
 
 double WaveformPanel::playheadSeconds() const noexcept
@@ -350,8 +444,6 @@ juce::Rectangle<float> WaveformPanel::clipRectFor (int laneIndex, int clipIndex,
         end = dragNewEnd;
     }
 
-    const float waveX = contentInset;
-    const float waveW = (float) getWidth() - 2.0f * contentInset;
     const int laneCount = (int) clipLanes.size();
     const float totalH = (float) getHeight() - 4.0f;
     const float slotH = totalH / (float) juce::jmax (1, laneCount);
@@ -376,8 +468,8 @@ juce::Rectangle<float> WaveformPanel::clipRectFor (int laneIndex, int clipIndex,
     const float clipY = laneY + (float) rowIndex * rowH + rowGap * 0.5f;
     const float clipH = juce::jmax (3.0f, rowH - rowGap);
 
-    const float x0 = waveX + (float) (start / timelineSeconds) * waveW;
-    const float x1 = waveX + (float) (end / timelineSeconds) * waveW;
+    const float x0 = xForTime (start);
+    const float x1 = xForTime (end);
 
     return { x0, clipY, juce::jmax (2.0f, x1 - x0), clipH };
 }
@@ -516,13 +608,36 @@ void WaveformPanel::setTimelineSeconds (double seconds)
 {
     seconds = juce::jmax (0.0, seconds);
 
-    if (std::abs (seconds - timelineSeconds) > 1.0e-6)
-    {
-        timelineSeconds = seconds;
+    if (std::abs (seconds - timelineSeconds) <= 1.0e-6)
+        return;
 
-        if (gridEnabled)
-            repaint();
+    const double previous = timelineSeconds;
+    timelineSeconds = seconds;
+
+    if (timelineSeconds <= 1.0e-6)
+    {
+        viewStartSeconds = 0.0;
+        viewEndSeconds = 0.0;
+        viewFollowsTimeline = true;
     }
+    else if (viewFollowsTimeline || previous <= 1.0e-6)
+    {
+        viewStartSeconds = 0.0;
+        viewEndSeconds = timelineSeconds;
+        viewFollowsTimeline = true;
+    }
+    else
+    {
+        const double span = juce::jlimit (minimumVisibleSpan(), timelineSeconds,
+                                          juce::jmax (1.0e-6, viewEndSeconds - viewStartSeconds));
+        const double start = juce::jlimit (0.0, juce::jmax (0.0, timelineSeconds - span),
+                                           viewStartSeconds);
+        viewStartSeconds = start;
+        viewEndSeconds = start + span;
+        viewFollowsTimeline = span >= timelineSeconds - 1.0e-5 && start <= 1.0e-5;
+    }
+
+    repaint();
 }
 
 void WaveformPanel::setMarkerButtonsEnabled (bool shouldEnable)
@@ -575,7 +690,11 @@ void WaveformPanel::setOverview (const std::vector<float>& peaks, double playhea
     // stored position is only advanced when repainting, so slow movement on
     // long timelines accumulates instead of being swallowed every tick.
     const double width = (double) juce::jmax (1, getWidth());
-    const bool playheadMoved = std::abs (playheadPosition - playheadNormalised) * width >= 0.25;
+    const double visibleFraction = timelineSeconds > 1.0e-6
+                                       ? juce::jlimit (1.0e-6, 1.0, visibleSpan() / timelineSeconds)
+                                       : 1.0;
+    const double onScreenWidth = width / visibleFraction;
+    const bool playheadMoved = std::abs (playheadPosition - playheadNormalised) * onScreenWidth >= 0.25;
     const bool changed = overviewPeaks != peaks
                          || playheadMoved
                          || hasAudio != hasAudioIn;
@@ -596,6 +715,10 @@ void WaveformPanel::setRollingMode (bool shouldRoll)
     {
         rollingMode = shouldRoll;
         rolling.clear();
+
+        if (rollingMode)
+            resetView();
+
         repaint();
     }
 }
@@ -675,7 +798,38 @@ void WaveformPanel::paint (juce::Graphics& g)
     }
     else if (hasAudio && overviewPeaks.size() >= 2)
     {
-        values = overviewPeaks;
+        const bool zoomed = timelineSeconds > 1.0e-6
+                            && (viewStartSeconds > 1.0e-5
+                                || viewEndSeconds < timelineSeconds - 1.0e-5);
+
+        if (zoomed)
+        {
+            // Resample the overview peaks across the visible time range so
+            // zooming stretches the waveform smoothly instead of scaling a
+            // fixed 1024-point shape past the display resolution.
+            const int sampleCount = juce::jlimit (2, 4096, (int) std::ceil (waveW) + 1);
+            values.resize ((size_t) sampleCount);
+            const double n = (double) overviewPeaks.size();
+            const double u0 = viewStartSeconds / timelineSeconds;
+            const double u1 = viewEndSeconds / timelineSeconds;
+
+            for (int i = 0; i < sampleCount; ++i)
+            {
+                const double t = (double) i / (double) (sampleCount - 1);
+                const double u = juce::jlimit (0.0, 1.0, u0 + (u1 - u0) * t);
+                const double bin = juce::jlimit (0.0, n - 1.0, u * (n - 1.0));
+                const int i0 = (int) std::floor (bin);
+                const int i1 = juce::jmin ((int) n - 1, i0 + 1);
+                const double frac = bin - (double) i0;
+                values[(size_t) i] = (float) (overviewPeaks[(size_t) i0]
+                                             + (overviewPeaks[(size_t) i1]
+                                                - overviewPeaks[(size_t) i0]) * frac);
+            }
+        }
+        else
+        {
+            values = overviewPeaks;
+        }
     }
 
     if (values.size() < 2)
@@ -720,24 +874,34 @@ void WaveformPanel::paint (juce::Graphics& g)
                                                    juce::PathStrokeType::rounded));
     }
 
+    // All waveform/overlay drawing below is clipped to the visor area so a
+    // zoomed clip or marker outside the visible range never leaks over the
+    // surrounding faceplate or corner buttons.
+    const float viewLeft = waveX;
+    const float viewRight = waveX + waveW;
+    g.saveState();
+    g.reduceClipRegion ((int) std::floor (viewLeft), 0,
+                        (int) std::ceil (waveW) + 1, getHeight());
+
     // ---- Minimalist bar-only grid -------------------------------------------
     if (gridEnabled && ! rollingMode && timelineSeconds > 0.0)
     {
         const double bpm = (double) juce::jlimit (30.0f, 300.0f, gridBpm);
         const double barSeconds = 4.0 * 60.0 / bpm;
-        const int lastBar = (int) std::floor (timelineSeconds / barSeconds + 1.0e-9);
+        const int firstBar = juce::jmax (0, (int) std::floor (viewStartSeconds / barSeconds + 1.0e-9));
+        const int lastBar = (int) std::floor (viewEndSeconds / barSeconds + 1.0e-9);
         const float gridTop = 2.0f;
         const float gridBottom = (float) getHeight() - 2.0f;
 
         g.setColour (dark ? theme::ssl::displayGreen.withAlpha (0.22f)
                           : theme::light::waveformInk.withAlpha (0.22f));
 
-        for (int bar = 0; bar <= lastBar; ++bar)
+        for (int bar = firstBar; bar <= lastBar; ++bar)
         {
             const double barTime = (double) bar * barSeconds;
-            const float x = waveX + (float) (barTime / timelineSeconds) * waveW;
+            const float x = xForTime (barTime);
 
-            if (x < waveX - 0.5f || x > waveX + waveW + 0.5f)
+            if (x < viewLeft - 0.5f || x > viewRight + 0.5f)
                 continue;
 
             g.drawLine (x, gridTop, x, gridBottom, 1.0f);
@@ -752,8 +916,8 @@ void WaveformPanel::paint (juce::Graphics& g)
     const float lineBottom = waveY + waveH + 4.0f;
     const bool hasTrimIn = trimStart > 1.0e-6;
     const bool hasTrimOut = trimEnd < 1.0 - 1.0e-6;
-    const float inX = waveX + (float) trimStart * waveW;
-    const float outX = waveX + (float) trimEnd * waveW;
+    const float inX = xForTime (trimStart * timelineSeconds);
+    const float outX = xForTime (trimEnd * timelineSeconds);
 
     {
         // No frame here: the black glass display window is baked into the 3D
@@ -761,94 +925,123 @@ void WaveformPanel::paint (juce::Graphics& g)
         if (hasTrimIn)
         {
             const auto trimColour = dark ? theme::colours::coral : theme::light::waveformTrim;
-            g.setColour (dark ? theme::colours::bg.withAlpha (0.78f)
-                              : theme::light::waveformInk.withAlpha (0.40f));
-            g.fillRect (juce::Rectangle<float> (waveX, lineTop, inX - waveX, lineBottom - lineTop));
-            g.setColour (trimColour);
-            g.drawLine (inX, lineTop, inX, lineBottom, 1.8f);
+            const float shadeRight = juce::jlimit (viewLeft, viewRight, inX);
 
-            juce::Path flag;
-            flag.addTriangle (inX, lineTop, inX + 8.0f, lineTop + 4.0f, inX, lineTop + 8.0f);
-            g.fillPath (flag);
-            theme::drawText (g, "IN", { inX + 5.0f, lineTop + 8.0f, 34.0f, 12.0f },
-                             juce::Justification::centredLeft,
-                             theme::font (theme::Weight::semibold, 9.0f, 0.08f), trimColour);
+            if (shadeRight > viewLeft)
+            {
+                g.setColour (dark ? theme::colours::bg.withAlpha (0.78f)
+                                  : theme::light::waveformInk.withAlpha (0.40f));
+                g.fillRect (juce::Rectangle<float> (viewLeft, lineTop, shadeRight - viewLeft,
+                                                    lineBottom - lineTop));
+            }
+
+            if (inX >= viewLeft - 0.5f && inX <= viewRight + 0.5f)
+            {
+                g.setColour (trimColour);
+                g.drawLine (inX, lineTop, inX, lineBottom, 1.8f);
+
+                juce::Path flag;
+                flag.addTriangle (inX, lineTop, inX + 8.0f, lineTop + 4.0f, inX, lineTop + 8.0f);
+                g.fillPath (flag);
+                theme::drawText (g, "IN", { inX + 5.0f, lineTop + 8.0f, 34.0f, 12.0f },
+                                 juce::Justification::centredLeft,
+                                 theme::font (theme::Weight::semibold, 9.0f, 0.08f), trimColour);
+            }
         }
 
         if (hasTrimOut)
         {
             const auto trimColour = dark ? theme::colours::coral : theme::light::waveformTrim;
-            g.setColour (dark ? theme::colours::bg.withAlpha (0.78f)
-                              : theme::light::waveformInk.withAlpha (0.40f));
-            g.fillRect (juce::Rectangle<float> (outX, lineTop, waveX + waveW - outX, lineBottom - lineTop));
-            g.setColour (trimColour);
-            g.drawLine (outX, lineTop, outX, lineBottom, 1.8f);
+            const float shadeLeft = juce::jlimit (viewLeft, viewRight, outX);
 
-            juce::Path flag;
-            flag.addTriangle (outX, lineTop, outX - 8.0f, lineTop + 4.0f, outX, lineTop + 8.0f);
-            g.fillPath (flag);
-            theme::drawText (g, "OUT", { outX - 41.0f, lineTop + 8.0f, 36.0f, 12.0f },
-                             juce::Justification::centredRight,
-                             theme::font (theme::Weight::semibold, 9.0f, 0.08f), trimColour);
+            if (shadeLeft < viewRight)
+            {
+                g.setColour (dark ? theme::colours::bg.withAlpha (0.78f)
+                                  : theme::light::waveformInk.withAlpha (0.40f));
+                g.fillRect (juce::Rectangle<float> (shadeLeft, lineTop, viewRight - shadeLeft,
+                                                    lineBottom - lineTop));
+            }
+
+            if (outX >= viewLeft - 0.5f && outX <= viewRight + 0.5f)
+            {
+                g.setColour (trimColour);
+                g.drawLine (outX, lineTop, outX, lineBottom, 1.8f);
+
+                juce::Path flag;
+                flag.addTriangle (outX, lineTop, outX - 8.0f, lineTop + 4.0f, outX, lineTop + 8.0f);
+                g.fillPath (flag);
+                theme::drawText (g, "OUT", { outX - 41.0f, lineTop + 8.0f, 36.0f, 12.0f },
+                                 juce::Justification::centredRight,
+                                 theme::font (theme::Weight::semibold, 9.0f, 0.08f), trimColour);
+            }
         }
 
         if (punchMarkerVisible)
         {
-            const float punchX = waveX + (float) punchMarker * waveW;
+            const float punchX = xForTime (punchMarker * timelineSeconds);
             const juce::Colour punchColour = dark ? juce::Colour (0xffffa53a)
                                                   : theme::light::waveformPunch;
 
-            g.setColour (punchColour.withAlpha (0.22f));
-            g.drawLine (punchX, lineTop, punchX, lineBottom, 4.0f);
-            g.setColour (punchColour);
-            g.drawLine (punchX, lineTop, punchX, lineBottom, 1.8f);
+            if (punchX >= viewLeft - 0.5f && punchX <= viewRight + 0.5f)
+            {
+                g.setColour (punchColour.withAlpha (0.22f));
+                g.drawLine (punchX, lineTop, punchX, lineBottom, 4.0f);
+                g.setColour (punchColour);
+                g.drawLine (punchX, lineTop, punchX, lineBottom, 1.8f);
 
-            juce::Path flag;
-            flag.addTriangle (punchX, lineTop, punchX + 8.0f, lineTop + 4.0f, punchX, lineTop + 8.0f);
-            g.fillPath (flag);
-            theme::drawText (g, "PUNCH IN", { punchX + 5.0f, lineTop + 8.0f, 62.0f, 12.0f },
-                             juce::Justification::centredLeft,
-                             theme::font (theme::Weight::semibold, 9.0f, 0.08f), punchColour);
+                juce::Path flag;
+                flag.addTriangle (punchX, lineTop, punchX + 8.0f, lineTop + 4.0f, punchX, lineTop + 8.0f);
+                g.fillPath (flag);
+                theme::drawText (g, "PUNCH IN", { punchX + 5.0f, lineTop + 8.0f, 62.0f, 12.0f },
+                                 juce::Justification::centredLeft,
+                                 theme::font (theme::Weight::semibold, 9.0f, 0.08f), punchColour);
+            }
         }
 
         if (punchOutMarkerVisible)
         {
-            const float punchOutX = waveX + (float) punchOutMarker * waveW;
+            const float punchOutX = xForTime (punchOutMarker * timelineSeconds);
             const juce::Colour punchOutColour = dark ? juce::Colour (0xffffa53a)
                                                      : theme::light::waveformPunch;
 
-            g.setColour (punchOutColour.withAlpha (0.22f));
-            g.drawLine (punchOutX, lineTop, punchOutX, lineBottom, 4.0f);
-            g.setColour (punchOutColour);
-            g.drawLine (punchOutX, lineTop, punchOutX, lineBottom, 1.8f);
+            if (punchOutX >= viewLeft - 0.5f && punchOutX <= viewRight + 0.5f)
+            {
+                g.setColour (punchOutColour.withAlpha (0.22f));
+                g.drawLine (punchOutX, lineTop, punchOutX, lineBottom, 4.0f);
+                g.setColour (punchOutColour);
+                g.drawLine (punchOutX, lineTop, punchOutX, lineBottom, 1.8f);
 
-            juce::Path flag;
-            flag.addTriangle (punchOutX, lineTop, punchOutX - 8.0f, lineTop + 4.0f, punchOutX, lineTop + 8.0f);
-            g.fillPath (flag);
-            theme::drawText (g, "PUNCH OUT", { punchOutX - 70.0f, lineTop + 8.0f, 64.0f, 12.0f },
-                             juce::Justification::centredRight,
-                             theme::font (theme::Weight::semibold, 9.0f, 0.08f), punchOutColour);
+                juce::Path flag;
+                flag.addTriangle (punchOutX, lineTop, punchOutX - 8.0f, lineTop + 4.0f, punchOutX, lineTop + 8.0f);
+                g.fillPath (flag);
+                theme::drawText (g, "PUNCH OUT", { punchOutX - 70.0f, lineTop + 8.0f, 64.0f, 12.0f },
+                                 juce::Justification::centredRight,
+                                 theme::font (theme::Weight::semibold, 9.0f, 0.08f), punchOutColour);
+            }
         }
     }
 
     if (! rollingMode && hasAudio)
     {
-        const float px = waveX + juce::jlimit (0.0f, 1.0f, (float) playheadNormalised) * waveW;
-        g.setColour (dark ? theme::ssl::displayGreenBright.withAlpha (0.95f)
-                          : theme::light::waveformInk.withAlpha (0.90f));
-        g.drawLine (px, waveY - 4.0f, px, waveY + waveH + 4.0f, 1.8f);
+        const float px = xForTime (playheadNormalised * timelineSeconds);
+
+        if (px >= viewLeft - 0.5f && px <= viewRight + 0.5f)
+        {
+            g.setColour (dark ? theme::ssl::displayGreenBright.withAlpha (0.95f)
+                              : theme::light::waveformInk.withAlpha (0.90f));
+            g.drawLine (px, waveY - 4.0f, px, waveY + waveH + 4.0f, 1.8f);
+        }
     }
+
+    g.restoreState();
 }
 
 void WaveformPanel::seekFromPosition (juce::Point<float> position)
 {
-    const float waveX = contentInset;
-    const float waveW = (float) getWidth() - 2.0f * contentInset;
-
-    if (waveW <= 1.0f)
+    if (timelineSeconds <= 0.0)
         return;
 
-    const double normalised = juce::jlimit (0.0, 1.0, (double) (position.x - waveX) / (double) waveW);
+    const double normalised = juce::jlimit (0.0, 1.0, timeFromX (position.x) / timelineSeconds);
 
     if (onSeekRequested != nullptr)
         onSeekRequested (normalised);
@@ -905,6 +1098,12 @@ void WaveformPanel::mouseDown (const juce::MouseEvent& e)
             repaint();
         }
 
+        return;
+    }
+
+    if (e.mods.isMiddleButtonDown())
+    {
+        beginPan (e);
         return;
     }
 
@@ -983,6 +1182,27 @@ void WaveformPanel::mouseDown (const juce::MouseEvent& e)
 
 void WaveformPanel::mouseDrag (const juce::MouseEvent& e)
 {
+    if (panning)
+    {
+        if (rollingMode || timelineSeconds <= 1.0e-6)
+            return;
+
+        const float waveW = (float) getWidth() - 2.0f * contentInset;
+        const double span = panStartViewEnd - panStartViewStart;
+
+        if (waveW <= 1.0f || span <= 0.0 || span >= timelineSeconds - 1.0e-5)
+            return;
+
+        const double deltaSeconds = -((double) (e.position.x - panStartMouseX) / (double) waveW) * span;
+        const double newStart = juce::jlimit (0.0, juce::jmax (0.0, timelineSeconds - span),
+                                              panStartViewStart + deltaSeconds);
+        viewStartSeconds = newStart;
+        viewEndSeconds = newStart + span;
+        viewFollowsTimeline = false;
+        repaint();
+        return;
+    }
+
     if (pendingClipClick && ! draggingClip)
     {
         if (pendingClickPos.getDistanceFrom (e.position) <= 3.0f)
@@ -1110,6 +1330,14 @@ void WaveformPanel::mouseDrag (const juce::MouseEvent& e)
 
 void WaveformPanel::mouseUp (const juce::MouseEvent& e)
 {
+    if (panning)
+    {
+        panning = false;
+        setMouseCursor (juce::MouseCursor::PointingHandCursor);
+        repaint();
+        return;
+    }
+
     if (pendingClipClick && ! draggingClip)
     {
         pendingClipClick = false;
@@ -1177,6 +1405,9 @@ void WaveformPanel::mouseUp (const juce::MouseEvent& e)
 
 void WaveformPanel::mouseMove (const juce::MouseEvent& e)
 {
+    if (panning)
+        return;
+
     if (draggingClip || pendingClipClick)
         return;
 
@@ -1217,8 +1448,32 @@ void WaveformPanel::mouseExit (const juce::MouseEvent&)
         repaint();
     }
 
-    if (! draggingClip && ! pendingClipClick)
+    if (! draggingClip && ! pendingClipClick && ! panning)
         setMouseCursor (juce::MouseCursor::PointingHandCursor);
+}
+
+void WaveformPanel::mouseWheelMove (const juce::MouseEvent& e, const juce::MouseWheelDetails& wheel)
+{
+    if (rollingMode || timelineSeconds <= 1.0e-6)
+        return;
+
+    const float delta = std::abs (wheel.deltaY) > 0.0f ? wheel.deltaY : wheel.deltaX;
+
+    if (std::abs (delta) <= 1.0e-7f)
+        return;
+
+    // Wheel up zooms in around the pointer; wheel down zooms back out.
+    const double factor = std::pow (2.0, (double) delta * 1.5);
+    zoomAtX (e.position.x, factor);
+}
+
+void WaveformPanel::mouseDoubleClick (const juce::MouseEvent& e)
+{
+    if (e.mods.isPopupMenu() || e.mods.isMiddleButtonDown() || rollingMode)
+        return;
+
+    if (isViewZoomed())
+        resetView();
 }
 
 } // namespace seis

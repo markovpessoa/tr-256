@@ -19,7 +19,8 @@ namespace seis
     The IN / OUT / PUNCH IN / PUNCH OUT marker buttons sit in its top-right
     corner.
 */
-class WaveformPanel final : public juce::Component
+class WaveformPanel final : public juce::Component,
+                            public juce::SettableTooltipClient
 {
 public:
     /** One soloed track's clip overlay lane. Each distinct clip layer is drawn
@@ -58,6 +59,11 @@ public:
     bool isSnapEnabled() const noexcept { return snapEnabled; }
     void setGridBpm (float bpm);
     void setTimelineSeconds (double seconds);
+
+    /** Horizontal waveform zoom/pan (mouse wheel zooms around the pointer,
+        middle-button drag pans). resetView() fits the whole timeline again. */
+    void resetView();
+    bool isViewZoomed() const noexcept;
 
     void setPunchActive (bool active) { punchButton.setActive (active); }
     void setPunchOutActive (bool active) { punchOutButton.setActive (active); }
@@ -111,6 +117,8 @@ public:
     void mouseUp (const juce::MouseEvent&) override;
     void mouseMove (const juce::MouseEvent&) override;
     void mouseExit (const juce::MouseEvent&) override;
+    void mouseWheelMove (const juce::MouseEvent&, const juce::MouseWheelDetails&) override;
+    void mouseDoubleClick (const juce::MouseEvent&) override;
 
 private:
     void seekFromPosition (juce::Point<float> position);
@@ -123,7 +131,17 @@ private:
     double barGridSeconds() const noexcept;
     bool shouldSnap (const juce::ModifierKeys& mods) const noexcept;
     double playheadSeconds() const noexcept;
+    double visibleSpan() const noexcept;
+    double minimumVisibleSpan() const noexcept;
+    float xForTime (double seconds) const noexcept;
+    double timeFromX (float x) const noexcept;
+    void zoomAtX (float x, double zoomFactor);
+    void beginPan (const juce::MouseEvent& e);
     bool seeking { false };
+    bool panning { false };
+    float panStartMouseX { 0.0f };
+    double panStartViewStart { 0.0 };
+    double panStartViewEnd { 0.0 };
     bool draggingClip { false };
     int dragLane { -1 };
     int dragClip { -1 };
@@ -165,6 +183,9 @@ private:
     bool gridEnabled { false };
     float gridBpm { 120.0f };
     double timelineSeconds { 0.0 };
+    double viewStartSeconds { 0.0 };
+    double viewEndSeconds { 0.0 };
+    bool viewFollowsTimeline { true };
 
     MarkerButton gridButton;
     MarkerButton snapButton;
