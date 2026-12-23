@@ -35,8 +35,9 @@ public:
 
     /** Fixed logical canvas: the full Blender 3D background image
         (1820 x 1080, no crop), including the header bar and waveform display.
-        The lyrics/notes side panel is attached to its right edge (441 px), so
-        the logical canvas grows to 2261 x 1080 while that panel is open. */
+        Either right-side drawer (projects or lyrics/notes) is attached to its
+        right edge (441 px), so the logical canvas grows to 2261 x 1080 while
+        one is open. */
     static constexpr int canvasWidth = 1820;
     static constexpr int canvasHeight = 1080;
     static constexpr int sidePanelWidth = 441;
@@ -54,11 +55,12 @@ public:
 
     double getPreferredAspectRatio() const noexcept
     {
-        const int logicalWidth = canvasWidth + (lyricsPanelOpen ? sidePanelWidth : 0);
+        const int logicalWidth = canvasWidth + (isSidePanelOpen() ? sidePanelWidth : 0);
         return (double) logicalWidth / (double) canvasHeight;
     }
 
     bool isLyricsPanelOpen() const noexcept { return lyricsPanelOpen; }
+    bool isSidePanelOpen() const noexcept { return lyricsPanelOpen || projectsPanelOpen; }
 
     std::function<void()> onContentAspectChanged;
     std::function<void()> onSkinChanged;
@@ -186,6 +188,7 @@ private:
     std::array<std::vector<float>, numTracks> trackRawPeaks;
     bool projectDirty { false };
     bool lyricsPanelOpen { false };
+    bool projectsPanelOpen { false };
     static constexpr size_t maxHistoryEntries = 50;
     std::vector<ProjectState> undoHistory;
     std::vector<ProjectState> redoHistory;

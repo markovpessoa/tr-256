@@ -1,12 +1,14 @@
 #include "ProjectsPanel.h"
 
+#include "Skin3D.h"
+
 namespace seis
 {
 
 namespace
 {
-    constexpr int sidePadding = 20;
-    constexpr int rowHeight = 38;
+    constexpr int sidePadding = 32;
+    constexpr int rowHeight = 44;
 
     juce::String projectNameFor (const juce::File& folder)
     {
@@ -29,22 +31,28 @@ ProjectsPanel::ProjectsPanel()
     projectList.setRowHeight (rowHeight);
     projectList.setMultipleSelectionEnabled (false);
     projectList.setOutlineThickness (1);
-    projectList.setColour (juce::ListBox::backgroundColourId, theme::colours::windowBackground);
-    projectList.setColour (juce::ListBox::outlineColourId, theme::colours::stroke2);
-    projectList.setColour (juce::ListBox::textColourId, theme::colours::text);
+    projectList.setColour (juce::ListBox::backgroundColourId,
+                           theme::colours::windowBackground.withAlpha (0.30f));
+    projectList.setColour (juce::ListBox::outlineColourId,
+                           theme::light::cream.withAlpha (0.18f));
+    projectList.setColour (juce::ListBox::textColourId, theme::light::cream);
 
     addAndMakeVisible (newNameEditor);
     newNameEditor.setMultiLine (false);
     newNameEditor.setReturnKeyStartsNewLine (false);
     newNameEditor.setInputRestrictions (48);
-    newNameEditor.setFont (theme::font (theme::Weight::medium, 11.0f, 0.02f));
-    newNameEditor.setTextToShowWhenEmpty ("New Project", theme::colours::mute);
-    newNameEditor.setColour (juce::TextEditor::backgroundColourId, theme::colours::windowBackground);
-    newNameEditor.setColour (juce::TextEditor::textColourId, theme::colours::text);
-    newNameEditor.setColour (juce::TextEditor::outlineColourId, theme::colours::stroke);
+    newNameEditor.setFont (theme::font (theme::Weight::medium, 13.0f, 0.02f));
+    newNameEditor.setTextToShowWhenEmpty ("New Project", theme::light::cream.withAlpha (0.42f));
+    newNameEditor.setColour (juce::TextEditor::backgroundColourId,
+                             theme::colours::windowBackground.withAlpha (0.45f));
+    newNameEditor.setColour (juce::TextEditor::textColourId, theme::light::cream);
+    newNameEditor.setColour (juce::TextEditor::outlineColourId,
+                             theme::light::cream.withAlpha (0.22f));
     newNameEditor.setColour (juce::TextEditor::focusedOutlineColourId, theme::colours::blue);
-    newNameEditor.setColour (juce::TextEditor::highlightColourId, theme::colours::blue.withAlpha (0.35f));
-    newNameEditor.setColour (juce::TextEditor::highlightedTextColourId, theme::colours::text);
+    newNameEditor.setColour (juce::TextEditor::highlightColourId,
+                             theme::colours::blue.withAlpha (0.35f));
+    newNameEditor.setColour (juce::TextEditor::highlightedTextColourId, juce::Colours::white);
+    newNameEditor.setColour (juce::CaretComponent::caretColourId, theme::light::cream);
     newNameEditor.onReturnKey = [this] { triggerNewProject(); };
 
     addAndMakeVisible (closeButton);
@@ -52,12 +60,14 @@ ProjectsPanel::ProjectsPanel()
 
     addAndMakeVisible (chooseFolderButton);
     chooseFolderButton.setTooltip ("Choose the folder that holds your projects (each project is a subfolder)");
+    chooseFolderButton.setActive (true);
 
     addAndMakeVisible (refreshButton);
     refreshButton.setTooltip ("Rescan the library folder for projects");
 
     addAndMakeVisible (newProjectButton);
     newProjectButton.setTooltip ("Create a new project folder in the library and open it");
+    newProjectButton.setActive (true);
 
     closeButton.onClick = [this]
     {
@@ -163,19 +173,20 @@ void ProjectsPanel::paintListBoxItem (int rowNumber, juce::Graphics& g, int widt
     const auto& folder = projects[(size_t) rowNumber];
     const bool isCurrent = folder == currentFolder;
     const auto bounds = juce::Rectangle<int> (0, 0, width, height);
+    const auto cream = theme::light::cream;
 
-    g.setColour (theme::colours::windowBackground);
+    g.setColour (theme::colours::windowBackground.withAlpha (0.32f));
     g.fillRect (bounds);
 
     if (rowIsSelected)
     {
-        g.setColour (theme::colours::blue.withAlpha (0.10f));
+        g.setColour (theme::colours::blue.withAlpha (0.16f));
         g.fillRect (bounds);
     }
 
     if (isCurrent)
     {
-        g.setColour (theme::colours::orange.withAlpha (0.12f));
+        g.setColour (theme::colours::orange.withAlpha (0.16f));
         g.fillRect (bounds);
         g.setColour (theme::colours::orange);
         g.fillRect (0, 0, 3, height);
@@ -183,28 +194,28 @@ void ProjectsPanel::paintListBoxItem (int rowNumber, juce::Graphics& g, int widt
 
     const auto accent = isCurrent ? theme::colours::orange : theme::colours::blue;
 
-    theme::drawDot (g, { 18.0f, (float) height * 0.5f }, 6.0f, accent.withAlpha (isCurrent ? 1.0f : 0.70f));
+    theme::drawDot (g, { 18.0f, (float) height * 0.5f }, 7.0f, accent.withAlpha (isCurrent ? 1.0f : 0.78f));
 
-    const float tagWidth = isCurrent ? 46.0f : 0.0f;
+    const float tagWidth = isCurrent ? 50.0f : 0.0f;
     const auto nameArea = juce::Rectangle<float> (32.0f, 0.0f,
-                                                  (float) width - 42.0f - tagWidth,
+                                                  (float) width - 44.0f - tagWidth,
                                                   (float) height);
 
-    g.setFont (theme::font (theme::Weight::semibold, 11.5f, 0.04f));
-    g.setColour (isCurrent ? theme::colours::orange : theme::colours::text);
+    g.setFont (theme::font (theme::Weight::semibold, 13.5f, 0.04f));
+    g.setColour (isCurrent ? theme::colours::orange : cream);
     g.drawFittedText (projectNameFor (folder), nameArea.toNearestInt(),
-                      juce::Justification::centredLeft, 1, 1.0f);
+                      juce::Justification::centredLeft, 1, 0.88f);
 
     if (isCurrent)
     {
         theme::drawText (g, "OPEN",
-                         { (float) width - 56.0f, 0.0f, 44.0f, (float) height },
+                         { (float) width - 60.0f, 0.0f, 48.0f, (float) height },
                          juce::Justification::centredRight,
-                         theme::font (theme::Weight::medium, 8.0f, 0.12f),
+                         theme::font (theme::Weight::semibold, 9.5f, 0.12f),
                          theme::colours::orange);
     }
 
-    g.setColour (theme::colours::stroke2.withAlpha (0.85f));
+    g.setColour (cream.withAlpha (0.13f));
     g.fillRect (10, height - 1, width - 20, 1);
 }
 
@@ -228,112 +239,117 @@ void ProjectsPanel::resized()
     const int h = getHeight();
     const int contentW = w - 2 * sidePadding;
 
-    closeButton.setBounds (w - sidePadding - 28, 14, 28, 24);
+    closeButton.setBounds (w - 34 - 30, 24, 30, 28);
 
-    currentNameArea = { sidePadding, 79, contentW, 22 };
-    libraryPathArea = { sidePadding, 121, contentW, 30 };
+    currentNameArea = { sidePadding, 112, contentW, 24 };
+    libraryPathArea = { sidePadding, 170, contentW, 34 };
 
-    const int refreshW = 84;
+    const int refreshW = 88;
     const int gap = 6;
-    const int buttonsY = 168;
-    chooseFolderButton.setBounds (sidePadding, buttonsY, contentW - refreshW - gap, 26);
-    refreshButton.setBounds (sidePadding + contentW - refreshW, buttonsY, refreshW, 26);
+    const int buttonsY = 232;
+    chooseFolderButton.setBounds (sidePadding, buttonsY, contentW - refreshW - gap, 30);
+    refreshButton.setBounds (sidePadding + contentW - refreshW, buttonsY, refreshW, 30);
 
-    projectsListArea = { sidePadding, 234, contentW, juce::jmax (40, (h - 146) - 234) };
+    const int bottomDividerY = h - 166;
+    projectsListArea = { sidePadding, 314, contentW,
+                         juce::jmax (40, bottomDividerY - 12 - 314) };
     projectList.setBounds (projectsListArea);
 
-    const auto newButtonY = h - 68;
-    const auto editorY = newButtonY - 8 - 30;
-    newNameEditor.setBounds (sidePadding, editorY, contentW, 30);
-    newProjectButton.setBounds (sidePadding, newButtonY, contentW, 30);
-
-    statusArea = { sidePadding, h - 30, contentW, 14 };
+    newNameEditor.setBounds (sidePadding, h - 124, contentW, 32);
+    newProjectButton.setBounds (sidePadding, h - 84, contentW, 32);
+    statusArea = { sidePadding, h - 42, contentW, 16 };
 }
 
 void ProjectsPanel::paint (juce::Graphics& g)
 {
-    const auto local = getLocalBounds().toFloat();
-    const auto panel = local.reduced (4.0f);
+    const auto& artwork = skin3d::lyricsPanelImage();
 
-    g.setColour (juce::Colours::black.withAlpha (0.45f));
-    g.fillRoundedRectangle (panel.translated (3.0f, 4.0f), 12.0f);
-
-    g.setColour (theme::colours::bg.withAlpha (0.985f));
-    g.fillRoundedRectangle (panel, 12.0f);
-    theme::drawPanel (g, panel, 12.0f, 1.4f, theme::colours::blue.withAlpha (0.55f));
+    if (! artwork.isNull())
+    {
+        g.setImageResamplingQuality (juce::Graphics::highResamplingQuality);
+        g.drawImageWithin (artwork, 0, 0, getWidth(), getHeight(),
+                           juce::Justification::centred, false);
+    }
+    else
+    {
+        g.fillAll (theme::colours::windowBackground);
+    }
 
     const int w = getWidth();
     const int contentW = w - 2 * sidePadding;
     const float x = (float) sidePadding;
     const float contentRW = (float) contentW;
+    const auto cream = theme::light::cream;
+    const float headerLeft = 34.0f;
 
     theme::drawText (g, "PROJECTS",
-                     { x, 14.0f, contentRW - 38.0f, 24.0f },
+                     { headerLeft, 24.0f, contentRW - 46.0f, 28.0f },
                      juce::Justification::centredLeft,
-                     theme::font (theme::Weight::semibold, 15.0f, 0.08f),
-                     theme::colours::text);
+                     theme::font (theme::Weight::semibold, 18.0f, 0.08f),
+                     cream);
 
     theme::drawText (g, "PROJECT LIBRARY",
-                     { x, 38.0f, contentRW, 12.0f },
+                     { headerLeft, 53.0f, contentRW - 46.0f, 16.0f },
                      juce::Justification::centredLeft,
-                     theme::font (theme::Weight::medium, 8.5f, 0.14f),
-                     theme::colours::mute);
+                     theme::font (theme::Weight::medium, 10.5f, 0.14f),
+                     cream.withAlpha (0.58f));
 
-    g.setColour (theme::colours::stroke2);
-    g.fillRect (x, 58.0f, contentRW, 1.0f);
+    g.setColour (cream.withAlpha (0.14f));
+    g.fillRect (headerLeft, 78.0f, (float) w - 68.0f, 1.0f);
 
-    const auto labelFont = theme::font (theme::Weight::medium, 8.5f, 0.12f);
+    const auto labelFont = theme::font (theme::Weight::medium, 10.0f, 0.12f);
+    const auto mutedCream = cream.withAlpha (0.58f);
 
     theme::drawText (g, "CURRENT PROJECT",
-                     { x, 66.0f, contentRW, 12.0f },
-                     juce::Justification::centredLeft, labelFont, theme::colours::mute);
+                     { x, 94.0f, contentRW, 15.0f },
+                     juce::Justification::centredLeft, labelFont, mutedCream);
 
     const auto currentName = currentFolder == juce::File()
                                  ? juce::String ("None")
                                  : projectNameFor (currentFolder).toUpperCase();
-    g.setFont (theme::font (theme::Weight::semibold, 12.0f, 0.05f));
+    g.setFont (theme::font (theme::Weight::semibold, 14.5f, 0.05f));
     g.setColour (theme::colours::orange);
     g.drawFittedText (currentName, currentNameArea, juce::Justification::centredLeft, 1, 0.85f);
 
     theme::drawText (g, "LIBRARY FOLDER",
-                     { x, 108.0f, contentRW, 12.0f },
-                     juce::Justification::centredLeft, labelFont, theme::colours::mute);
+                     { x, 152.0f, contentRW, 15.0f },
+                     juce::Justification::centredLeft, labelFont, mutedCream);
 
     const bool hasFolder = libraryFolder.isDirectory();
     const auto pathText = hasFolder ? libraryFolder.getFullPathName() : juce::String ("No folder selected");
-    g.setFont (theme::font (theme::Weight::medium, 9.5f, 0.02f));
-    g.setColour (hasFolder ? theme::colours::text : theme::colours::coral);
-    g.drawFittedText (pathText, libraryPathArea, juce::Justification::centredLeft, 2, 0.75f);
+    g.setFont (theme::font (theme::Weight::medium, 11.0f, 0.02f));
+    g.setColour (hasFolder ? cream : theme::colours::coral);
+    g.drawFittedText (pathText, libraryPathArea, juce::Justification::centredLeft, 2, 0.78f);
 
     theme::drawText (g, "Each project is a subfolder in this folder.",
-                     { x, 151.0f, contentRW, 12.0f },
+                     { x, 210.0f, contentRW, 15.0f },
                      juce::Justification::centredLeft,
-                     theme::font (theme::Weight::regular, 8.5f, 0.02f),
-                     theme::colours::mute.withAlpha (0.80f));
+                     theme::font (theme::Weight::regular, 9.3f, 0.02f),
+                     cream.withAlpha (0.55f));
 
-    g.setColour (theme::colours::stroke2);
-    g.fillRect (x, 204.0f, contentRW, 1.0f);
+    g.setColour (cream.withAlpha (0.14f));
+    g.fillRect (x, 280.0f, contentRW, 1.0f);
 
     theme::drawText (g, "PROJECTS",
-                     { x, 212.0f, contentRW - 90.0f, 14.0f },
-                     juce::Justification::centredLeft, labelFont, theme::colours::mute);
+                     { x, 290.0f, contentRW - 110.0f, 16.0f },
+                     juce::Justification::centredLeft, labelFont, mutedCream);
 
     const auto countText = juce::String ((int) projects.size())
                            + (projects.size() == 1 ? " PROJECT" : " PROJECTS");
     theme::drawText (g, countText,
-                     { x + contentRW - 110.0f, 212.0f, 110.0f, 14.0f },
-                     juce::Justification::centredRight, labelFont, theme::colours::mute);
+                     { x + contentRW - 120.0f, 290.0f, 120.0f, 16.0f },
+                     juce::Justification::centredRight, labelFont, mutedCream);
 
-    const float bottomDividerY = (float) (getHeight() - 136);
-    g.setColour (theme::colours::stroke2);
+    const float bottomDividerY = (float) (getHeight() - 166);
+    g.setColour (cream.withAlpha (0.14f));
     g.fillRect (x, bottomDividerY, contentRW, 1.0f);
 
     theme::drawText (g, "NEW PROJECT",
-                     { x, (float) (getHeight() - 126), contentRW, 14.0f },
-                     juce::Justification::centredLeft, labelFont, theme::colours::mute);
+                     { x, (float) (getHeight() - 154), contentRW, 16.0f },
+                     juce::Justification::centredLeft, labelFont, mutedCream);
 
-    g.setFont (theme::font (theme::Weight::medium, 9.0f, 0.03f));
-    g.setColour (statusColour);
+    g.setFont (theme::font (theme::Weight::medium, 10.5f, 0.03f));
+    g.setColour (statusColour == theme::colours::mute ? cream.withAlpha (0.68f) : statusColour);
     g.drawFittedText (statusText, statusArea, juce::Justification::centredLeft, 1, 0.85f);
 }
 
@@ -344,21 +360,22 @@ void ProjectsPanel::paintOverChildren (juce::Graphics& g)
 
     auto area = projectsListArea.reduced (14, 10).toFloat();
     const bool hasFolder = libraryFolder.isDirectory();
+    const auto cream = theme::light::cream;
 
     theme::drawText (g, hasFolder ? "No projects in this folder yet."
                                   : "Choose a library folder first.",
-                     { area.getX(), area.getCentreY() - 18.0f, area.getWidth(), 16.0f },
+                     { area.getX(), area.getCentreY() - 18.0f, area.getWidth(), 18.0f },
                      juce::Justification::centred,
-                     theme::font (theme::Weight::medium, 10.0f, 0.04f),
-                     theme::colours::mute);
+                     theme::font (theme::Weight::medium, 12.0f, 0.04f),
+                     cream.withAlpha (0.58f));
 
     if (hasFolder)
     {
         theme::drawText (g, "Type a name below and click NEW PROJECT.",
-                         { area.getX(), area.getCentreY() + 2.0f, area.getWidth(), 16.0f },
+                         { area.getX(), area.getCentreY() + 4.0f, area.getWidth(), 18.0f },
                          juce::Justification::centred,
-                         theme::font (theme::Weight::regular, 9.0f, 0.02f),
-                         theme::colours::mute.withAlpha (0.80f));
+                         theme::font (theme::Weight::regular, 10.5f, 0.02f),
+                         cream.withAlpha (0.45f));
     }
 }
 

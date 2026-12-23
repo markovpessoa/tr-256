@@ -326,12 +326,10 @@ public:
         master.setBounds (skin3d::masterBounds());
         deck.setBounds (skin3d::deckBounds());
         waveform.setBounds (skin3d::waveformBounds());
-        projectsPanel.setBounds (
-            juce::Rectangle<int> ((int) skin3d::canvasWidth, (int) skin3d::canvasHeight)
-                .withCentre ({ (int) (skin3d::canvasWidth * 0.5f),
-                               (int) (skin3d::canvasHeight * 0.5f) }));
-        // The lyrics/notes panel sits physically beside the main console
-        // (right edge, same height), using its full exported artwork.
+        // The projects drawer and the lyrics/notes drawer share the same
+        // physical slot beside the main console (right edge, full height).
+        projectsPanel.setBounds ((int) skin3d::canvasWidth, 0,
+                                 ProjectsPanel::preferredWidth, ProjectsPanel::preferredHeight);
         lyricsPanel.setBounds ((int) skin3d::canvasWidth, 0,
                                LyricsPanel::preferredWidth, LyricsPanel::preferredHeight);
     }
@@ -515,7 +513,7 @@ void MainComponent::resized()
     if (stage == nullptr)
         return;
 
-    const double logicalWidth = (double) canvasWidth + (lyricsPanelOpen ? (double) sidePanelWidth : 0.0);
+    const double logicalWidth = (double) canvasWidth + (isSidePanelOpen() ? (double) sidePanelWidth : 0.0);
     const double logicalHeight = (double) canvasHeight;
     const double scale = juce::jmin ((double) getWidth() / logicalWidth,
                                      (double) getHeight() / logicalHeight);
@@ -2158,7 +2156,7 @@ void MainComponent::toggleProjectsPanel()
     if (mode != Mode::live || stage == nullptr)
         return;
 
-    setProjectsPanelOpen (! stage->projectsPanel.isVisible());
+    setProjectsPanelOpen (! projectsPanelOpen);
 }
 
 void MainComponent::setProjectsPanelOpen (bool shouldOpen)
@@ -2166,9 +2164,19 @@ void MainComponent::setProjectsPanelOpen (bool shouldOpen)
     if (mode != Mode::live || stage == nullptr)
         return;
 
-    if (shouldOpen && lyricsPanelOpen)
-        setLyricsPanelOpen (false);
+    if (projectsPanelOpen == shouldOpen)
+        return;
 
+    const bool sidePanelWasOpen = isSidePanelOpen();
+
+    if (shouldOpen && lyricsPanelOpen)
+    {
+        lyricsPanelOpen = false;
+        stage->lyricsPanel.setVisible (false);
+        stage->toolbar.setLyricsPanelOpen (false);
+    }
+
+    projectsPanelOpen = shouldOpen;
     stage->projectsPanel.setVisible (shouldOpen);
     stage->toolbar.setProjectPanelOpen (shouldOpen);
 
@@ -2181,6 +2189,11 @@ void MainComponent::setProjectsPanelOpen (bool shouldOpen)
     {
         grabKeyboardFocus();
     }
+
+    resized();
+
+    if (isSidePanelOpen() != sidePanelWasOpen && onContentAspectChanged != nullptr)
+        onContentAspectChanged();
 }
 
 void MainComponent::toggleLyricsPanel()
@@ -2196,11 +2209,17 @@ void MainComponent::setLyricsPanelOpen (bool shouldOpen)
     if (mode != Mode::live || stage == nullptr)
         return;
 
-    if (shouldOpen && stage->projectsPanel.isVisible())
-        setProjectsPanelOpen (false);
-
     if (lyricsPanelOpen == shouldOpen)
         return;
+
+    const bool sidePanelWasOpen = isSidePanelOpen();
+
+    if (shouldOpen && projectsPanelOpen)
+    {
+        projectsPanelOpen = false;
+        stage->projectsPanel.setVisible (false);
+        stage->toolbar.setProjectPanelOpen (false);
+    }
 
     lyricsPanelOpen = shouldOpen;
 
@@ -2218,10 +2237,11 @@ void MainComponent::setLyricsPanelOpen (bool shouldOpen)
     stage->toolbar.setLyricsPanelOpen (shouldOpen);
 
     // The side panel sits beside the console, so the preferred aspect ratio
-    // changes and the window widens/shrinks around the main panel.
+    // changes and the window widens/shrinks around the main panel. Switching
+    // directly between PROJECT and LYRICS keeps the same open width.
     resized();
 
-    if (onContentAspectChanged != nullptr)
+    if (isSidePanelOpen() != sidePanelWasOpen && onContentAspectChanged != nullptr)
         onContentAspectChanged();
 
     if (! shouldOpen)

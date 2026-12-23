@@ -597,10 +597,13 @@ a 1 brilhante; damping do Freeverb), no painel **em cima do master**.
       atualizada a cada salvamento; se o `.rec` principal estiver corrompido ou
       ilegível, ele é restaurado automaticamente dessa cópia ao abrir o projeto.
 - **Painel de projetos (botão PROJECT da barra superior)**: o botão
-  **PROJECT** abre/fecha uma janela centralizada e compacta sobre o palco
-  (420 × 700 px lógicos, centralizada em 1820 × 1080; o botão fica aceso
-  quando o painel está aberto; o `X` no canto também fecha). O painel funciona
-  como uma biblioteca de projetos:
+  **PROJECT** abre/fecha a **seção de projetos no mesmo painel lateral direito**
+  do console (441 × 1080 px lógicos, encostado à direita do painel principal e
+  usando a arte `Painel-lateral.png` do skin ativo, com a janela alargando para
+  **2261 × 1080**; o botão fica aceso quando aberto e o `X` no topo também
+  fecha). É mutuamente exclusivo com **LYRICS**: alternar entre os dois botões
+  troca o conteúdo do mesmo painel lateral sem fechar/reabrir a janela nem
+  mudar a largura. O painel funciona como uma biblioteca de projetos:
   - **CURRENT PROJECT** mostra o projeto aberto; **LIBRARY FOLDER** mostra a
     pasta-base escolhida (o caminho completo aparece abaixo, com a dica de que
     cada projeto é uma subpasta dessa pasta). **CHANGE FOLDER** abre o seletor
@@ -694,9 +697,11 @@ a 1 brilhante; damping do Freeverb), no painel **em cima do master**.
   (`My Project`; `Guitar`, `Vocals`, `Bass`, `Drums`, `Keys`, `Extra`). Nomes
   de arquivos/pastas do projeto continuam os mesmos para compatibilidade
   (`Pista N.wav`, `Backups/`, `Mix/`, `.rec`).
-- Canvas lógico fixo de **1820 × 1080**: a imagem de fundo 3D completa do
-  Blender (`export_ui-def/background_completo.png`, embutida sem recorte em
-  `assets/ui3d/faceplate.png`), sem faixa extra acima da imagem. O redesign
+- Canvas lógico de **1820 × 1080** para o console (mais os **441 × 1080** do
+  painel lateral quando PROJECT ou LYRICS está aberto): a imagem de fundo 3D
+  completa do Blender (`export_ui-def/background_completo.png`, embutida sem
+  recorte em `assets/ui3d/faceplate.png`), sem faixa extra acima da imagem. O
+  redesign
   claro usa painel em metal escovado cinza (`#c0bfbd`), recessos claros para
   nomes das pistas e medidores dos canais, contador e fenda do medidor master
   em preto, VUs escuros e visor da waveform laranja (`#bf6734`, 1702 × 86 px
@@ -705,8 +710,8 @@ a 1 brilhante; damping do Freeverb), no painel **em cima do master**.
   grafite e acentos escurecidos para contraste; o mesmo vale para botões
   REC/M/S, LEDs de GR, nomes/badges das pistas, medidores dos canais e pílulas
   de marcadores sobre o laranja, enquanto os knobs usam **traços curtos em
-  grafite** como marcadores vivos. Com o painel de letras/anotações fechado a
-  janela trava a proporção **1820:1080**; com ele aberto, a proporção passa a
+  grafite** como marcadores vivos. Com o painel lateral fechado a janela trava
+  a proporção **1820:1080**; com PROJECT ou LYRICS aberto, a proporção passa a
   **2261:1080** (console 1820 + painel lateral 441). O fundo é sempre escalado
   uniformemente, então a imagem preenche a janela inteira sem cortes nem
   distorção.
@@ -751,7 +756,7 @@ a 1 brilhante; damping do Freeverb), no painel **em cima do master**.
     (103 px) para alinhar pixel a pixel. As demais teclas têm 102×76 px.
   - não há arquivos para os overlays desenhados pelo próprio app (traços dos
     knobs, segmentos de LED, agulhas de VU, dígitos do contador, glifos REC/M/S,
-    waveform/clipes/marcadores, barra superior e painel de projetos); eles são
+    waveform/clipes/marcadores, barra superior e conteúdo dos painéis laterais); eles são
     vetoriais no JUCE, não assets faltantes do Blender. Ícones, fontes e sons
     das teclas continuam em `assets/` (fora de `export_ui-def/`).
   - no pacote `export_ui-ssl/`, `areas_clique.svg` e `coordenadas_imagens.txt`
@@ -999,7 +1004,7 @@ Source/
     DeckPanel.h/.cpp                 ReelPanel (quadros Tape_XXXX.png), VuPanel (agulha), CounterPanel (dígitos), TransportButton 3D (REW/STOP/PLAY/PAUSE/FFW/REC em X/Y do export_ui, STOP 103 px)
     WaveformPanel.h/.cpp             visor full-width (1702x86): waveform em tinta escura no Light e verde de display antigo sobre preto no SSL, zoom pela roda do mouse e pan arrastando com o botão do meio (duplo clique restaura a visão completa), grid de compassos, faixas de clipes no Solo (linhas empilhadas por camada; arrastar corpo para mover, laterais para aparar, fatiar no playhead, duplicar, deletar; snap ao grid), marcadores e botões GRID/SNAP/IN/OUT/PUNCH IN/PUNCH OUT com cores por skin
     Toolbar.h/.cpp                   barra de comandos sobreposta à top-bar do render (projeto, status, METRÔNOMO + volume + LEDs de tempo + BPM, UNDO/REDO, botão SKIN: LIGHT/SSL, LYRICS, MONITOR/PROJETO/EXPORTAR/ÁUDIO) com paleta clara no Light e escura no SSL
-    ProjectsPanel.h/.cpp             janela central compacta (420x700 lógicos) vetorial da biblioteca de projetos (pasta-base, CHANGE FOLDER, REFRESH, lista clicável com OPEN, campo de nome + NEW PROJECT, status, X)
+    ProjectsPanel.h/.cpp             painel lateral direito real (441x1080, mesma arte Painel-lateral.png do skin ativo) da biblioteca de projetos: CURRENT PROJECT, caminho da pasta-base, CHANGE FOLDER/REFRESH, lista de projetos clicável com OPEN, campo de nome + NEW PROJECT, status, X (mutuamente exclusivo com LyricsPanel; alterna sem redimensionar a janela)
     LyricsPanel.h/.cpp               painel lateral direito real (441x1080, arte Painel-lateral.png do skin ativo) com um único editor multilinha para letras e anotações, contagem de caracteres, X para fechar e salvamento automático no campo `lyrics` do `.rec`
     LookAndFeel.h/.cpp               cores dos widgets JUCE + popups/menus compactos no tema escuro (Rubik, cartão arredondado, cabeçalhos de seção com ponto, item selecionado com ponto azul, dica à direita)
     AudioSettingsWindow.h/.cpp       AudioDeviceSelectorComponent + seletor/status/REFRESH de entrada MIDI (instrumentos virtuais PIANO/S.PIANO/S.BASS/KICK/SNARE/HI-HAT/TOMS/CYMBAL) em janela própria
@@ -1090,8 +1095,9 @@ todas as pistas → soma no bus master + retorno do reverb (Freeverb com pré-de
 - **Painel de projetos (verificado ao vivo em pastas temporárias
   isoladas)**: biblioteca `seis_library_test` com `Alpha` (WAV 2 s) e `Beta`
   (WAV 4 s); ao abrir `Alpha` com `--project-folder`, o botão **PROJECT** abriu
-  a janela centralizada de 420 × 700 px lógicos (botão aceso) mostrando
-  caminho da biblioteca,
+  a seção de projetos no painel lateral direito de 441 × 1080 px lógicos (arte
+  `Painel-lateral.png`, botão aceso), alargando a janela de 1472 para 1838 px de
+  cliente, com caminho da biblioteca,
   `CURRENT PROJECT = ALPHA`, `2 PROJECTS` e as linhas `Alpha` (destacada em
   laranja com `OPEN`) e `Beta`. Clicar em `Beta` trocou na hora (barra superior
   `BETA` / `Project loaded: Beta`, painel `CURRENT PROJECT = BETA`, `Beta OPEN`,
