@@ -27,6 +27,18 @@ namespace seis::skin3d
 namespace
 {
     Skin currentSkin = Skin::light;
+    int assetGeneration = 0;
+
+    int skinIndex (Skin skin) noexcept
+    {
+        switch (skin)
+        {
+            case Skin::ssl:  return 1;
+            case Skin::test: return 2;
+            case Skin::light:
+            default:         return 0;
+        }
+    }
 
     juce::Image decodePng (const void* data, size_t size)
     {
@@ -35,19 +47,177 @@ namespace
         return png.decodeImage (stream);
     }
 
-    constexpr int tapeFrameResourceBaseLight = 1000;
-    constexpr int tapeFrameResourceBaseSsl = 2000;
-    constexpr int tapeFrameResourceBaseTest = 7000;
-    constexpr int tapeMaxFramesLight = 139;
-    constexpr int tapeMaxFramesSsl = 139;
-    constexpr int tapeMaxFramesTest = 139;
-    constexpr int knobResourceBaseSsl = 3000;
-    constexpr int knobResourceBaseTest = 5000;
-    constexpr int knobFramesPerSeries = 100;
-    constexpr int compMeterResourceBaseSsl = 4000;
-    constexpr int compMeterResourceBaseTest = 6700;
-    constexpr int compMeterFrames = 30;
-    constexpr float compMeterFullScaleDb = 6.0f;
+    juce::Image decodeImageFile (const juce::File& file)
+    {
+        if (! file.existsAsFile())
+            return {};
+
+        juce::MemoryBlock block;
+
+        if (! file.loadFileAsData (block))
+            return {};
+
+        return decodePng (block.getData(), block.getSize());
+    }
+
+    /** Optional external override folder next to the executable (or cwd):
+        skins/light, skins/ssl, skins/teste. Missing files fall back to the
+        embedded artwork. */
+    juce::File externalSkinDirectory (Skin skin)
+    {
+        const char* folder = skin == Skin::ssl ? "ssl"
+                                              : (skin == Skin::test ? "teste" : "light");
+        const auto exeDir = juce::File::getSpecialLocation (juce::File::currentExecutableFile)
+                                .getParentDirectory();
+        auto candidate = exeDir.getChildFile ("skins").getChildFile (folder);
+
+        if (candidate.isDirectory())
+            return candidate;
+
+        candidate = juce::File::getCurrentWorkingDirectory()
+                        .getChildFile ("skins")
+                        .getChildFile (folder);
+
+        if (candidate.isDirectory())
+            return candidate;
+
+        if (skin == Skin::test)
+        {
+            candidate = exeDir.getChildFile ("skins").getChildFile ("test");
+
+            if (candidate.isDirectory())
+                return candidate;
+
+            candidate = juce::File::getCurrentWorkingDirectory()
+                            .getChildFile ("skins")
+                            .getChildFile ("test");
+
+            if (candidate.isDirectory())
+                return candidate;
+        }
+
+        return {};
+    }
+
+    juce::File externalFaceplateFile (Skin skin)
+    {
+        const auto dir = externalSkinDirectory (skin);
+
+        if (dir == juce::File())
+            return {};
+
+        for (const auto* name : { "background_completo.png", "faceplate.png", "Untitled.png" })
+        {
+            const auto file = dir.getChildFile (name);
+
+            if (file.existsAsFile())
+                return file;
+        }
+
+        return {};
+    }
+
+    juce::File externalFaderFile (Skin skin)
+    {
+        const auto dir = externalSkinDirectory (skin);
+
+        if (dir == juce::File())
+            return {};
+
+        for (const auto* relative : { "knob-fader.png", "fader.png", "Fader/Fader_0162.png" })
+        {
+            const auto file = dir.getChildFile (relative);
+
+            if (file.existsAsFile())
+                return file;
+        }
+
+        return {};
+    }
+
+    juce::File externalLyricsPanelFile (Skin skin)
+    {
+        const auto dir = externalSkinDirectory (skin);
+
+        if (dir == juce::File())
+            return {};
+
+        for (const auto* name : { "Painel-lateral.png", "lyrics_panel.png" })
+        {
+            const auto file = dir.getChildFile (name);
+
+            if (file.existsAsFile())
+                return file;
+        }
+
+        return {};
+    }
+
+    juce::File externalButtonFile (Skin skin, int iconIndex, int stateIndex)
+    {
+        const auto dir = externalSkinDirectory (skin);
+
+        if (dir == juce::File())
+            return {};
+
+        static const char* const iconNames[] = { "REW", "STOP", "PLAY", "PAUSE", "FFW", "REC" };
+        static const char* const stateNames[] = { "inactive", "pressed", "active" };
+        static const char* const lowerNames[] = { "rew", "stop", "play", "pause", "ffw", "rec" };
+        const int icon = juce::jlimit (0, 5, iconIndex);
+        const int state = juce::jlimit (0, 2, stateIndex);
+        const auto upperName = juce::String (iconNames[icon]);
+        const auto stateName = juce::String (stateNames[state]);
+        auto file = dir.getChildFile (upperName)
+                       .getChildFile (upperName + "_" + stateName + ".png");
+
+        if (file.existsAsFile())
+            return file;
+
+        file = dir.getChildFile (juce::String (lowerNames[icon]) + "_" + stateName + ".png");
+        return file.existsAsFile() ? file : juce::File();
+    }
+
+    juce::File externalTapeFile (Skin skin, int number)
+    {
+        const auto dir = externalSkinDirectory (skin);
+
+        if (dir == juce::File())
+            return {};
+
+        const auto name = juce::String::formatted ("Tape_%04d.png", number);
+        auto file = dir.getChildFile ("Tape").getChildFile (name);
+
+        if (file.existsAsFile())
+            return file;
+
+        file = dir.getChildFile ("tape").getChildFile (name);
+        return file.existsAsFile() ? file : juce::File();
+    }
+
+    juce::File externalCompMeterFile (Skin skin, int frameNumber)
+    {
+        const auto dir = externalSkinDirectory (skin);
+
+        if (dir == juce::File())
+            return {};
+
+        const auto name = "comp-meter_" + juce::String (frameNumber).paddedLeft ('0', 4) + ".png";
+        const auto file = dir.getChildFile ("comp-meter").getChildFile (name);
+        return file.existsAsFile() ? file : juce::File();
+    }
+
+    juce::File findKnobFileIn (const juce::File& root, const juce::String& folderName,
+                               const juce::String& fileStem, int frameNumber)
+    {
+        const auto fileName = fileStem + "_" + juce::String (frameNumber).paddedLeft ('0', 4) + ".png";
+        auto file = root.getChildFile (folderName).getChildFile (fileName);
+
+        if (file.existsAsFile())
+            return file;
+
+        file = root.getChildFile ("knobs").getChildFile (folderName).getChildFile (fileName);
+        return file.existsAsFile() ? file : juce::File();
+    }
 
     const char* const knobSeriesNamesSsl[9] = {
         "Knob-input", "Knob-HPF", "Knob-HIGH", "Knob-MID", "Knob-LOW",
@@ -97,6 +267,64 @@ namespace
         return 0;
     }
 
+    juce::File externalKnobFile (Skin skin, KnobSeries series, int frameNumber)
+    {
+        const auto dir = externalSkinDirectory (skin);
+
+        if (dir == juce::File())
+            return {};
+
+        if (skin == Skin::test)
+        {
+            const auto index = testKnobSeriesIndex (series);
+            const auto folder = juce::String (knobSeriesNamesTest[index]);
+            auto file = findKnobFileIn (dir, folder, folder, frameNumber);
+
+            if (file != juce::File())
+                return file;
+
+            // Legacy inner file names kept by the Test export for two master
+            // series (folders were renamed to master-comp / master-eq-mid).
+            if (series == KnobSeries::masterComp)
+                return findKnobFileIn (dir, "knob-master-comp", "knob-master-com", frameNumber)
+                           .existsAsFile()
+                           ? findKnobFileIn (dir, "knob-master-comp", "knob-master-com", frameNumber)
+                           : findKnobFileIn (dir, "knob-master-com", "knob-master-com", frameNumber);
+
+            if (series == KnobSeries::masterMid)
+            {
+                auto legacy = findKnobFileIn (dir, "knob-master-eq-mid", "knob-rmaster-eq-mid", frameNumber);
+                if (legacy == juce::File())
+                    legacy = findKnobFileIn (dir, "knob-rmaster-eq-mid", "knob-rmaster-eq-mid", frameNumber);
+                return legacy;
+            }
+
+            return {};
+        }
+
+        if (skin == Skin::ssl)
+        {
+            const auto folder = juce::String (knobSeriesNamesSsl[sslKnobSeriesIndex (series)]);
+            return findKnobFileIn (dir, folder, folder, frameNumber);
+        }
+
+        return {};
+    }
+
+    constexpr int tapeFrameResourceBaseLight = 1000;
+    constexpr int tapeFrameResourceBaseSsl = 2000;
+    constexpr int tapeFrameResourceBaseTest = 7000;
+    constexpr int tapeMaxFramesLight = 139;
+    constexpr int tapeMaxFramesSsl = 139;
+    constexpr int tapeMaxFramesTest = 139;
+    constexpr int knobResourceBaseSsl = 3000;
+    constexpr int knobResourceBaseTest = 5000;
+    constexpr int knobFramesPerSeries = 100;
+    constexpr int compMeterResourceBaseSsl = 4000;
+    constexpr int compMeterResourceBaseTest = 6700;
+    constexpr int compMeterFrames = 30;
+    constexpr float compMeterFullScaleDb = 6.0f;
+
     juce::File knobFrameFile (KnobSeries series, int frameNumber)
     {
         const bool testSkin = activeSkin() == Skin::test;
@@ -120,6 +348,14 @@ namespace
 
     juce::Image decodeKnobFrame (KnobSeries series, int frameNumber)
     {
+        const auto external = externalKnobFile (activeSkin(), series, frameNumber);
+
+        if (external != juce::File())
+        {
+            if (auto image = decodeImageFile (external); ! image.isNull())
+                return image;
+        }
+
        #if JUCE_WINDOWS
         const bool testSkin = activeSkin() == Skin::test;
         const auto id = (testSkin ? knobResourceBaseTest : knobResourceBaseSsl)
@@ -208,6 +444,12 @@ namespace
 
     juce::Image decodeTapeFrame (Skin skin, int number)
     {
+        if (auto external = externalTapeFile (skin, number); external != juce::File())
+        {
+            if (auto image = decodeImageFile (external); ! image.isNull())
+                return image;
+        }
+
        #if JUCE_WINDOWS
         const auto id = tapeResourceBaseForSkin (skin) + number;
         const auto module = ::GetModuleHandle (nullptr);
@@ -280,6 +522,13 @@ namespace
 
     juce::Image decodeCompMeterFrame (int frameNumber)
     {
+        if (auto external = externalCompMeterFile (activeSkin(), frameNumber);
+            external != juce::File())
+        {
+            if (auto image = decodeImageFile (external); ! image.isNull())
+                return image;
+        }
+
        #if JUCE_WINDOWS
         const auto id = (activeSkin() == Skin::test ? compMeterResourceBaseTest
                                                     : compMeterResourceBaseSsl)
@@ -382,69 +631,112 @@ void persistSkin (Skin skin)
                                            : (skin == Skin::test ? "teste" : "light"));
 }
 
+void reloadExternalAssets() noexcept
+{
+    ++assetGeneration;
+}
+
+bool hasExternalSkinFolder (Skin skin)
+{
+    return externalSkinDirectory (skin) != juce::File();
+}
+
 const juce::Image& faceplate()
 {
-    if (activeSkin() == Skin::ssl)
+    static std::array<juce::Image, 3> images;
+    static int loadedGeneration = -1;
+
+    if (loadedGeneration != assetGeneration)
     {
-        static juce::Image image;
-        if (image.isNull())
-            image = decodePng (assets_ssl::faceplate_png, (size_t) assets_ssl::faceplate_pngSize);
-        return image;
+        images.fill ({});
+        loadedGeneration = assetGeneration;
     }
 
-    if (activeSkin() == Skin::test)
+    const auto skin = activeSkin();
+    auto& image = images[(size_t) skinIndex (skin)];
+
+    if (image.isNull())
     {
-        static juce::Image image;
+        if (auto external = externalFaceplateFile (skin); external != juce::File())
+            image = decodeImageFile (external);
+
         if (image.isNull())
-            image = decodePng (assets_teste::faceplate_png, (size_t) assets_teste::faceplate_pngSize);
-        return image;
+        {
+            if (skin == Skin::ssl)
+                image = decodePng (assets_ssl::faceplate_png, (size_t) assets_ssl::faceplate_pngSize);
+            else if (skin == Skin::test)
+                image = decodePng (assets_teste::faceplate_png, (size_t) assets_teste::faceplate_pngSize);
+            else
+                image = decodePng (assets::faceplate_png, (size_t) assets::faceplate_pngSize);
+        }
     }
 
-    static juce::Image image = decodePng (assets::faceplate_png, (size_t) assets::faceplate_pngSize);
     return image;
 }
 
 const juce::Image& lyricsPanelImage()
 {
-    if (activeSkin() == Skin::ssl)
+    static std::array<juce::Image, 3> images;
+    static int loadedGeneration = -1;
+
+    if (loadedGeneration != assetGeneration)
     {
-        static juce::Image image;
-        if (image.isNull())
-            image = decodePng (assets_ssl::lyrics_panel_png, (size_t) assets_ssl::lyrics_panel_pngSize);
-        return image;
+        images.fill ({});
+        loadedGeneration = assetGeneration;
     }
 
-    if (activeSkin() == Skin::test)
+    const auto skin = activeSkin();
+    auto& image = images[(size_t) skinIndex (skin)];
+
+    if (image.isNull())
     {
-        static juce::Image image;
+        if (auto external = externalLyricsPanelFile (skin); external != juce::File())
+            image = decodeImageFile (external);
+
         if (image.isNull())
-            image = decodePng (assets_teste::lyrics_panel_png, (size_t) assets_teste::lyrics_panel_pngSize);
-        return image;
+        {
+            if (skin == Skin::ssl)
+                image = decodePng (assets_ssl::lyrics_panel_png, (size_t) assets_ssl::lyrics_panel_pngSize);
+            else if (skin == Skin::test)
+                image = decodePng (assets_teste::lyrics_panel_png, (size_t) assets_teste::lyrics_panel_pngSize);
+            else
+                image = decodePng (assets::lyrics_panel_png, (size_t) assets::lyrics_panel_pngSize);
+        }
     }
 
-    static juce::Image image = decodePng (assets::lyrics_panel_png, (size_t) assets::lyrics_panel_pngSize);
     return image;
 }
 
 const juce::Image& faderCap()
 {
-    if (activeSkin() == Skin::ssl)
+    static std::array<juce::Image, 3> images;
+    static int loadedGeneration = -1;
+
+    if (loadedGeneration != assetGeneration)
     {
-        static juce::Image image;
-        if (image.isNull())
-            image = decodePng (assets_ssl::fader_png, (size_t) assets_ssl::fader_pngSize);
-        return image;
+        images.fill ({});
+        loadedGeneration = assetGeneration;
     }
 
-    if (activeSkin() == Skin::test)
+    const auto skin = activeSkin();
+    auto& image = images[(size_t) skinIndex (skin)];
+
+    if (image.isNull())
     {
-        static juce::Image image;
+        if (auto external = externalFaderFile (skin); external != juce::File())
+            image = decodeImageFile (external);
+
         if (image.isNull())
-            image = decodePng (assets_teste::fader_png, (size_t) assets_teste::fader_pngSize);
-        return image;
+        {
+            if (skin == Skin::ssl)
+                image = decodePng (assets_ssl::fader_png, (size_t) assets_ssl::fader_pngSize);
+            else if (skin == Skin::test)
+                image = decodePng (assets_teste::fader_png, (size_t) assets_teste::fader_pngSize);
+            else
+                image = decodePng (assets::fader_png, (size_t) assets::fader_pngSize);
+        }
     }
 
-    static juce::Image image = decodePng (assets::fader_png, (size_t) assets::fader_pngSize);
     return image;
 }
 
@@ -499,10 +791,18 @@ const juce::Image& buttonImage (ButtonIcon icon, bool pressed, bool active)
         (size_t) assets_teste::rec_inactive_pngSize, (size_t) assets_teste::rec_pressed_pngSize, (size_t) assets_teste::rec_active_pngSize
     };
 
+    static std::array<juce::Image, 54> images;
+    static int loadedGeneration = -1;
+
+    if (loadedGeneration != assetGeneration)
+    {
+        images.fill ({});
+        loadedGeneration = assetGeneration;
+    }
+
     const auto skin = activeSkin();
     const auto& data = skin == Skin::ssl ? dataSsl : (skin == Skin::test ? dataTest : dataLight);
     const auto& sizes = skin == Skin::ssl ? sizesSsl : (skin == Skin::test ? sizesTest : sizesLight);
-    static std::array<juce::Image, 54> images;
     const auto iconIndex = (size_t) icon;
     const auto stateIndex = active ? 2u : (pressed ? 1u : 0u);
     const auto localIndex = iconIndex * 3u + stateIndex;
@@ -510,7 +810,14 @@ const juce::Image& buttonImage (ButtonIcon icon, bool pressed, bool active)
     const auto index = skinOffset + localIndex;
 
     if (images[index].isNull())
-        images[index] = decodePng (data[localIndex], sizes[localIndex]);
+    {
+        if (auto external = externalButtonFile (skin, (int) iconIndex, (int) stateIndex);
+            external != juce::File())
+            images[index] = decodeImageFile (external);
+
+        if (images[index].isNull())
+            images[index] = decodePng (data[localIndex], sizes[localIndex]);
+    }
 
     return images[index];
 }
@@ -562,6 +869,15 @@ juce::Image tapeFrame (int frameNumber)
 
     static std::unordered_map<int, juce::Image> cache;
     static std::deque<int> cacheOrder;
+    static int loadedGeneration = -1;
+
+    if (loadedGeneration != assetGeneration)
+    {
+        cache.clear();
+        cacheOrder.clear();
+        loadedGeneration = assetGeneration;
+    }
+
     constexpr size_t maxCachedFrames = 24;
     const int cacheKey = (activeSkin() == Skin::ssl ? 100000
                                                    : (activeSkin() == Skin::test ? 200000 : 0))
@@ -602,6 +918,13 @@ juce::Image knobFrame (KnobSeries series, float normalizedValue)
     const int cacheKey = (skin == Skin::test ? 10000 : 0)
                          + seriesIndex * knobFramesPerSeries + (frameNumber - 1);
     static std::unordered_map<int, juce::Image> cache;
+    static int loadedGeneration = -1;
+
+    if (loadedGeneration != assetGeneration)
+    {
+        cache.clear();
+        loadedGeneration = assetGeneration;
+    }
 
     if (const auto it = cache.find (cacheKey); it != cache.end())
         return it->second;
@@ -625,6 +948,13 @@ juce::Image compMeterFrame (float reductionDb)
                                               (int) std::lround (norm * (float) (compMeterFrames - 1)));
     const int cacheKey = (activeSkin() == Skin::test ? 10000 : 0) + frameNumber;
     static std::unordered_map<int, juce::Image> cache;
+    static int loadedGeneration = -1;
+
+    if (loadedGeneration != assetGeneration)
+    {
+        cache.clear();
+        loadedGeneration = assetGeneration;
+    }
 
     if (const auto it = cache.find (cacheKey); it != cache.end())
         return it->second;

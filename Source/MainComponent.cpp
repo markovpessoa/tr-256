@@ -478,6 +478,7 @@ void MainComponent::setSkin (skin3d::Skin skin)
     if (mode == Mode::live)
         skin3d::persistSkin (skin);
 
+    skin3d::reloadExternalAssets();
     stage->applySkin (skin);
 
     if (mode == Mode::live)
@@ -485,8 +486,12 @@ void MainComponent::setSkin (skin3d::Skin skin)
         syncUiFromParameters();
         syncWaveformMarkers();
         syncClipOverlay (engine.getTransportState());
-        stage->toolbar.setStatus (juce::String ("Skin: ") + skin3d::skinDisplayName (skin),
-                                  theme::colours::mute);
+        juce::String label = skin3d::skinDisplayName (skin);
+
+        if (skin3d::hasExternalSkinFolder (skin))
+            label << " (external)";
+
+        stage->toolbar.setStatus ("Skin: " + label, theme::colours::mute);
     }
     else
     {
@@ -541,6 +546,12 @@ bool MainComponent::keyPressed (const juce::KeyPress& key)
         return false;
 
     const int code = key.getKeyCode();
+
+    if (code == juce::KeyPress::F5Key)
+    {
+        reloadSkinAssets();
+        return true;
+    }
 
     if (code == juce::KeyPress::deleteKey || code == juce::KeyPress::backspaceKey)
     {
@@ -2488,6 +2499,26 @@ void MainComponent::openProjectFromLibrary (const juce::File& folder)
 
     loadProject (folder, false);
     stage->projectsPanel.setStatus ("Opened: " + folder.getFileName(), theme::colours::green);
+}
+
+void MainComponent::reloadSkinAssets()
+{
+    if (mode != Mode::live || stage == nullptr)
+        return;
+
+    skin3d::reloadExternalAssets();
+    const auto skin = skin3d::activeSkin();
+    stage->applySkin (skin);
+    syncUiFromParameters();
+    syncWaveformMarkers();
+    syncClipOverlay (engine.getTransportState());
+
+    juce::String label = skin3d::skinDisplayName (skin);
+
+    if (skin3d::hasExternalSkinFolder (skin))
+        label << " (external)";
+
+    stage->toolbar.setStatus ("Skin reloaded: " + label, theme::colours::mute);
 }
 
 void MainComponent::exportMix()

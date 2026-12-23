@@ -32,6 +32,13 @@ juce::File skinPreferenceFile();
 Skin readPersistedSkin();
 void persistSkin (Skin skin);
 
+/** Optional external override folders next to the executable (or cwd):
+    skins/light, skins/ssl, skins/teste. Missing files fall back to the
+    embedded artwork. reloadExternalAssets() invalidates all image caches so
+    edited PNGs can be picked up without restarting. */
+void reloadExternalAssets() noexcept;
+bool hasExternalSkinFolder (Skin skin);
+
 /** Logical canvas matches the full exported background image (1820 x 1080):
     the window aspect is locked to the image so it fills the window without
     cropping or distortion. */

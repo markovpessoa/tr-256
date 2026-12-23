@@ -152,6 +152,7 @@ private:
     void openProjectFromLibrary (const juce::File& folder);
 
     // ---- Commands -----------------------------------------------------------
+    void reloadSkinAssets();
     void exportMix();
     void openAudioSettings();
     void onAudioSettingsClosed();
