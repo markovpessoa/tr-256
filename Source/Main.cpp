@@ -33,10 +33,10 @@ bool applySkinArgument (const juce::StringArray& arguments)
 
         if (value.isNotEmpty())
         {
-            if (value.equalsIgnoreCase ("ssl") || value.equalsIgnoreCase ("dark"))
-                seis::skin3d::setActiveSkin (seis::skin3d::Skin::ssl);
-            else if (value.equalsIgnoreCase ("teste") || value.equalsIgnoreCase ("test"))
-                seis::skin3d::setActiveSkin (seis::skin3d::Skin::test);
+            if (value.equalsIgnoreCase ("analog_01") || value.equalsIgnoreCase ("analog01")
+                || value.equalsIgnoreCase ("analog") || value.equalsIgnoreCase ("teste")
+                || value.equalsIgnoreCase ("test"))
+                seis::skin3d::setActiveSkin (seis::skin3d::Skin::analog01);
             else
                 seis::skin3d::setActiveSkin (seis::skin3d::Skin::light);
 
@@ -1134,9 +1134,10 @@ juce::String runClipsSelfTest()
  #include <windows.h>
  #include <dwmapi.h>
 
-/** Paints the native Windows title bar pitch black for the SSL skin (using
-    DWM caption/text/border colours on Windows 11 and the immersive dark-mode
-    fallback on Windows 10), restoring the default bar for the Light skin. */
+/** Paints the native Windows title bar pitch black for the dark Analog_01
+    skin (using DWM caption/text/border colours on Windows 11 and the
+    immersive dark-mode fallback on Windows 10), restoring the default bar
+    for the Light skin. */
 void applyNativeTitleBarTheme (juce::ComponentPeer* peer, bool dark)
 {
     if (peer == nullptr)

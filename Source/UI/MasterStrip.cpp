@@ -32,11 +32,11 @@ MasterStrip::MasterStrip (Parameters& parameters)
         knob->setSkin3D (true);
     }
 
-    eqHighKnob.setSslKnobSeries (skin3d::KnobSeries::masterHigh);
-    eqMidKnob.setSslKnobSeries (skin3d::KnobSeries::masterMid);
-    eqLowKnob.setSslKnobSeries (skin3d::KnobSeries::masterLow);
-    compThreshKnob.setSslKnobSeries (skin3d::KnobSeries::masterComp);
-    satKnob.setSslKnobSeries (skin3d::KnobSeries::masterSat);
+    eqHighKnob.setSkinKnobSeries (skin3d::KnobSeries::masterHigh);
+    eqMidKnob.setSkinKnobSeries (skin3d::KnobSeries::masterMid);
+    eqLowKnob.setSkinKnobSeries (skin3d::KnobSeries::masterLow);
+    compThreshKnob.setSkinKnobSeries (skin3d::KnobSeries::masterComp);
+    satKnob.setSkinKnobSeries (skin3d::KnobSeries::masterSat);
 
     fader.setSkin3D (true);
 
@@ -97,9 +97,9 @@ void MasterStrip::resized()
     auto placeKnob = [this, skin, box] (Knob& knob, skin3d::KnobSeries series,
                                         const skin3d::KnobCenter& canvasCenter)
     {
-        if (skin == skin3d::Skin::test)
+        if (skin == skin3d::Skin::analog01)
         {
-            const auto topLeft = skin3d::testKnobBoundsTopLeft (series);
+            const auto topLeft = skin3d::analog01KnobBoundsTopLeft (series);
             knob.setBounds (toIntRect (topLeft.x - (float) getX(), topLeft.y - (float) getY(),
                                        box, box));
             return;
@@ -117,9 +117,9 @@ void MasterStrip::resized()
     placeKnob (satKnob,        skin3d::KnobSeries::masterSat,  skin3d::masterSatCenter);
 
     // Fader + LED meters beside the baked track, centred on its measured
-    // pixel column. The SSL faceplate bakes one wider black meter slot for
-    // the master (30.32 px in the updated mapping); the stereo L/R bars share
-    // it side by side (12 px each, 2 px gap, ~2 px inset from each edge).
+    // pixel column. The Analog_01 faceplate bakes one wider black meter slot
+    // for the master (29.60 px); the stereo L/R bars share it side by side
+    // (12 px each, 2 px gap, ~2 px inset from each edge).
     const auto activeSkin = skin3d::activeSkin();
     const auto capLayout = skin3d::faderCapLayout (activeSkin);
     const float trackLocalX = skin3d::masterFaderCenterX (activeSkin) - (float) getX();

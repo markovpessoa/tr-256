@@ -835,7 +835,7 @@ void WaveformPanel::paint (juce::Graphics& g)
     if (values.size() < 2)
     {
         // Empty state: a flat centre line instead of a row of dots.
-        g.setColour (dark ? theme::ssl::displayGreen.withAlpha (0.65f)
+        g.setColour (dark ? theme::dark::displayGreen.withAlpha (0.65f)
                           : theme::light::waveformInk.withAlpha (0.62f));
         g.fillRoundedRectangle (waveX, cy - 1.0f, waveW, 2.0f, 1.0f);
     }
@@ -865,7 +865,7 @@ void WaveformPanel::paint (juce::Graphics& g)
 
         shape.closeSubPath();
 
-        const auto waveColour = dark ? theme::ssl::displayGreen : theme::light::waveformInk;
+        const auto waveColour = dark ? theme::dark::displayGreen : theme::light::waveformInk;
         g.setColour (waveColour.withAlpha (dark ? 0.80f : 0.76f));
         g.fillPath (shape);
         g.setColour (waveColour);
@@ -893,7 +893,7 @@ void WaveformPanel::paint (juce::Graphics& g)
         const float gridTop = 2.0f;
         const float gridBottom = (float) getHeight() - 2.0f;
 
-        g.setColour (dark ? theme::ssl::displayGreen.withAlpha (0.22f)
+        g.setColour (dark ? theme::dark::displayGreen.withAlpha (0.22f)
                           : theme::light::waveformInk.withAlpha (0.22f));
 
         for (int bar = firstBar; bar <= lastBar; ++bar)
@@ -1027,7 +1027,7 @@ void WaveformPanel::paint (juce::Graphics& g)
 
         if (px >= viewLeft - 0.5f && px <= viewRight + 0.5f)
         {
-            g.setColour (dark ? theme::ssl::displayGreenBright.withAlpha (0.95f)
+            g.setColour (dark ? theme::dark::displayGreenBright.withAlpha (0.95f)
                               : theme::light::waveformInk.withAlpha (0.90f));
             g.drawLine (px, waveY - 4.0f, px, waveY + waveH + 4.0f, 1.8f);
         }

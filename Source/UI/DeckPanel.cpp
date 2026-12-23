@@ -138,7 +138,7 @@ void CounterPanel::setCounterText (const juce::String& text)
 void CounterPanel::paint (juce::Graphics& g)
 {
     const auto bounds = getLocalBounds().toFloat();
-    const juce::Colour orange = skin3d::isDark() ? theme::ssl::counterRed
+    const juce::Colour orange = skin3d::isDark() ? theme::dark::counterRed
                                                 : theme::colours::orange;
 
     // Digital Display 7-segment font sized to fit the baked black window and

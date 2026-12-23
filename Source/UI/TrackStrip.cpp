@@ -11,8 +11,8 @@ namespace seis
 namespace
 {
     // Knobs are baked/overlaid on the 3D faceplate; the live component is a
-    // square hit/pointer box centred on the knob (70 px for the Test export's
-    // larger transparent sprites, 62 px for SSL/Light).
+    // square hit/pointer box centred on the knob (70 px for the Analog_01
+    // export's larger transparent sprites, 62 px for Light).
     juce::Rectangle<int> toRect (float x, float y, float w, float h)
     {
         return juce::Rectangle<int> ((int) std::lround (x), (int) std::lround (y),
@@ -46,19 +46,19 @@ TrackStrip::TrackStrip (int trackIndex, Parameters& parameters)
     for (auto* knob : { &inputKnob, &hpKnob, &highKnob, &midKnob, &lowKnob, &compKnob, &reverbKnob, &panKnob })
         knob->setSkin3D (true);
 
-    inputKnob.setSslKnobSeries (skin3d::KnobSeries::input);
-    hpKnob.setSslKnobSeries (skin3d::KnobSeries::hpf);
-    highKnob.setSslKnobSeries (skin3d::KnobSeries::high);
-    midKnob.setSslKnobSeries (skin3d::KnobSeries::mid);
-    lowKnob.setSslKnobSeries (skin3d::KnobSeries::low);
-    compKnob.setSslKnobSeries (skin3d::KnobSeries::comp);
-    reverbKnob.setSslKnobSeries (skin3d::KnobSeries::reverb);
-    panKnob.setSslKnobSeries (skin3d::KnobSeries::pan);
+    inputKnob.setSkinKnobSeries (skin3d::KnobSeries::input);
+    hpKnob.setSkinKnobSeries (skin3d::KnobSeries::hpf);
+    highKnob.setSkinKnobSeries (skin3d::KnobSeries::high);
+    midKnob.setSkinKnobSeries (skin3d::KnobSeries::mid);
+    lowKnob.setSkinKnobSeries (skin3d::KnobSeries::low);
+    compKnob.setSkinKnobSeries (skin3d::KnobSeries::comp);
+    reverbKnob.setSkinKnobSeries (skin3d::KnobSeries::reverb);
+    panKnob.setSkinKnobSeries (skin3d::KnobSeries::pan);
 
-    // The HPF knob is light silver on the SSL background, so its fallback
+    // The HPF knob is light silver on the Analog_01 background, so its fallback
     // vector marker stroke uses dark gray.
     hpKnob.setDarkKnobMarker (true);
-    grLeds.setSslCompMeter (true);
+    grLeds.setCompMeterFrames (true);
 
     fader.setSkin3D (true);
 
@@ -141,7 +141,7 @@ void TrackStrip::applySkin()
 {
     const bool dark = skin3d::isDark();
     nameLabel.setColour (juce::Label::textColourId,
-                         dark ? theme::ssl::displayGreen
+                         dark ? theme::dark::displayGreen
                               : theme::accentOnLight (theme::colours::orange));
     meter.setLightSlot (! dark);
     resized();
@@ -203,9 +203,9 @@ void TrackStrip::resized()
     auto placeKnob = [this, skin, knobBox] (Knob& knob, const skin3d::KnobCenter& canvasCenter,
                                             int channel, int slot)
     {
-        if (skin == skin3d::Skin::test)
+        if (skin == skin3d::Skin::analog01)
         {
-            const auto topLeft = skin3d::testChannelKnobTopLeft (channel, slot);
+            const auto topLeft = skin3d::analog01ChannelKnobTopLeft (channel, slot);
             knob.setBounds (toRect (topLeft.x - (float) getX(), topLeft.y - (float) getY(),
                                     knobBox, knobBox));
             return;
@@ -242,7 +242,7 @@ void TrackStrip::resized()
     fader.setBounds (toRect (faderX, faderTop, capLayout.width, faderH));
 
     // Use the centred column inside the skin's LED slot (Light 18.34 px,
-    // SSL/Test ~15.9 px), inset 4 px vertically.
+    // Analog_01 ~15.9 px), inset 4 px vertically.
     const float meterCenterX = skin3d::channelMeterCenterX (skin, index)
                                - (float) getX();
     const float meterTop = skin3d::meterSlotTopCanvasY + 4.0f - (float) getY();
@@ -251,7 +251,7 @@ void TrackStrip::resized()
 
     meter.setBounds (toRect (meterCenterX - meterW * 0.5f, meterTop, meterW, meterH));
 
-    // External Rec/Mute/Solo sprites (Test export) use their exported
+    // External Rec/Mute/Solo sprites (Analog_01 export) use their exported
     // position/size; otherwise keep the compact vector buttons centred on
     // the baked recesses (top = REC/arm, middle = MUTE, bottom = SOLO).
     auto placeToggle = [this, skin, channel] (MiniToggleButton& button,
@@ -279,9 +279,9 @@ void TrackStrip::resized()
     placeToggle (muteButton, skin3d::ChannelButton::mute, 1);
     placeToggle (soloButton, skin3d::ChannelButton::solo, 2);
 
-    // Compressor gain-reduction meter: SSL uses the exported 30-frame LED
-    // sequence in the left column; Light keeps the four small dots near the
-    // fader top.
+    // Compressor gain-reduction meter: Analog_01 uses the exported 30-frame
+    // LED sequence in the left column; Light keeps the four small dots near
+    // the fader top.
     if (skin3d::isDark())
     {
         const float compX = skin3d::channelCompMeterCanvasX[channel] - (float) getX();
@@ -326,7 +326,7 @@ void TrackStrip::paint (juce::Graphics& g)
                        (float) nameBox.getY() - (float) getY(), 12.0f, (float) nameBox.getHeight() },
                      juce::Justification::centred,
                      theme::font (theme::Weight::semibold, 11.0f, 0.0f),
-                     dark ? theme::ssl::displayGreen
+                     dark ? theme::dark::displayGreen
                           : theme::accentOnLight (theme::colours::orange));
 }
 

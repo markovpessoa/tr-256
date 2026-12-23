@@ -6,8 +6,7 @@
 #include <unordered_map>
 
 #include <SeisData.h>
-#include <SeisDataSsl.h>
-#include <SeisDataTeste.h>
+#include <SeisDataAnalog01.h>
 
 #include "../Audio/ProjectState.h"
 
@@ -31,13 +30,7 @@ namespace
 
     int skinIndex (Skin skin) noexcept
     {
-        switch (skin)
-        {
-            case Skin::ssl:  return 1;
-            case Skin::test: return 2;
-            case Skin::light:
-            default:         return 0;
-        }
+        return skin == Skin::analog01 ? 1 : 0;
     }
 
     juce::Image decodePng (const void* data, size_t size)
@@ -60,37 +53,32 @@ namespace
         return decodePng (block.getData(), block.getSize());
     }
 
-    /** Optional external override folder next to the executable (or cwd):
-        skins/light, skins/ssl, skins/teste. Missing files fall back to the
-        embedded artwork. */
+    /** Optional external override folders next to the executable (or cwd):
+        skins/light and skins/Analog_01 (legacy skins/teste also accepted).
+        Missing files fall back to the embedded artwork. */
     juce::File externalSkinDirectory (Skin skin)
     {
-        const char* folder = skin == Skin::ssl ? "ssl"
-                                              : (skin == Skin::test ? "teste" : "light");
-        const auto exeDir = juce::File::getSpecialLocation (juce::File::currentExecutableFile)
-                                .getParentDirectory();
-        auto candidate = exeDir.getChildFile ("skins").getChildFile (folder);
+        const auto exeSkins = juce::File::getSpecialLocation (juce::File::currentExecutableFile)
+                                  .getParentDirectory()
+                                  .getChildFile ("skins");
+        const auto cwdSkins = juce::File::getCurrentWorkingDirectory().getChildFile ("skins");
+        const char* const candidates[] = {
+            skin == Skin::analog01 ? "Analog_01" : "light",
+            skin == Skin::analog01 ? "teste" : nullptr,
+            skin == Skin::analog01 ? "test" : nullptr
+        };
 
-        if (candidate.isDirectory())
-            return candidate;
-
-        candidate = juce::File::getCurrentWorkingDirectory()
-                        .getChildFile ("skins")
-                        .getChildFile (folder);
-
-        if (candidate.isDirectory())
-            return candidate;
-
-        if (skin == Skin::test)
+        for (const auto* name : candidates)
         {
-            candidate = exeDir.getChildFile ("skins").getChildFile ("test");
+            if (name == nullptr)
+                continue;
+
+            auto candidate = exeSkins.getChildFile (name);
 
             if (candidate.isDirectory())
                 return candidate;
 
-            candidate = juce::File::getCurrentWorkingDirectory()
-                            .getChildFile ("skins")
-                            .getChildFile ("test");
+            candidate = cwdSkins.getChildFile (name);
 
             if (candidate.isDirectory())
                 return candidate;
@@ -242,14 +230,9 @@ namespace
         return file.existsAsFile() ? file : juce::File();
     }
 
-    const char* const knobSeriesNamesSsl[9] = {
-        "Knob-input", "Knob-HPF", "Knob-HIGH", "Knob-MID", "Knob-LOW",
-        "Knob-COMP", "Knob-REVERB", "Knob-PAN", "Knob-Outros"
-    };
-
-    // Test export dedicated per-control knob sequences in export order
+    // Analog_01 dedicated per-control knob sequences in export order
     // (CMake assigns one 100-frame RCDATA block per entry).
-    const char* const knobSeriesNamesTest[17] = {
+    const char* const knobSeriesNamesAnalog01[17] = {
         "knob-input", "knob-HPF", "knob-eq-hi", "knob-eq-mid", "knob-eq-low",
         "knob-comp", "knob-ch-reverb", "knob-ch-pan",
         "knob-reverb-level", "knob-reverb-time", "knob-reverb-pre-delay",
@@ -257,13 +240,7 @@ namespace
         "knob-master-eq-low", "knob-master-comp", "knob-master-sat"
     };
 
-    int sslKnobSeriesIndex (KnobSeries series) noexcept
-    {
-        const int value = (int) series;
-        return value >= 0 && value <= 7 ? value : 8;
-    }
-
-    int testKnobSeriesIndex (KnobSeries series) noexcept
+    int analog01KnobSeriesIndex (KnobSeries series) noexcept
     {
         switch (series)
         {
@@ -294,68 +271,51 @@ namespace
     {
         const auto dir = externalSkinDirectory (skin);
 
-        if (dir == juce::File())
+        if (dir == juce::File() || skin != Skin::analog01)
             return {};
 
-        if (skin == Skin::test)
+        const auto index = analog01KnobSeriesIndex (series);
+        const auto folder = juce::String (knobSeriesNamesAnalog01[index]);
+        auto file = findKnobFileIn (dir, folder, folder, frameNumber);
+
+        if (file != juce::File())
+            return file;
+
+        // Legacy inner file names kept by the Analog_01 export for two master
+        // series (folders were renamed to master-comp / master-eq-mid).
+        if (series == KnobSeries::masterComp)
+            return findKnobFileIn (dir, "knob-master-comp", "knob-master-com", frameNumber)
+                       .existsAsFile()
+                       ? findKnobFileIn (dir, "knob-master-comp", "knob-master-com", frameNumber)
+                       : findKnobFileIn (dir, "knob-master-com", "knob-master-com", frameNumber);
+
+        if (series == KnobSeries::masterMid)
         {
-            const auto index = testKnobSeriesIndex (series);
-            const auto folder = juce::String (knobSeriesNamesTest[index]);
-            auto file = findKnobFileIn (dir, folder, folder, frameNumber);
+            auto legacy = findKnobFileIn (dir, "knob-master-eq-mid", "knob-rmaster-eq-mid", frameNumber);
 
-            if (file != juce::File())
-                return file;
+            if (legacy == juce::File())
+                legacy = findKnobFileIn (dir, "knob-rmaster-eq-mid", "knob-rmaster-eq-mid", frameNumber);
 
-            // Legacy inner file names kept by the Test export for two master
-            // series (folders were renamed to master-comp / master-eq-mid).
-            if (series == KnobSeries::masterComp)
-                return findKnobFileIn (dir, "knob-master-comp", "knob-master-com", frameNumber)
-                           .existsAsFile()
-                           ? findKnobFileIn (dir, "knob-master-comp", "knob-master-com", frameNumber)
-                           : findKnobFileIn (dir, "knob-master-com", "knob-master-com", frameNumber);
-
-            if (series == KnobSeries::masterMid)
-            {
-                auto legacy = findKnobFileIn (dir, "knob-master-eq-mid", "knob-rmaster-eq-mid", frameNumber);
-                if (legacy == juce::File())
-                    legacy = findKnobFileIn (dir, "knob-rmaster-eq-mid", "knob-rmaster-eq-mid", frameNumber);
-                return legacy;
-            }
-
-            return {};
-        }
-
-        if (skin == Skin::ssl)
-        {
-            const auto folder = juce::String (knobSeriesNamesSsl[sslKnobSeriesIndex (series)]);
-            return findKnobFileIn (dir, folder, folder, frameNumber);
+            return legacy;
         }
 
         return {};
     }
 
     constexpr int tapeFrameResourceBaseLight = 1000;
-    constexpr int tapeFrameResourceBaseSsl = 2000;
-    constexpr int tapeFrameResourceBaseTest = 7000;
-    constexpr int tapeMaxFramesLight = 139;
-    constexpr int tapeMaxFramesSsl = 139;
-    constexpr int tapeMaxFramesTest = 139;
-    constexpr int knobResourceBaseSsl = 3000;
-    constexpr int knobResourceBaseTest = 5000;
+    constexpr int tapeFrameResourceBaseAnalog01 = 7000;
+    constexpr int tapeMaxFrames = 139;
+    constexpr int knobResourceBaseAnalog01 = 5000;
     constexpr int knobFramesPerSeries = 100;
-    constexpr int compMeterResourceBaseSsl = 4000;
-    constexpr int compMeterResourceBaseTest = 6700;
+    constexpr int compMeterResourceBaseAnalog01 = 6700;
     constexpr int compMeterFrames = 30;
     constexpr float compMeterFullScaleDb = 6.0f;
 
     juce::File knobFrameFile (KnobSeries series, int frameNumber)
     {
-        const bool testSkin = activeSkin() == Skin::test;
-        const auto name = juce::String (testSkin
-                                            ? knobSeriesNamesTest[testKnobSeriesIndex (series)]
-                                            : knobSeriesNamesSsl[sslKnobSeriesIndex (series)]);
+        const auto name = juce::String (knobSeriesNamesAnalog01[analog01KnobSeriesIndex (series)]);
         const auto relative = juce::File ("assets")
-                                  .getChildFile (testSkin ? "ui3d-teste" : "ui3d-ssl")
+                                  .getChildFile ("ui3d-Analog_01")
                                   .getChildFile ("knobs")
                                   .getChildFile (name)
                                   .getChildFile (name + "_"
@@ -371,6 +331,9 @@ namespace
 
     juce::Image decodeKnobFrame (KnobSeries series, int frameNumber)
     {
+        if (activeSkin() != Skin::analog01)
+            return {};
+
         const auto external = externalKnobFile (activeSkin(), series, frameNumber);
 
         if (external != juce::File())
@@ -380,10 +343,8 @@ namespace
         }
 
        #if JUCE_WINDOWS
-        const bool testSkin = activeSkin() == Skin::test;
-        const auto id = (testSkin ? knobResourceBaseTest : knobResourceBaseSsl)
-                        + (testSkin ? testKnobSeriesIndex (series) : sslKnobSeriesIndex (series))
-                              * knobFramesPerSeries
+        const auto id = knobResourceBaseAnalog01
+                        + analog01KnobSeriesIndex (series) * knobFramesPerSeries
                         + (frameNumber - 1);
         const auto module = ::GetModuleHandle (nullptr);
         const auto res = ::FindResource (module, MAKEINTRESOURCE (id), RT_RCDATA);
@@ -414,13 +375,7 @@ namespace
 
     const char* skinFolderName (Skin skin) noexcept
     {
-        switch (skin)
-        {
-            case Skin::ssl:  return "ui3d-ssl";
-            case Skin::test: return "ui3d-teste";
-            case Skin::light:
-            default:         return "ui3d";
-        }
+        return skin == Skin::analog01 ? "ui3d-Analog_01" : "ui3d";
     }
 
     juce::File tapeFrameFile (Skin skin, int number)
@@ -439,19 +394,14 @@ namespace
 
     int tapeMaxFramesForSkin (Skin skin) noexcept
     {
-        return skin == Skin::light ? tapeMaxFramesLight
-                                   : (skin == Skin::ssl ? tapeMaxFramesSsl : tapeMaxFramesTest);
+        juce::ignoreUnused (skin);
+        return tapeMaxFrames;
     }
 
     int tapeResourceBaseForSkin (Skin skin) noexcept
     {
-        switch (skin)
-        {
-            case Skin::ssl:  return tapeFrameResourceBaseSsl;
-            case Skin::test: return tapeFrameResourceBaseTest;
-            case Skin::light:
-            default:         return tapeFrameResourceBaseLight;
-        }
+        return skin == Skin::analog01 ? tapeFrameResourceBaseAnalog01
+                                      : tapeFrameResourceBaseLight;
     }
 
     bool hasTapeFrameResource (Skin skin, int number)
@@ -545,6 +495,9 @@ namespace
 
     juce::Image decodeCompMeterFrame (int frameNumber)
     {
+        if (activeSkin() != Skin::analog01)
+            return {};
+
         if (auto external = externalCompMeterFile (activeSkin(), frameNumber);
             external != juce::File())
         {
@@ -553,9 +506,7 @@ namespace
         }
 
        #if JUCE_WINDOWS
-        const auto id = (activeSkin() == Skin::test ? compMeterResourceBaseTest
-                                                    : compMeterResourceBaseSsl)
-                        + (frameNumber - 1);
+        const auto id = compMeterResourceBaseAnalog01 + (frameNumber - 1);
         const auto module = ::GetModuleHandle (nullptr);
         const auto res = ::FindResource (module, MAKEINTRESOURCE (id), RT_RCDATA);
 
@@ -611,13 +562,7 @@ void setActiveSkin (Skin skin) noexcept
 
 const char* skinDisplayName (Skin skin) noexcept
 {
-    switch (skin)
-    {
-        case Skin::ssl:  return "SSL";
-        case Skin::test: return "Test";
-        case Skin::light:
-        default:         return "Light";
-    }
+    return skin == Skin::analog01 ? "Analog_01" : "Light";
 }
 
 juce::File skinPreferenceFile()
@@ -633,11 +578,10 @@ Skin readPersistedSkin()
     {
         const auto text = file.loadFileAsString().trim();
 
-        if (text.equalsIgnoreCase ("ssl") || text.equalsIgnoreCase ("dark"))
-            return Skin::ssl;
-
-        if (text.equalsIgnoreCase ("teste") || text.equalsIgnoreCase ("test"))
-            return Skin::test;
+        if (text.equalsIgnoreCase ("analog_01") || text.equalsIgnoreCase ("analog01")
+            || text.equalsIgnoreCase ("analog") || text.equalsIgnoreCase ("teste")
+            || text.equalsIgnoreCase ("test"))
+            return Skin::analog01;
 
         if (text.equalsIgnoreCase ("light"))
             return Skin::light;
@@ -650,8 +594,7 @@ void persistSkin (Skin skin)
 {
     const auto file = skinPreferenceFile();
     file.getParentDirectory().createDirectory();
-    file.replaceWithText (skin == Skin::ssl ? "ssl"
-                                           : (skin == Skin::test ? "teste" : "light"));
+    file.replaceWithText (skin == Skin::analog01 ? "Analog_01" : "light");
 }
 
 void reloadExternalAssets() noexcept
@@ -666,7 +609,7 @@ bool hasExternalSkinFolder (Skin skin)
 
 const juce::Image& faceplate()
 {
-    static std::array<juce::Image, 3> images;
+    static std::array<juce::Image, 2> images;
     static int loadedGeneration = -1;
 
     if (loadedGeneration != assetGeneration)
@@ -685,10 +628,8 @@ const juce::Image& faceplate()
 
         if (image.isNull())
         {
-            if (skin == Skin::ssl)
-                image = decodePng (assets_ssl::faceplate_png, (size_t) assets_ssl::faceplate_pngSize);
-            else if (skin == Skin::test)
-                image = decodePng (assets_teste::faceplate_png, (size_t) assets_teste::faceplate_pngSize);
+            if (skin == Skin::analog01)
+                image = decodePng (assets_analog01::faceplate_png, (size_t) assets_analog01::faceplate_pngSize);
             else
                 image = decodePng (assets::faceplate_png, (size_t) assets::faceplate_pngSize);
         }
@@ -699,7 +640,7 @@ const juce::Image& faceplate()
 
 const juce::Image& lyricsPanelImage()
 {
-    static std::array<juce::Image, 3> images;
+    static std::array<juce::Image, 2> images;
     static int loadedGeneration = -1;
 
     if (loadedGeneration != assetGeneration)
@@ -718,10 +659,8 @@ const juce::Image& lyricsPanelImage()
 
         if (image.isNull())
         {
-            if (skin == Skin::ssl)
-                image = decodePng (assets_ssl::lyrics_panel_png, (size_t) assets_ssl::lyrics_panel_pngSize);
-            else if (skin == Skin::test)
-                image = decodePng (assets_teste::lyrics_panel_png, (size_t) assets_teste::lyrics_panel_pngSize);
+            if (skin == Skin::analog01)
+                image = decodePng (assets_analog01::lyrics_panel_png, (size_t) assets_analog01::lyrics_panel_pngSize);
             else
                 image = decodePng (assets::lyrics_panel_png, (size_t) assets::lyrics_panel_pngSize);
         }
@@ -732,7 +671,7 @@ const juce::Image& lyricsPanelImage()
 
 const juce::Image& faderCap()
 {
-    static std::array<juce::Image, 3> images;
+    static std::array<juce::Image, 2> images;
     static int loadedGeneration = -1;
 
     if (loadedGeneration != assetGeneration)
@@ -751,10 +690,8 @@ const juce::Image& faderCap()
 
         if (image.isNull())
         {
-            if (skin == Skin::ssl)
-                image = decodePng (assets_ssl::fader_png, (size_t) assets_ssl::fader_pngSize);
-            else if (skin == Skin::test)
-                image = decodePng (assets_teste::fader_png, (size_t) assets_teste::fader_pngSize);
+            if (skin == Skin::analog01)
+                image = decodePng (assets_analog01::fader_png, (size_t) assets_analog01::fader_pngSize);
             else
                 image = decodePng (assets::fader_png, (size_t) assets::fader_pngSize);
         }
@@ -781,40 +718,24 @@ const juce::Image& buttonImage (ButtonIcon icon, bool pressed, bool active)
         (size_t) assets::ffw_inactive_pngSize, (size_t) assets::ffw_pressed_pngSize, (size_t) assets::ffw_active_pngSize,
         (size_t) assets::rec_inactive_pngSize, (size_t) assets::rec_pressed_pngSize, (size_t) assets::rec_active_pngSize
     };
-    static const std::array<const void*, 18> dataSsl {
-        assets_ssl::rew_inactive_png, assets_ssl::rew_pressed_png, assets_ssl::rew_active_png,
-        assets_ssl::stop_inactive_png, assets_ssl::stop_pressed_png, assets_ssl::stop_active_png,
-        assets_ssl::play_inactive_png, assets_ssl::play_pressed_png, assets_ssl::play_active_png,
-        assets_ssl::pause_inactive_png, assets_ssl::pause_pressed_png, assets_ssl::pause_active_png,
-        assets_ssl::ffw_inactive_png, assets_ssl::ffw_pressed_png, assets_ssl::ffw_active_png,
-        assets_ssl::rec_inactive_png, assets_ssl::rec_pressed_png, assets_ssl::rec_active_png
+    static const std::array<const void*, 18> dataAnalog {
+        assets_analog01::rew_inactive_png, assets_analog01::rew_pressed_png, assets_analog01::rew_active_png,
+        assets_analog01::stop_inactive_png, assets_analog01::stop_pressed_png, assets_analog01::stop_active_png,
+        assets_analog01::play_inactive_png, assets_analog01::play_pressed_png, assets_analog01::play_active_png,
+        assets_analog01::pause_inactive_png, assets_analog01::pause_pressed_png, assets_analog01::pause_active_png,
+        assets_analog01::ffw_inactive_png, assets_analog01::ffw_pressed_png, assets_analog01::ffw_active_png,
+        assets_analog01::rec_inactive_png, assets_analog01::rec_pressed_png, assets_analog01::rec_active_png
     };
-    static const std::array<size_t, 18> sizesSsl {
-        (size_t) assets_ssl::rew_inactive_pngSize, (size_t) assets_ssl::rew_pressed_pngSize, (size_t) assets_ssl::rew_active_pngSize,
-        (size_t) assets_ssl::stop_inactive_pngSize, (size_t) assets_ssl::stop_pressed_pngSize, (size_t) assets_ssl::stop_active_pngSize,
-        (size_t) assets_ssl::play_inactive_pngSize, (size_t) assets_ssl::play_pressed_pngSize, (size_t) assets_ssl::play_active_pngSize,
-        (size_t) assets_ssl::pause_inactive_pngSize, (size_t) assets_ssl::pause_pressed_pngSize, (size_t) assets_ssl::pause_active_pngSize,
-        (size_t) assets_ssl::ffw_inactive_pngSize, (size_t) assets_ssl::ffw_pressed_pngSize, (size_t) assets_ssl::ffw_active_pngSize,
-        (size_t) assets_ssl::rec_inactive_pngSize, (size_t) assets_ssl::rec_pressed_pngSize, (size_t) assets_ssl::rec_active_pngSize
-    };
-    static const std::array<const void*, 18> dataTest {
-        assets_teste::rew_inactive_png, assets_teste::rew_pressed_png, assets_teste::rew_active_png,
-        assets_teste::stop_inactive_png, assets_teste::stop_pressed_png, assets_teste::stop_active_png,
-        assets_teste::play_inactive_png, assets_teste::play_pressed_png, assets_teste::play_active_png,
-        assets_teste::pause_inactive_png, assets_teste::pause_pressed_png, assets_teste::pause_active_png,
-        assets_teste::ffw_inactive_png, assets_teste::ffw_pressed_png, assets_teste::ffw_active_png,
-        assets_teste::rec_inactive_png, assets_teste::rec_pressed_png, assets_teste::rec_active_png
-    };
-    static const std::array<size_t, 18> sizesTest {
-        (size_t) assets_teste::rew_inactive_pngSize, (size_t) assets_teste::rew_pressed_pngSize, (size_t) assets_teste::rew_active_pngSize,
-        (size_t) assets_teste::stop_inactive_pngSize, (size_t) assets_teste::stop_pressed_pngSize, (size_t) assets_teste::stop_active_pngSize,
-        (size_t) assets_teste::play_inactive_pngSize, (size_t) assets_teste::play_pressed_pngSize, (size_t) assets_teste::play_active_pngSize,
-        (size_t) assets_teste::pause_inactive_pngSize, (size_t) assets_teste::pause_pressed_pngSize, (size_t) assets_teste::pause_active_pngSize,
-        (size_t) assets_teste::ffw_inactive_pngSize, (size_t) assets_teste::ffw_pressed_pngSize, (size_t) assets_teste::ffw_active_pngSize,
-        (size_t) assets_teste::rec_inactive_pngSize, (size_t) assets_teste::rec_pressed_pngSize, (size_t) assets_teste::rec_active_pngSize
+    static const std::array<size_t, 18> sizesAnalog {
+        (size_t) assets_analog01::rew_inactive_pngSize, (size_t) assets_analog01::rew_pressed_pngSize, (size_t) assets_analog01::rew_active_pngSize,
+        (size_t) assets_analog01::stop_inactive_pngSize, (size_t) assets_analog01::stop_pressed_pngSize, (size_t) assets_analog01::stop_active_pngSize,
+        (size_t) assets_analog01::play_inactive_pngSize, (size_t) assets_analog01::play_pressed_pngSize, (size_t) assets_analog01::play_active_pngSize,
+        (size_t) assets_analog01::pause_inactive_pngSize, (size_t) assets_analog01::pause_pressed_pngSize, (size_t) assets_analog01::pause_active_pngSize,
+        (size_t) assets_analog01::ffw_inactive_pngSize, (size_t) assets_analog01::ffw_pressed_pngSize, (size_t) assets_analog01::ffw_active_pngSize,
+        (size_t) assets_analog01::rec_inactive_pngSize, (size_t) assets_analog01::rec_pressed_pngSize, (size_t) assets_analog01::rec_active_pngSize
     };
 
-    static std::array<juce::Image, 54> images;
+    static std::array<juce::Image, 36> images;
     static int loadedGeneration = -1;
 
     if (loadedGeneration != assetGeneration)
@@ -824,12 +745,12 @@ const juce::Image& buttonImage (ButtonIcon icon, bool pressed, bool active)
     }
 
     const auto skin = activeSkin();
-    const auto& data = skin == Skin::ssl ? dataSsl : (skin == Skin::test ? dataTest : dataLight);
-    const auto& sizes = skin == Skin::ssl ? sizesSsl : (skin == Skin::test ? sizesTest : sizesLight);
+    const auto& data = skin == Skin::analog01 ? dataAnalog : dataLight;
+    const auto& sizes = skin == Skin::analog01 ? sizesAnalog : sizesLight;
     const auto iconIndex = (size_t) icon;
     const auto stateIndex = active ? 2u : (pressed ? 1u : 0u);
     const auto localIndex = iconIndex * 3u + stateIndex;
-    const auto skinOffset = skin == Skin::ssl ? 18u : (skin == Skin::test ? 36u : 0u);
+    const auto skinOffset = skin == Skin::analog01 ? 18u : 0u;
     const auto index = skinOffset + localIndex;
 
     if (images[index].isNull())
@@ -923,11 +844,11 @@ juce::Rectangle<float> channelButtonSpriteBounds (Skin skin, ChannelButton butto
 
     const int c = juce::jlimit (0, 5, channel);
 
-    if (skin == Skin::test)
+    if (skin == Skin::analog01)
     {
-        // Updated Test export: sprite origins measured against the baked
-        // inactive buttons in background_completo.png (channel 4 origin
-        // X=610 -> X=155 at channel 1, step ≈151.6 px).
+        // Analog_01 sprite origins measured against the baked inactive
+        // buttons in background_completo.png (channel 4 origin X=610 ->
+        // X=155 at channel 1, step ≈151.6 px).
         static constexpr float xOrigins[6] = { 155.0f, 307.0f, 458.0f, 610.0f, 761.0f, 913.0f };
         static constexpr float yOrigins[3] = { 712.0f, 741.0f, 770.0f };
         return { xOrigins[c], yOrigins[buttonIndex], (float) width, (float) height };
@@ -940,30 +861,30 @@ juce::Rectangle<float> channelButtonSpriteBounds (Skin skin, ChannelButton butto
 
 int availableTapeFrameCount()
 {
-    static std::array<int, 3> counts { -1, -1, -1 };
+    static std::array<int, 2> counts { -1, -1 };
     const auto skin = activeSkin();
-    const int skinIndex = skin == Skin::ssl ? 1 : (skin == Skin::test ? 2 : 0);
+    const int index = skinIndex (skin);
 
-    if (counts[(size_t) skinIndex] < 0)
-        counts[(size_t) skinIndex] = countTapeFramesForSkin (skin);
+    if (counts[(size_t) index] < 0)
+        counts[(size_t) index] = countTapeFramesForSkin (skin);
 
-    return counts[(size_t) skinIndex];
+    return counts[(size_t) index];
 }
 
 int tapeLoopFrameCount()
 {
-    static std::array<int, 3> loops { -1, -1, -1 };
+    static std::array<int, 2> loops { -1, -1 };
     const auto skin = activeSkin();
-    const int skinIndex = skin == Skin::ssl ? 1 : (skin == Skin::test ? 2 : 0);
+    const int index = skinIndex (skin);
 
-    if (loops[(size_t) skinIndex] < 0)
+    if (loops[(size_t) index] < 0)
     {
         const int available = availableTapeFrameCount();
 
         if (available <= 0)
-            loops[(size_t) skinIndex] = 0;
+            loops[(size_t) index] = 0;
         else if (available >= 138)
-            loops[(size_t) skinIndex] = available;
+            loops[(size_t) index] = available;
         else
         {
             // The reel has three identical slots, so 46 exported frames are one
@@ -971,11 +892,11 @@ int tapeLoopFrameCount()
             // largest multiple of 46 available for a clean loop.
             const int period = 46;
             const int usable = (available / period) * period;
-            loops[(size_t) skinIndex] = usable > 0 ? usable : available;
+            loops[(size_t) index] = usable > 0 ? usable : available;
         }
     }
 
-    return loops[(size_t) skinIndex];
+    return loops[(size_t) index];
 }
 
 juce::Image tapeFrame (int frameNumber)
@@ -995,9 +916,7 @@ juce::Image tapeFrame (int frameNumber)
     }
 
     constexpr size_t maxCachedFrames = 24;
-    const int cacheKey = (activeSkin() == Skin::ssl ? 100000
-                                                   : (activeSkin() == Skin::test ? 200000 : 0))
-                         + frameNumber;
+    const int cacheKey = (activeSkin() == Skin::analog01 ? 100000 : 0) + frameNumber;
 
     if (const auto it = cache.find (cacheKey); it != cache.end())
         return it->second;
@@ -1029,10 +948,8 @@ juce::Image knobFrame (KnobSeries series, float normalizedValue)
     const int frameNumber = 1 + juce::jlimit (0, knobFramesPerSeries - 1,
                                               (int) std::lround (juce::jlimit (0.0f, 1.0f, normalizedValue)
                                                                  * (float) (knobFramesPerSeries - 1)));
-    const int seriesIndex = skin == Skin::test ? testKnobSeriesIndex (series)
-                                               : sslKnobSeriesIndex (series);
-    const int cacheKey = (skin == Skin::test ? 10000 : 0)
-                         + seriesIndex * knobFramesPerSeries + (frameNumber - 1);
+    const int seriesIndex = analog01KnobSeriesIndex (series);
+    const int cacheKey = seriesIndex * knobFramesPerSeries + (frameNumber - 1);
     static std::unordered_map<int, juce::Image> cache;
     static int loadedGeneration = -1;
 
@@ -1062,7 +979,7 @@ juce::Image compMeterFrame (float reductionDb)
     const float norm = juce::jlimit (0.0f, 1.0f, reductionDb / compMeterFullScaleDb);
     const int frameNumber = 1 + juce::jlimit (0, compMeterFrames - 1,
                                               (int) std::lround (norm * (float) (compMeterFrames - 1)));
-    const int cacheKey = (activeSkin() == Skin::test ? 10000 : 0) + frameNumber;
+    const int cacheKey = frameNumber;
     static std::unordered_map<int, juce::Image> cache;
     static int loadedGeneration = -1;
 

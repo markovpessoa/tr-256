@@ -37,12 +37,12 @@ public:
         so the component only draws the live coloured pointer on top. */
     void setSkin3D (bool on) { skin3D = on; repaint(); }
 
-    /** SSL skin: draw this exported knob rotation sequence (100 frames)
+    /** Analog_01 skin: draw this exported knob rotation sequence (100 frames)
         instead of the vector pointer. */
-    void setSslKnobSeries (skin3d::KnobSeries series)
+    void setSkinKnobSeries (skin3d::KnobSeries series)
     {
-        sslSeries = series;
-        useSslSeries = true;
+        knobSeries = series;
+        useKnobSeries = true;
         repaint();
     }
 
@@ -53,7 +53,7 @@ public:
     /** Vector knob drawn over the light metal toolbar instead of a dark panel. */
     void setLightSurface (bool on) { lightSurface = on; repaint(); }
 
-    /** Dark marker stroke on the dark SSL skin (used for the light HPF knob). */
+    /** Dark marker stroke on the Analog_01 skin (used for the light HPF knob). */
     void setDarkKnobMarker (bool on) { darkKnobMarker = on; repaint(); }
 
     std::function<void (float)> onValueChange;
@@ -76,8 +76,8 @@ private:
     bool skinOwnHead { false };
     bool lightSurface { false };
     bool darkKnobMarker { false };
-    bool useSslSeries { false };
-    skin3d::KnobSeries sslSeries { skin3d::KnobSeries::other };
+    bool useKnobSeries { false };
+    skin3d::KnobSeries knobSeries { skin3d::KnobSeries::other };
     float preferredWidth { 40.0f };
     bool dragging { false };
     float dragStartY { 0.0f };
@@ -158,13 +158,13 @@ public:
     GrLeds() { setInterceptsMouseClicks (false, false); }
 
     void setReductionDb (float reductionDb);
-    void setSslCompMeter (bool on) { sslCompMeter = on; repaint(); }
+    void setCompMeterFrames (bool on) { compMeterFrames = on; repaint(); }
     void paint (juce::Graphics&) override;
 
 private:
     float reductionDb { 0.0f };
     int litCount { 0 };
-    bool sslCompMeter { false };
+    bool compMeterFrames { false };
 
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (GrLeds)
 };

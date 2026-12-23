@@ -183,7 +183,7 @@ void BpmControl::paint (juce::Graphics& g)
     const juce::Rectangle<float> valueArea (minusArea.getRight(), bounds.getY(),
                                             plusArea.getX() - minusArea.getRight(), bounds.getHeight());
 
-    // Pill body: dark inset on the SSL skin, recessed light metal on Light.
+    // Pill body: dark inset on the Analog_01 skin, recessed light metal on Light.
     g.setColour (dark ? c::bg : theme::light::controlFill);
     g.fillRoundedRectangle (area, 8.0f);
 
@@ -339,7 +339,7 @@ Toolbar::Toolbar()
                      &audioButton, &skinButton, &undoButton, &redoButton, &metronomeButton })
         addAndMakeVisible (*b);
 
-    skinButton.setTooltip ("Switch interface skin (Light / SSL)");
+    skinButton.setTooltip ("Switch interface skin (Light / Analog_01)");
     lyricsButton.setTooltip ("Open the lyrics and notes side panel");
     undoButton.setTooltip ("Undo last edit (Ctrl+Z)");
     redoButton.setTooltip ("Redo undone edit (Ctrl+Shift+Z / Ctrl+Y)");

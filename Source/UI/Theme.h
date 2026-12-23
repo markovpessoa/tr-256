@@ -51,8 +51,9 @@ namespace light
     inline const juce::Colour cream           { 0xfff2e8dc };
 }
 
-/** Accent colours for the dark SSL skin: retro green displays and red LEDs. */
-namespace ssl
+/** Accent colours for the Analog_01 dark skin: retro green displays and red
+    LEDs. */
+namespace dark
 {
     inline const juce::Colour displayGreen        { 0xff5ef07f };
     inline const juce::Colour displayGreenBright  { 0xffa8ffbc };

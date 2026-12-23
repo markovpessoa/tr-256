@@ -57,23 +57,16 @@ void Knob::setValue (float newValue, bool notify)
 
 void Knob::paint (juce::Graphics& g)
 {
-    if (skin3D && useSslSeries && skin3d::isDark())
+    if (skin3D && useKnobSeries && skin3d::isDark())
     {
-        // SSL exported knob frames already contain the lit 3D knob and pointer
-        // (frame 1 = value 0, frame 100 = value 1). Draw only the frame.
-        const auto frame = skin3d::knobFrame (sslSeries, value);
+        // Analog_01 exported knob frames already contain the lit 3D knob and
+        // pointer (frame 1 = value 0, frame 100 = value 1). Draw only the frame.
+        const auto frame = skin3d::knobFrame (knobSeries, value);
 
         if (! frame.isNull())
         {
             g.setImageResamplingQuality (juce::Graphics::highResamplingQuality);
-            const bool testSkin = skin3d::activeSkin() == skin3d::Skin::test;
-            const int drawX = testSkin
-                                  ? 0
-                                  : juce::roundToInt (((float) getWidth() - (float) frame.getWidth()) * 0.5f);
-            const int drawY = testSkin
-                                  ? 0
-                                  : juce::roundToInt (((float) getHeight() - (float) frame.getHeight()) * 0.5f);
-            g.drawImageAt (frame, drawX, drawY, false);
+            g.drawImageAt (frame, 0, 0, false);
             return;
         }
     }
@@ -128,7 +121,7 @@ void Knob::paint (juce::Graphics& g)
     {
         // The 3D knob is baked into the Blender faceplate; draw only a short
         // pointer following the value. Light: graphite stroke with a soft dark
-        // shadow. SSL: a single flat light stroke with square ends, running all
+        // shadow. Analog_01: a single flat light stroke with square ends, running all
         // the way from the centre to the rim and with no outline/shadow/glow.
         const auto b = getLocalBounds().toFloat();
         const float cx = b.getCentreX();
@@ -340,8 +333,8 @@ void Fader::paint (juce::Graphics& g)
         if (cap.isNull())
             return;
 
-        const float capW = (float) cap.getWidth();   // 63 (Light) / 56 (SSL)
-        const float capH = (float) cap.getHeight();  // 89 (Light) / 80 (SSL)
+        const float capW = (float) cap.getWidth();   // 63 (Light) / 69 (Analog_01)
+        const float capH = (float) cap.getHeight();  // 89 (Light) / 100 (Analog_01)
         const float topInset = skin3d::isDark() ? 5.5f : 0.0f;
         const float travel = juce::jmax (1.0f, h - capH - topInset);
         const float cy = capH * 0.5f + topInset + (1.0f - value) * travel;
@@ -479,7 +472,7 @@ void LedMeter::paint (juce::Graphics& g)
     const float segH = (h - gap * (float) (segments - 1)) / (float) segments;
     const int count = juce::jlimit (0, segments, (int) std::lround (lit));
 
-    // SSL dark skin: classic LED meter, green at the bottom, yellow in the
+    // Analog_01 dark skin: classic LED meter, green at the bottom, yellow in the
     // upper-middle, red at the top. Light skin keeps its orange scale.
     const bool retro = skin3d::isDark();
     const int yellowStart = (int) std::lround ((float) segments * 0.65f);
@@ -491,10 +484,10 @@ void LedMeter::paint (juce::Graphics& g)
             return theme::colours::orange;
 
         if (index >= redStart)
-            return theme::ssl::meterRed;
+            return theme::dark::meterRed;
         if (index >= yellowStart)
-            return theme::ssl::meterYellow;
-        return theme::ssl::meterGreen;
+            return theme::dark::meterYellow;
+        return theme::dark::meterGreen;
     };
 
     for (int i = 0; i < segments; ++i)
@@ -549,7 +542,7 @@ void GrLeds::setReductionDb (float reductionDbIn)
 
 void GrLeds::paint (juce::Graphics& g)
 {
-    if (sslCompMeter && skin3d::isDark())
+    if (compMeterFrames && skin3d::isDark())
     {
         const auto frame = skin3d::compMeterFrame (reductionDb);
 
@@ -993,7 +986,7 @@ void InputBadge::setSelectionEnabled (bool shouldEnable)
 void InputBadge::paint (juce::Graphics& g)
 {
     const auto area = getLocalBounds().toFloat().reduced (0.5f);
-    const auto blue = skin3d::isDark() ? theme::ssl::displayGreen
+    const auto blue = skin3d::isDark() ? theme::dark::displayGreen
                                        : theme::accentOnLight (theme::colours::blue);
     const bool active = menuOpen || pressed;
 

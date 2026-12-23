@@ -11,13 +11,9 @@ VUs, contador, waveform, transporte e retorno de reverb.
 
 A interface usa um **redesign em metal claro** gerado no **Blender** (`export_ui-def/background_completo.png`, 1820×1080, embutido **sem recorte** em `assets/ui3d/faceplate.png`): painel cinza escovado, nomes das pistas e medidores dos canais em recessos claros, contador e fenda do medidor master em preto, VUs escuros e visor da waveform em laranja; os pixels RGB do fundo são **idênticos** aos da imagem original e o JUCE desenha por cima apenas as partes vivas: **traços curtos em grafite** como marcadores dos knobs (posições vindas do `export_ui-def/areas_clique.svg`), cap 3D do fader (`export_ui-def/Fader/Fader_0162.png`, 63×89 px, já exportado com alfa) sobre os trilhos claros do render, agulhas dos VUs, dígitos do contador, os 139 quadros do tape (`export_ui-def/Tape/Tape_0001..0139.png`, animação dos carretéis), os bitmaps de estado dos botões de transporte (`export_ui-def/<BOTÃO>/*.png`, alinhados pixel a pixel conforme `coordenadas_imagens.txt` e medição do fundo), medidores de LED, arme/M/S, nomes/entrada e a waveform em tinta escura sobre o visor laranja. Os controles da barra superior (projeto/status, metrônomo, SKIN, MONITOR/PROJECT/EXPORT/AUDIO) ficam em vetor (Rubik) **sobrepostos à barra de título já renderizada** (`top-bar`, à direita de “Multitrack Tape Recorder”), sem faixa extra acima da imagem, com contraste adaptado a cada superfície; o desenho usa reamostragem de alta qualidade quando a janela é redimensionada.
 
-Além do skin **Light** (padrão, `export_ui-def` → `assets/ui3d`), o projeto traz o skin **SSL** (`export_ui-ssl` → `assets/ui3d-ssl`): console escuro em carvão com knobs coloridos (HPF claro, HIGH vermelho, MID verde, LOW azul, REVERB laranja, PAN azul), janelas e medidores em recessos escuros, displays de nome de pista e waveform em **verde de display antigo**, contador de tempo em **vermelho**, medidores de LED no esquema clássico **verde / amarelo / vermelho** e botões de transporte próprios.
+Além do skin **Light** (padrão, `export_ui-def` → `assets/ui3d`), o projeto traz o skin **Analog_01** (`assets/ui3d-Analog_01`, `--skin analog_01`): console escuro em carvão com knobs coloridos (HPF claro, HIGH vermelho, MID verde, LOW azul, REVERB laranja, PAN azul), janelas e medidores em recessos escuros, displays de nome de pista e waveform em **verde de display antigo**, contador de tempo em **vermelho**, medidores de LED no esquema clássico **verde / amarelo / vermelho**, knobs 70×70 próprios por controle (17 séries de 100 quadros), botões de transporte e comp-meter próprios. O botão **SKIN** alterna **Light ↔ Analog_01 ↔ Light** e a barra de título Windows fica preta no Analog_01.
 
-![Interface do Seis — skin SSL](preview-ssl.png)
-
-O pacote em teste **`export_ui-teste`** foi integrado como terceiro skin selecionável **Test** (`export_ui-teste` → `assets/ui3d-teste`, `--skin teste`): mantém a mesa escura com knobs coloridos e acrescenta texturas de knob 70×70 próprias por controle (17 séries de 100 quadros), displays de nome/entrada em verde, botões de transporte e comp-meter próprios. O botão **SKIN** alterna **Light → SSL → Test → Light** e a barra de título Windows fica preta nos dois skins escuros.
-
-![Interface do Seis — skin Test](preview-teste.png)
+![Interface do Seis — skin Analog_01](preview-Analog_01.png)
 
 ---
 
@@ -47,22 +43,23 @@ Cada pista tem:
 - **ENVIOS**: **REVERB** (envio pós-fader para o barramento global) e **PAN**
   (equal-power em pista mono; balanço em pista estéreo).
 - **GRAVAR**, **MUDO** e **SOLO** são botões quadrados pequenos (22 × 22 px)
-  numa coluna à direita do fader: bolinha coral para **GRAVAR** (arma a pista;
-  preenchida quando armada), **M** azul para **MUDO** e **S** laranja para
-  **SOLO**.
+  numa coluna à direita do fader no Light; no Analog_01 usam os sprites
+  exportados de 28 px (`rec-button`, `mute-button`, `solo-button`): bolinha
+  coral para **GRAVAR** (arma a pista; preenchida quando armada), **M** azul
+  para **MUDO** e **S** laranja para **SOLO**.
 - **Knobs 3D**: os oito knobs da pista são renderizados no painel Blender em
   metal claro escovado (anel e prato metálicos no fundo mais recente).
   No skin **Light** ficam em zigue-zague (INPUT, HPF, HIGH, MID, LOW, COMP,
   REVERB e PAN) e o JUCE desenha somente um **traço curto em grafite**
   (`#1e2023`, com leve sombra) na borda externa do knob que gira conforme o
-  valor. No skin **SSL** o fundo atual tem a nova disposição pareada
+  valor. No skin **Analog_01** o fundo tem a disposição pareada
   (INPUT+HPF, HIGH e MID, LOW e COMP, REVERB+PAN) e cada knob é um **quadro
   da sequência exportada de 100 imagens** conforme o valor (quadro 1 = 0,
   quadro 100 = 1). Em ambos, arrastar para cima/baixo (140 px = faixa
   completa), roda do mouse e duplo clique (reset) continuam funcionando.
 - **LEDs de GR / medidor do compressor**: no **Light**, quatro pontos entre
   o knob PAN e o topo do fader (acesos com 0,5 / 1,5 / 3 / 6 dB de redução).
-  No **SSL**, cada pista usa a sequência `comp-meter_0001..0030.png`
+  No **Analog_01**, cada pista usa a sequência `comp-meter_0001..0030.png`
   (34 × 94 px, 5 LEDs verticais) em `X = 67 + deslocamento do canal`,
   `Y = 475`, mapeando redução de **0 a 6 dB** linearmente para os 30 quadros
   (os sprites são recortados em transparência para não cobrir o fundo).
@@ -77,18 +74,17 @@ Cada pista tem:
   verticalmente nela; sobre o metal claro o laranja e o azul usam tons
   escurecidos para contraste.
 - **Fader**: cap 3D renderizado (`export_ui-def/Fader/Fader_0162.png`, 63 × 89 px,
-  já exportado com transparência/alfa; no skin SSL, `export_ui-ssl/Fader/Fader_0162.png`,
-  56 × 80 px) deslizando sobre o trilho claro assado
+  já exportado com transparência/alfa; no Analog_01, `assets/ui3d-Analog_01/fader.png`,
+  69 × 100 px) deslizando sobre o trilho claro assado
   no painel, sem overlay por cima do cap; o corpo visível do cap é centralizado
   na coluna de pixels exata de cada trilho (mapeamento novo do SVG/render) e o
   curso vertical acompanha o trilho (canais e master 698..916 px lógicos).
-  0,7 ≈ unidade, 1,0 = +6 dB. No SSL o cap de 56×80 tem o corpo centrado a
-  28,5 px da esquerda e um recuo superior de 5,5 px para alinhar com o
-  trilho. Ao lado esquerdo do trilho fica o **medidor de
+  0,7 ≈ unidade, 1,0 = +6 dB. No Analog_01 o cap de 69×100 tem o corpo centrado
+  a 34,8 px da esquerda. Ao lado esquerdo do trilho fica o **medidor de
   LED** de 16 segmentos em **laranja** dentro do recesso claro de 18 px do
   render (segmentos apagados discretos em cinza e acesos em laranja
   escurecido, com os dois últimos em tom mais forte para contraste no metal
-  claro), com pico pós-cadeia da pista. No SSL atual os canais usam fendas de
+  claro), com pico pós-cadeia da pista. No Analog_01 os canais usam fendas de
   ~15,9 px (segmentos com ~12 px) e o master uma fenda única preta de
   **29,60 px** (x 984,20..1013,80, centro 999,00); os dois medidores estéreo
   L/R (12 px cada, com 2 px de espaço e ~2 px de margem em cada borda) dividem
@@ -194,7 +190,7 @@ a 1 brilhante; damping do Freeverb), no painel **em cima do master**.
   **painel lateral direito real** (441 × 1080 lógicos), encostado na borda
   direita do painel principal e usando exatamente a arte
   `Painel-lateral.png` do skin ativo (embutida em `assets/ui3d/lyrics_panel.png`
-  e `assets/ui3d-ssl/lyrics_panel.png`). Com o painel aberto o canvas lógico
+  e `assets/ui3d-Analog_01/lyrics_panel.png`). Com o painel aberto o canvas lógico
   cresce para **2261 × 1080** e a janela alarga para a direita mantendo a escala
   do console (sem cobrir nem cortar o painel principal); ao fechar, a janela
   volta à proporção 1820:1080. Há **um único espaço multilinha** para escrever
@@ -688,7 +684,7 @@ a 1 brilhante; damping do Freeverb), no painel **em cima do master**.
   nomes, metrônomo, letras).
 - **Ctrl+Shift+Z** / **Ctrl+Y** — refaz a edição desfeita.
 - **F5** — recarrega os assets do skin ativo das pastas externas
-  `skins/light`, `skins/ssl` ou `skins/teste` sem reiniciar o app.
+  `skins/light` ou `skins/Analog_01` sem reiniciar o app.
 - **Alt** (durante o arraste de um clipe) — desliga temporariamente o snap do
   SNAP para posicionar/aparar livremente.
 - Atalhos são ignorados enquanto o nome de uma pista está sendo editado.
@@ -721,27 +717,16 @@ a 1 brilhante; damping do Freeverb), no painel **em cima do master**.
   **2261:1080** (console 1820 + painel lateral 441). O fundo é sempre escalado
   uniformemente, então a imagem preenche a janela inteira sem cortes nem
   distorção.
-- **Skins (Light / SSL / Test)**: o botão **SKIN** na barra superior alterna
-  **Light → SSL → Test → Light** em tempo real; a escolha feita no app é **persistida**
-  em `appData/Seis/skin.txt` e restaurada ao abrir o app na próxima vez. A
-  linha de comando `--skin ssl`, `--skin teste` (ou `--skin light`/`--skin test`)
+- **Skins (Light / Analog_01)**: o botão **SKIN** na barra superior alterna
+  **Light → Analog_01 → Light** em tempo real; a escolha feita no app é **persistida**
+  em `appData/Seis/skin.txt` (`light` ou `Analog_01`) e restaurada ao abrir o app
+  na próxima vez. A linha de comando `--skin analog_01` (também aceita
+  `analog01`/`analog`; `--skin light`; e os apelidos legados `teste`/`test`)
   sobrescreve a preferência apenas naquela sessão, e o preview aceita o mesmo
-  parâmetro. O skin Light
-  usa `assets/ui3d` (fundo/recessos claros,
-  waveform laranja, ponteiros grafite, nomes laranja/azuis escurecidos e
-  medidores dos canais em recesso claro). O skin SSL usa `assets/ui3d-ssl`
-  (fundo escuro sem os knobs baked, **9 sequências de rotação de knob** com
-  100 quadros cada em `assets/ui3d-ssl/knobs/` — INPUT, HPF, HIGH, MID, LOW,
-  COMP, REVERB, PAN para as pistas e `Knob-Outros` para reverb/master; quadro
-  1 = valor 0 e quadro 100 = valor 1 —, waveform verde fósforo sobre preto,
-  nomes e badges em verde de display antigo, contador vermelho, medidores
-  clássicos verde/amarelo/vermelho, medidor de compressor de 5 LEDs com
-  sequência de 30 quadros por pista e botões de transporte próprios). No
-  Windows, o skin SSL também deixa a **barra de título nativa da janela preta**
-  (`DwmSetWindowAttribute`: cores de legenda/texto/borda no Windows 11 e modo
-  escuro imersivo como fallback no Windows 10); ao voltar para o Light a barra
-  é restaurada ao padrão do sistema. O skin **Test** (`assets/ui3d-teste`)
-  usa o `background_completo.png` do `export_ui-teste` (trilhas de fader já
+  parâmetro. O skin Light usa `assets/ui3d` (fundo/recessos claros, waveform
+  laranja, ponteiros grafite, nomes laranja/azuis escurecidos e medidores dos
+  canais em recesso claro). O skin **Analog_01** (`assets/ui3d-Analog_01`, antes
+  chamado Test) usa o `background_completo.png` do export (trilhas de fader já
   limpas no próprio export) e o cap `knob-fader.png` (69×100 px, corpo visível
   centrado em x≈34,8 px), **17 séries de knobs** de 69/70 px — 8 por canal
   (`knob-input`, `knob-HPF`, `knob-eq-hi/mid/low`, `knob-comp`,
@@ -756,32 +741,35 @@ a 1 brilhante; damping do Freeverb), no painel **em cima do master**.
   pistas; reverb/master usam diretamente os Bounds de cada controle. O **COMP**
   dos canais fica visível no espaço entre a coluna de LEDs/escala e o rótulo
   COMP (os switches `EQ—IN`/`IN DYN` são arte do fundo, sem parâmetro de áudio
-  próprio). A área do fader usa centros próprios do export Test: trilhos em
+  próprio). A área do fader usa centros próprios do Analog_01: trilhos em
   `x≈121,5/273,1/424,7/576,3/727,9/879,4` (master `1044,8`), medidores nos
-  slots largos de ~15,9 px (master 29,6 px), como no SSL. Os botões
+  slots largos de ~15,9 px (master 29,6 px). Os botões
   **Rec/Mute/Solo** usam as imagens externas `rec-button/rec-button_*.png`
   (28×30), `mute-button/mute-button_*.png` e `solo-button/solo-button_*.png`
   (28×29), nos estados `inactive`/`pressed`/`active`; são posicionados pelas
   origens medidas no fundo atual `x=155/307/458/610/761/913` e
   `y=712/741/770` (Rec/Mute/Solo), com o quadro ativo tendo prioridade sobre
   o pressionado. Sem essas imagens externas, o skin cai nos botões vetoriais
-  compactos sobre os recessos gravados. **Sobrescrita externa:** ao lado do
-  `Seis.exe` (ou na pasta de trabalho), o app procura `skins/light`,
-  `skins/ssl` e `skins/teste` (também aceita `skins/test`). Se a pasta
-  existir, cada PNG encontrado nela substitui o embutido — o layout bruto do
-  export é aceito (`background_completo.png`, `knob-fader.png`,
-  `REW/REW_inactive.png`…, `rec-button/`, `mute-button/`, `solo-button/`,
-  `Tape/`, `comp-meter/`, `knob-*/` ou `knobs/knob-*/`, inclusive os nomes
-  antigos `knob-master-com_*`/`knob-rmaster-eq-mid_*`). Arquivos ausentes
-  continuam vindo do executável. Para atualizar imagens basta substituir os
-  PNGs e reiniciar; com o app aberto, **F5** recarrega os assets (os caches de
-  textura são invalidados) e alternar o skin também relê a pasta externa.
-  As três artes são embutidas separadamente
-  (`SeisData`, `SeisDataSsl` e `SeisDataTeste`), incluindo a arte do painel
-  lateral `Painel-lateral.png` de cada skin; os quadros de tape usam RCDATA IDs
-  1000+ no Light, 2000+ no SSL e 7000+ no Test, os knobs SSL usam IDs
-  3000..3899, os knobs Test 5000..6699, o comp-meter SSL 4000..4029 e o comp-meter
-  Test 6700..6729.
+  compactos sobre os recessos gravados. No Windows, o skin Analog_01 também
+  deixa a **barra de título nativa da janela preta**
+  (`DwmSetWindowAttribute`: cores de legenda/texto/borda no Windows 11 e modo
+  escuro imersivo como fallback no Windows 10); ao voltar para o Light a barra
+  é restaurada ao padrão do sistema. **Sobrescrita externa:** ao lado do
+  `Seis.exe` (ou na pasta de trabalho), o app procura `skins/light` e
+  `skins/Analog_01` (também aceita os nomes legados `skins/teste` e
+  `skins/test`). Se a pasta existir, cada PNG encontrado nela substitui o
+  embutido — o layout bruto do export é aceito (`background_completo.png`,
+  `knob-fader.png`, `REW/REW_inactive.png`…, `rec-button/`, `mute-button/`,
+  `solo-button/`, `Tape/`, `comp-meter/`, `knob-*/` ou `knobs/knob-*/`,
+  inclusive os nomes antigos `knob-master-com_*`/`knob-rmaster-eq-mid_*`).
+  Arquivos ausentes continuam vindo do executável. Para atualizar imagens basta
+  substituir os PNGs e reiniciar; com o app aberto, **F5** recarrega os assets
+  (os caches de textura são invalidados) e alternar o skin também relê a pasta
+  externa. As duas artes são embutidas separadamente (`SeisData` e
+  `SeisDataAnalog01`), incluindo a arte do painel lateral
+  `Painel-lateral.png` de cada skin; os quadros de tape usam RCDATA IDs 1000+
+  no Light e 7000+ no Analog_01, os knobs Analog_01 usam IDs 5000..6699 e o
+  comp-meter 6700..6729.
 - Observações sobre o pacote `export_ui-def/` atual (o que não veio mapeado):
   - `areas_clique.svg` traz só **um** hitbox `Rec-mute-solo-chN` por pista
     (o recesso de baixo), embora o fundo tenha **três** botões vazios em relevo
@@ -802,21 +790,6 @@ a 1 brilhante; damping do Freeverb), no painel **em cima do master**.
     waveform/clipes/marcadores, barra superior e conteúdo dos painéis laterais); eles são
     vetoriais no JUCE, não assets faltantes do Blender. Ícones, fontes e sons
     das teclas continuam em `assets/` (fora de `export_ui-def/`).
-  - no pacote `export_ui-ssl/`, `areas_clique.svg` e `coordenadas_imagens.txt`
-    foram atualizados para a nova disposição de knobs (INPUT+HPF, HIGH/MID,
-    LOW/COMP, REVERB+PAN, com o MID ~3,5 px mais alto no mapeamento mais
-    recente) e `Tape/` traz os mesmos **139 quadros**
-    (`Tape_0001..0139.png`, 628×391), embutidos como RCDATA com IDs 2000+.
-    O `background_completo.png` atual não traz os corpos dos knobs (ficam nas
-    9 pastas `Knob-*`, 100 PNGs de ~74×74/75×75 por série, com o ponteiro já
-    renderizado), traz os pontinhos de escala na nova disposição, as colunas
-    de LEDs escuros do compressor e as fendas de medidor atualizadas
-    (canais com ~15,9 px de largura, centros 83,28/234,90/386,57/538,14/
-    689,75/841,35; master com 29,60 px de largura e centro 999,00); o fader
-    SSL é `Fader_0162.png` de **56×80 px** (corpo visível centrado a 28,5 px da
-    esquerda, recuo superior de 5,5 px no desenho), contra 63×89 px no Light;
-    - os 18 bitmaps de transporte, os 30 quadros do `comp-meter` e os 139
-    quadros de `Tape/` também foram reexportados.
   - `coordenadas_imagens.txt` e `areas_clique.svg` listam só **uma** região
     `comp-meter` (X=68, Y=475, 34×94 px, 30 quadros) para o compressor da
     pista 1, embora o fundo tenha a coluna de LEDs nos seis canais; o app
@@ -825,11 +798,11 @@ a 1 brilhante; damping do Freeverb), no painel **em cima do master**.
     do quadro para transparência.
 - Janela: abre em ~**1456×864** de conteúdo (escala 0,8; proporção exata do
   fundo), limitada à área útil da tela.
-- `Seis.exe --render-preview saida.png [largura altura] [--skin light|ssl|teste]`
+- `Seis.exe --render-preview saida.png [largura altura] [--skin light|analog_01]`
   gera a prévia off-screen (usada para QA visual e para `preview.png` /
-  `preview-ssl.png` / `preview-teste.png`).
-- `Seis.exe --skin ssl` (ou `--skin teste`) abre o app já no skin escolhido; o
-  botão SKIN na barra superior alterna **Light → SSL → Test → Light** e grava a
+  `preview-Analog_01.png`).
+- `Seis.exe --skin analog_01` (ou `--skin light`) abre o app já no skin escolhido; o
+  botão SKIN na barra superior alterna **Light → Analog_01 → Light** e grava a
   preferência em `appData/Seis/skin.txt`, restaurada nas próximas aberturas (o argumento
   `--skin` sobrescreve apenas a sessão atual).
 - `Seis.exe --project-folder "D:\pasta\do\projeto"` abre uma pasta de projeto
@@ -988,7 +961,7 @@ compatíveis (camada 0 e `sourceStart = start`).
 ## Estrutura do código
 
 ```
-CMakeLists.txt / CMakePresets.json   build JUCE + BinaryData (fontes Rubik, cliques, ícone, arte 3D Light e SSL e packs de samples; RCDATA dos tapes)
+CMakeLists.txt / CMakePresets.json   build JUCE + BinaryData (fontes Rubik, cliques, ícone, arte 3D Light e Analog_01 e packs de samples; RCDATA dos tapes)
 assets/
   samples/piano.pack                 piano sampleado Salamander Grand Piano V3 (CC-BY 3.0; 180 amostras/zonas: 30 notas × 6 velocidades, mono 16-bit 48 kHz FLAC, caudas limitadas a 6 s, ~14,4 MB, embutido via BinaryData)
   samples/bass.pack                  baixo sampleado CC0 Finger Bass YR (12 amostras/zonas, mono 16-bit 32 kHz FLAC, ~0,8 MB, embutido via BinaryData)
@@ -1009,29 +982,21 @@ assets/
   ui3d/fader.png                     cap 3D do fader (63x89, de export_ui-def/Fader/Fader_0162.png com alfa)
   ui3d/tape/Tape_0001..0139.png      139 quadros da animação dos carretéis (628x391, embutidos como RCDATA)
   ui3d/{rew,stop,play,pause,ffw,rec}_{inactive,pressed,active}.png  estados das teclas 3D do skin Light
-  ui3d-ssl/faceplate.png             fundo 3D completo do skin SSL (1820x1080, sem recorte)
-  ui3d-ssl/fader.png                 cap 3D do fader SSL (56x80, de export_ui-ssl/Fader/Fader_0162.png com alfa)
-  ui3d-ssl/tape/Tape_0001..0139.png  139 quadros SSL da animação dos carretéis (628x391, RCDATA IDs 2000+)
-  ui3d-ssl/knobs/Knob-{input,HPF,HIGH,MID,LOW,COMP,REVERB,PAN,Outros}/Knob-*_0001..0100.png  9 séries × 100 quadros de rotação dos knobs SSL (RCDATA IDs 3000..3899)
-  ui3d-ssl/comp-meter/comp-meter_0001..0030.png  30 quadros do medidor de compressor SSL (34x94, RCDATA IDs 4000..4029)
-  ui3d-ssl/{rew,stop,play,pause,ffw,rec}_{inactive,pressed,active}.png  estados das teclas 3D do skin SSL
-  ui3d-teste/faceplate.png           fundo 3D do skin Test (background_completo.png 1820x1080 do export_ui-teste, trilhas de fader sem cap)
-  ui3d-teste/fader.png               cap 3D do fader Test (69x100, de export_ui-teste/knob-fader.png com alfa)
-  ui3d-teste/tape/Tape_0001..0139.png  139 quadros Test da animação dos carretéis (RCDATA IDs 7000+)
-  ui3d-teste/knobs/<17 séries>/<série>_0001..0100.png  17 séries × 100 quadros de knobs 69/70x70 (RCDATA IDs 5000..6699; centros visuais mapeados por série)
-  ui3d-teste/comp-meter/comp-meter_0001..0030.png  30 quadros do comp-meter Test (34x94, RCDATA IDs 6700..6729)
-  ui3d-teste/{rew,stop,play,pause,ffw,rec}_{inactive,pressed,active}.png  estados das teclas 3D do skin Test
-  ui3d-teste/lyrics_panel.png        arte Painel-lateral reutilizada no painel lateral do skin Test
+  ui3d-Analog_01/faceplate.png       fundo 3D do skin Analog_01 (background_completo.png 1820x1080, trilhas de fader sem cap)
+  ui3d-Analog_01/fader.png           cap 3D do fader Analog_01 (69x100, de knob-fader.png com alfa)
+  ui3d-Analog_01/tape/Tape_0001..0139.png  139 quadros Analog_01 da animação dos carretéis (RCDATA IDs 7000+)
+  ui3d-Analog_01/knobs/<17 séries>/<série>_0001..0100.png  17 séries × 100 quadros de knobs 69/70x70 (RCDATA IDs 5000..6699; centros visuais mapeados por série)
+  ui3d-Analog_01/comp-meter/comp-meter_0001..0030.png  30 quadros do comp-meter Analog_01 (34x94, RCDATA IDs 6700..6729)
+  ui3d-Analog_01/{rew,stop,play,pause,ffw,rec}_{inactive,pressed,active}.png  estados das teclas 3D do skin Analog_01
+  ui3d-Analog_01/lyrics_panel.png    arte Painel-lateral reutilizada no painel lateral do skin Analog_01
 export_ui-def/                       export do Blender do skin Light (background_completo.png 1820x1080, coordenadas_imagens.txt, areas_clique.svg, Fader/, Tape/, estados dos botões)
-export_ui-ssl/                       export do Blender do skin SSL (nova disposição de knobs, fundo escuro sem knobs, 9 pastas Knob-* com 100 quadros cada, comp-meter/ com 30 quadros, 18 botões, Fader/ e 139 quadros de Tape/)
-export_ui-teste/                     export em teste do skin Test (background_completo.png 1820x1080, knob-fader.png 69x100, areas_clique.svg/coordenadas_imagens.txt, 17 pastas knob-* com 100 quadros cada, comp-meter/ com 30 quadros, botões e 139 quadros de Tape/)
+export_ui-teste/                     export original do skin Analog_01 (background_completo.png 1820x1080, knob-fader.png 69x100, areas_clique.svg/coordenadas_imagens.txt, 17 pastas knob-* com 100 quadros cada, comp-meter/ com 30 quadros, botões e 139 quadros de Tape/)
 gravador-6-pistas-v3.html            referência visual original
 preview.png                          prévia renderizada do skin Light
-preview-ssl.png                      prévia renderizada do skin SSL
-preview-teste.png                    prévia renderizada do skin Test
+preview-Analog_01.png                prévia renderizada do skin Analog_01
 Source/
-  Main.cpp                           JUCEApplication, janela com proporção travada, --render-preview, --skin light|ssl|teste, --metronome-selftest, --piano-selftest, --sampled-selftest, --drums-selftest, --clips-selftest
-  MainComponent.h/.cpp               Stage 1820x1080, troca de skin (Light/SSL/Test), timer 60 Hz, projeto, autosave, histórico undo/redo (até 50 passos, Ctrl+Z/Ctrl+Y), biblioteca de projetos (painel lateral, scan de subpastas, criar/trocar), comandos, atalhos, IN/OUT/PUNCH IN/PUNCH OUT, clipes/Solo (mover, aparar, fatiar, duplicar, deletar)
+  Main.cpp                           JUCEApplication, janela com proporção travada, --render-preview, --skin light|analog_01, --metronome-selftest, --piano-selftest, --sampled-selftest, --drums-selftest, --clips-selftest
+  MainComponent.h/.cpp               Stage 1820x1080, troca de skin (Light/Analog_01), timer 60 Hz, projeto, autosave, histórico undo/redo (até 50 passos, Ctrl+Z/Ctrl+Y), biblioteca de projetos (painel lateral, scan de subpastas, criar/trocar), comandos, atalhos, IN/OUT/PUNCH IN/PUNCH OUT, clipes/Solo (mover, aparar, fatiar, duplicar, deletar)
   AppInfo.h
   Audio/
     MixSettings.h                    structs normalizados + mapeamentos (trim, fader, dB, Hz...)
@@ -1049,14 +1014,14 @@ Source/
     Transport.h
   UI/
     Theme.h/.cpp                     paleta escura dos painéis + paleta clara do redesign (metal, tinta, visor laranja) e acentos com contraste em superfície clara
-    Skin3D.h/.cpp                    canvas 1820x1080 (+441 do painel lateral quando aberto), coordenadas dos layouts Light (zigue-zague), SSL (knobs pareados) e Test (17 sequências dedicadas, 70x70), skin ativo/persistido (light/ssl/teste), carga das imagens embutidas (3 faceplates, painel lateral Painel-lateral.png de cada skin, caps, botões, tape, 9 séries de knobs SSL + 17 séries Test e comp-meter SSL/Test) com sprites transparentes e separação dos recursos RCDATA
-    Widgets.h/.cpp                   Knob (Light: traço curto em grafite; SSL/Test: quadro da sequência exportada de 100 imagens conforme o valor), Fader com cap 3D (geometria por skin), LedMeter (laranja no Light; verde/amarelo/vermelho nos skins escuros), GrLeds (4 pontos no Light/master; sequência comp-meter de 30 quadros nos canais SSL/Test), MarkerButton (pílula escura sobre laranja ou contorno dark), MiniToggleButton, InlineName, InputBadge (azul escurecido no Light / verde de display nos skins escuros; dropdown de fonte: chevron, menu INPUTS/INSTRUMENTS/DRUMS com dicas de notas GM, item marcado)
-    TrackStrip.h/.cpp                overlay da pista sobre a coluna 3D (8 knobs por skin, fader 698..916, medidor no recesso claro de 18 px, M/S/rec nos 3 recessos medidos, nome/entrada mapeados por `trackNameBounds` do SVG/fundo, medidor de compressor SSL/Test; no Test usa Bounds do `coordenadas_imagens.txt`, trilhos/botões/medidores próprios do export)
+    Skin3D.h/.cpp                    canvas 1820x1080 (+441 do painel lateral quando aberto), coordenadas dos layouts Light (zigue-zague) e Analog_01 (17 sequências dedicadas, 70x70), skin ativo/persistido (light/Analog_01), carga das imagens embutidas (2 faceplates, painel lateral Painel-lateral.png de cada skin, caps, botões, tape, 17 séries de knobs Analog_01 e comp-meter) com sprites transparentes e separação dos recursos RCDATA
+    Widgets.h/.cpp                   Knob (Light: traço curto em grafite; Analog_01: quadro da sequência exportada de 100 imagens conforme o valor), Fader com cap 3D (geometria por skin), LedMeter (laranja no Light; verde/amarelo/vermelho no Analog_01), GrLeds (4 pontos no Light/master; sequência comp-meter de 30 quadros nos canais Analog_01), MarkerButton (pílula escura sobre laranja ou contorno dark), MiniToggleButton, InlineName, InputBadge (azul escurecido no Light / verde de display no Analog_01; dropdown de fonte: chevron, menu INPUTS/INSTRUMENTS/DRUMS com dicas de notas GM, item marcado)
+    TrackStrip.h/.cpp                overlay da pista sobre a coluna 3D (8 knobs por skin, fader 698..916, medidor no recesso claro de 18 px, M/S/rec nos 3 recessos medidos, nome/entrada mapeados por `trackNameBounds` do SVG/fundo, medidor de compressor no Analog_01; no Analog_01 usa Bounds do `coordenadas_imagens.txt` e sprites externos de Rec/Mute/Solo, trilhos/botões/medidores próprios do export)
     MasterStrip.h/.cpp               overlay do master 3D (HIGH/MID/LOW/COMP/SAT, fader, 2 medidores L/R de 9 px na fenda preta de 23,95 px, GR; sem knob GAIN)
     ReverbPanel.h/.cpp               overlay do reverb 3D (LEVEL/TIME/PRE-DELAY/TONE)
     DeckPanel.h/.cpp                 ReelPanel (quadros Tape_XXXX.png), VuPanel (agulha), CounterPanel (dígitos), TransportButton 3D (REW/STOP/PLAY/PAUSE/FFW/REC em X/Y do export_ui, STOP 103 px)
-    WaveformPanel.h/.cpp             visor full-width (1702x86): waveform em tinta escura no Light e verde de display antigo sobre preto no SSL, zoom pela roda do mouse e pan arrastando com o botão do meio (duplo clique restaura a visão completa), grid de compassos, faixas de clipes no Solo (linhas empilhadas por camada; arrastar corpo para mover, laterais para aparar, fatiar no playhead, duplicar, deletar; snap ao grid), marcadores e botões GRID/SNAP/IN/OUT/PUNCH IN/PUNCH OUT com cores por skin
-    Toolbar.h/.cpp                   barra de comandos sobreposta à top-bar do render (projeto, status, METRÔNOMO + volume + LEDs de tempo + BPM, UNDO/REDO, botão SKIN: LIGHT/SSL, LYRICS, MONITOR/PROJETO/EXPORTAR/ÁUDIO) com paleta clara no Light e escura no SSL
+    WaveformPanel.h/.cpp             visor full-width (1702x86): waveform em tinta escura no Light e verde de display antigo sobre preto no Analog_01, zoom pela roda do mouse e pan arrastando com o botão do meio (duplo clique restaura a visão completa), grid de compassos, faixas de clipes no Solo (linhas empilhadas por camada; arrastar corpo para mover, laterais para aparar, fatiar no playhead, duplicar, deletar; snap ao grid), marcadores e botões GRID/SNAP/IN/OUT/PUNCH IN/PUNCH OUT com cores por skin
+    Toolbar.h/.cpp                   barra de comandos sobreposta à top-bar do render (projeto, status, METRÔNOMO + volume + LEDs de tempo + BPM, UNDO/REDO, botão SKIN: LIGHT/ANALOG_01, LYRICS, MONITOR/PROJETO/EXPORTAR/ÁUDIO) com paleta clara no Light e escura no Analog_01
     ProjectsPanel.h/.cpp             painel lateral direito real (441x1080, mesma arte Painel-lateral.png do skin ativo) da biblioteca de projetos: CURRENT PROJECT, caminho da pasta-base, CHANGE FOLDER/REFRESH, lista de projetos clicável com OPEN, campo de nome + NEW PROJECT, status, X (mutuamente exclusivo com LyricsPanel; alterna sem redimensionar a janela)
     LyricsPanel.h/.cpp               painel lateral direito real (441x1080, arte Painel-lateral.png do skin ativo) com um único editor multilinha para letras e anotações, contagem de caracteres, X para fechar e salvamento automático no campo `lyrics` do `.rec`
     LookAndFeel.h/.cpp               cores dos widgets JUCE + popups/menus compactos no tema escuro (Rubik, cartão arredondado, cabeçalhos de seção com ponto, item selecionado com ponto azul, dica à direita)

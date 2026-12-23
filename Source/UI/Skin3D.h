@@ -6,9 +6,8 @@ namespace seis::skin3d
 {
 
 /** Selectable faceplate skins. The default light skin uses assets/ui3d
-    (export_ui-def); the SSL skin uses assets/ui3d-ssl (export_ui-ssl); the
-    Test skin uses assets/ui3d-teste (export_ui-teste) as a trial integration. */
-enum class Skin { light, ssl, test };
+    (export_ui-def); Analog_01 uses assets/ui3d-Analog_01. */
+enum class Skin { light, analog01 };
 
 Skin activeSkin() noexcept;
 void setActiveSkin (Skin skin) noexcept;
@@ -16,9 +15,8 @@ const char* skinDisplayName (Skin skin) noexcept;
 inline bool isDark() noexcept { return activeSkin() != Skin::light; }
 
 /** Exported knob rotation sequences (100 frames per series, frame 1 = value 0
-    and frame 100 = value 1). SSL shares 9 series across channels/reverb/master;
-    the Test export has dedicated sequences for every channel, reverb and
-    master control (17 series). */
+    and frame 100 = value 1). Analog_01 has dedicated sequences for every
+    channel, reverb and master control (17 series). */
 enum class KnobSeries
 {
     input, hpf, high, mid, low, comp, reverb, pan, other,
@@ -33,9 +31,10 @@ Skin readPersistedSkin();
 void persistSkin (Skin skin);
 
 /** Optional external override folders next to the executable (or cwd):
-    skins/light, skins/ssl, skins/teste. Missing files fall back to the
-    embedded artwork. reloadExternalAssets() invalidates all image caches so
-    edited PNGs can be picked up without restarting. */
+    skins/light and skins/Analog_01 (legacy skins/teste also accepted).
+    Missing files fall back to the embedded artwork. reloadExternalAssets()
+    invalidates all image caches so edited PNGs can be picked up without
+    restarting. */
 void reloadExternalAssets() noexcept;
 bool hasExternalSkinFolder (Skin skin);
 
@@ -113,52 +112,10 @@ inline constexpr KnobCenter channelKnobCentersLight[6][8] = {
     }
 };
 
-/** SSL skin channel knobs, in order INPUT, HPF, HIGH, MID, LOW, COMP,
-    REVERB, PAN, from export_ui-ssl/areas_clique.svg: paired knobs in the
-    upper and lower rows (INPUT/HPF shared row, REVERB/PAN shared row) with
-    HIGH/LOW on the left and MID/COMP on the right in between. */
-inline constexpr KnobCenter channelKnobCentersSsl[6][8] = {
-    {
-        { 89.84f, 156.75f }, { 153.85f, 156.77f },
-        { 89.21f, 261.52f }, { 148.99f, 338.82f },
-        { 88.47f, 420.62f }, { 148.77f, 513.97f },
-        { 88.46f, 618.35f }, { 149.45f, 618.60f },
-    },
-    {
-        { 241.51f, 156.75f }, { 305.54f, 156.95f },
-        { 240.88f, 261.74f }, { 300.72f, 338.85f },
-        { 240.48f, 420.62f }, { 300.85f, 514.09f },
-        { 240.15f, 618.65f }, { 301.12f, 618.60f },
-    },
-    {
-        { 393.14f, 156.75f }, { 457.17f, 156.95f },
-        { 392.51f, 261.74f }, { 452.35f, 338.85f },
-        { 392.11f, 420.62f }, { 452.48f, 514.09f },
-        { 391.78f, 618.65f }, { 452.75f, 618.60f },
-    },
-    {
-        { 544.60f, 156.75f }, { 608.63f, 156.95f },
-        { 543.98f, 261.74f }, { 603.81f, 338.85f },
-        { 543.58f, 420.62f }, { 603.94f, 514.09f },
-        { 543.24f, 618.65f }, { 604.21f, 618.60f },
-    },
-    {
-        { 696.24f, 156.75f }, { 760.27f, 156.95f },
-        { 695.61f, 261.74f }, { 755.45f, 338.85f },
-        { 695.21f, 420.62f }, { 755.58f, 514.09f },
-        { 694.88f, 618.65f }, { 755.85f, 618.60f },
-    },
-    {
-        { 847.81f, 156.75f }, { 911.84f, 156.95f },
-        { 847.18f, 261.74f }, { 907.01f, 338.85f },
-        { 846.78f, 420.62f }, { 907.15f, 514.09f },
-        { 846.44f, 618.65f }, { 907.42f, 618.60f },
-    }
-};
-
-/** Test skin (export_ui-teste) channel knobs: same paired layout as SSL with
-    the INPUT/HPF row moved ~6 px up; measured from export_ui-teste SVG. */
-inline constexpr KnobCenter channelKnobCentersTest[6][8] = {
+/** Analog_01 channel knobs (from the old export_ui-teste export): paired
+    layout with the INPUT/HPF row moved ~6 px up; measured from the export
+    SVG. */
+inline constexpr KnobCenter channelKnobCentersAnalog01[6][8] = {
     {
         { 89.84f, 150.57f }, { 153.85f, 150.59f },
         { 89.21f, 261.52f }, { 148.99f, 338.82f },
@@ -202,25 +159,23 @@ inline KnobCenter channelKnobCenter (Skin skin, int channel, int slot) noexcept
     const int c = juce::jlimit (0, 5, channel);
     const int s = juce::jlimit (0, 7, slot);
 
-    if (skin == Skin::test)
-        return channelKnobCentersTest[c][s];
+    if (skin == Skin::analog01)
+        return channelKnobCentersAnalog01[c][s];
 
-    return skin == Skin::ssl ? channelKnobCentersSsl[c][s]
-                             : channelKnobCentersLight[c][s];
+    return channelKnobCentersLight[c][s];
 }
 
-/** Test export knob sprite box: 70x70 placement rectangles from
+/** Analog_01 export knob sprite box: 70x70 placement rectangles from
     export_ui-teste/coordenadas_imagens.txt. */
 inline float knobOverlayBox (Skin skin) noexcept
 {
-    return skin == Skin::test ? 70.0f : 62.0f;
+    return skin == Skin::analog01 ? 70.0f : 62.0f;
 }
 
-/** Top-left placement (canvas coordinates) taken from
-    export_ui-teste/coordenadas_imagens.txt Bounds for each unique knob.
-    Channel bounds correspond to channel 4 and are shifted by the channel
-    offsets below. */
-inline KnobCenter testKnobBoundsTopLeft (KnobSeries series) noexcept
+/** Top-left placement (canvas coordinates) taken from the Analog_01 export
+    coordenadas_imagens.txt Bounds for each unique knob. Channel bounds
+    correspond to channel 4 and are shifted by the channel offsets below. */
+inline KnobCenter analog01KnobBoundsTopLeft (KnobSeries series) noexcept
 {
     static constexpr KnobCenter bounds[18] = {
         { 510.0f, 116.0f },  // input
@@ -246,7 +201,7 @@ inline KnobCenter testKnobBoundsTopLeft (KnobSeries series) noexcept
     return bounds[(size_t) juce::jlimit (0, 17, (int) series)];
 }
 
-inline KnobCenter testChannelKnobTopLeft (int channel, int slot) noexcept
+inline KnobCenter analog01ChannelKnobTopLeft (int channel, int slot) noexcept
 {
     static constexpr float channelOffsets[6] = {
         -454.75f, -303.09f, -151.46f, 0.0f, 151.64f, 303.21f
@@ -254,7 +209,7 @@ inline KnobCenter testChannelKnobTopLeft (int channel, int slot) noexcept
 
     const int c = juce::jlimit (0, 5, channel);
     const int s = juce::jlimit (0, 7, slot);
-    const auto base = testKnobBoundsTopLeft ((KnobSeries) s);
+    const auto base = analog01KnobBoundsTopLeft ((KnobSeries) s);
     return { base.x + channelOffsets[c], base.y };
 }
 
@@ -263,29 +218,29 @@ inline constexpr KnobCenter reverbTimeCenter { 1084.42f, 126.16f };
 inline constexpr KnobCenter reverbPreDelayCenter { 1005.30f, 208.27f };
 inline constexpr KnobCenter reverbToneCenter { 1084.42f, 208.27f };
 
-inline constexpr KnobCenter testReverbLevelCenter { 1005.30f, 121.94f };
-inline constexpr KnobCenter testReverbTimeCenter { 1085.91f, 121.94f };
-inline constexpr KnobCenter testReverbPreDelayCenter { 1005.30f, 205.28f };
-inline constexpr KnobCenter testReverbToneCenter { 1085.91f, 205.28f };
+inline constexpr KnobCenter analog01ReverbLevelCenter { 1005.30f, 121.94f };
+inline constexpr KnobCenter analog01ReverbTimeCenter { 1085.91f, 121.94f };
+inline constexpr KnobCenter analog01ReverbPreDelayCenter { 1005.30f, 205.28f };
+inline constexpr KnobCenter analog01ReverbToneCenter { 1085.91f, 205.28f };
 
 inline KnobCenter reverbLevelCenterFor (Skin skin) noexcept
 {
-    return skin == Skin::test ? testReverbLevelCenter : reverbLevelCenter;
+    return skin == Skin::analog01 ? analog01ReverbLevelCenter : reverbLevelCenter;
 }
 
 inline KnobCenter reverbTimeCenterFor (Skin skin) noexcept
 {
-    return skin == Skin::test ? testReverbTimeCenter : reverbTimeCenter;
+    return skin == Skin::analog01 ? analog01ReverbTimeCenter : reverbTimeCenter;
 }
 
 inline KnobCenter reverbPreDelayCenterFor (Skin skin) noexcept
 {
-    return skin == Skin::test ? testReverbPreDelayCenter : reverbPreDelayCenter;
+    return skin == Skin::analog01 ? analog01ReverbPreDelayCenter : reverbPreDelayCenter;
 }
 
 inline KnobCenter reverbToneCenterFor (Skin skin) noexcept
 {
-    return skin == Skin::test ? testReverbToneCenter : reverbToneCenter;
+    return skin == Skin::analog01 ? analog01ReverbToneCenter : reverbToneCenter;
 }
 
 inline constexpr KnobCenter masterHighCenter { 1008.70f, 352.62f };
@@ -330,85 +285,84 @@ constexpr float tapeWindowHeight = 391.0f;
     (measured from the grooves in export_ui/background_completo.png; the SVG
     fader-area boxes are centered on the same columns). */
 inline constexpr float channelFaderCanvasX[6] = { 120.8f, 272.3f, 424.0f, 575.6f, 727.1f, 878.8f };
-inline constexpr float channelFaderCanvasXTest[6] = { 121.53f, 273.12f, 424.70f, 576.28f, 727.87f, 879.44f };
+inline constexpr float channelFaderCanvasXAnalog01[6] = { 121.53f, 273.12f, 424.70f, 576.28f, 727.87f, 879.44f };
 constexpr float channelFaderTopCanvasY = 698.44f;
 constexpr float channelFaderBottomCanvasY = 915.91f;
 constexpr float masterFaderCanvasX = 1044.0f;
-constexpr float masterFaderCanvasXTest = 1044.77f;
+constexpr float masterFaderCanvasXAnalog01 = 1044.77f;
 constexpr float masterFaderTopCanvasY = 698.44f;
 constexpr float masterFaderBottomCanvasY = 915.91f;
 
 inline float channelFaderCenterX (Skin skin, int channel) noexcept
 {
     const int c = juce::jlimit (0, 5, channel);
-    return skin == Skin::test ? channelFaderCanvasXTest[c] : channelFaderCanvasX[c];
+    return skin == Skin::analog01 ? channelFaderCanvasXAnalog01[c] : channelFaderCanvasX[c];
 }
 
 inline float masterFaderCenterX (Skin skin) noexcept
 {
-    return skin == Skin::test ? masterFaderCanvasXTest : masterFaderCanvasX;
+    return skin == Skin::analog01 ? masterFaderCanvasXAnalog01 : masterFaderCanvasX;
 }
 
-/** LED meter slots baked into each faceplate (export_ui-def vs
-    export_ui-ssl Meter-chN / Meter-Master). Light slots are 18.34 px wide
-    at the original centers; SSL slots were re-exported ~15.9 px wide at
-    slightly shifted centers, and the master slot is 23.95 px (Light) or
-    29.60 px (SSL). */
+/** LED meter slots baked into each faceplate (export_ui-def vs Analog_01).
+    Light slots are 18.34 px wide at the original centers; Analog_01 slots
+    are ~15.9 px wide at slightly shifted centers, and the master slot is
+    23.95 px (Light) or 29.60 px (Analog_01). */
 inline constexpr float channelMeterCanvasXLight[6] = { 79.96f, 231.88f, 383.18f, 534.78f, 686.45f, 838.29f };
-inline constexpr float channelMeterCanvasXSsl[6]   = { 83.28f, 234.90f, 386.57f, 538.14f, 689.75f, 841.35f };
+inline constexpr float channelMeterCanvasXAnalog01[6] = { 83.28f, 234.90f, 386.57f, 538.14f, 689.75f, 841.35f };
 constexpr float masterMeterCanvasXLight = 998.995f;
-constexpr float masterMeterCanvasXSsl = 999.00f;
+constexpr float masterMeterCanvasXAnalog01 = 999.00f;
 constexpr float meterSlotTopCanvasY = 698.90f;
 constexpr float meterSlotBottomCanvasY = 915.35f;
 constexpr float meterSlotWidthLight = 18.34f;
-constexpr float meterSlotWidthSsl = 15.90f;
+constexpr float meterSlotWidthAnalog01 = 15.90f;
 constexpr float masterMeterSlotWidthLight = 23.95f;
-constexpr float masterMeterSlotWidthSsl = 29.60f;
+constexpr float masterMeterSlotWidthAnalog01 = 29.60f;
 
 inline bool usesWideMeterLayout (Skin skin) noexcept
 {
-    return skin == Skin::ssl || skin == Skin::test;
+    return skin == Skin::analog01;
 }
 
 inline float channelMeterCenterX (Skin skin, int channel) noexcept
 {
     const int c = juce::jlimit (0, 5, channel);
-    return usesWideMeterLayout (skin) ? channelMeterCanvasXSsl[c] : channelMeterCanvasXLight[c];
+    return usesWideMeterLayout (skin) ? channelMeterCanvasXAnalog01[c] : channelMeterCanvasXLight[c];
 }
 
 inline float channelMeterSlotWidth (Skin skin) noexcept
 {
-    return usesWideMeterLayout (skin) ? meterSlotWidthSsl : meterSlotWidthLight;
+    return usesWideMeterLayout (skin) ? meterSlotWidthAnalog01 : meterSlotWidthLight;
 }
 
 inline float masterMeterCenterX (Skin skin) noexcept
 {
-    return usesWideMeterLayout (skin) ? masterMeterCanvasXSsl : masterMeterCanvasXLight;
+    return usesWideMeterLayout (skin) ? masterMeterCanvasXAnalog01 : masterMeterCanvasXLight;
 }
 
 inline float masterMeterSlotWidth (Skin skin) noexcept
 {
-    return usesWideMeterLayout (skin) ? masterMeterSlotWidthSsl : masterMeterSlotWidthLight;
+    return usesWideMeterLayout (skin) ? masterMeterSlotWidthAnalog01 : masterMeterSlotWidthLight;
 }
 
 /** Rec / Mute / Solo recess centres (top, middle, bottom) measured from the
-    light faceplate; the Test export moves them right (x≈162.5..920.5) and
-    slightly adjusts the vertical rows. */
+    light faceplate; Analog_01 uses its own vector fallback positions and
+    external sprite origins below. */
 inline constexpr float channelButtonCanvasX[6] = { 157.0f, 308.7f, 460.1f, 612.4f, 763.0f, 915.2f };
 inline constexpr float channelButtonCanvasY[3] = { 712.0f, 741.0f, 770.0f };
-inline constexpr float channelButtonCanvasXTest[6] = { 162.5f, 314.5f, 465.5f, 617.5f, 768.5f, 920.5f };
-inline constexpr float channelButtonCanvasYTest[3] = { 712.5f, 742.0f, 770.5f };
+inline constexpr float channelButtonCanvasXAnalog01[6] = { 162.5f, 314.5f, 465.5f, 617.5f, 768.5f, 920.5f };
+inline constexpr float channelButtonCanvasYAnalog01[3] = { 712.5f, 742.0f, 770.5f };
 
 inline float channelButtonCenterX (Skin skin, int channel) noexcept
 {
     const int c = juce::jlimit (0, 5, channel);
-    return skin == Skin::test ? channelButtonCanvasXTest[c] : channelButtonCanvasX[c];
+    return skin == Skin::analog01 ? channelButtonCanvasXAnalog01[c] : channelButtonCanvasX[c];
 }
 
 inline float channelButtonCenterY (Skin skin, int row) noexcept
 {
     const int r = juce::jlimit (0, 2, row);
-    return skin == Skin::test ? channelButtonCanvasYTest[r] : channelButtonCanvasY[r];
+    return skin == Skin::analog01 ? channelButtonCanvasYAnalog01[r] : channelButtonCanvasY[r];
 }
 
 /** Transport button placement from export_ui/coordenadas_imagens.txt (canvas
@@ -419,11 +373,10 @@ constexpr int transportButtonCanvasY = 861;
 inline constexpr int transportButtonWidth[6] = { 102, 103, 102, 102, 102, 102 };
 constexpr int transportButtonHeight = 76;
 
-/** SSL compressor LED meter sequences (assets/ui3d-ssl/comp-meter,
+/** Analog_01 compressor LED meter sequences (assets/ui3d-Analog_01/comp-meter,
     30 frames of 34x94; frame 1 = dark, frame 30 = full reduction). The
-    export_ui-ssl mapping lists the ch1 rectangle (68,475); per-channel
-    X positions below keep the 5 LEDs aligned with the baked dark LEDs of
-    the background (measured at X=67 + channel offset). */
+    export mapping lists the ch1 rectangle (68,475); per-channel X positions
+    below keep the 5 LEDs aligned with the baked dark LEDs of the background. */
 inline constexpr float channelCompMeterCanvasX[6] = { 67.0f, 219.0f, 370.0f, 522.0f, 673.0f, 825.0f };
 constexpr float compMeterCanvasY = 475.0f;
 constexpr float compMeterWidth = 34.0f;
@@ -435,8 +388,8 @@ const juce::Image& lyricsPanelImage();
 const juce::Image& faderCap();
 
 /** Fader cap bitmap geometry for the active skin. Light cap: 63 x 89 px,
-    visible body centred 32.5 px from the left edge. SSL cap: 56 x 80 px,
-    visible body centred 28 px from the left edge. */
+    visible body centred 32.5 px from the left edge. Analog_01 cap: 69 x 100
+    px, visible body centred 34.8 px from the left edge. */
 struct FaderCapLayout
 {
     float width;
@@ -448,10 +401,9 @@ inline FaderCapLayout faderCapLayout (Skin skin) noexcept
 {
     switch (skin)
     {
-        case Skin::ssl:  return FaderCapLayout { 56.0f, 80.0f, 28.5f };
-        case Skin::test: return FaderCapLayout { 69.0f, 100.0f, 34.8f };
+        case Skin::analog01: return FaderCapLayout { 69.0f, 100.0f, 34.8f };
         case Skin::light:
-        default:         return FaderCapLayout { 63.0f, 89.0f, 32.5f };
+        default:             return FaderCapLayout { 63.0f, 89.0f, 32.5f };
     }
 }
 
@@ -465,7 +417,7 @@ enum class ChannelButton { rec, mute, solo };
 const juce::Image& channelButtonImage (ChannelButton button, bool pressed, bool active);
 
 /** Canvas placement of an external channel button sprite; empty when the
-    skin has no external sprite for that button. Test export buttons are
+    skin has no external sprite for that button. Analog_01 buttons are
     aligned to the updated background (x=155..913, rows y=712/741/770). */
 juce::Rectangle<float> channelButtonSpriteBounds (Skin skin, ChannelButton button, int channel);
 
@@ -474,7 +426,7 @@ int availableTapeFrameCount();
 int tapeLoopFrameCount();
 juce::Image tapeFrame (int frameNumber);
 
-/** SSL channel compressor meter frame for reductionDb (0..6 dB saturates
+/** Analog_01 channel compressor meter frame for reductionDb (0..6 dB saturates
     frame 30), keyed to a transparent LED sprite over the background. */
 juce::Image compMeterFrame (float reductionDb);
 

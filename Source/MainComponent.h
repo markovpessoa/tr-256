@@ -49,7 +49,7 @@ public:
     /** Puts the panel in its resting pose for --render-preview. */
     void preparePreviewSnapshot();
 
-    /** Switches the interface skin at runtime (Light / SSL). */
+    /** Switches the interface skin at runtime (Light / Analog_01). */
     void setSkin (skin3d::Skin skin);
     void toggleSkin();
 

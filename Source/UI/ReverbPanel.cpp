@@ -25,10 +25,10 @@ ReverbPanel::ReverbPanel (Parameters& parameters)
         addAndMakeVisible (*knob);
     }
 
-    levelKnob.setSslKnobSeries (skin3d::KnobSeries::reverbLevel);
-    timeKnob.setSslKnobSeries (skin3d::KnobSeries::reverbTime);
-    preDelayKnob.setSslKnobSeries (skin3d::KnobSeries::reverbPreDelay);
-    toneKnob.setSslKnobSeries (skin3d::KnobSeries::reverbTone);
+    levelKnob.setSkinKnobSeries (skin3d::KnobSeries::reverbLevel);
+    timeKnob.setSkinKnobSeries (skin3d::KnobSeries::reverbTime);
+    preDelayKnob.setSkinKnobSeries (skin3d::KnobSeries::reverbPreDelay);
+    toneKnob.setSkinKnobSeries (skin3d::KnobSeries::reverbTone);
 
     levelKnob.onValueChange = [this] (float v)
     {
@@ -86,9 +86,9 @@ void ReverbPanel::resized()
     auto placeKnob = [this, skin, box] (Knob& knob, skin3d::KnobSeries series,
                                          const skin3d::KnobCenter& canvasCenter)
     {
-        if (skin == skin3d::Skin::test)
+        if (skin == skin3d::Skin::analog01)
         {
-            const auto topLeft = skin3d::testKnobBoundsTopLeft (series);
+            const auto topLeft = skin3d::analog01KnobBoundsTopLeft (series);
             knob.setBounds ((int) std::lround (topLeft.x - (float) getX()),
                             (int) std::lround (topLeft.y - (float) getY()),
                             (int) std::lround (box), (int) std::lround (box));
