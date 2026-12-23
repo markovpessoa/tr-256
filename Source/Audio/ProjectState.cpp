@@ -57,6 +57,7 @@ namespace
         o->setProperty ("reverbSend", s.reverbSend);
         o->setProperty ("pan", s.pan);
         o->setProperty ("fader", s.fader);
+        o->setProperty ("eqEnabled", s.eqEnabled);
         o->setProperty ("mute", s.mute);
         o->setProperty ("solo", s.solo);
         o->setProperty ("inputSource", s.inputSource);
@@ -74,6 +75,7 @@ namespace
         s.reverbSend  = readFloat (o, "reverbSend", s.reverbSend);
         s.pan         = readFloat (o, "pan", s.pan);
         s.fader       = readFloat (o, "fader", s.fader);
+        s.eqEnabled   = readBool (o, "eqEnabled", s.eqEnabled);
         s.mute        = readBool (o, "mute", s.mute);
         s.solo        = readBool (o, "solo", s.solo);
         s.inputSource = (int) readNumber (o, "inputSource", s.inputSource);

@@ -74,6 +74,7 @@ TrackStrip::TrackStrip (int trackIndex, Parameters& parameters)
     addAndMakeVisible (armButton);
     addAndMakeVisible (muteButton);
     addAndMakeVisible (soloButton);
+    addAndMakeVisible (eqInButton);
     addAndMakeVisible (meter);
     addAndMakeVisible (fader);
 
@@ -105,6 +106,12 @@ TrackStrip::TrackStrip (int trackIndex, Parameters& parameters)
     soloButton.onClick = [this]
     {
         params.tracks[(size_t) index].solo.store (soloButton.isToggled(), std::memory_order_relaxed);
+        notifyChanged();
+    };
+
+    eqInButton.onClick = [this]
+    {
+        params.tracks[(size_t) index].eqEnabled.store (eqInButton.isToggled(), std::memory_order_relaxed);
         notifyChanged();
     };
 
@@ -171,6 +178,7 @@ void TrackStrip::syncFromParameters()
     armButton.setToggled (s.armed);
     muteButton.setToggled (s.mute);
     soloButton.setToggled (s.solo);
+    eqInButton.setToggled (s.eqEnabled);
     inputBadge.setSource (s.inputSource);
 }
 
@@ -288,6 +296,12 @@ void TrackStrip::resized()
     placeToggle (armButton, skin3d::ChannelButton::rec, 0);
     placeToggle (muteButton, skin3d::ChannelButton::mute, 1);
     placeToggle (soloButton, skin3d::ChannelButton::solo, 2);
+
+    const auto eqBounds = skin3d::eqInButtonSpriteBounds (skin, channel);
+    eqInButton.setVisible (! eqBounds.isEmpty());
+
+    if (! eqBounds.isEmpty())
+        eqInButton.setBounds (eqBounds.translated (-getX(), -getY()));
 
     // Compressor gain-reduction meter: Analog_01 uses the exported 30-frame
     // LED sequence in the left column; Light keeps the four small dots near

@@ -37,6 +37,16 @@ Cada pista tem:
 - **HI-PASS** de 20 a 300 Hz (no mínimo = desligado).
 - **EQ de 3 bandas**: Agudos (shelving 6 kHz), Médios (sino 1 kHz) e Graves
   (shelving 120 Hz), de −12 a +12 dB (0,5 = 0 dB).
+- **EQ IN (Analog_01)**: botão por pista (`Eq-in-button/Eq-in-button_*.png`,
+  32 × 45 px, Bounds `X=88, Y=324` repetido nos seis canais) ao lado de
+  HIGH/MID/LOW para **ativar/desativar o EQ de 3 bandas** da pista; o estado
+  ativo é dourado (`active`), o desligado é cinza (`inactive`) e o clique
+  pressionado usa `pressed`. Desligado faz bypass apenas de HIGH/MID/LOW (o
+  **HI-PASS** com INPUT continua independente). O padrão é ligado
+  (`eqEnabled = true`), o estado é gravado no campo `eqEnabled` do `.rec`,
+  participa do undo/redo e é restaurado ao abrir o projeto. Sem a imagem
+  externa (Light/fallback embutido), o botão fica oculto e o EQ segue o
+  padrão ligado (`eqEnabled = true`).
 - **COMPRESSOR**: knob **QUANTIDADE** (0 = sem compressão, 1 = limiar −40 dB),
   ratio fixo 4:1, ataque de 5 ms, release de 250 ms e makeup automático; os
   quatro LEDs mostram a redução de ganho (0,5 / 1,5 / 3 / 6 dB).
@@ -740,8 +750,11 @@ a 1 brilhante; damping do Freeverb), no painel **em cima do master**.
   `knob-eq-hi/mid/low-master`, `knob-comp-master`, `knob-sat-master`) e o PNG
   é desenhado **centralizado no centro desse hitbox** (não mais pelo Bounds do
   `coordenadas_imagens.txt`). O **COMP** dos canais fica visível no espaço
-  entre a coluna de LEDs/escala e o rótulo COMP (os switches `EQ—IN`/`IN DYN`
-  são arte do fundo, sem parâmetro de áudio próprio). A área do fader usa
+  entre a coluna de LEDs/escala e o rótulo COMP. O botão **Eq IN** usa
+  `Eq-in-button/Eq-in-button_{inactive,pressed,active}.png` (32×45 px),
+  posicionado pelo Bounds `X=88, Y=324` do `coordenadas_imagens.txt` repetido
+  nas seis pistas pelo passo dos canais, e alterna o EQ de 3 bandas de cada
+  pista (veja a seção da mesa). A área do fader usa
   centros próprios do Analog_01: trilhos em
   `x≈121,5/273,1/424,7/576,3/727,9/879,4` (master `1044,8`), medidores nos
   slots largos de ~15,9 px (master 29,6 px). Os botões
@@ -762,7 +775,7 @@ a 1 brilhante; damping do Freeverb), no painel **em cima do master**.
   o embutido — o layout bruto do export é aceito (`background_completo.png`,
   `areas_clique.svg`, `Cores dos knobs.txt`, `Fader/Fader_0162.png` ou
   `knob-fader.png`, `REW/REW_inactive.png`…, `rec-button/`, `mute-button/`,
-  `solo-button/`, `Knob-preto/branco/vermelho/verde/azul/amarelo/`, `Tape/`,
+  `solo-button/`, `Eq-in-button/`, `Knob-preto/branco/vermelho/verde/azul/amarelo/`, `Tape/`,
   `comp-meter/`, `knob-*/` ou `knobs/knob-*/`, inclusive os nomes antigos
   `knob-master-com_*`/`knob-rmaster-eq-mid_*`). Arquivos ausentes continuam
   vindo do executável; se a pasta externa não existir (ou faltar a nova
@@ -1014,13 +1027,13 @@ Source/
     SampledInstrument.h/.cpp         instrumento sample-based leve (packs SEISPK01 em FLAC: Salamander Grand Piano V3 180 zonas/6 velocidades, Finger Bass YR 12 zonas e bateria MuldjordKit 892 zonas/5 packs; amostras em int16; modo melódico com pitch-shift, interpolação cúbica, velocity, sustain CC64 e release; modos drums/hiHat one-shot com round-robin aleatório por camada de velocidade e choke de hi-hat aberto; sem alocação no callback)
     AudioEngine.h/.cpp               dispositivo (ASIO/WASAPI/DS), callback RT, MIDI In + buffers dos 8 instrumentos (PIANO/S.PIANO/S.BASS/KICK/SNARE/HI-HAT/TOMS/CYMBAL), camadas por pista (base + punch em WAVs próprios), resolução da camada mais alta por clipe (mapeamento sourceStart/duração incluindo fins de clipe em playback, picos e export), transporte, range IN/OUT, punch-in pré-roll/punch-out por amostra, save em thread
     Exporter.h/.cpp                  MixdownExporter: render offline pelo mesmo MixProcessor (respeita IN/OUT)
-    ProjectState.h/.cpp              leitura/escrita do .rec (SeisProject schema 3, trimStart/trimEnd, lyrics como espaço único de letras/anotações e notes legado mesclado ao abrir, clips com layer/sourceStart e layers de punch; compatível com schemas 1 e 2)
+    ProjectState.h/.cpp              leitura/escrita do .rec (SeisProject schema 3, trimStart/trimEnd, lyrics como espaço único de letras/anotações e notes legado mesclado ao abrir, clips com layer/sourceStart e layers de punch, parâmetro eqEnabled por pista; compatível com schemas 1 e 2)
     Transport.h
   UI/
     Theme.h/.cpp                     paleta escura dos painéis + paleta clara do redesign (metal, tinta, visor laranja) e acentos com contraste em superfície clara
     Skin3D.h/.cpp                    canvas 1820x1080 (+441 do painel lateral quando aberto), coordenadas dos layouts Light (zigue-zague) e Analog_01 (knobs 3D atuais: `areas_clique.svg` + 6 pastas de cor lidas de `Cores dos knobs.txt`, com fallback embutido legado de 17 séries/70x70 e `coordenadas_imagens.txt`), skin ativo/persistido (light/Analog_01), carga das imagens embutidas (2 faceplates, painel lateral Painel-lateral.png de cada skin, caps, botões, tape, knobs/comp-meter) com sprites transparentes e separação dos recursos RCDATA
-    Widgets.h/.cpp                   Knob (Light: traço curto em grafite; Analog_01: quadro da sequência exportada de 100 imagens conforme o valor), Fader com cap 3D (geometria por skin), LedMeter (laranja no Light; verde/amarelo/vermelho no Analog_01), GrLeds (4 pontos no Light/master; sequência comp-meter de 30 quadros nos canais Analog_01), MarkerButton (pílula escura sobre laranja ou contorno dark), MiniToggleButton, InlineName, InputBadge (azul escurecido no Light / verde de display no Analog_01; dropdown de fonte: chevron, menu INPUTS/INSTRUMENTS/DRUMS com dicas de notas GM, item marcado)
-    TrackStrip.h/.cpp                overlay da pista sobre a coluna 3D (8 knobs por skin, fader 698..916, medidor no recesso claro de 18 px, M/S/rec nos 3 recessos medidos, nome/entrada mapeados por `trackNameBounds` do SVG/fundo, medidor de compressor no Analog_01; no Analog_01 usa os centros do `areas_clique.svg` com sprites de cor centralizados e sprites externos de Rec/Mute/Solo, trilhos/botões/medidores próprios do export)
+    Widgets.h/.cpp                   Knob (Light: traço curto em grafite; Analog_01: quadro da sequência exportada de 100 imagens conforme o valor), Fader com cap 3D (geometria por skin), LedMeter (laranja no Light; verde/amarelo/vermelho no Analog_01), GrLeds (4 pontos no Light/master; sequência comp-meter de 30 quadros nos canais Analog_01), MarkerButton (pílula escura sobre laranja ou contorno dark), MiniToggleButton, EqInButton (sprites externos `Eq-in-button` para ligar/desligar o EQ de 3 bandas por pista), InlineName, InputBadge (azul escurecido no Light / verde de display no Analog_01; dropdown de fonte: chevron, menu INPUTS/INSTRUMENTS/DRUMS com dicas de notas GM, item marcado)
+    TrackStrip.h/.cpp                overlay da pista sobre a coluna 3D (8 knobs por skin, fader 698..916, medidor no recesso claro de 18 px, M/S/rec nos 3 recessos medidos, botão Eq IN no Bounds X=88,Y=324, nome/entrada mapeados por `trackNameBounds` do SVG/fundo, medidor de compressor no Analog_01; no Analog_01 usa os centros do `areas_clique.svg` com sprites de cor centralizados e sprites externos de Rec/Mute/Solo, trilhos/botões/medidores próprios do export)
     MasterStrip.h/.cpp               overlay do master 3D (HIGH/MID/LOW/COMP/SAT, fader, 2 medidores L/R de 9 px na fenda preta de 23,95 px, GR; sem knob GAIN)
     ReverbPanel.h/.cpp               overlay do reverb 3D (LEVEL/TIME/PRE-DELAY/TONE)
     DeckPanel.h/.cpp                 ReelPanel (quadros Tape_XXXX.png), VuPanel (agulha), CounterPanel (dígitos), TransportButton 3D (REW/STOP/PLAY/PAUSE/FFW/REC em X/Y do export_ui, STOP 103 px)

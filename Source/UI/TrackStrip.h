@@ -56,6 +56,7 @@ private:
     MiniToggleButton armButton;
     MiniToggleButton muteButton;
     MiniToggleButton soloButton;
+    EqInButton eqInButton;
     LedMeter meter;
     Fader fader;
 

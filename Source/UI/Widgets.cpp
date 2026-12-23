@@ -699,6 +699,68 @@ void MiniToggleButton::mouseUp (const juce::MouseEvent& e)
 }
 
 // ---------------------------------------------------------------------------
+// EqInButton
+// ---------------------------------------------------------------------------
+
+EqInButton::EqInButton()
+{
+    setMouseCursor (juce::MouseCursor::PointingHandCursor);
+    setTooltip ("EQ IN (3-band equalizer)");
+}
+
+void EqInButton::setToggled (bool on)
+{
+    if (toggled != on)
+    {
+        toggled = on;
+        repaint();
+    }
+}
+
+void EqInButton::paint (juce::Graphics& g)
+{
+    const auto& sprite = skin3d::channelButtonImage (skin3d::ChannelButton::eqIn,
+                                                     pressed, toggled);
+
+    if (sprite.isNull())
+        return;
+
+    g.setOpacity (isEnabled() ? 1.0f : 0.4f);
+    g.setImageResamplingQuality (juce::Graphics::highResamplingQuality);
+    g.drawImage (sprite, getLocalBounds().toFloat(),
+                 juce::RectanglePlacement::stretchToFit, false);
+}
+
+void EqInButton::mouseDown (const juce::MouseEvent&)
+{
+    if (! isEnabled())
+        return;
+
+    pressed = true;
+    repaint();
+}
+
+void EqInButton::mouseUp (const juce::MouseEvent& e)
+{
+    if (! isEnabled())
+        return;
+
+    const bool wasPressed = pressed;
+    pressed = false;
+    repaint();
+
+    if (wasPressed && juce::Rectangle<float> ((float) getWidth(), (float) getHeight()).contains (e.position))
+    {
+        toggled = ! toggled;
+
+        if (onClick != nullptr)
+            onClick();
+
+        repaint();
+    }
+}
+
+// ---------------------------------------------------------------------------
 // InlineName
 // ---------------------------------------------------------------------------
 

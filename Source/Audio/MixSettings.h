@@ -30,6 +30,7 @@ struct TrackSettings
     float reverbSend { 0.2f };   // 0..1 envio para o barramento de reverb
     float pan        { 0.5f };   // 0.5 = centro
     float fader      { 0.7f };   // 0.7 ~ unidade, 1.0 = +6 dB
+    bool  eqEnabled  { true };   // EQ IN: 3-band HIGH/MID/LOW active (HPF separate)
     bool  mute       { false };
     bool  solo       { false };
     bool  armed      { false };

@@ -203,6 +203,33 @@ private:
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (MiniToggleButton)
 };
 
+/** Optional external "EQ IN" switch (Analog_01): draws the exported state
+    bitmap for the active skin and toggles the channel's 3-band EQ. */
+class EqInButton final : public juce::Component,
+                         public juce::SettableTooltipClient
+{
+public:
+    EqInButton();
+
+    void setToggled (bool on);
+    bool isToggled() const noexcept { return toggled; }
+
+    std::function<void()> onClick;
+
+    void paint (juce::Graphics&) override;
+    void mouseDown (const juce::MouseEvent&) override;
+    void mouseUp (const juce::MouseEvent&) override;
+    void mouseEnter (const juce::MouseEvent&) override { hover = true; repaint(); }
+    void mouseExit (const juce::MouseEvent&) override { hover = false; repaint(); }
+
+private:
+    bool toggled { true };
+    bool pressed { false };
+    bool hover { false };
+
+    JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (EqInButton)
+};
+
 /** Compact plate key used for the timeline marker actions (IN, OUT and PUNCH
     toggle) in the top-right corner of the waveform container. */
 class MarkerButton final : public juce::Component,

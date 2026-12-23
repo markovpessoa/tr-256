@@ -202,16 +202,31 @@ void MixProcessor::updateTrackFilters (TrackDsp& d, const TrackSettings& s) noex
         setHighPass (d.filters[1][0], hz, sampleRate);
     }
 
-    const double lowDb = eqDbForKnob (s.eqLow);
-    const double midDb = eqDbForKnob (s.eqMid);
-    const double highDb = eqDbForKnob (s.eqHigh);
+    if (! s.eqEnabled)
+    {
+        for (int ch = 0; ch < 2; ++ch)
+        {
+            setIdentity (d.filters[ch][1]);
+            setIdentity (d.filters[ch][2]);
+            setIdentity (d.filters[ch][3]);
+            d.filters[ch][1].reset();
+            d.filters[ch][2].reset();
+            d.filters[ch][3].reset();
+        }
+    }
+    else
+    {
+        const double lowDb = eqDbForKnob (s.eqLow);
+        const double midDb = eqDbForKnob (s.eqMid);
+        const double highDb = eqDbForKnob (s.eqHigh);
 
-    setLowShelf (d.filters[0][1], clampFrequency (120.0, sampleRate), lowDb, sampleRate);
-    setLowShelf (d.filters[1][1], clampFrequency (120.0, sampleRate), lowDb, sampleRate);
-    setMidBell (d.filters[0][2], clampFrequency (1000.0, sampleRate), midDb, sampleRate);
-    setMidBell (d.filters[1][2], clampFrequency (1000.0, sampleRate), midDb, sampleRate);
-    setHighShelf (d.filters[0][3], clampFrequency (6000.0, sampleRate), highDb, sampleRate);
-    setHighShelf (d.filters[1][3], clampFrequency (6000.0, sampleRate), highDb, sampleRate);
+        setLowShelf (d.filters[0][1], clampFrequency (120.0, sampleRate), lowDb, sampleRate);
+        setLowShelf (d.filters[1][1], clampFrequency (120.0, sampleRate), lowDb, sampleRate);
+        setMidBell (d.filters[0][2], clampFrequency (1000.0, sampleRate), midDb, sampleRate);
+        setMidBell (d.filters[1][2], clampFrequency (1000.0, sampleRate), midDb, sampleRate);
+        setHighShelf (d.filters[0][3], clampFrequency (6000.0, sampleRate), highDb, sampleRate);
+        setHighShelf (d.filters[1][3], clampFrequency (6000.0, sampleRate), highDb, sampleRate);
+    }
 }
 
 void MixProcessor::updateMasterFilters (const MasterSettings& m) noexcept
@@ -321,6 +336,7 @@ void MixProcessor::processBlock (const MixSnapshot& snapshot,
         auto& fL = d.filters[0];
         auto& fR = d.filters[1];
         const bool hpActive = s.highPass >= 0.01f;
+        const bool eqActive = s.eqEnabled;
 
         float peak = 0.0f;
         float compGain = d.compGainDb;
@@ -337,12 +353,15 @@ void MixProcessor::processBlock (const MixSnapshot& snapshot,
                 xr = fR[0].process (xr);
             }
 
-            xl = fL[1].process (xl);
-            xl = fL[2].process (xl);
-            xl = fL[3].process (xl);
-            xr = fR[1].process (xr);
-            xr = fR[2].process (xr);
-            xr = fR[3].process (xr);
+            if (eqActive)
+            {
+                xl = fL[1].process (xl);
+                xl = fL[2].process (xl);
+                xl = fL[3].process (xl);
+                xr = fR[1].process (xr);
+                xr = fR[2].process (xr);
+                xr = fR[3].process (xr);
+            }
 
             // Compressor (fixed 4:1, 5 ms attack, 250 ms release).
             const float detector = juce::jmax (std::abs (xl), std::abs (xr));

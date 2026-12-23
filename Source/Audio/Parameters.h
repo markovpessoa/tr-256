@@ -27,6 +27,7 @@ struct TrackParameters
     std::atomic<float> reverbSend { 0.2f };
     std::atomic<float> pan        { 0.5f };
     std::atomic<float> fader      { 0.7f };
+    std::atomic<bool>  eqEnabled  { true };
     std::atomic<bool>  mute       { false };
     std::atomic<bool>  solo       { false };
     std::atomic<bool>  armed      { false };
@@ -44,6 +45,7 @@ struct TrackParameters
         s.reverbSend = reverbSend.load (std::memory_order_relaxed);
         s.pan        = pan.load (std::memory_order_relaxed);
         s.fader      = fader.load (std::memory_order_relaxed);
+        s.eqEnabled  = eqEnabled.load (std::memory_order_relaxed);
         s.mute       = mute.load (std::memory_order_relaxed);
         s.solo       = solo.load (std::memory_order_relaxed);
         s.armed      = armed.load (std::memory_order_relaxed);
@@ -65,6 +67,7 @@ struct TrackParameters
         reverbSend.store (s.reverbSend, std::memory_order_relaxed);
         pan.store (s.pan, std::memory_order_relaxed);
         fader.store (s.fader, std::memory_order_relaxed);
+        eqEnabled.store (s.eqEnabled, std::memory_order_relaxed);
         mute.store (s.mute, std::memory_order_relaxed);
         solo.store (s.solo, std::memory_order_relaxed);
         armed.store (s.armed, std::memory_order_relaxed);

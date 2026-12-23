@@ -175,9 +175,10 @@ namespace
         if (dir == juce::File())
             return {};
 
-        static const char* const folderNames[] = { "rec-button", "mute-button", "solo-button" };
+        static const char* const folderNames[] = { "rec-button", "mute-button",
+                                                   "solo-button", "Eq-in-button" };
         static const char* const stateNames[] = { "inactive", "pressed", "active" };
-        const int button = juce::jlimit (0, 2, buttonIndex);
+        const int button = juce::jlimit (0, 3, buttonIndex);
         const int state = juce::jlimit (0, 2, stateIndex);
         const auto folder = juce::String (folderNames[button]);
         const auto stateName = juce::String (stateNames[state]);
@@ -189,6 +190,67 @@ namespace
 
         file = dir.getChildFile (folder + "_" + stateName + ".png");
         return file.existsAsFile() ? file : juce::File();
+    }
+
+    juce::Rectangle<int> externalEqInButtonBounds()
+    {
+        static juce::Rectangle<int> bounds { 88, 324, 32, 45 };
+        static int loadedGeneration = -1;
+
+        if (loadedGeneration != assetGeneration)
+        {
+            loadedGeneration = assetGeneration;
+            bounds = { 88, 324, 32, 45 };
+
+            const auto dir = externalSkinDirectory (Skin::analog01);
+
+            if (dir != juce::File())
+            {
+                const auto file = dir.getChildFile ("coordenadas_imagens.txt");
+
+                if (file.existsAsFile())
+                {
+                    bool inEqIn = false;
+                    const auto lines = juce::StringArray::fromLines (file.loadFileAsString());
+
+                    for (auto line : lines)
+                    {
+                        line = line.trim();
+
+                        if (line.startsWithIgnoreCase ("Elemento:"))
+                        {
+                            inEqIn = line.substring (9).trim().equalsIgnoreCase ("Eq-in-button");
+                        }
+                        else if (inEqIn && line.startsWithIgnoreCase ("Bounds:"))
+                        {
+                            auto readInt = [&line] (const juce::String& key, int fallback)
+                            {
+                                const int index = line.indexOfIgnoreCase (key);
+
+                                if (index < 0)
+                                    return fallback;
+
+                                return line.substring (index + key.length())
+                                           .trimStart()
+                                           .getIntValue();
+                            };
+
+                            const int x = readInt ("X=", 88);
+                            const int y = readInt ("Y=", 324);
+                            const int w = readInt ("Largura=", 32);
+                            const int h = readInt ("Altura=", 45);
+
+                            if (w > 0 && h > 0)
+                                bounds = { x, y, w, h };
+
+                            inEqIn = false;
+                        }
+                    }
+                }
+            }
+        }
+
+        return bounds;
     }
 
     juce::File externalTapeFile (Skin skin, int number)
@@ -1131,7 +1193,7 @@ const juce::Image& buttonImage (ButtonIcon icon, bool pressed, bool active)
 
 const juce::Image& channelButtonImage (ChannelButton button, bool pressed, bool active)
 {
-    static std::array<juce::Image, 9> images;
+    static std::array<juce::Image, 12> images;
     static int loadedGeneration = -1;
 
     if (loadedGeneration != assetGeneration)
@@ -1140,7 +1202,7 @@ const juce::Image& channelButtonImage (ChannelButton button, bool pressed, bool 
         loadedGeneration = assetGeneration;
     }
 
-    const int buttonIndex = juce::jlimit (0, 2, (int) button);
+    const int buttonIndex = juce::jlimit (0, 3, (int) button);
     const int stateIndex = active ? 2 : (pressed ? 1 : 0);
     const int index = buttonIndex * 3 + stateIndex;
 
@@ -1158,6 +1220,10 @@ juce::Rectangle<float> channelButtonSpriteBounds (Skin skin, ChannelButton butto
                                                   int channel)
 {
     const int buttonIndex = juce::jlimit (0, 2, (int) button);
+
+    if ((int) button > 2)
+        return {};
+
     const auto dir = externalSkinDirectory (skin);
 
     if (dir == juce::File())
@@ -1220,6 +1286,67 @@ juce::Rectangle<float> channelButtonSpriteBounds (Skin skin, ChannelButton butto
     return { channelButtonCenterX (skin, c) - (float) width * 0.5f,
              channelButtonCenterY (skin, buttonIndex) - (float) height * 0.5f,
              (float) width, (float) height };
+}
+
+juce::Rectangle<int> eqInButtonSpriteBounds (Skin skin, int channel)
+{
+    if (skin != Skin::analog01)
+        return {};
+
+    const auto dir = externalSkinDirectory (skin);
+
+    if (dir == juce::File())
+        return {};
+
+    bool hasSprite = false;
+
+    for (int state = 0; state < 3; ++state)
+        if (externalChannelButtonFile (skin, 3, state) != juce::File())
+        {
+            hasSprite = true;
+            break;
+        }
+
+    if (! hasSprite)
+        return {};
+
+    int width = 0;
+    int height = 0;
+
+    if (skin == activeSkin())
+    {
+        const auto& image = channelButtonImage (ChannelButton::eqIn, false, false);
+
+        if (! image.isNull())
+        {
+            width = image.getWidth();
+            height = image.getHeight();
+        }
+    }
+
+    for (int state = 0; state < 3 && width <= 0; ++state)
+    {
+        if (auto external = externalChannelButtonFile (skin, 3, state);
+            external != juce::File())
+        {
+            if (auto image = decodeImageFile (external); ! image.isNull())
+            {
+                width = image.getWidth();
+                height = image.getHeight();
+            }
+        }
+    }
+
+    if (width <= 0 || height <= 0)
+        return {};
+
+    const auto base = externalEqInButtonBounds();
+    const int c = juce::jlimit (0, 5, channel);
+    const float offset = channelFaderCenterX (Skin::analog01, c)
+                         - channelFaderCenterX (Skin::analog01, 0);
+
+    return { (int) std::lround ((float) base.getX() + offset),
+             base.getY(), width, height };
 }
 
 int availableTapeFrameCount()

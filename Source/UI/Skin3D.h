@@ -410,16 +410,22 @@ FaderCapLayout faderCapLayout (Skin skin) noexcept;
 enum class ButtonIcon { rew, stop, play, pause, ffw, rec };
 const juce::Image& buttonImage (ButtonIcon icon, bool pressed, bool active);
 
-/** Optional external Rec / Mute / Solo channel button sprites
-    (skins/<skin>/{rec,mute,solo}-button/<name>_{inactive,pressed,active}.png).
+/** Optional external Rec / Mute / Solo / Eq IN button sprites
+    (skins/<skin>/{rec,mute,solo}-button/*.png and Eq-in-button/*.png).
     Null image means no external artwork and the vector button is drawn. */
-enum class ChannelButton { rec, mute, solo };
+enum class ChannelButton { rec, mute, solo, eqIn };
 const juce::Image& channelButtonImage (ChannelButton button, bool pressed, bool active);
 
 /** Canvas placement of an external channel button sprite; empty when the
     skin has no external sprite for that button. Analog_01 buttons are
     aligned to the updated background (x=155..913, rows y=712/741/770). */
 juce::Rectangle<float> channelButtonSpriteBounds (Skin skin, ChannelButton button, int channel);
+
+/** Canvas placement of the optional external Eq IN button for a channel
+    (Analog_01): uses the Eq-in-button Bounds from coordenadas_imagens.txt
+    for channel 1 and repeats it across the six strips. Empty when the skin
+    has no Eq-in-button artwork. */
+juce::Rectangle<int> eqInButtonSpriteBounds (Skin skin, int channel);
 
 // Exported tape animation frames (assets/ui3d/tape/Tape_XXXX.png).
 int availableTapeFrameCount();
