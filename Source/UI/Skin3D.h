@@ -25,6 +25,13 @@ enum class KnobSeries
 };
 juce::Image knobFrame (KnobSeries series, float normalizedValue);
 
+/** Bounds of an Analog_01 knob sprite in canvas coordinates, centered on the
+    knob hitbox read from the external areas_clique.svg (channel is 0..5 for
+    track knobs; ignored for reverb/master controls). Empty when the SVG or
+    the external knob artwork is unavailable, so callers can fall back to the
+    legacy Bounds mapping. */
+juce::Rectangle<int> analog01KnobSpriteBounds (KnobSeries series, int channel);
+
 /** Persisted skin preference (app data folder / Seis / skin.txt). */
 juce::File skinPreferenceFile();
 Skin readPersistedSkin();
@@ -165,8 +172,9 @@ inline KnobCenter channelKnobCenter (Skin skin, int channel, int slot) noexcept
     return channelKnobCentersLight[c][s];
 }
 
-/** Analog_01 export knob sprite box: 70x70 placement rectangles from
-    export_ui-teste/coordenadas_imagens.txt. */
+/** Legacy/fallback knob hit box: 70x70 for the old Analog_01 export,
+    62x62 for Light. New Analog_01 sprites use the SVG-centered bounds
+    returned by analog01KnobSpriteBounds(). */
 inline float knobOverlayBox (Skin skin) noexcept
 {
     return skin == Skin::analog01 ? 70.0f : 62.0f;
@@ -397,15 +405,7 @@ struct FaderCapLayout
     float bodyCenterFromLeft;
 };
 
-inline FaderCapLayout faderCapLayout (Skin skin) noexcept
-{
-    switch (skin)
-    {
-        case Skin::analog01: return FaderCapLayout { 69.0f, 100.0f, 34.8f };
-        case Skin::light:
-        default:             return FaderCapLayout { 63.0f, 89.0f, 32.5f };
-    }
-}
+FaderCapLayout faderCapLayout (Skin skin) noexcept;
 
 enum class ButtonIcon { rew, stop, play, pause, ffw, rec };
 const juce::Image& buttonImage (ButtonIcon icon, bool pressed, bool active);

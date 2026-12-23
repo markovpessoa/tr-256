@@ -88,6 +88,15 @@ void ReverbPanel::resized()
     {
         if (skin == skin3d::Skin::analog01)
         {
+            const auto sprite = skin3d::analog01KnobSpriteBounds (series, -1);
+
+            if (! sprite.isEmpty())
+            {
+                knob.setBounds (sprite.translated (-getX(), -getY()));
+                return;
+            }
+
+            // Fallback for the legacy embedded export (old Bounds mapping).
             const auto topLeft = skin3d::analog01KnobBoundsTopLeft (series);
             knob.setBounds ((int) std::lround (topLeft.x - (float) getX()),
                             (int) std::lround (topLeft.y - (float) getY()),

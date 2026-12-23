@@ -99,6 +99,15 @@ void MasterStrip::resized()
     {
         if (skin == skin3d::Skin::analog01)
         {
+            const auto sprite = skin3d::analog01KnobSpriteBounds (series, -1);
+
+            if (! sprite.isEmpty())
+            {
+                knob.setBounds (sprite.translated (-getX(), -getY()));
+                return;
+            }
+
+            // Fallback for the legacy embedded export (old Bounds mapping).
             const auto topLeft = skin3d::analog01KnobBoundsTopLeft (series);
             knob.setBounds (toIntRect (topLeft.x - (float) getX(), topLeft.y - (float) getY(),
                                        box, box));

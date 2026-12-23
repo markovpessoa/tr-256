@@ -2,8 +2,11 @@
 
 #include <array>
 #include <cmath>
+#include <cstdlib>
 #include <deque>
+#include <string>
 #include <unordered_map>
+#include <vector>
 
 #include <SeisData.h>
 #include <SeisDataAnalog01.h>
@@ -267,6 +270,335 @@ namespace
         return 0;
     }
 
+    // -----------------------------------------------------------------------
+    // Analog_01 knob colors: the export keeps 100-frame rotation sequences in
+    // color folders (Knob-preto/branco/vermelho/verde/azul/amarelo). The text
+    // file "Cores dos knobs.txt" tells which color each control uses; "cinza"
+    // is the dark-gray Knob-preto folder (the only remaining color folder).
+    // -----------------------------------------------------------------------
+    const char* defaultKnobFolderForSeries (KnobSeries series) noexcept
+    {
+        switch (series)
+        {
+            case KnobSeries::hpf:    return "Knob-branco";
+            case KnobSeries::high:   return "Knob-vermelho";
+            case KnobSeries::mid:    return "Knob-verde";
+            case KnobSeries::low:    return "Knob-azul";
+            case KnobSeries::reverb: return "Knob-amarelo";
+            case KnobSeries::pan:    return "Knob-azul";
+            case KnobSeries::input:
+            case KnobSeries::comp:
+            case KnobSeries::other:
+            case KnobSeries::reverbLevel:
+            case KnobSeries::reverbTime:
+            case KnobSeries::reverbPreDelay:
+            case KnobSeries::reverbTone:
+            case KnobSeries::masterHigh:
+            case KnobSeries::masterMid:
+            case KnobSeries::masterLow:
+            case KnobSeries::masterComp:
+            case KnobSeries::masterSat:
+            default:                 return "Knob-preto";
+        }
+    }
+
+    juce::String knobFolderForColorText (const juce::File& dir, const juce::String& colorText)
+    {
+        const auto color = colorText.toLowerCase().trim();
+        juce::String folder;
+
+        if (color == "cinza")
+            folder = dir.getChildFile ("Knob-cinza").isDirectory() ? "Knob-cinza" : "Knob-preto";
+        else if (color == "preto")
+            folder = "Knob-preto";
+        else if (color == "branco")
+            folder = "Knob-branco";
+        else if (color == "vermelho")
+            folder = "Knob-vermelho";
+        else if (color == "verde")
+            folder = "Knob-verde";
+        else if (color == "azul")
+            folder = "Knob-azul";
+        else if (color == "amarelo")
+            folder = "Knob-amarelo";
+        else
+            folder = "Knob-" + colorText.trim();
+
+        return folder.isNotEmpty() && dir.getChildFile (folder).isDirectory()
+                   ? folder
+                   : juce::String();
+    }
+
+    const juce::String& knobFolderForSeries (KnobSeries series)
+    {
+        static std::array<juce::String, 18> folders;
+        static int loadedGeneration = -1;
+
+        if (loadedGeneration != assetGeneration)
+        {
+            loadedGeneration = assetGeneration;
+
+            for (int i = 0; i < 18; ++i)
+                folders[(size_t) i] = defaultKnobFolderForSeries ((KnobSeries) i);
+
+            const auto dir = externalSkinDirectory (Skin::analog01);
+
+            if (dir != juce::File())
+            {
+                const auto file = dir.getChildFile ("Cores dos knobs.txt");
+
+                if (file.existsAsFile())
+                {
+                    const auto lines = juce::StringArray::fromLines (file.loadFileAsString());
+
+                    for (auto line : lines)
+                    {
+                        line = line.trim();
+
+                        if (line.isEmpty() || line.startsWith ("#"))
+                            continue;
+
+                        const int dash = line.indexOfChar ('-');
+
+                        if (dash <= 0)
+                            continue;
+
+                        auto key = line.substring (0, dash).toLowerCase().trim();
+                        key = key.removeCharacters (" ");
+
+                        const auto folder = knobFolderForColorText (
+                            dir, line.substring (dash + 1));
+
+                        if (folder.isEmpty())
+                            continue;
+
+                        if (key == "input")
+                            folders[(size_t) KnobSeries::input] = folder;
+                        else if (key == "hpf")
+                            folders[(size_t) KnobSeries::hpf] = folder;
+                        else if (key == "eqhigh" || key == "eqhi")
+                            folders[(size_t) KnobSeries::high] = folder;
+                        else if (key == "eqmid")
+                            folders[(size_t) KnobSeries::mid] = folder;
+                        else if (key == "eqlow")
+                            folders[(size_t) KnobSeries::low] = folder;
+                        else if (key == "comp")
+                            folders[(size_t) KnobSeries::comp] = folder;
+                        else if (key == "reverb")
+                            folders[(size_t) KnobSeries::reverb] = folder;
+                        else if (key == "pan")
+                            folders[(size_t) KnobSeries::pan] = folder;
+                        else if (key == "demaisknobs" || key == "demais")
+                        {
+                            for (auto s : { KnobSeries::other, KnobSeries::reverbLevel,
+                                            KnobSeries::reverbTime, KnobSeries::reverbPreDelay,
+                                            KnobSeries::reverbTone, KnobSeries::masterHigh,
+                                            KnobSeries::masterMid, KnobSeries::masterLow,
+                                            KnobSeries::masterComp, KnobSeries::masterSat })
+                                folders[(size_t) s] = folder;
+                        }
+                    }
+                }
+            }
+        }
+
+        return folders[(size_t) juce::jlimit (0, 17, (int) series)];
+    }
+
+    juce::File externalAnalogColorKnobFile (Skin skin, KnobSeries series, int frameNumber)
+    {
+        const auto dir = externalSkinDirectory (skin);
+
+        if (dir == juce::File() || skin != Skin::analog01)
+            return {};
+
+        const auto folder = knobFolderForSeries (series);
+
+        if (folder.isEmpty())
+            return {};
+
+        const auto name = folder + "_" + juce::String (frameNumber).paddedLeft ('0', 4) + ".png";
+        const auto file = dir.getChildFile (folder).getChildFile (name);
+        return file.existsAsFile() ? file : juce::File();
+    }
+
+    // -----------------------------------------------------------------------
+    // areas_clique.svg parser: knob sprites are centered on the hitbox centers
+    // declared in the SVG instead of using the old coordenadas_imagens Bounds.
+    // -----------------------------------------------------------------------
+    using SvgCenterMap = std::unordered_map<std::string, KnobCenter>;
+
+    void collectSvgPathCenters (const juce::XmlElement& element, SvgCenterMap& centers)
+    {
+        for (auto* child = element.getFirstChildElement(); child != nullptr;
+             child = child->getNextElement())
+        {
+            const auto tag = child->getTagName();
+            const auto id = child->getStringAttribute ("id");
+            const auto d = child->getStringAttribute ("d");
+
+            if (id.isNotEmpty() && d.isNotEmpty()
+                && (tag.equalsIgnoreCase ("path") || tag.endsWithIgnoreCase (":path")))
+            {
+                std::vector<float> numbers;
+                const auto text = d.toStdString();
+                const char* p = text.c_str();
+
+                while (*p != '\0')
+                {
+                    if ((*p >= '0' && *p <= '9') || *p == '-' || *p == '+' || *p == '.')
+                    {
+                        char* end = nullptr;
+                        const double value = std::strtod (p, &end);
+
+                        if (end == p)
+                        {
+                            ++p;
+                            continue;
+                        }
+
+                        numbers.push_back ((float) value);
+                        p = end;
+                    }
+                    else
+                    {
+                        ++p;
+                    }
+                }
+
+                if (numbers.size() >= 2)
+                {
+                    float minX = numbers[0], maxX = numbers[0];
+                    float minY = numbers[1], maxY = numbers[1];
+
+                    for (size_t i = 2; i + 1 < numbers.size(); i += 2)
+                    {
+                        minX = juce::jmin (minX, numbers[i]);
+                        maxX = juce::jmax (maxX, numbers[i]);
+                        minY = juce::jmin (minY, numbers[i + 1]);
+                        maxY = juce::jmax (maxY, numbers[i + 1]);
+                    }
+
+                    centers[id.toStdString()] = { (minX + maxX) * 0.5f,
+                                                  (minY + maxY) * 0.5f };
+                }
+            }
+
+            collectSvgPathCenters (*child, centers);
+        }
+    }
+
+    const SvgCenterMap& svgKnobCenters (Skin skin)
+    {
+        static std::array<SvgCenterMap, 2> maps;
+        static int loadedGeneration = -1;
+
+        if (loadedGeneration != assetGeneration)
+        {
+            for (auto& map : maps)
+                map.clear();
+
+            loadedGeneration = assetGeneration;
+
+            for (int i = 0; i < 2; ++i)
+            {
+                const auto targetSkin = i == 0 ? Skin::light : Skin::analog01;
+                const auto dir = externalSkinDirectory (targetSkin);
+
+                if (dir == juce::File())
+                    continue;
+
+                const auto file = dir.getChildFile ("areas_clique.svg");
+
+                if (! file.existsAsFile())
+                    continue;
+
+                if (auto xml = juce::parseXML (file))
+                    collectSvgPathCenters (*xml, maps[(size_t) i]);
+            }
+        }
+
+        return maps[(size_t) skinIndex (skin)];
+    }
+
+    bool svgKnobCenterFor (const SvgCenterMap& centers, KnobSeries series,
+                           int channel, KnobCenter& out)
+    {
+        auto tryId = [&centers, &out] (const juce::String& id)
+        {
+            const auto it = centers.find (id.toStdString());
+
+            if (it == centers.end())
+                return false;
+
+            out = it->second;
+            return true;
+        };
+
+        const int ch = channel + 1;
+
+        switch (series)
+        {
+            case KnobSeries::input:
+                return channel >= 0
+                       && (tryId ("knob-input-ch" + juce::String (ch))
+                           || tryId ("knobs-input-ch" + juce::String (ch)));
+            case KnobSeries::hpf:
+                return channel >= 0
+                       && (tryId ("knobs-hpf-ch" + juce::String (ch))
+                           || tryId ("knob-hpf-ch" + juce::String (ch)));
+            case KnobSeries::high:
+                return channel >= 0
+                       && (tryId ("knobs-eq-hi-ch" + juce::String (ch))
+                           || tryId ("knob-eq-hi-ch" + juce::String (ch)));
+            case KnobSeries::mid:
+                return channel >= 0
+                       && (tryId ("knobs-eq-mid-ch" + juce::String (ch))
+                           || tryId ("knob-eq-mid-ch" + juce::String (ch)));
+            case KnobSeries::low:
+                return channel >= 0
+                       && (tryId ("knobs-eq-low-ch" + juce::String (ch))
+                           || tryId ("knob-eq-low-ch" + juce::String (ch)));
+            case KnobSeries::comp:
+                return channel >= 0
+                       && (tryId ("knobs-eq-comp-ch" + juce::String (ch))
+                           || tryId ("knob-eq-comp-ch" + juce::String (ch))
+                           || tryId ("knobs-comp-ch" + juce::String (ch))
+                           || tryId ("knob-comp-ch" + juce::String (ch)));
+            case KnobSeries::reverb:
+                return channel >= 0
+                       && (tryId ("knobs-reverb-ch" + juce::String (ch))
+                           || tryId ("knob-reverb-ch" + juce::String (ch)));
+            case KnobSeries::pan:
+                return channel >= 0
+                       && (tryId ("knobs-pan-ch" + juce::String (ch))
+                           || tryId ("knob-pan-ch" + juce::String (ch)));
+            case KnobSeries::reverbLevel:
+                return tryId ("knob-reverb-level");
+            case KnobSeries::reverbTime:
+                return tryId ("knob-reverb-time");
+            case KnobSeries::reverbPreDelay:
+                return tryId ("knob-reverb-predelay")
+                       || tryId ("knob-reverb-pre-delay");
+            case KnobSeries::reverbTone:
+                return tryId ("knob-reverb-tone");
+            case KnobSeries::masterHigh:
+                return tryId ("knob-eq-hi-master") || tryId ("knob-high-master");
+            case KnobSeries::masterMid:
+                return tryId ("knob-eq-mid-master") || tryId ("knob-mid-master");
+            case KnobSeries::masterLow:
+                return tryId ("knob-eq-low-master") || tryId ("knob-low-master");
+            case KnobSeries::masterComp:
+                return tryId ("knob-comp-master");
+            case KnobSeries::masterSat:
+                return tryId ("knob-sat-master");
+            case KnobSeries::other:
+            default:
+                return false;
+        }
+    }
+
+    // Legacy names kept for the embedded fallback (old 17-series export).
     juce::File externalKnobFile (Skin skin, KnobSeries series, int frameNumber)
     {
         const auto dir = externalSkinDirectory (skin);
@@ -334,11 +666,18 @@ namespace
         if (activeSkin() != Skin::analog01)
             return {};
 
-        const auto external = externalKnobFile (activeSkin(), series, frameNumber);
-
-        if (external != juce::File())
+        if (auto external = externalAnalogColorKnobFile (activeSkin(), series, frameNumber);
+            external != juce::File())
         {
             if (auto image = decodeImageFile (external); ! image.isNull())
+                return image;
+        }
+
+        const auto legacyExternal = externalKnobFile (activeSkin(), series, frameNumber);
+
+        if (legacyExternal != juce::File())
+        {
+            if (auto image = decodeImageFile (legacyExternal); ! image.isNull())
                 return image;
         }
 
@@ -700,6 +1039,30 @@ const juce::Image& faderCap()
     return image;
 }
 
+FaderCapLayout faderCapLayout (Skin skin) noexcept
+{
+    if (skin == Skin::analog01)
+    {
+        // Prefer the actual loaded cap proportions: the updated external
+        // export uses Fader/Fader_0162.png (56x80, body centred at x=28.5),
+        // while the legacy embedded artwork uses the 69x100 cap (34.8).
+        const auto& image = faderCap();
+
+        if (! image.isNull())
+        {
+            if (image.getWidth() == 56 && image.getHeight() == 80)
+                return FaderCapLayout { 56.0f, 80.0f, 28.5f };
+
+            if (image.getWidth() == 69 && image.getHeight() == 100)
+                return FaderCapLayout { 69.0f, 100.0f, 34.8f };
+        }
+
+        return FaderCapLayout { 56.0f, 80.0f, 28.5f };
+    }
+
+    return FaderCapLayout { 63.0f, 89.0f, 32.5f };
+}
+
 const juce::Image& buttonImage (ButtonIcon icon, bool pressed, bool active)
 {
     static const std::array<const void*, 18> dataLight {
@@ -969,6 +1332,28 @@ juce::Image knobFrame (KnobSeries series, float normalizedValue)
 
     cache.emplace (cacheKey, image);
     return image;
+}
+
+juce::Rectangle<int> analog01KnobSpriteBounds (KnobSeries series, int channel)
+{
+    if (activeSkin() != Skin::analog01)
+        return {};
+
+    KnobCenter center;
+
+    if (! svgKnobCenterFor (svgKnobCenters (Skin::analog01), series, channel, center))
+        return {};
+
+    const auto& frame = knobFrame (series, 0.0f);
+
+    if (frame.isNull())
+        return {};
+
+    const int width = frame.getWidth();
+    const int height = frame.getHeight();
+    return { (int) std::lround (center.x - (float) width * 0.5f),
+             (int) std::lround (center.y - (float) height * 0.5f),
+             width, height };
 }
 
 juce::Image compMeterFrame (float reductionDb)

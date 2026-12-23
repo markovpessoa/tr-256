@@ -205,6 +205,16 @@ void TrackStrip::resized()
     {
         if (skin == skin3d::Skin::analog01)
         {
+            const auto sprite = skin3d::analog01KnobSpriteBounds (
+                (skin3d::KnobSeries) slot, channel);
+
+            if (! sprite.isEmpty())
+            {
+                knob.setBounds (sprite.translated (-getX(), -getY()));
+                return;
+            }
+
+            // Fallback for the legacy embedded export (old Bounds mapping).
             const auto topLeft = skin3d::analog01ChannelKnobTopLeft (channel, slot);
             knob.setBounds (toRect (topLeft.x - (float) getX(), topLeft.y - (float) getY(),
                                     knobBox, knobBox));
