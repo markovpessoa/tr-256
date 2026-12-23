@@ -102,9 +102,9 @@ void MasterStrip::resized()
     placeKnob (satKnob,        skin3d::masterSatCenter,  masterKnobBox);
 
     // Fader + LED meters beside the baked track, centred on its measured
-    // pixel column. The light faceplate bakes one black meter slot for the
-    // master; the stereo L/R bars share the wider 23.95 px slot side by side
-    // (9 px each, 2 px gap, 2 px inset from each slot edge).
+    // pixel column. The SSL faceplate bakes one wider black meter slot for
+    // the master (30.32 px in the updated mapping); the stereo L/R bars share
+    // it side by side (12 px each, 2 px gap, ~2 px inset from each edge).
     const auto capLayout = skin3d::faderCapLayout (skin3d::activeSkin());
     const float trackLocalX = skin3d::masterFaderCanvasX - (float) getX();
     const float faderTop = skin3d::masterFaderTopCanvasY - (float) getY();

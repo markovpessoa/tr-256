@@ -229,14 +229,15 @@ void TrackStrip::resized()
 
     fader.setBounds (toRect (faderX, faderTop, capLayout.width, faderH));
 
-    // Use the centred 14 px column inside the baked 18.34 px black LED slot,
-    // inset 4 px vertically so the black recess frames the segments.
+    // Use the centred column inside the SSL/Light LED slot (the SSL export
+    // widened/changed the slots; Light keeps 18.34 px), inset 4 px vertically.
     const float meterCenterX = skin3d::channelMeterCanvasX[juce::jlimit (0, 5, index)]
                                - (float) getX();
     const float meterTop = skin3d::meterSlotTopCanvasY + 4.0f - (float) getY();
     const float meterH = (skin3d::meterSlotBottomCanvasY - skin3d::meterSlotTopCanvasY) - 8.0f;
+    const float meterW = juce::jmax (4.0f, (skin3d::isDark() ? skin3d::meterSlotWidth : 18.34f) - 4.0f);
 
-    meter.setBounds (toRect (meterCenterX - 7.0f, meterTop, 14.0f, meterH));
+    meter.setBounds (toRect (meterCenterX - meterW * 0.5f, meterTop, meterW, meterH));
 
     // Blank recessed buttons baked into the light faceplate: top = REC/arm,
     // middle = MUTE, bottom = SOLO, 22 px square centred on the recesses.

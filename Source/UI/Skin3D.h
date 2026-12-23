@@ -105,37 +105,37 @@ inline constexpr KnobCenter channelKnobCentersLight[6][8] = {
 inline constexpr KnobCenter channelKnobCentersSsl[6][8] = {
     {
         { 89.84f, 156.75f }, { 153.85f, 156.77f },
-        { 89.21f, 261.52f }, { 148.99f, 342.32f },
+        { 89.21f, 261.52f }, { 148.99f, 338.82f },
         { 88.47f, 420.62f }, { 148.77f, 513.97f },
         { 88.46f, 618.35f }, { 149.45f, 618.60f },
     },
     {
         { 241.51f, 156.75f }, { 305.54f, 156.95f },
-        { 240.88f, 261.74f }, { 300.72f, 342.35f },
+        { 240.88f, 261.74f }, { 300.72f, 338.85f },
         { 240.48f, 420.62f }, { 300.85f, 514.09f },
         { 240.15f, 618.65f }, { 301.12f, 618.60f },
     },
     {
         { 393.14f, 156.75f }, { 457.17f, 156.95f },
-        { 392.51f, 261.74f }, { 452.35f, 342.35f },
+        { 392.51f, 261.74f }, { 452.35f, 338.85f },
         { 392.11f, 420.62f }, { 452.48f, 514.09f },
         { 391.78f, 618.65f }, { 452.75f, 618.60f },
     },
     {
         { 544.60f, 156.75f }, { 608.63f, 156.95f },
-        { 543.98f, 261.74f }, { 603.81f, 342.35f },
+        { 543.98f, 261.74f }, { 603.81f, 338.85f },
         { 543.58f, 420.62f }, { 603.94f, 514.09f },
         { 543.24f, 618.65f }, { 604.21f, 618.60f },
     },
     {
         { 696.24f, 156.75f }, { 760.27f, 156.95f },
-        { 695.61f, 261.74f }, { 755.45f, 342.35f },
+        { 695.61f, 261.74f }, { 755.45f, 338.85f },
         { 695.21f, 420.62f }, { 755.58f, 514.09f },
         { 694.88f, 618.65f }, { 755.85f, 618.60f },
     },
     {
         { 847.81f, 156.75f }, { 911.84f, 156.95f },
-        { 847.18f, 261.74f }, { 907.01f, 342.35f },
+        { 847.18f, 261.74f }, { 907.01f, 338.85f },
         { 846.78f, 420.62f }, { 907.15f, 514.09f },
         { 846.44f, 618.65f }, { 907.42f, 618.60f },
     }
@@ -206,12 +206,12 @@ constexpr float masterFaderBottomCanvasY = 915.91f;
     Meter-chN / Meter-Master). Each channel strip has an 18.34 px slot; the
     master slot was widened by the user mapping to 23.95 px (x 987.02..1010.97)
     and carries the two stereo bars side by side. */
-inline constexpr float channelMeterCanvasX[6] = { 79.96f, 231.88f, 383.18f, 534.78f, 686.45f, 838.29f };
-constexpr float masterMeterCanvasX = 998.995f;
-constexpr float meterSlotTopCanvasY = 698.93f;
-constexpr float meterSlotBottomCanvasY = 915.33f;
-constexpr float meterSlotWidth = 18.34f;
-constexpr float masterMeterSlotWidth = 23.95f;
+inline constexpr float channelMeterCanvasX[6] = { 83.09f, 235.00f, 386.31f, 537.91f, 689.59f, 841.42f };
+constexpr float masterMeterCanvasX = 999.00f;
+constexpr float meterSlotTopCanvasY = 698.90f;
+constexpr float meterSlotBottomCanvasY = 915.35f;
+constexpr float meterSlotWidth = 16.34f;
+constexpr float masterMeterSlotWidth = 30.32f;
 
 /** Rec / Mute / Solo recess centres (top, middle, bottom) measured from the
     light faceplate: the SVG only maps the bottom recess (Rec-mute-solo-chN),

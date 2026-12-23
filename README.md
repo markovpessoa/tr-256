@@ -84,11 +84,11 @@ Cada pista tem:
   LED** de 16 segmentos em **laranja** dentro do recesso claro de 18 px do
   render (segmentos apagados discretos em cinza e acesos em laranja
   escurecido, com os dois últimos em tom mais forte para contraste no metal
-  claro), com pico pós-cadeia da pista. O master mantém a única fenda preta de
-  medidor no render, alargada no mapeamento atual para **23,95 px** (x
-  987,02..1010,97, centro 998,995); os dois medidores estéreo L/R (9 px cada,
-  com 2 px de espaço e 2 px de margem em cada borda) dividem essa mesma fenda
-  lado a lado.
+  claro), com pico pós-cadeia da pista. No SSL atual os canais usam fendas de
+  16,34 px (segmentos com ~12 px) e o master uma fenda única preta de
+  **30,32 px** (x 983,84..1014,16, centro 999,00); os dois medidores estéreo
+  L/R (12 px cada, com 2 px de espaço e ~2 px de margem em cada borda) dividem
+  essa mesma fenda lado a lado.
 
 Master:
 
@@ -714,14 +714,19 @@ a 1 brilhante; damping do Freeverb), no painel **em cima do master**.
     das teclas continuam em `assets/` (fora de `export_ui-def/`).
   - no pacote `export_ui-ssl/`, `areas_clique.svg` e `coordenadas_imagens.txt`
     foram atualizados para a nova disposição de knobs (INPUT+HPF, HIGH/MID,
-    LOW/COMP, REVERB+PAN) e `Tape/` traz os mesmos **139 quadros**
+    LOW/COMP, REVERB+PAN, com o MID ~3,5 px mais alto no mapeamento mais
+    recente) e `Tape/` traz os mesmos **139 quadros**
     (`Tape_0001..0139.png`, 628×391), embutidos como RCDATA com IDs 2000+.
     O `background_completo.png` atual não traz os corpos dos knobs (ficam nas
     9 pastas `Knob-*`, 100 PNGs de ~74×74/75×75 por série, com o ponteiro já
-    renderizado), mas traz os pontinhos de escala na nova disposição e as
-    colunas de LEDs escuros do compressor; o fader SSL é `Fader_0162.png` de
-    **56×80 px** (corpo visível centrado a 28,5 px da esquerda, recuo superior
-    de 5,5 px no desenho), contra 63×89 px no skin Light.
+    renderizado), traz os pontinhos de escala na nova disposição, as colunas
+    de LEDs escuros do compressor e as fendas de medidor atualizadas
+    (canais com 16,34 px de largura, centros 83,09/235,00/386,31/537,91/
+    689,59/841,42; master com 30,32 px de largura e centro 999,00); o fader
+    SSL é `Fader_0162.png` de **56×80 px** (corpo visível centrado a 28,5 px da
+    esquerda, recuo superior de 5,5 px no desenho), contra 63×89 px no Light;
+    os 18 bitmaps de transporte e os 30 quadros do `comp-meter` também foram
+    reexportados.
   - `coordenadas_imagens.txt` e `areas_clique.svg` listam só **uma** região
     `comp-meter` (X=68, Y=475, 34×94 px, 30 quadros) para o compressor da
     pista 1, embora o fundo tenha a coluna de LEDs nos seis canais; o app
