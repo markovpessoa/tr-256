@@ -831,13 +831,20 @@ void MarkerButton::paint (juce::Graphics& g)
         return;
     }
 
-    juce::Colour border = active ? accent : theme::colours::stroke;
-    juce::Colour textColour = active ? accent : theme::colours::mute;
+    const auto cream = theme::light::cream;
+
+    juce::Colour border = active ? accent
+                                 : (warmNeutral ? cream.withAlpha (0.30f)
+                                                : theme::colours::stroke);
+    juce::Colour textColour = active ? accent
+                                     : (warmNeutral ? cream.withAlpha (0.72f)
+                                                    : theme::colours::mute);
 
     if (enabled && hover)
     {
-        border = active ? accent : theme::colours::mute;
-        textColour = active ? accent : theme::colours::text;
+        border = active ? accent : (warmNeutral ? cream.withAlpha (0.68f)
+                                                : theme::colours::mute);
+        textColour = active ? accent : (warmNeutral ? cream : theme::colours::text);
     }
 
     if (active)

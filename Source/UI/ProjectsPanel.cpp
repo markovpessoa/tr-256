@@ -21,9 +21,9 @@ namespace
 
 ProjectsPanel::ProjectsPanel()
     : statusText ("Select a project or create a new one."),
-      closeButton ("X", theme::colours::blue),
-      chooseFolderButton ("CHANGE FOLDER", theme::colours::blue),
-      refreshButton ("REFRESH", theme::colours::mute),
+      closeButton ("X", theme::light::cream),
+      chooseFolderButton ("CHANGE FOLDER", theme::light::cream),
+      refreshButton ("REFRESH", theme::light::cream),
       newProjectButton ("NEW PROJECT", theme::colours::orange)
 {
     setMouseCursor (juce::MouseCursor::NormalCursor);
@@ -34,10 +34,14 @@ ProjectsPanel::ProjectsPanel()
     projectList.setMultipleSelectionEnabled (false);
     projectList.setOutlineThickness (1);
     projectList.setColour (juce::ListBox::backgroundColourId,
-                           theme::colours::windowBackground.withAlpha (0.30f));
+                           juce::Colours::black.withAlpha (0.30f));
     projectList.setColour (juce::ListBox::outlineColourId,
                            theme::light::cream.withAlpha (0.18f));
     projectList.setColour (juce::ListBox::textColourId, theme::light::cream);
+    projectList.setColour (juce::ScrollBar::thumbColourId,
+                           theme::light::cream.withAlpha (0.42f));
+    projectList.setColour (juce::ScrollBar::trackColourId,
+                           juce::Colours::transparentBlack);
 
     addAndMakeVisible (newNameEditor);
     newNameEditor.setMultiLine (false);
@@ -46,28 +50,33 @@ ProjectsPanel::ProjectsPanel()
     newNameEditor.setFont (theme::font (theme::Weight::medium, 13.0f, 0.02f));
     newNameEditor.setTextToShowWhenEmpty ("New Project", theme::light::cream.withAlpha (0.42f));
     newNameEditor.setColour (juce::TextEditor::backgroundColourId,
-                             theme::colours::windowBackground.withAlpha (0.45f));
+                             juce::Colours::black.withAlpha (0.38f));
     newNameEditor.setColour (juce::TextEditor::textColourId, theme::light::cream);
     newNameEditor.setColour (juce::TextEditor::outlineColourId,
                              theme::light::cream.withAlpha (0.22f));
-    newNameEditor.setColour (juce::TextEditor::focusedOutlineColourId, theme::colours::blue);
+    newNameEditor.setColour (juce::TextEditor::focusedOutlineColourId,
+                             theme::light::cream.withAlpha (0.68f));
     newNameEditor.setColour (juce::TextEditor::highlightColourId,
-                             theme::colours::blue.withAlpha (0.35f));
+                             theme::light::cream.withAlpha (0.24f));
     newNameEditor.setColour (juce::TextEditor::highlightedTextColourId, juce::Colours::white);
     newNameEditor.setColour (juce::CaretComponent::caretColourId, theme::light::cream);
     newNameEditor.onReturnKey = [this] { triggerNewProject(); };
 
     addAndMakeVisible (closeButton);
+    closeButton.setWarmNeutralStyle (true);
     closeButton.setTooltip ("Close projects panel");
 
     addAndMakeVisible (chooseFolderButton);
+    chooseFolderButton.setWarmNeutralStyle (true);
     chooseFolderButton.setTooltip ("Choose the folder that holds your projects (each project is a subfolder)");
     chooseFolderButton.setActive (true);
 
     addAndMakeVisible (refreshButton);
+    refreshButton.setWarmNeutralStyle (true);
     refreshButton.setTooltip ("Rescan the library folder for projects");
 
     addAndMakeVisible (newProjectButton);
+    newProjectButton.setWarmNeutralStyle (true);
     newProjectButton.setTooltip ("Create a new project folder in the library and open it");
     newProjectButton.setActive (true);
 
@@ -177,12 +186,12 @@ void ProjectsPanel::paintListBoxItem (int rowNumber, juce::Graphics& g, int widt
     const auto bounds = juce::Rectangle<int> (0, 0, width, height);
     const auto cream = theme::light::cream;
 
-    g.setColour (theme::colours::windowBackground.withAlpha (0.32f));
+    g.setColour (juce::Colours::black.withAlpha (0.28f));
     g.fillRect (bounds);
 
     if (rowIsSelected)
     {
-        g.setColour (theme::colours::blue.withAlpha (0.16f));
+        g.setColour (cream.withAlpha (0.09f));
         g.fillRect (bounds);
     }
 
@@ -194,7 +203,7 @@ void ProjectsPanel::paintListBoxItem (int rowNumber, juce::Graphics& g, int widt
         g.fillRect (0, 0, 3, height);
     }
 
-    const auto accent = isCurrent ? theme::colours::orange : theme::colours::blue;
+    const auto accent = isCurrent ? theme::colours::orange : cream.withAlpha (0.62f);
     theme::drawDot (g, { 18.0f, (float) height * 0.5f }, 7.0f, accent.withAlpha (isCurrent ? 1.0f : 0.78f));
 
     const float deleteLeft = (float) width - rowDeleteMargin - rowDeleteWidth;
@@ -298,7 +307,7 @@ void ProjectsPanel::paint (juce::Graphics& g)
     }
     else
     {
-        g.fillAll (theme::colours::windowBackground);
+        g.fillAll (juce::Colour (0xff101010));
     }
 
     const int w = getWidth();

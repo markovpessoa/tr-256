@@ -245,6 +245,10 @@ public:
         dark pill with cream text instead of the dark-panel outline style. */
     void setOnOrangeSurface (bool on) { onOrangeSurface = on; repaint(); }
 
+    /** Side drawers (projects/lyrics) use warm cream/gray neutrals for their
+        inactive outlines and labels instead of the default blue-tinted slate. */
+    void setWarmNeutralStyle (bool on) { warmNeutral = on; repaint(); }
+
     std::function<void()> onClick;
 
     void paint (juce::Graphics&) override;
@@ -261,6 +265,7 @@ private:
     bool pressed { false };
     bool hover { false };
     bool onOrangeSurface { false };
+    bool warmNeutral { false };
 
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (MarkerButton)
 };

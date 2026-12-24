@@ -28,16 +28,16 @@ namespace
         text.setColour (juce::TextEditor::textColourId, cream);
         text.setColour (juce::TextEditor::outlineColourId, juce::Colours::transparentBlack);
         text.setColour (juce::TextEditor::focusedOutlineColourId, juce::Colours::transparentBlack);
-        text.setColour (juce::TextEditor::highlightColourId, theme::colours::blue.withAlpha (0.38f));
+        text.setColour (juce::TextEditor::highlightColourId, cream.withAlpha (0.24f));
         text.setColour (juce::TextEditor::highlightedTextColourId, juce::Colours::white);
         text.setColour (juce::CaretComponent::caretColourId, cream);
-        text.setColour (juce::ScrollBar::thumbColourId, theme::colours::mute.withAlpha (0.55f));
+        text.setColour (juce::ScrollBar::thumbColourId, cream.withAlpha (0.42f));
         text.setColour (juce::ScrollBar::trackColourId, juce::Colours::transparentBlack);
     }
 }
 
 LyricsPanel::LyricsPanel()
-    : closeButton ("X", theme::colours::blue)
+    : closeButton ("X", theme::light::cream)
 {
     setMouseCursor (juce::MouseCursor::NormalCursor);
 
@@ -45,6 +45,7 @@ LyricsPanel::LyricsPanel()
     addAndMakeVisible (editor);
     addAndMakeVisible (closeButton);
 
+    closeButton.setWarmNeutralStyle (true);
     closeButton.setTooltip ("Close lyrics and notes panel");
 
     editor.onTextChange = [this]
@@ -99,7 +100,7 @@ void LyricsPanel::paint (juce::Graphics& g)
     }
     else
     {
-        g.fillAll (theme::colours::windowBackground);
+        g.fillAll (juce::Colour (0xff101010));
     }
 
     const auto cream = theme::light::cream;

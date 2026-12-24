@@ -2354,7 +2354,7 @@ void MainComponent::chooseLibraryFolder()
         safe->rememberLibraryFolder (result);
         safe->refreshProjectsPanel();
         safe->stage->projectsPanel.setStatus ("Folder changed - select or create a project.",
-                                              theme::colours::blue);
+                                              theme::light::cream);
         safe->stage->toolbar.setStatus ("Projects folder: " + result.getFullPathName(),
                                         theme::colours::mute);
         safe->grabKeyboardFocus();
