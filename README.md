@@ -146,9 +146,9 @@ a 1 brilhante; damping do Freeverb), no painel **em cima do master**.
   (emenda visual contínua); se algum quadro faltar, o tape do fundo permanece
   como fallback.
 - **VUs L/R**: as escalas impressas e o texto “VU” vêm do render 3D; o JUCE
-  desenha apenas as **agulhas brancas sem contorno/sombra** com ballistics
-  (ataque rápido, retorno lento), pivotando nos pontos
-  `VU-center-L`/`VU-center-R` do mapeamento. O
+  desenha apenas as **agulhas brancas sem contorno/sombra** (140 px lógicos de
+  comprimento) com ballistics (ataque rápido, retorno lento), pivotando nos
+  pontos `VU-center-L`/`VU-center-R` do mapeamento. O
   retângulo de cada agulha é limitado pelas áreas de tela `UV-L`/`UV-R` do
   `areas_clique.svg` (no Analog_01 elas cobrem só o vidro/face visível, então
   a parte de baixo da agulha — o pivô fica abaixo da tela — é cortada como no

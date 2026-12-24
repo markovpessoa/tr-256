@@ -267,7 +267,7 @@ struct VuCenter
 
 inline constexpr VuCenter vuLeftCenter { 1292.07f, 648.34f };
 inline constexpr VuCenter vuRightCenter { 1612.11f, 648.34f };
-constexpr float vuNeedleLength = 134.0f;
+constexpr float vuNeedleLength = 140.0f;
 
 inline juce::Rectangle<int> reverbBounds() noexcept   { return { 956, 55, 172, 214 }; }
 inline juce::Rectangle<int> masterBounds() noexcept   { return { 956, 269, 172, 673 }; }
