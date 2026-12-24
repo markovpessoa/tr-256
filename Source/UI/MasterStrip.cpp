@@ -43,7 +43,7 @@ MasterStrip::MasterStrip (Parameters& parameters)
     gainOutKnob.setSkinKnobSeries (skin3d::KnobSeries::masterGainOut);
     monitorOutKnob.setSkinKnobSeries (skin3d::KnobSeries::masterMonitorOut);
 
-    gainOutKnob.setTooltip ("GAIN OUT (master output gain before the limiter)");
+    gainOutKnob.setTooltip ("GAIN OUT (master output gain before the limiter, up to +12 dB)");
     monitorOutKnob.setTooltip ("MONITOR OUT (live monitoring attenuator; max = unity 0 dB, no output clipping)");
 
     fader.setSkin3D (true);

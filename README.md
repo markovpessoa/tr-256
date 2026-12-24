@@ -107,7 +107,8 @@ Cada pista tem:
   fallback; no Analog_01 com `fader-path-chN`/`fader-path-master` no
   `areas_clique.svg`, o **centro do cap** segue os limites Y mínimo/máximo e o
   centro X desse path — topo = valor 1, base = valor 0).
-  0,7 ≈ unidade, 1,0 = +6 dB. No Analog_01 o cap de 56×80 tem o corpo centrado
+  0,707 ≈ unidade; canais vão até +6 dB (1,0) e o fader/GAIN OUT do master vai
+  até +12 dB (1,0). No Analog_01 o cap de 56×80 tem o corpo centrado
   a 28,5 px da esquerda. Ao lado esquerdo do trilho fica o **medidor de
   LED** de 16 segmentos em **laranja** dentro do recesso claro de 18 px do
   render (segmentos apagados discretos em cinza e acesos em laranja
@@ -127,7 +128,7 @@ Master:
   PRE-DELAY, TONE — knobs assados com ponteiros) e abaixo o **Master**. No
   **Light** o master tem EQ de 3 bandas (HIGH, MID, LOW), compressor (COMP),
   saturação (SAT), quatro LEDs de GR entre SAT e o topo do fader, fader master
-  (0,7 ≈ unidade, 1,0 = +6 dB) e dois medidores de LED L/R à esquerda do
+  (0,707 ≈ unidade, 1,0 = +12 dB) e dois medidores de LED L/R à esquerda do
   trilho. No **Analog_01** o fundo/mapeamento atuais trazem o medidor **Bus
   Comp** (`bus-comp-screen`/`bus-comp-center`), o knob **COMP** logo abaixo, os
   knobs **LOW** e **HIGH**, **SAT**, o knob **GAIN OUT** (`knob-gain-out`,
@@ -143,8 +144,9 @@ Master:
   de 80 ms) e tem no Analog_01 o display vertical de gain reduction de 12 LEDs
   (0..12 dB).
 - **GAIN OUT** controla o ganho de saída do master (mesmo parâmetro `fader` do
-  `.rec`: taper `2*v²`, 0,707 ≈ 0 dB, 1,0 = +6 dB) antes do limiter; no Light
-  o mesmo parâmetro continua no fader master. **MONITOR OUT** é um atenuador
+  `.rec`: abaixo da unidade mantém `2*v²` com 0,707 ≈ 0 dB; acima de 0,707 abre
+  uma faixa extra até **+12 dB** em 1,0) antes do limiter; no Light o mesmo
+  parâmetro continua no fader master com a mesma faixa. **MONITOR OUT** é um atenuador
   exclusivo da **saída ao vivo/monitoração**: aplicado depois do limiter,
   metrônomo e cliques, com rampa de 20 ms; o knob vai de mudo (0) até a unidade
   (0 dB) no máximo, com taper `v²` (o valor salvo em `monitorOut` usa

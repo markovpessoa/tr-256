@@ -13,9 +13,11 @@ inline float clamp01 (float v) noexcept
     return v < 0.0f ? 0.0f : (v > 1.0f ? 1.0f : v);
 }
 
-/** Stored unity point for MONITOR OUT: 0.70710678 gives gain 1.0 (0 dB).
-    The knob itself maps 0..1 to 0..this value so its maximum is unity. */
-inline constexpr float monitorOutUnityValue = 0.70710678f;
+/** Unity point of the fader/master GAIN OUT taper and MONITOR OUT:
+    0.70710678 gives gain 1.0 (0 dB). The MONITOR OUT knob maps 0..1 to
+    0..this value so its maximum is unity. */
+inline constexpr float unityFaderValue = 0.70710678f;
+inline constexpr float monitorOutUnityValue = unityFaderValue;
 
 /**
     Normalised per-track controls (everything is 0..1, exactly like the
@@ -63,7 +65,7 @@ struct MasterSettings
     float compThreshold { 0.3f };  // 0..1 -> 0..-40 dB
     float compMakeup    { 0.4f };  // 0..1 -> 0..+12 dB
     float saturation    { 0.35f }; // 0..1 (0 = bypass)
-    float fader         { 0.72f }; // GAIN OUT / master fader: 0..1 -> gain 2*v^2
+    float fader         { 0.72f }; // GAIN OUT / master fader: 0..1 -> -inf..+12 dB (0.707 = 0 dB)
     float monitorOut    { monitorOutUnityValue }; // live monitor output attenuator (0.70710678 = unity, max unity)
 
     void clampToRanges() noexcept
@@ -137,6 +139,21 @@ inline float faderGainForValue (float v) noexcept
 inline float monitorOutGainForValue (float v) noexcept
 {
     return std::min (1.0f, faderGainForValue (v));
+}
+
+/** GAIN OUT / master fader taper: below unity (0.70710678) keeps the classic
+    2*v^2 curve (0.5 = -6 dB, 0.707 = 0 dB); above unity it opens an extra
+    boost range up to +12 dB at 1.0 (instead of the old +6 dB ceiling). Track
+    faders keep using faderGainForValue(). */
+inline float masterFaderGainForValue (float v) noexcept
+{
+    v = clamp01 (v);
+
+    if (v <= unityFaderValue)
+        return faderGainForValue (v);
+
+    const float t = (v - unityFaderValue) / (1.0f - unityFaderValue);
+    return std::pow (10.0f, (t * 12.0f) / 20.0f);
 }
 
 /** Knob position 0..1 -> stored monitorOut value (knob maximum = unity). */

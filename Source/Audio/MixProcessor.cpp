@@ -468,7 +468,7 @@ void MixProcessor::processBlock (const MixSnapshot& snapshot,
 
         const float threshold = compressorThresholdDbForKnob (m.compThreshold);
         const float makeup = masterMakeupDbForKnob (m.compMakeup);
-        const float faderTarget = faderGainForValue (m.fader);
+        const float faderTarget = masterFaderGainForValue (m.fader);
         const float sat = clamp01 (m.saturation);
         const float drive = 1.0f + 4.0f * sat;
         satTanhDrive = std::tanh (drive);
