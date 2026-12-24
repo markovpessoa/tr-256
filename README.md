@@ -196,7 +196,10 @@ a 1 brilhante; damping do Freeverb), no painel **em cima do master**.
     intervalo marcado: a visão horizontal recebe **zoom automático para
     encaixar exatamente o trecho IN..OUT no display** (waveform, grid, faixas de
     clipes, punch e playhead passam a ser desenhados nessa escala, preenchendo
-    toda a largura do visor). Desligado, o botão restaura a visão anterior; com
+    toda a largura do visor). Os **marcadores IN e OUT** (linhas, bandeirinhas
+    e rótulos) também são **omitidos** enquanto o botão está aceso, deixando
+    apenas o conteúdo do trecho; Desligado, o botão restaura a visão anterior
+    com os marcadores de volta; com
     ele aceso, a roda do mouse e o arrasto do botão do meio ficam suspensos até
     desligar (duplo clique reencaixa no IN..OUT). Fica desabilitado enquanto
     não há IN e/ou OUT marcados; é só de visualização (não altera áudio,
@@ -1304,11 +1307,12 @@ todas as pistas → soma no bus master + retorno do reverb (Freeverb com pré-de
   temporária isolada)**: projeto com `Pista 1.wav` de 8 s e `trimStart = 2,0`,
   `trimEnd = 6,0` no `.rec` mostrou os marcadores IN (25%) e OUT (75%) e, com o
   botão `[--]` (entre IN e OUT, desabilitado sem IN/OUT) desligado, a waveform
-  completa com as áreas externas escurecidas. Um clique no símbolo o acendeu e
-  aplicou zoom enquadrando exatamente 2..6 s em toda a largura do visor
-  (waveform, grid, clipes, punch e playhead nessa escala; linhas/bandeirinhas
-  IN/OUT nas bordas do display); um segundo clique restaurou a visão completa
-  anterior e o escurecimento externo. O layout `IN [--] OUT` foi conferido nos
+  completa com os marcadores IN/OUT e as áreas externas escurecidas. Um clique
+  no símbolo o acendeu e aplicou zoom enquadrando exatamente 2..6 s em toda a
+  largura do visor (waveform, grid, clipes, punch e playhead nessa escala), com
+  os **marcadores IN/OUT omitidos** (sem linhas, bandeirinhas ou rótulos);
+  um segundo clique restaurou a visão completa anterior, os marcadores e o
+  escurecimento externo. O layout `IN [--] OUT` foi conferido nos
   dois skins e o `--render-preview` mostra o símbolo entre IN e OUT.
 - **Medidor Bus Comp do master (verificado ao vivo em pasta temporária
   isolada)**: com `bus-comp-screen`/`bus-comp-center` no SVG externo e o novo

@@ -1209,17 +1209,6 @@ void WaveformPanel::paint (juce::Graphics& g)
     }
 
     g.restoreState();
-
-    if (hideOutsideTrim && trimClipValid)
-    {
-        // Redraw the IN/OUT boundary markers over the cropped view so their
-        // lines/labels/flags are not half-clipped by the trim-only crop.
-        g.saveState();
-        g.reduceClipRegion ((int) std::floor (viewLeft), 0,
-                            (int) std::ceil (waveW) + 1, getHeight());
-        drawTrimRangeMarkers (false, true);
-        g.restoreState();
-    }
 }
 
 void WaveformPanel::seekFromPosition (juce::Point<float> position)
