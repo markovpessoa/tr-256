@@ -219,12 +219,11 @@ public:
         toolbar.onChooseProject = [this] { owner.toggleProjectsPanel(); };
         toolbar.onLyricsToggled = [this] { owner.toggleLyricsPanel(); };
         toolbar.onExport = [this] { owner.exportMix(); };
-        toolbar.onAudioSettings = [this] { owner.openAudioSettings(); };
+        toolbar.onSettings = [this] { owner.openAudioSettings(); };
         toolbar.onMonitorToggled = [this] { owner.monitorToggled(); };
         toolbar.onMetronomeToggled = [this] { owner.metronomeToggled(); };
         toolbar.onBpmChanged = [this] (float bpm) { owner.metronomeBpmChanged (bpm); };
         toolbar.onMetronomeVolumeChanged = [this] (float volume) { owner.metronomeVolumeChanged (volume); };
-        toolbar.onSkinToggled = [this] { owner.toggleSkin(); };
         toolbar.onUndo = [this] { owner.undo(); };
         toolbar.onRedo = [this] { owner.redo(); };
 
@@ -282,7 +281,6 @@ public:
     void applySkin (skin3d::Skin skin)
     {
         skin3d::setActiveSkin (skin);
-        toolbar.setSkinName (skin3d::skinDisplayName (skin));
 
         for (auto& strip : strips)
             strip->applySkin();
@@ -504,13 +502,6 @@ void MainComponent::setSkin (skin3d::Skin skin)
 
     if (onSkinChanged != nullptr)
         onSkinChanged();
-}
-
-void MainComponent::toggleSkin()
-{
-    const auto current = skin3d::activeSkin();
-    setSkin (current == skin3d::Skin::light ? skin3d::Skin::analog01
-                                            : skin3d::Skin::light);
 }
 
 void MainComponent::paint (juce::Graphics& g)
@@ -2807,12 +2798,16 @@ void MainComponent::openAudioSettings()
 
     if (settingsWindow == nullptr)
     {
-        settingsWindow = std::make_unique<AudioSettingsWindow> (engine, lookAndFeel,
-                                                                [this] { onAudioSettingsClosed(); });
+        settingsWindow = std::make_unique<AudioSettingsWindow> (
+            engine, lookAndFeel,
+            [this] { onAudioSettingsClosed(); },
+            [] { return skin3d::activeSkin(); },
+            [this] (skin3d::Skin skin) { setSkin (skin); });
     }
     else
     {
         settingsWindow->refreshMidiInputs();
+        settingsWindow->refreshSkinSelection();
     }
 
     settingsWindow->setVisible (true);

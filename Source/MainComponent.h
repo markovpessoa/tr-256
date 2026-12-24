@@ -51,7 +51,6 @@ public:
 
     /** Switches the interface skin at runtime (Light / Analog_01). */
     void setSkin (skin3d::Skin skin);
-    void toggleSkin();
 
     double getPreferredAspectRatio() const noexcept
     {

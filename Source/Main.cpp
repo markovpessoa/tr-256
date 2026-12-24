@@ -1430,7 +1430,7 @@ public:
             startupProjectFolder = folder.getFullPathName();
         }
 
-        // Live startup: restore the last skin chosen with the SKIN button
+        // Live startup: restore the last skin chosen in SETTINGS
         // unless an explicit --skin argument overrides it for this session.
         if (! skinFromCommandLine)
             seis::skin3d::setActiveSkin (seis::skin3d::readPersistedSkin());

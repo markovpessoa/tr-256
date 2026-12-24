@@ -9,9 +9,9 @@ VUs, contador, waveform, transporte e retorno de reverb.
 
 ![Interface do Seis](preview.png)
 
-A interface usa um **redesign em metal claro** gerado no **Blender** (`export_ui-def/background_completo.png`, 1820×1080, embutido **sem recorte** em `assets/ui3d/faceplate.png`): painel cinza escovado, nomes das pistas e medidores dos canais em recessos claros, contador e fenda do medidor master em preto, VUs escuros e visor da waveform em laranja; os pixels RGB do fundo são **idênticos** aos da imagem original e o JUCE desenha por cima apenas as partes vivas: **traços curtos em grafite** como marcadores dos knobs (posições vindas do `export_ui-def/areas_clique.svg`), cap 3D do fader (`export_ui-def/Fader/Fader_0162.png`, 63×89 px, já exportado com alfa) sobre os trilhos claros do render, agulhas dos VUs, dígitos do contador, os 139 quadros do tape (`export_ui-def/Tape/Tape_0001..0139.png`, animação dos carretéis), os bitmaps de estado dos botões de transporte (`export_ui-def/<BOTÃO>/*.png`, alinhados pixel a pixel conforme `coordenadas_imagens.txt` e medição do fundo), medidores de LED, arme/M/S, nomes/entrada e a waveform em tinta escura sobre o visor laranja. Os controles da barra superior (projeto/status, metrônomo, SKIN, MONITOR/PROJECT/EXPORT/AUDIO) ficam em vetor (Rubik) **sobrepostos à barra de título já renderizada** (`top-bar`, à direita de “Multitrack Tape Recorder”), sem faixa extra acima da imagem, com contraste adaptado a cada superfície; o desenho usa reamostragem de alta qualidade quando a janela é redimensionada.
+A interface usa um **redesign em metal claro** gerado no **Blender** (`export_ui-def/background_completo.png`, 1820×1080, embutido **sem recorte** em `assets/ui3d/faceplate.png`): painel cinza escovado, nomes das pistas e medidores dos canais em recessos claros, contador e fenda do medidor master em preto, VUs escuros e visor da waveform em laranja; os pixels RGB do fundo são **idênticos** aos da imagem original e o JUCE desenha por cima apenas as partes vivas: **traços curtos em grafite** como marcadores dos knobs (posições vindas do `export_ui-def/areas_clique.svg`), cap 3D do fader (`export_ui-def/Fader/Fader_0162.png`, 63×89 px, já exportado com alfa) sobre os trilhos claros do render, agulhas dos VUs, dígitos do contador, os 139 quadros do tape (`export_ui-def/Tape/Tape_0001..0139.png`, animação dos carretéis), os bitmaps de estado dos botões de transporte (`export_ui-def/<BOTÃO>/*.png`, alinhados pixel a pixel conforme `coordenadas_imagens.txt` e medição do fundo), medidores de LED, arme/M/S, nomes/entrada e a waveform em tinta escura sobre o visor laranja. Os controles da barra superior (projeto/status, metrônomo, MONITOR/PROJECT/LYRICS/EXPORT/SETTINGS) ficam em vetor (Rubik) **sobrepostos à barra de título já renderizada** (`top-bar`, à direita de “Multitrack Tape Recorder”), sem faixa extra acima da imagem, com contraste adaptado a cada superfície; o desenho usa reamostragem de alta qualidade quando a janela é redimensionada.
 
-Além do skin **Light** (padrão, `export_ui-def` → `assets/ui3d`), o projeto traz o skin **Analog_01** (`assets/ui3d-Analog_01` como fallback embutido, pasta externa `skins/Analog_01`, `--skin analog_01`): console escuro em carvão com knobs 3D coloridos (6 pastas de cor × 100 quadros, 74×75/75×74 px, posicionados pelo `areas_clique.svg`), janelas e medidores em recessos escuros, displays de nome de pista e waveform em **verde de display antigo**, contador de tempo em **vermelho**, medidores de LED no esquema clássico **verde / amarelo / vermelho**, cap de fader próprio e botões de transporte/comp-meter próprios. O botão **SKIN** alterna **Light ↔ Analog_01 ↔ Light** e a barra de título Windows fica **cinza escuro** no Analog_01.
+Além do skin **Light** (padrão, `export_ui-def` → `assets/ui3d`), o projeto traz o skin **Analog_01** (`assets/ui3d-Analog_01` como fallback embutido, pasta externa `skins/Analog_01`, `--skin analog_01`): console escuro em carvão com knobs 3D coloridos (6 pastas de cor × 100 quadros, 74×75/75×74 px, posicionados pelo `areas_clique.svg`), janelas e medidores em recessos escuros, displays de nome de pista e waveform em **verde de display antigo**, contador de tempo em **vermelho**, medidores de LED no esquema clássico **verde / amarelo / vermelho**, cap de fader próprio e botões de transporte/comp-meter próprios. A troca de skin **Light ↔ Analog_01** fica na janela **SETTINGS** (seção `INTERFACE SKIN`) e a barra de título Windows fica **cinza escuro** no Analog_01.
 
 ![Interface do Seis — skin Analog_01](preview-Analog_01.png)
 
@@ -168,8 +168,8 @@ a 1 brilhante; damping do Freeverb), no painel **em cima do master**.
     linha do tempo; fica oculto no modo rolante da gravação. Os botões
     **GRID/SNAP/IN/OUT/PUNCH IN/PUNCH OUT** ficam dentro de pílulas escuras com
     texto creme/realce para contraste sobre o laranja.
-- **UNDO / REDO (barra superior)**: os botões **UNDO** e **REDO**, à esquerda
-  de **SKIN**, desfazem e refazem até 50 passos de edição do projeto (mover,
+- **UNDO / REDO (barra superior)**: os botões **UNDO** e **REDO**, no início
+  do grupo direito da barra, desfazem e refazem até 50 passos de edição do projeto (mover,
   aparar, fatiar, duplicar e deletar clipes; knobs, faders, M/S/arm e fontes;
   reverb/master; nomes de pista; metrônomo; letras/anotações; trim IN/OUT). Cada
   passo restaura o estado no motor e no `.rec`; edições contínuas do mesmo
@@ -542,7 +542,8 @@ a 1 brilhante; damping do Freeverb), no painel **em cima do master**.
   bateria GM). As mensagens entram por `MidiMessageCollector` e são drenadas por
   bloco no callback de áudio, sem locks/alocações de disco ou rede no caminho de
   tempo real.
-- **AUDIO** ganhou a seção **MIDI INPUT**: seletor `Off` + dispositivos de
+- **SETTINGS** reúne a seção **INTERFACE SKIN** (botões `LIGHT` e `ANALOG_01`)
+  e a seção **MIDI INPUT**: seletor `Off` + dispositivos de
   entrada MIDI disponíveis, botão **REFRESH** (re-escaneia portas e tenta
   reabrir a selecionada), linha de status (`MIDI: <nome>`, `MIDI: off`,
   `MIDI: no input device found`, `MIDI: not connected - <nome>` etc.) e um ponto
@@ -681,14 +682,15 @@ a 1 brilhante; damping do Freeverb), no painel **em cima do master**.
 
 ### Áudio, dispositivo e monitoração
 
-- **ÁUDIO** abre a janela de configurações (driver, dispositivo, canais de
-  entrada/saída, sample rate, buffer e, na seção inferior **MIDI INPUT**,
-  o seletor/status/REFRESH do controlador MIDI usado pelos instrumentos
-  virtuais `PIANO`, `S.PIANO`, `S.BASS`, `KICK`, `SNARE`, `HI-HAT`, `TOMS` e
-  `CYMBAL`).
+- **SETTINGS** abre a janela de configurações: seção **INTERFACE SKIN** (botões
+  `LIGHT` e `ANALOG_01` para trocar o skin na hora), driver, dispositivo, canais
+  de entrada/saída, sample rate, buffer e, na seção inferior **MIDI INPUT**, o
+  seletor/status/REFRESH do controlador MIDI usado pelos instrumentos virtuais
+  `PIANO`, `S.PIANO`, `S.BASS`, `KICK`, `SNARE`, `HI-HAT`, `TOMS` e `CYMBAL`.
   Drivers compilados: **ASIO** (`JUCE_ASIO=1`), WASAPI e DirectSound; **ASIO é
   o preferido** quando há driver instalado. Configuração (inclusive a escolha
-  de MIDI) salva em `%APPDATA%\Seis\audio-device.xml`.
+  de MIDI e do skin) salva em `%APPDATA%\Seis\audio-device.xml` e
+  `%APPDATA%\Seis\skin.txt`.
 - Até 2 entradas e 2 saídas; com apenas 1 entrada o sinal é duplicado. Ao mudar
   o sample rate do dispositivo, as pistas carregadas são reamostradas para a
   nova taxa.
@@ -719,10 +721,10 @@ a 1 brilhante; damping do Freeverb), no painel **em cima do master**.
 ### Interface
 
 - **Todos os textos visíveis da interface estão em inglês** (barra superior:
-  `PROJECT`, `EXPORT`, `AUDIO`, `METRONOME`, `MONITOR`, `READY`, `PLAYING`,
+  `PROJECT`, `EXPORT`, `SETTINGS`, `METRONOME`, `MONITOR`, `READY`, `PLAYING`,
   `RECORDING`, `PAUSED`, `STOPPED`, status e diálogos; título da janela
   `Seis - 6-track tape recorder`; seção `REVERB RETURN`; tooltips; janela
-  `AUDIO SETTINGS`). Os nomes padrão de projeto e pistas também são em inglês
+  `SETTINGS`). Os nomes padrão de projeto e pistas também são em inglês
   (`My Project`; `Guitar`, `Vocals`, `Bass`, `Drums`, `Keys`, `Extra`). Nomes
   de arquivos/pastas do projeto continuam os mesmos para compatibilidade
   (`Pista N.wav`, `Backups/`, `Mix/`, `.rec`).
@@ -744,9 +746,10 @@ a 1 brilhante; damping do Freeverb), no painel **em cima do master**.
   **2261:1080** (console 1820 + painel lateral 441). O fundo é sempre escalado
   uniformemente, então a imagem preenche a janela inteira sem cortes nem
   distorção.
-- **Skins (Light / Analog_01)**: o botão **SKIN** na barra superior alterna
-  **Light → Analog_01 → Light** em tempo real; a escolha feita no app é **persistida**
-  em `appData/Seis/skin.txt` (`light` ou `Analog_01`) e restaurada ao abrir o app
+- **Skins (Light / Analog_01)**: o botão **SETTINGS** na barra superior abre a
+  janela de configurações com a seção **INTERFACE SKIN**, onde os botões
+  `LIGHT` e `ANALOG_01` alternam o skin em tempo real; a escolha feita no app é
+  **persistida** em `appData/Seis/skin.txt` (`light` ou `Analog_01`) e restaurada ao abrir o app
   na próxima vez. A linha de comando `--skin analog_01` (também aceita
   `analog01`/`analog`; `--skin light`; e os apelidos legados `teste`/`test`)
   sobrescreve a preferência apenas naquela sessão, e o preview aceita o mesmo
@@ -828,7 +831,7 @@ a 1 brilhante; damping do Freeverb), no painel **em cima do master**.
   - Barra superior: todos os botões e a pílula de BPM são preenchidos em
     **cinza claro** (`#dedede`, hover `#ededed`, pressionado `#c6c6c6`) com
     **texto cinza escuro** (`#333333`) e contorno mais escuro; botões ligados
-    (`MONITOR`, `PROJECT`, `LYRICS`, `METRONOME`, `SKIN` etc.) usam o contorno
+    (`MONITOR`, `PROJECT`, `LYRICS`, `METRONOME` etc.) usam o contorno
     accent para indicar o estado. No **Analog_01** os textos diretos da barra
     (`PROJECT`, nome do projeto e status) ficam em **cinza muito claro**
     (`#ededed`); no **Light** continuam em grafite para contraste sobre o metal
@@ -844,9 +847,10 @@ a 1 brilhante; damping do Freeverb), no painel **em cima do master**.
 - `Seis.exe --render-preview saida.png [largura altura] [--skin light|analog_01]`
   gera a prévia off-screen (usada para QA visual e para `preview.png` /
   `preview-Analog_01.png`).
-- `Seis.exe --skin analog_01` (ou `--skin light`) abre o app já no skin escolhido; o
-  botão SKIN na barra superior alterna **Light → Analog_01 → Light** e grava a
-  preferência em `appData/Seis/skin.txt`, restaurada nas próximas aberturas (o argumento
+- `Seis.exe --skin analog_01` (ou `--skin light`) abre o app já no skin escolhido;
+  na janela **SETTINGS** (botão `SETTINGS` da barra), os botões `INTERFACE SKIN`
+  (`LIGHT` / `ANALOG_01`) alternam o skin e gravam a preferência em
+  `appData/Seis/skin.txt`, restaurada nas próximas aberturas (o argumento
   `--skin` sobrescreve apenas a sessão atual).
 - `Seis.exe --project-folder "D:\pasta\do\projeto"` abre uma pasta de projeto
   específica apenas nesta sessão, sem alterar o último projeto lembrado (útil
@@ -919,7 +923,7 @@ $cmake = "C:\Program Files\Microsoft Visual Studio\18\Community\Common7\IDE\Comm
    VUs mostram a saída. Pressione **STOP** ou **REC**/`R` para finalizar (o WAV
    é salvo em seguida). Para tocar/gravar pelo controlador MIDI USB, escolha
    `PIANO` (piano sintetizado), `S.PIANO` (piano sampleado) ou `S.BASS` (baixo
-   sampleado) no menu **INSTRUMENTS** do badge, confira o dispositivo em **AUDIO → MIDI INPUT** (ou
+   sampleado) no menu **INSTRUMENTS** do badge, confira o dispositivo em **SETTINGS → MIDI INPUT** (ou
    deixe no automático) e toque as teclas: o áudio do instrumento é monitorado
    e gravado como qualquer outra entrada. Para uma **bateria completa**, use o
    menu **DRUMS** e arme cinco pistas com `KICK`, `SNARE`, `HI-HAT`, `TOMS` e
@@ -1063,11 +1067,11 @@ Source/
     ReverbPanel.h/.cpp               overlay do reverb 3D (LEVEL/TIME/PRE-DELAY/TONE)
     DeckPanel.h/.cpp                 ReelPanel (quadros Tape_XXXX.png), VuPanel (agulha), CounterPanel (dígitos), TransportButton 3D (REW/STOP/PLAY/PAUSE/FFW/REC em X/Y do export_ui, STOP 103 px)
     WaveformPanel.h/.cpp             visor full-width (1702x86): waveform em tinta escura no Light e verde de display antigo sobre preto no Analog_01, zoom pela roda do mouse e pan arrastando com o botão do meio (duplo clique restaura a visão completa), grid de compassos, faixas de clipes no Solo (linhas empilhadas por camada; arrastar corpo para mover, laterais para aparar, fatiar no playhead, duplicar, deletar; snap ao grid), marcadores e botões GRID/SNAP/IN/OUT/PUNCH IN/PUNCH OUT com cores por skin
-    Toolbar.h/.cpp                   barra de comandos sobreposta à top-bar do render (projeto, status, METRÔNOMO + volume + LEDs de tempo + BPM, UNDO/REDO, botão SKIN: LIGHT/ANALOG_01, LYRICS, MONITOR/PROJETO/EXPORTAR/ÁUDIO): botões e pílula de BPM preenchidos em cinza claro com texto cinza escuro e contorno accent nos ativos; textos diretos da barra em cinza muito claro no Analog_01 e em grafite no Light
+    Toolbar.h/.cpp                   barra de comandos sobreposta à top-bar do render (projeto, status, METRÔNOMO + volume + LEDs de tempo + BPM, UNDO/REDO, MONITOR/LYRICS/PROJECT/EXPORT/SETTINGS): botões e pílula de BPM preenchidos em cinza claro com texto cinza escuro e contorno accent nos ativos; textos diretos da barra em cinza muito claro no Analog_01 e em grafite no Light
     ProjectsPanel.h/.cpp             painel lateral direito real (441x1080, mesma arte Painel-lateral.png do skin ativo) da biblioteca de projetos com paleta neutra creme/cinza (sem azul): CURRENT PROJECT, caminho da pasta-base, CHANGE FOLDER/REFRESH, lista de projetos clicável com OPEN e DELETE por linha (confirmação move a pasta para Backups; o projeto aberto abre o próximo), campo de nome + NEW PROJECT, status, X (mutuamente exclusivo com LyricsPanel; alterna sem redimensionar a janela)
     LyricsPanel.h/.cpp               painel lateral direito real (441x1080, arte Painel-lateral.png do skin ativo) com um único editor multilinha em creme (sem azul; seleção/foco creme quente) para letras e anotações, contagem de caracteres, X para fechar e salvamento automático no campo `lyrics` do `.rec`
     LookAndFeel.h/.cpp               cores dos widgets JUCE + popups/menus compactos no tema escuro (Rubik, cartão arredondado, cabeçalhos de seção com ponto, item selecionado com ponto azul, dica à direita)
-    AudioSettingsWindow.h/.cpp       AudioDeviceSelectorComponent + seletor/status/REFRESH de entrada MIDI (instrumentos virtuais PIANO/S.PIANO/S.BASS/KICK/SNARE/HI-HAT/TOMS/CYMBAL) em janela própria
+    AudioSettingsWindow.h/.cpp       janela SETTINGS com seletor INTERFACE SKIN (`LIGHT`/`ANALOG_01`), AudioDeviceSelectorComponent e seletor/status/REFRESH de entrada MIDI (instrumentos virtuais PIANO/S.PIANO/S.BASS/KICK/SNARE/HI-HAT/TOMS/CYMBAL) em janela própria
 ```
 
 ### Caminho de áudio em tempo real
@@ -1175,7 +1179,7 @@ todas as pistas → soma no bus master + retorno do reverb (Freeverb com pré-de
   status do painel e estados dos botões foram conferidos por screenshot; a
   sessão de teste com `--project-folder` não gravou `projects-folder.txt` nem
   `last-project.txt`.
-- **Configurações de áudio**: janela abre com ASIO/Universal Audio Volt,
+- **Configurações de áudio**: janela abre com seletor INTERFACE SKIN, ASIO/Universal Audio Volt,
   canais, sample rate, buffer, Test, Control Panel e Reset Device; fechar volta
   o foco à janela principal. `audio-device.xml`, `last-project.txt` e
   `projects-folder.txt` são gravados em `%APPDATA%\Seis`.
@@ -1275,7 +1279,7 @@ todas as pistas → soma no bus master + retorno do reverb (Freeverb com pré-de
 - **Piano virtual — ao vivo em pasta temporária isolada** (ASIO Universal Audio
   Volt 44,1 kHz / 512, notas MIDI injetadas pelo callback de entrada): o badge
   da pista 1 ciclou (na época, o clique no badge ciclava as fontes; hoje ele
-  abre o menu dropdown) `IN1 → IN2 → IN1+2 → PIANO`; a janela **AUDIO** listou
+  abre o menu dropdown) `IN1 → IN2 → IN1+2 → PIANO`; a janela **SETTINGS** listou
   `Off`, `Volt 2` e `Q Mini`, abriu `Volt 2` (status `MIDI: Volt 2`, ponto de
   atividade), trocou para `Off` (`MIDI: off`, medidores zerados) e voltou para
   `Volt 2`; a escolha ficou salva no `audio-device.xml`. Com a pista 1 vazia

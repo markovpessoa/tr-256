@@ -110,19 +110,17 @@ public:
     void setBeatIndicator (bool active, int beatIndex, float brightness);
     void setExportState (bool active, float progress);
     void setCommandEnabled (bool projectEnabled, bool exportEnabled);
-    void setSkinName (const juce::String& name);
     void setLyricsPanelOpen (bool open);
     void setUndoRedoEnabled (bool canUndo, bool canRedo);
 
     std::function<void()> onChooseProject;
     std::function<void()> onLyricsToggled;
     std::function<void()> onExport;
-    std::function<void()> onAudioSettings;
+    std::function<void()> onSettings;
     std::function<void()> onMonitorToggled;
     std::function<void()> onMetronomeToggled;
     std::function<void (float)> onBpmChanged;
     std::function<void (float)> onMetronomeVolumeChanged;
-    std::function<void()> onSkinToggled;
     std::function<void()> onUndo;
     std::function<void()> onRedo;
 
@@ -134,8 +132,7 @@ private:
     ToolbarButton projectButton;
     ToolbarButton lyricsButton;
     ToolbarButton exportButton;
-    ToolbarButton audioButton;
-    ToolbarButton skinButton;
+    ToolbarButton settingsButton;
     ToolbarButton undoButton;
     ToolbarButton redoButton;
 

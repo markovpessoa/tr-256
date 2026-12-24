@@ -339,18 +339,17 @@ Toolbar::Toolbar()
       projectButton ("Project", theme::colours::blue),
       lyricsButton ("Lyrics", theme::colours::orange),
       exportButton ("Export", theme::colours::blue),
-      audioButton ("Audio", theme::colours::blue),
-      skinButton ("Skin: Light", theme::colours::orange),
+      settingsButton ("Settings", theme::colours::blue),
       undoButton ("Undo", theme::colours::blue),
       redoButton ("Redo", theme::colours::blue),
       metronomeButton ("Metronome", theme::colours::green),
       metronomeVolumeKnob (juce::String(), theme::colours::green, 0.8f, false, false, 26.0f)
 {
     for (auto* b : { &monitorButton, &projectButton, &lyricsButton, &exportButton,
-                     &audioButton, &skinButton, &undoButton, &redoButton, &metronomeButton })
+                     &settingsButton, &undoButton, &redoButton, &metronomeButton })
         addAndMakeVisible (*b);
 
-    skinButton.setTooltip ("Switch interface skin (Light / Analog_01)");
+    settingsButton.setTooltip ("Audio device, MIDI input and interface skin settings");
     lyricsButton.setTooltip ("Open the lyrics and notes side panel");
     undoButton.setTooltip ("Undo last edit (Ctrl+Z)");
     redoButton.setTooltip ("Redo undone edit (Ctrl+Shift+Z / Ctrl+Y)");
@@ -379,19 +378,11 @@ Toolbar::Toolbar()
     projectButton.onClick = [this] { if (onChooseProject != nullptr) onChooseProject(); };
     lyricsButton.onClick = [this] { if (onLyricsToggled != nullptr) onLyricsToggled(); };
     exportButton.onClick = [this] { if (onExport != nullptr) onExport(); };
-    audioButton.onClick = [this] { if (onAudioSettings != nullptr) onAudioSettings(); };
-    skinButton.onClick = [this] { if (onSkinToggled != nullptr) onSkinToggled(); };
+    settingsButton.onClick = [this] { if (onSettings != nullptr) onSettings(); };
     undoButton.onClick = [this] { if (onUndo != nullptr) onUndo(); };
     redoButton.onClick = [this] { if (onRedo != nullptr) onRedo(); };
     metronomeButton.onClick = [this] { if (onMetronomeToggled != nullptr) onMetronomeToggled(); };
     bpmControl.onBpmChanged = [this] (float bpm) { if (onBpmChanged != nullptr) onBpmChanged (bpm); };
-}
-
-void Toolbar::setSkinName (const juce::String& name)
-{
-    skinButton.setText ("Skin: " + name);
-    resized();
-    repaint();
 }
 
 void Toolbar::setLyricsPanelOpen (bool open)
@@ -500,10 +491,10 @@ void Toolbar::resized()
     const int y = (getHeight() - h) / 2;
     int x = getWidth() - sideMargin;
 
-    // Right group: AUDIO, EXPORT, PROJECT, LYRICS, MONITOR, SKIN, REDO, UNDO
+    // Right group: SETTINGS, EXPORT, PROJECT, LYRICS, MONITOR, REDO, UNDO
     // (right to left).
-    ToolbarButton* order[8] = { &audioButton, &exportButton, &projectButton,
-                                &lyricsButton, &monitorButton, &skinButton,
+    ToolbarButton* order[7] = { &settingsButton, &exportButton, &projectButton,
+                                &lyricsButton, &monitorButton,
                                 &redoButton, &undoButton };
 
     for (auto* b : order)
@@ -566,9 +557,9 @@ void Toolbar::paint (juce::Graphics& g)
 
     for (auto* comp : { (juce::Component*) &monitorButton, (juce::Component*) &projectButton,
                         (juce::Component*) &lyricsButton,
-                        (juce::Component*) &exportButton, (juce::Component*) &audioButton,
-                        (juce::Component*) &skinButton, (juce::Component*) &undoButton,
-                        (juce::Component*) &redoButton, (juce::Component*) &metronomeButton,
+                        (juce::Component*) &exportButton, (juce::Component*) &settingsButton,
+                        (juce::Component*) &undoButton, (juce::Component*) &redoButton,
+                        (juce::Component*) &metronomeButton,
                         (juce::Component*) &bpmControl, (juce::Component*) &metronomeVolumeKnob })
         if (comp->isVisible())
             controlsLeft = juce::jmin (controlsLeft, comp->getX());
