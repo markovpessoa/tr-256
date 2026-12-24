@@ -35,12 +35,12 @@ namespace
 }
 
 WaveformPanel::WaveformPanel()
-    : gridButton ("GRID", theme::colours::orange),
-      trimOnlyButton ("[--]", theme::colours::orange),
+    : gridButton ("GRID", theme::colours::green),
+      trimOnlyButton ("[--]", theme::colours::green),
       markInButton ("IN", theme::colours::coral),
       markOutButton ("OUT", theme::colours::coral),
-      punchButton ("PUNCH IN", theme::colours::orange),
-      punchOutButton ("PUNCH OUT", theme::colours::orange)
+      punchButton ("PUNCH IN", theme::colours::green),
+      punchOutButton ("PUNCH OUT", theme::colours::green)
 {
     setMouseCursor (juce::MouseCursor::PointingHandCursor);
 
@@ -1146,7 +1146,7 @@ void WaveformPanel::paint (juce::Graphics& g)
     {
         {
             const float punchX = xForTime (punchMarker * timelineSeconds);
-            const juce::Colour punchColour = dark ? juce::Colour (0xffffa53a)
+            const juce::Colour punchColour = dark ? theme::colours::green
                                                   : theme::light::waveformPunch;
 
             if (punchX >= viewLeft - 0.5f && punchX <= viewRight + 0.5f)
@@ -1168,7 +1168,7 @@ void WaveformPanel::paint (juce::Graphics& g)
         if (punchOutMarkerVisible)
         {
             const float punchOutX = xForTime (punchOutMarker * timelineSeconds);
-            const juce::Colour punchOutColour = dark ? juce::Colour (0xffffa53a)
+            const juce::Colour punchOutColour = dark ? theme::colours::green
                                                      : theme::light::waveformPunch;
 
             if (punchOutX >= viewLeft - 0.5f && punchOutX <= viewRight + 0.5f)

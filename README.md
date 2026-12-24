@@ -192,7 +192,10 @@ a 1 brilhante; damping do Freeverb), no painel **em cima do master**.
     também liga/desliga o **snap** ao grid (não há mais botão SNAP separado; com
     o GRID desligado a edição fica livre). Os botões
     **GRID/IN/[--]/OUT/PUNCH IN/PUNCH OUT** ficam dentro de pílulas
-    escuras com texto creme/realce para contraste sobre o laranja.
+    escuras com texto creme/realce para contraste sobre o laranja; os estados
+    ativos de `GRID`, `[--]` e `PUNCH IN`/`PUNCH OUT` usam **verde**, e os
+    marcadores de punch no Analog_01 e as faixas de clipes da pista 1/5 usam
+    tons de verde (sem laranja).
   - **IN/OUT ONLY ([--])**: o botão compacto que fica **entre IN e OUT** usa o
     símbolo **`[--]`** no lugar de texto e ativa o enquadramento da waveform no
     intervalo marcado: a visão horizontal recebe **zoom automático para
@@ -676,7 +679,7 @@ a 1 brilhante; damping do Freeverb), no painel **em cima do master**.
     app).
   - **PROJECTS** lista as subpastas da pasta-base que parecem projetos Seis
     (contêm algum `.rec` ou `Pista *.wav`), em ordem alfabética. O projeto
-    aberto aparece destacado em laranja com a etiqueta **OPEN**; clicar em
+    aberto aparece destacado em **verde** com a etiqueta **OPEN**; clicar em
     outro item troca de projeto na hora (carrega `.rec`, WAVs das pistas e
     camadas de punch e atualiza o painel). Se a pasta escolhida contiver um
     projeto solto na raiz, ele não é listado como subpasta — escolha a pasta
@@ -722,8 +725,9 @@ a 1 brilhante; damping do Freeverb), no painel **em cima do master**.
     a pasta-mãe do projeto aberto).
   - O painel lateral do PROJETOS usa paleta neutra em creme/cinza (sem azul):
     `CHANGE FOLDER`/`X` e os pontos de projetos inativos usam creme, a linha
-    selecionada usa cinza neutro translúcido, o projeto aberto permanece em
-    laranja, `RENAME` em creme, `DELETE` em coral e o foco/seleção do campo de
+    selecionada usa cinza neutro translúcido, o projeto aberto (barra lateral,
+    ponto, nome, `OPEN` e `CURRENT PROJECT`) e o botão `NEW PROJECT` usam
+    **verde**, `RENAME` em creme, `DELETE` em coral e o foco/seleção do campo de
     nome usa creme quente.
 - Menu de contexto no **nome da pista** (botão direito):
   - **Importar WAV para esta pista…** — carrega qualquer WAV, converte para
@@ -1245,7 +1249,7 @@ todas as pistas → soma no bus master + retorno do reverb (Freeverb com pré-de
   `Painel-lateral.png`, botão aceso), alargando a janela de 1472 para 1838 px de
   cliente, com caminho da biblioteca,
   `CURRENT PROJECT = ALPHA`, `2 PROJECTS` e as linhas `Alpha` (destacada em
-  laranja com `OPEN`) e `Beta`. Clicar em `Beta` trocou na hora (barra superior
+  verde com `OPEN`) e `Beta`. Clicar em `Beta` trocou na hora (barra superior
   `BETA` / `Project loaded: Beta`, painel `CURRENT PROJECT = BETA`, `Beta OPEN`,
   `Opened: Beta`, mantendo o painel aberto). Clicar em **NEW PROJECT** com o
   campo vazio criou `New Project/New Project.rec`, abriu-o como `NEW PROJECT`

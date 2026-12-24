@@ -26,7 +26,7 @@ ProjectsPanel::ProjectsPanel()
       closeButton ("X", theme::light::cream),
       chooseFolderButton ("CHANGE FOLDER", theme::light::cream),
       refreshButton ("REFRESH", theme::light::cream),
-      newProjectButton ("NEW PROJECT", theme::colours::orange)
+      newProjectButton ("NEW PROJECT", theme::colours::green)
 {
     setMouseCursor (juce::MouseCursor::NormalCursor);
 
@@ -199,13 +199,13 @@ void ProjectsPanel::paintListBoxItem (int rowNumber, juce::Graphics& g, int widt
 
     if (isCurrent)
     {
-        g.setColour (theme::colours::orange.withAlpha (0.16f));
+        g.setColour (theme::colours::green.withAlpha (0.16f));
         g.fillRect (bounds);
-        g.setColour (theme::colours::orange);
+        g.setColour (theme::colours::green);
         g.fillRect (0, 0, 3, height);
     }
 
-    const auto accent = isCurrent ? theme::colours::orange : cream.withAlpha (0.62f);
+    const auto accent = isCurrent ? theme::colours::green : cream.withAlpha (0.62f);
     theme::drawDot (g, { 18.0f, (float) height * 0.5f }, 7.0f, accent.withAlpha (isCurrent ? 1.0f : 0.78f));
 
     const float deleteLeft = (float) width - rowDeleteMargin - rowDeleteWidth;
@@ -241,7 +241,7 @@ void ProjectsPanel::paintListBoxItem (int rowNumber, juce::Graphics& g, int widt
                                                   (float) height);
 
     g.setFont (theme::font (theme::Weight::semibold, 13.5f, 0.04f));
-    g.setColour (isCurrent ? theme::colours::orange : cream);
+    g.setColour (isCurrent ? theme::colours::green : cream);
     g.drawFittedText (projectNameFor (folder), nameArea.toNearestInt(),
                       juce::Justification::centredLeft, 1, 0.88f);
 
@@ -251,7 +251,7 @@ void ProjectsPanel::paintListBoxItem (int rowNumber, juce::Graphics& g, int widt
                          { renameLeft - 6.0f - 46.0f, 0.0f, 46.0f, (float) height },
                          juce::Justification::centredRight,
                          theme::font (theme::Weight::semibold, 9.5f, 0.12f),
-                         theme::colours::orange);
+                         theme::colours::green);
     }
 
     g.setColour (cream.withAlpha (0.13f));
@@ -370,7 +370,7 @@ void ProjectsPanel::paint (juce::Graphics& g)
                                  ? juce::String ("None")
                                  : projectNameFor (currentFolder).toUpperCase();
     g.setFont (theme::font (theme::Weight::semibold, 14.5f, 0.05f));
-    g.setColour (theme::colours::orange);
+    g.setColour (theme::colours::green);
     g.drawFittedText (currentName, currentNameArea, juce::Justification::centredLeft, 1, 0.85f);
 
     theme::drawText (g, "LIBRARY FOLDER",

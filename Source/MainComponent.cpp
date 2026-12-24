@@ -147,11 +147,11 @@ namespace
             juce::Colour (0xff3a322a)
         };
         static const juce::Colour darkPalette[] = {
-            theme::colours::orange,
+            theme::dark::displayGreen,
             theme::colours::blue,
             theme::colours::green,
             theme::colours::coral,
-            theme::colours::orange.interpolatedWith (juce::Colours::white, 0.30f),
+            theme::dark::displayGreenBright,
             theme::colours::blue.interpolatedWith (juce::Colours::white, 0.30f)
         };
 
