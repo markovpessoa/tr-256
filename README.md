@@ -882,10 +882,13 @@ a 1 brilhante; damping do Freeverb), no painel **em cima do master**.
     vetoriais no JUCE, não assets faltantes do Blender. Ícones, fontes e sons
     das teclas continuam em `assets/` (fora de `export_ui-def/`).
   - Barra superior: todos os botões e a pílula de BPM são preenchidos em
-    **cinza claro** (`#dedede`, hover `#ededed`, pressionado `#c6c6c6`) com
-    **texto cinza escuro** (`#333333`) e contorno mais escuro; botões ligados
-    (`MONITOR`, `PROJECT`, `LYRICS`, `METRONOME` etc.) usam o contorno
-    accent para indicar o estado. No **Analog_01** os textos diretos da barra
+    **cinza claro** (`#dedede`, hover `#f4f4f4`, pressionado `#c6c6c6`) com
+    **texto cinza escuro** (`#333333`) e contorno cinza; botões ligados
+    (`MONITOR`, `PROJECT`, `LYRICS`, `METRONOME` etc.) usam **destaque apenas
+    em tons de cinza** (preenchimento `#ededed` e contorno cinza escuro
+    `#3f3f3f` mais espesso, sem cores accent); hover/pressionado e o arrasto do
+    BPM também usam cinzas, e o mini knob de volume do metrônomo e os pontos de
+    batida ficam em cinza/neutro. No **Analog_01** os textos diretos da barra
     (`PROJECT`, nome do projeto e status) ficam em **cinza muito claro**
     (`#ededed`); no **Light** continuam em grafite para contraste sobre o metal
     claro.
@@ -1120,7 +1123,7 @@ Source/
     ReverbPanel.h/.cpp               overlay do reverb 3D (LEVEL/TIME/PRE-DELAY/TONE)
     DeckPanel.h/.cpp                 ReelPanel (quadros Tape_XXXX.png), VuPanel (agulha recortada pela caixa `UV-L`/`UV-R` e pivotada em `VU-center-L/R`), CounterPanel (dígitos), TransportButton 3D (REW/STOP/PLAY/PAUSE/FFW/REC em X/Y do export_ui, STOP 103 px)
     WaveformPanel.h/.cpp             visor full-width (1702x86): waveform em tinta escura no Light e verde de display antigo sobre preto no Analog_01, zoom pela roda do mouse e pan arrastando com o botão do meio (duplo clique restaura a visão completa), grid de compassos, faixas de clipes no Solo (linhas empilhadas por camada; arrastar corpo para mover, laterais para aparar, fatiar no playhead, duplicar, deletar; snap ao grid), marcadores e botões GRID/SNAP/IN/OUT/PUNCH IN/PUNCH OUT com cores por skin
-    Toolbar.h/.cpp                   barra de comandos sobreposta à top-bar do render (projeto, status, METRÔNOMO + volume + LEDs de tempo + BPM, UNDO/REDO, MONITOR/LYRICS/PROJECT/EXPORT/SETTINGS): botões e pílula de BPM preenchidos em cinza claro com texto cinza escuro e contorno accent nos ativos; textos diretos da barra em cinza muito claro no Analog_01 e em grafite no Light
+    Toolbar.h/.cpp                   barra de comandos sobreposta à top-bar do render (projeto, status, METRÔNOMO + volume + LEDs de tempo + BPM, UNDO/REDO, MONITOR/LYRICS/PROJECT/EXPORT/SETTINGS): botões e pílula de BPM preenchidos em cinza claro com texto cinza escuro e destaque/estado ativo apenas em tons de cinza (contorno escuro espesso, sem cores accent; volume e pontos de batida neutros); textos diretos da barra em cinza muito claro no Analog_01 e em grafite no Light
     ProjectsPanel.h/.cpp             painel lateral direito real (441x1080, mesma arte Painel-lateral.png do skin ativo) da biblioteca de projetos com paleta neutra creme/cinza (sem azul): CURRENT PROJECT, caminho da pasta-base, CHANGE FOLDER/REFRESH, lista de projetos clicável com OPEN, RENAME (diálogo com nome atual; renomeia pasta e `.rec` e atualiza o projeto aberto) e DELETE por linha (confirmação move a pasta para Backups; o projeto aberto abre o próximo), campo de nome + NEW PROJECT, status, X (mutuamente exclusivo com LyricsPanel; alterna sem redimensionar a janela)
     LyricsPanel.h/.cpp               painel lateral direito real (441x1080, arte Painel-lateral.png do skin ativo) com um único editor multilinha em creme (sem azul; seleção/foco creme quente) para letras e anotações, contagem de caracteres, X para fechar e salvamento automático no campo `lyrics` do `.rec`
     LookAndFeel.h/.cpp               cores dos widgets JUCE + popups/menus compactos no tema escuro (Rubik, cartão arredondado, cabeçalhos de seção com ponto, item selecionado com ponto azul, dica à direita)

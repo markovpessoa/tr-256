@@ -15,7 +15,7 @@ class ToolbarButton final : public juce::Component,
                             public juce::SettableTooltipClient
 {
 public:
-    ToolbarButton (const juce::String& text, juce::Colour accentColour);
+    ToolbarButton (const juce::String& text);
 
     void setText (const juce::String& newText);
     void setToggled (bool on);
@@ -32,7 +32,6 @@ public:
 
 private:
     juce::String text;
-    juce::Colour accent;
     bool toggled { false };
     bool pressed { false };
     bool hover { false };

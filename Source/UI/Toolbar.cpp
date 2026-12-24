@@ -10,19 +10,22 @@ namespace seis
 namespace
 {
     // Top bar palette: every toolbar button/pill is filled light gray with
-    // dark-gray text; text painted directly on the dark Analog_01 bar is a
+    // dark-gray text; active/hover borders use only neutral gray tones (no
+    // accent colours). Text painted directly on the dark Analog_01 bar is a
     // very light gray for contrast.
     namespace toolbarStyle
     {
-        const juce::Colour buttonFill       { 0xffdedede };
-        const juce::Colour buttonFillActive { 0xffe8e8e8 };
-        const juce::Colour buttonFillHover  { 0xffededed };
-        const juce::Colour buttonFillDown   { 0xffc6c6c6 };
-        const juce::Colour buttonBorder     { 0xff8c8c8c };
-        const juce::Colour buttonBorderHover{ 0xff5c5c5c };
-        const juce::Colour buttonText       { 0xff333333 };
-        const juce::Colour buttonTextHover  { 0xff202020 };
-        const juce::Colour barTextLight     { 0xffededed };
+        const juce::Colour buttonFill        { 0xffdedede };
+        const juce::Colour buttonFillActive  { 0xffededed };
+        const juce::Colour buttonFillHover   { 0xfff4f4f4 };
+        const juce::Colour buttonFillDown    { 0xffc6c6c6 };
+        const juce::Colour buttonBorder      { 0xff8c8c8c };
+        const juce::Colour buttonBorderHover { 0xff5c5c5c };
+        const juce::Colour buttonBorderActive{ 0xff3f3f3f };
+        const juce::Colour buttonText        { 0xff333333 };
+        const juce::Colour buttonTextHover   { 0xff1f1f1f };
+        const juce::Colour barTextLight      { 0xffededed };
+        const juce::Colour controlAccent     { 0xffa8a8a8 };
     }
 }
 
@@ -30,8 +33,8 @@ namespace
 // ToolbarButton
 // ---------------------------------------------------------------------------
 
-ToolbarButton::ToolbarButton (const juce::String& textIn, juce::Colour accentColour)
-    : text (textIn.toUpperCase()), accent (accentColour)
+ToolbarButton::ToolbarButton (const juce::String& textIn)
+    : text (textIn.toUpperCase())
 {
     setMouseCursor (juce::MouseCursor::PointingHandCursor);
 }
@@ -69,14 +72,13 @@ void ToolbarButton::paint (juce::Graphics& g)
     const bool hovered = hover && isEnabled();
     const bool down = pressed && isEnabled();
 
-    // Accent colours only outline toggled buttons; fill/text follow the
-    // requested light-gray button with dark-gray label style.
-    const auto accentBorder = theme::accentOnLight (accent);
+    // Toggled buttons use only neutral gray highlight (lighter fill + dark
+    // gray border) instead of accent colours; hover/pressed are grays too.
     const auto fill = down ? toolbarStyle::buttonFillDown
                            : (hovered ? toolbarStyle::buttonFillHover
                                       : (toggled ? toolbarStyle::buttonFillActive
                                                  : toolbarStyle::buttonFill));
-    const auto border = toggled ? accentBorder
+    const auto border = toggled ? toolbarStyle::buttonBorderActive
                                 : (hovered ? toolbarStyle::buttonBorderHover
                                            : toolbarStyle::buttonBorder);
     const auto textColour = (hovered || down) ? toolbarStyle::buttonTextHover
@@ -187,7 +189,6 @@ void BpmControl::paint (juce::Graphics& g)
 {
     const auto bounds = getLocalBounds().toFloat();
     const auto area = bounds.reduced (0.75f);
-    namespace c = theme::colours;
     const bool dark = skin3d::isDark();
 
     const juce::Rectangle<float> minusArea (bounds.getX() + 1.0f, bounds.getY(), 26.0f, bounds.getHeight());
@@ -212,7 +213,7 @@ void BpmControl::paint (juce::Graphics& g)
     }
 
     const bool activeHover = hoverZone != Zone::none || draggingValue;
-    g.setColour (draggingValue ? theme::accentOnLight (c::blue)
+    g.setColour (draggingValue ? toolbarStyle::buttonBorderActive
                                : (activeHover ? toolbarStyle::buttonBorderHover
                                               : toolbarStyle::buttonBorder));
     g.drawRoundedRectangle (area, 8.0f, 1.2f);
@@ -335,15 +336,15 @@ void BpmControl::mouseExit (const juce::MouseEvent&)
 // ---------------------------------------------------------------------------
 
 Toolbar::Toolbar()
-    : monitorButton ("Monitor", theme::colours::blue),
-      projectButton ("Project", theme::colours::blue),
-      lyricsButton ("Lyrics", theme::colours::orange),
-      exportButton ("Export", theme::colours::blue),
-      settingsButton ("Settings", theme::colours::blue),
-      undoButton ("Undo", theme::colours::blue),
-      redoButton ("Redo", theme::colours::blue),
-      metronomeButton ("Metronome", theme::colours::green),
-      metronomeVolumeKnob (juce::String(), theme::colours::green, 0.8f, false, false, 26.0f)
+    : monitorButton ("Monitor"),
+      projectButton ("Project"),
+      lyricsButton ("Lyrics"),
+      exportButton ("Export"),
+      settingsButton ("Settings"),
+      undoButton ("Undo"),
+      redoButton ("Redo"),
+      metronomeButton ("Metronome"),
+      metronomeVolumeKnob (juce::String(), toolbarStyle::controlAccent, 0.8f, false, false, 26.0f)
 {
     for (auto* b : { &monitorButton, &projectButton, &lyricsButton, &exportButton,
                      &settingsButton, &undoButton, &redoButton, &metronomeButton })
@@ -593,7 +594,7 @@ void Toolbar::paint (juce::Graphics& g)
                     juce::Justification::centredLeft, true);
     }
 
-    // Metronome beat dots (4/4: beat 1 in coral, beats 2-4 in green).
+    // Metronome beat dots (4/4, neutral gray tones: beat 1 brighter).
     if (beatDotsArea.getWidth() > 0)
     {
         const float cy = (float) beatDotsArea.getCentreY();
@@ -607,8 +608,10 @@ void Toolbar::paint (juce::Graphics& g)
 
             if (beatActive && i == beatIndex && beatBrightness > 0.01f)
             {
-                const juce::Colour lit = dark ? (i == 0 ? c::coral : c::green)
-                                              : theme::accentOnLight (i == 0 ? c::coral : c::green);
+                const juce::Colour lit = dark ? (i == 0 ? juce::Colour (0xfff2f2f2)
+                                                         : juce::Colour (0xffc8c8c8))
+                                              : (i == 0 ? juce::Colour (0xff2f2f2f)
+                                                         : juce::Colour (0xff6e6e6e));
 
                 if (beatBrightness > 0.35f)
                 {
