@@ -112,11 +112,8 @@ void VuPanel::paint (juce::Graphics& g)
     needle.startNewSubPath (pivotX, pivotY);
     needle.lineTo (tip);
 
-    g.setColour (juce::Colours::black.withAlpha (0.55f));
-    g.strokePath (needle, juce::PathStrokeType (4.2f,
-                                                juce::PathStrokeType::curved,
-                                                juce::PathStrokeType::rounded));
-    g.setColour (theme::colours::coral);
+    // Plain white needle without outline/shadow (both skins).
+    g.setColour (juce::Colours::white);
     g.strokePath (needle, juce::PathStrokeType (1.9f,
                                                 juce::PathStrokeType::curved,
                                                 juce::PathStrokeType::rounded));
