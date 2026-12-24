@@ -13,6 +13,10 @@ inline float clamp01 (float v) noexcept
     return v < 0.0f ? 0.0f : (v > 1.0f ? 1.0f : v);
 }
 
+/** Stored unity point for MONITOR OUT: 0.70710678 gives gain 1.0 (0 dB).
+    The knob itself maps 0..1 to 0..this value so its maximum is unity. */
+inline constexpr float monitorOutUnityValue = 0.70710678f;
+
 /**
     Normalised per-track controls (everything is 0..1, exactly like the
     positions of the knobs/faders on the panel). The mix engine maps them to
@@ -60,7 +64,7 @@ struct MasterSettings
     float compMakeup    { 0.4f };  // 0..1 -> 0..+12 dB
     float saturation    { 0.35f }; // 0..1 (0 = bypass)
     float fader         { 0.72f }; // GAIN OUT / master fader: 0..1 -> gain 2*v^2
-    float monitorOut    { 0.70710678f }; // 0..1 -> gain 2*v^2; live monitor output only (0.707 = unity)
+    float monitorOut    { monitorOutUnityValue }; // live monitor output attenuator (0.70710678 = unity, max unity)
 
     void clampToRanges() noexcept
     {
@@ -126,6 +130,25 @@ inline float faderGainForValue (float v) noexcept
 {
     v = clamp01 (v);
     return 2.0f * v * v;
+}
+
+/** MONITOR OUT gain: attenuation only, capped at unity (0 dB) so the monitor
+    knob can never push the live output above the master limiter ceiling. */
+inline float monitorOutGainForValue (float v) noexcept
+{
+    return std::min (1.0f, faderGainForValue (v));
+}
+
+/** Knob position 0..1 -> stored monitorOut value (knob maximum = unity). */
+inline float monitorOutParamForKnob (float knob) noexcept
+{
+    return clamp01 (knob) * monitorOutUnityValue;
+}
+
+/** Stored monitorOut value -> knob position 0..1 (legacy >unity clamps to max). */
+inline float monitorOutKnobForParam (float value) noexcept
+{
+    return clamp01 (value / monitorOutUnityValue);
 }
 
 inline float eqDbForKnob (float u) noexcept

@@ -839,7 +839,7 @@ void AudioEngine::prepare (double newSampleRate, int newBlockSize)
 
     mixProcessor.prepare (sr, maxBlockSamples);
     monitorOutGain.reset (sr, 0.02);
-    monitorOutGain.setCurrentAndTargetValue (faderGainForValue (
+    monitorOutGain.setCurrentAndTargetValue (monitorOutGainForValue (
         parameters.masterMonitorOut.load (std::memory_order_relaxed)));
     metronome.prepare (sr);
 
@@ -2037,18 +2037,21 @@ void AudioEngine::audioDeviceIOCallbackWithContext (const float* const* inputCha
     // stay audible during REW/FFW as tactile transport feedback.
     mixTransportSounds (outL, outR, n, sr);
 
-    // MONITOR OUT: live output/monitoring level applied only to what reaches
-    // the audio device (after the limiter, metronome and transport clicks).
-    // Raw track WAVs and exported mixes are never affected.
+    // MONITOR OUT: live output/monitoring attenuator applied only to what
+    // reaches the audio device (after the limiter, metronome and transport
+    // clicks). Its gain is capped at unity (never boosts) and the final clamp
+    // uses the same -0.1 dBFS ceiling as the master limiter, so it cannot clip
+    // the sound card output. Raw track WAVs and exported mixes are never hit.
     {
+        const float outputCeiling = juce::Decibels::decibelsToGain (MixProcessor::limiterCeilingDb);
         monitorOutGain.setTargetValue (
-            faderGainForValue (parameters.masterMonitorOut.load (std::memory_order_relaxed)));
+            monitorOutGainForValue (parameters.masterMonitorOut.load (std::memory_order_relaxed)));
 
         for (int i = 0; i < n; ++i)
         {
             const float gain = monitorOutGain.getNextValue();
-            outL[i] = juce::jlimit (-1.0f, 1.0f, outL[i] * gain);
-            outR[i] = juce::jlimit (-1.0f, 1.0f, outR[i] * gain);
+            outL[i] = juce::jlimit (-outputCeiling, outputCeiling, outL[i] * gain);
+            outR[i] = juce::jlimit (-outputCeiling, outputCeiling, outR[i] * gain);
         }
     }
 

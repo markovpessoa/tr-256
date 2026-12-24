@@ -144,11 +144,14 @@ Master:
   (0..12 dB).
 - **GAIN OUT** controla o ganho de saída do master (mesmo parâmetro `fader` do
   `.rec`: taper `2*v²`, 0,707 ≈ 0 dB, 1,0 = +6 dB) antes do limiter; no Light
-  o mesmo parâmetro continua no fader master. **MONITOR OUT** é um ganho
+  o mesmo parâmetro continua no fader master. **MONITOR OUT** é um atenuador
   exclusivo da **saída ao vivo/monitoração**: aplicado depois do limiter,
-  metrônomo e cliques, com rampa de 20 ms, taper `2*v²` e padrão 0,707 ≈ 0 dB;
-  ele **não** entra no WAV exportado nem nos WAVs crus e é salvo como
-  `monitorOut` no master do `.rec`. O display **LIM** lê
+  metrônomo e cliques, com rampa de 20 ms; o knob vai de mudo (0) até a unidade
+  (0 dB) no máximo, com taper `v²` (o valor salvo em `monitorOut` usa
+  0,70710678 = unidade) e **nunca passa de 0 dB**. O ganho e o teto final ficam
+  no mesmo limite do limiter (−0,1 dBFS), então o MONITOR OUT não consegue
+  clipar a saída da placa; ele **não** entra no WAV exportado nem nos WAVs crus
+  e é salvo como `monitorOut` no master do `.rec`. O display **LIM** lê
   `engine.getLimiterReductionDb()` a 60 Hz.
 
 Retorno do reverb (global): **NÍVEL** (`LEVEL`), **TEMPO** (`TIME`, tamanho),
@@ -173,7 +176,10 @@ a 1 brilhante; damping do Freeverb), no painel **em cima do master**.
   `areas_clique.svg` (no Analog_01 elas cobrem só o vidro/face visível, então
   a parte de baixo da agulha — o pivô fica abaixo da tela — é cortada como no
   medidor Bus Comp; no Light o SVG mantém a janela completa original de
-  295 × 203 px lógicos).
+  295 × 203 px lógicos). Os VUs leem o pico do master pós-limiter (antes do
+  **MONITOR OUT**): o 0 do VU é um nível de referência e a zona vermelha depois
+  do 0 é headroom, então a agulha passar do 0 é normal e não significa clipping
+  digital — o limiter mantém o teto em −0,1 dBFS.
 - **Contador** `MM:SS:CS`: dígitos em **laranja** usando a fonte digital
   embutida **`Digital Display`** (`digital_display/Digital Display.ttf`, copiada
   para `assets/fonts/DigitalDisplay.ttf`), dimensionados para caber e
@@ -789,8 +795,10 @@ a 1 brilhante; damping do Freeverb), no painel **em cima do master**.
 - O playback ao vivo do mix passa pelo mesmo `MixProcessor` usado no export
   (cadeia idêntica), com fades de 5 ms ao iniciar.
 - O knob **MONITOR OUT** (Analog_01) controla apenas o nível da saída ao vivo
-  (com rampa de 20 ms, aplicada depois do limiter/metrônomo/cliques); não afeta
-  gravação, WAVs crus nem exportação. Padrão 0,707 ≈ 0 dB.
+  (rampa de 20 ms, aplicada depois do limiter/metrônomo/cliques). É só
+  atenuação: máximo = unidade (0 dB), sem boost, e o teto final é o mesmo
+  −0,1 dBFS do limiter, evitando clipping na placa; não afeta gravação, WAVs
+  crus nem exportação.
 
 ### Atalhos de teclado (janela principal)
 
@@ -1184,7 +1192,7 @@ Source/
     TrackAudio.h/.cpp                buffer em chunks (16 384), leitura/escrita RT, resample, WAV load, picos, clearRange
     VirtualPiano.h/.cpp              piano sintetizado embutido (juce::Synthesiser + vozes aditivas, 20 vozes, sustain CC64, fonte PIANO)
     SampledInstrument.h/.cpp         instrumento sample-based leve (packs SEISPK01 em FLAC: Salamander Grand Piano V3 180 zonas/6 velocidades, Finger Bass YR 12 zonas e bateria MuldjordKit 892 zonas/5 packs; amostras em int16; modo melódico com pitch-shift, interpolação cúbica, velocity, sustain CC64 e release; modos drums/hiHat one-shot com round-robin aleatório por camada de velocidade e choke de hi-hat aberto; sem alocação no callback)
-    AudioEngine.h/.cpp               dispositivo (ASIO/WASAPI/DS), callback RT, MIDI In + buffers dos 8 instrumentos (PIANO/S.PIANO/S.BASS/KICK/SNARE/HI-HAT/TOMS/CYMBAL), camadas por pista (base + punch em WAVs próprios), resolução da camada mais alta por clipe (mapeamento sourceStart/duração incluindo fins de clipe em playback, picos e export), transporte, range IN/OUT, punch-in pré-roll/punch-out por amostra, MONITOR OUT suavizado só na saída ao vivo, save em thread
+    AudioEngine.h/.cpp               dispositivo (ASIO/WASAPI/DS), callback RT, MIDI In + buffers dos 8 instrumentos (PIANO/S.PIANO/S.BASS/KICK/SNARE/HI-HAT/TOMS/CYMBAL), camadas por pista (base + punch em WAVs próprios), resolução da camada mais alta por clipe (mapeamento sourceStart/duração incluindo fins de clipe em playback, picos e export), transporte, range IN/OUT, punch-in pré-roll/punch-out por amostra, MONITOR OUT atenuador (máx. 0 dB) suavizado e com teto −0,1 dBFS só na saída ao vivo, save em thread
     Exporter.h/.cpp                  MixdownExporter: render offline pelo mesmo MixProcessor (respeita IN/OUT; não aplica MONITOR OUT)
     ProjectState.h/.cpp              leitura/escrita do .rec (SeisProject schema 3, trimStart/trimEnd, lyrics como espaço único de letras/anotações e notes legado mesclado ao abrir, clips com layer/sourceStart e layers de punch, parâmetro eqEnabled por pista e monitorOut no master; compatível com schemas 1 e 2)
     Transport.h
@@ -1224,7 +1232,7 @@ entradas do dispositivo (até 2)
 todas as pistas → soma no bus master + retorno do reverb (Freeverb com pré-delay e retorno)
 → EQ master → compressor master → saturação → GAIN OUT (fader master) → limiter −0,1 dBFS
 → fades de 5 ms (início de play/rec) → mistura do metrônomo e dos cliques (não gravados/exportados)
-→ MONITOR OUT (ganho só da saída ao vivo, 20 ms de rampa) → saída
+→ MONITOR OUT (atenuador só da saída ao vivo, 20 ms de rampa) → teto −0,1 dBFS → saída
 ```
 
 - O callback faz `try-lock` de um `SpinLock` estrutural; operações da thread de

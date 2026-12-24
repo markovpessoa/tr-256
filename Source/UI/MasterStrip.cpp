@@ -24,7 +24,7 @@ MasterStrip::MasterStrip (Parameters& parameters)
       compThreshKnob ("Thresh", theme::colours::green, 0.3f, false, true, 38.0f),
       satKnob ("Sat", theme::colours::orange, 0.35f, false, true, 38.0f),
       gainOutKnob ("Gain Out", theme::colours::blue, 0.72f, false, true, 38.0f),
-      monitorOutKnob ("Monitor Out", theme::colours::blue, 0.70710678f, false, true, 125.0f),
+      monitorOutKnob ("Monitor Out", theme::colours::blue, 1.0f, false, true, 125.0f),
       meterL (true, 16),
       meterR (true, 16),
       fader (theme::colours::coral, 0.72f)
@@ -44,7 +44,7 @@ MasterStrip::MasterStrip (Parameters& parameters)
     monitorOutKnob.setSkinKnobSeries (skin3d::KnobSeries::masterMonitorOut);
 
     gainOutKnob.setTooltip ("GAIN OUT (master output gain before the limiter)");
-    monitorOutKnob.setTooltip ("MONITOR OUT (live monitoring level; not part of the exported mix)");
+    monitorOutKnob.setTooltip ("MONITOR OUT (live monitoring attenuator; max = unity 0 dB, no output clipping)");
 
     fader.setSkin3D (true);
 
@@ -70,7 +70,7 @@ MasterStrip::MasterStrip (Parameters& parameters)
     compThreshKnob.onValueChange = [this] (float v) { params.masterCompThresh.store (v, std::memory_order_relaxed); notifyChanged(); };
     satKnob.onValueChange = [this] (float v) { params.masterSaturation.store (v, std::memory_order_relaxed); notifyChanged(); };
     gainOutKnob.onValueChange = [this] (float v) { params.masterFader.store (v, std::memory_order_relaxed); notifyChanged(); };
-    monitorOutKnob.onValueChange = [this] (float v) { params.masterMonitorOut.store (v, std::memory_order_relaxed); notifyChanged(); };
+    monitorOutKnob.onValueChange = [this] (float v) { params.masterMonitorOut.store (monitorOutParamForKnob (v), std::memory_order_relaxed); notifyChanged(); };
     fader.onValueChange = [this] (float v) { params.masterFader.store (v, std::memory_order_relaxed); notifyChanged(); };
 
     syncFromParameters();
@@ -90,7 +90,7 @@ void MasterStrip::syncFromParameters()
     compThreshKnob.setValue (params.masterCompThresh.load (std::memory_order_relaxed));
     satKnob.setValue (params.masterSaturation.load (std::memory_order_relaxed));
     gainOutKnob.setValue (params.masterFader.load (std::memory_order_relaxed));
-    monitorOutKnob.setValue (params.masterMonitorOut.load (std::memory_order_relaxed));
+    monitorOutKnob.setValue (monitorOutKnobForParam (params.masterMonitorOut.load (std::memory_order_relaxed)));
     fader.setValue (params.masterFader.load (std::memory_order_relaxed));
 }
 

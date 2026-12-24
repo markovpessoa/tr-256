@@ -89,7 +89,7 @@ struct Parameters
     std::atomic<float> masterCompMakeup { 0.4f };
     std::atomic<float> masterSaturation { 0.35f };
     std::atomic<float> masterFader      { 0.72f };
-    std::atomic<float> masterMonitorOut { 0.70710678f };
+    std::atomic<float> masterMonitorOut { monitorOutUnityValue };
 
     std::atomic<float> reverbLevel      { 0.4f };
     std::atomic<float> reverbTime       { 0.55f };
