@@ -281,6 +281,10 @@ public:
 
         deck.onPress = [this] (TransportAction action) { owner.handleTransportPress (action); };
         deck.onRelease = [this] (TransportAction action) { owner.handleTransportRelease (action); };
+        waveform.onTrimOnlyChanged = [this] (bool on)
+        {
+            owner.persistWaveformTrimOnlyPreference (on);
+        };
         waveform.onMarkIn = [this] { owner.setTrimInAtPlayhead(); };
         waveform.onMarkOut = [this] { owner.setTrimOutAtPlayhead(); };
         waveform.onPunchToggle = [this] { owner.togglePunchIn(); };
@@ -429,6 +433,8 @@ MainComponent::MainComponent (Mode componentMode, const juce::File& startupProje
         stage->toolbar.setCommandEnabled (false, false);
         return;
     }
+
+    waveformTrimOnlyPreference = readWaveformTrimOnlyPreference();
 
     if (startupProjectFolder != juce::File())
     {
@@ -1102,6 +1108,8 @@ void MainComponent::syncWaveformMarkers()
         stage->waveform.setPunchMarker (0.0, false);
         stage->waveform.setPunchOutMarker (0.0, false);
     }
+
+    stage->waveform.setTrimOnlyEnabled (waveformTrimOnlyPreference);
 }
 
 void MainComponent::updateMarkerUi()
@@ -1890,6 +1898,34 @@ void MainComponent::rememberLibraryFolder (const juce::File& folder)
     file.replaceWithText (folder.getFullPathName());
 }
 
+juce::File MainComponent::waveformTrimOnlyPreferenceFile() const
+{
+    return ProjectState::appDataFolder().getChildFile ("waveform-view.txt");
+}
+
+bool MainComponent::readWaveformTrimOnlyPreference() const
+{
+    const auto file = waveformTrimOnlyPreferenceFile();
+
+    if (! file.existsAsFile())
+        return false;
+
+    const auto text = file.loadFileAsString().trim().toLowerCase();
+    return text == "on" || text == "1" || text == "true" || text == "yes";
+}
+
+void MainComponent::persistWaveformTrimOnlyPreference (bool on)
+{
+    waveformTrimOnlyPreference = on;
+
+    if (mode != Mode::live)
+        return;
+
+    const auto file = waveformTrimOnlyPreferenceFile();
+    file.getParentDirectory().createDirectory();
+    file.replaceWithText (on ? "on" : "off");
+}
+
 juce::File MainComponent::readRememberedProjectFolder() const
 {
     const auto file = rememberedProjectFile();
@@ -2102,7 +2138,9 @@ void MainComponent::loadProject (const juce::File& requested, bool isInitial)
         stage->toolbar.setStatus ("Project loaded: " + project.projectName, theme::colours::mute);
 
     refreshProjectsPanel();
+    stage->waveform.setTrimOnlyEnabled (false);
     stage->waveform.resetView();
+    stage->waveform.setTrimOnlyEnabled (waveformTrimOnlyPreference);
     resetHistory();
 }
 

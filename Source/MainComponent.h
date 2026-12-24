@@ -122,6 +122,9 @@ private:
     juce::File rememberedLibraryFile() const;
     juce::File readRememberedLibraryFolder() const;
     void rememberLibraryFolder (const juce::File& folder);
+    juce::File waveformTrimOnlyPreferenceFile() const;
+    bool readWaveformTrimOnlyPreference() const;
+    void persistWaveformTrimOnlyPreference (bool on);
     static bool isSeisProjectFolder (const juce::File& folder);
     std::vector<juce::File> scanLibraryProjects() const;
     void loadProject (const juce::File& folder, bool isInitial);
@@ -190,6 +193,7 @@ private:
     bool rawPeaksDirty { true };
     std::array<std::vector<float>, numTracks> trackRawPeaks;
     bool projectDirty { false };
+    bool waveformTrimOnlyPreference { false };
     bool lyricsPanelOpen { false };
     bool projectsPanelOpen { false };
     static constexpr size_t maxHistoryEntries = 50;

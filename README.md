@@ -206,7 +206,11 @@ a 1 brilhante; damping do Freeverb), no painel **em cima do master**.
     dela; duplo clique reencaixa no IN..OUT). Desligado, o botão restaura a
     visão anterior com os marcadores de volta; fica desabilitado enquanto
     não há IN e/ou OUT marcados; é só de visualização (não altera áudio,
-    playback, exportação nem o `.rec`) e o botão fica aceso quando ativo.
+    playback, exportação nem o `.rec`) e o botão fica aceso quando ativo. A
+    escolha do `[--]` é **persistida** em `%APPDATA%\Seis\waveform-view.txt`
+    (`on`/`off`) ao clicar no botão e restaurada ao reabrir o programa/projeto
+    (se o projeto tiver IN/OUT marcados, o botão já reabre aceso e com o zoom
+    enquadrado; sem IN/OUT o botão fica desabilitado até marcar).
 - **UNDO / REDO (barra superior)**: os botões **UNDO** e **REDO**, no início
   do grupo direito da barra, desfazem e refazem até 50 passos de edição do projeto (mover,
   aparar, fatiar, duplicar e deletar clipes; knobs, faders, M/S/arm e fontes;
@@ -1144,7 +1148,7 @@ Source/
     MasterStrip.h/.cpp               overlay do master 3D (Light: HIGH/MID/LOW/COMP/SAT; Analog_01 atual: COMP/LOW/HIGH/SAT com medidor Bus Comp `BusCompMeter` e MID antigo oculto, fader, 2 medidores L/R na fenda preta de 29,60 px; sem knob GAIN nem os 4 pontos de GR quando o Bus Comp existe)
     ReverbPanel.h/.cpp               overlay do reverb 3D (LEVEL/TIME/PRE-DELAY/TONE)
     DeckPanel.h/.cpp                 ReelPanel (quadros Tape_XXXX.png), VuPanel (agulha recortada pela caixa `UV-L`/`UV-R` e pivotada em `VU-center-L/R`), CounterPanel (dígitos), TransportButton 3D (REW/STOP/PLAY/PAUSE/FFW/REC em X/Y do export_ui, STOP 103 px)
-    WaveformPanel.h/.cpp             visor full-width (1702x86): waveform em tinta escura no Light e verde de display antigo sobre preto no Analog_01, zoom pela roda do mouse e pan arrastando com o botão do meio (duplo clique restaura a visão completa), botão GRID que mostra o grid de compassos e liga/desliga o snap junto, botão `[--]` entre IN e OUT que dá zoom para encaixar o intervalo IN..OUT no display com zoom/pan limitados ao trecho (restaura a visão anterior ao desligar), faixas de clipes no Solo (linhas empilhadas por camada; arrastar corpo para mover, laterais para aparar, fatiar no playhead, duplicar, deletar; snap ao grid quando GRID ativo), marcadores e botões GRID/IN/[--]/OUT/PUNCH IN/PUNCH OUT com cores por skin
+    WaveformPanel.h/.cpp             visor full-width (1702x86): waveform em tinta escura no Light e verde de display antigo sobre preto no Analog_01, zoom pela roda do mouse e pan arrastando com o botão do meio (duplo clique restaura a visão completa), botão GRID que mostra o grid de compassos e liga/desliga o snap junto, botão `[--]` entre IN e OUT que dá zoom para encaixar o intervalo IN..OUT no display com zoom/pan limitados ao trecho (restaura a visão anterior ao desligar; preferência persistida em `%APPDATA%\Seis\waveform-view.txt` pelo MainComponent), faixas de clipes no Solo (linhas empilhadas por camada; arrastar corpo para mover, laterais para aparar, fatiar no playhead, duplicar, deletar; snap ao grid quando GRID ativo), marcadores e botões GRID/IN/[--]/OUT/PUNCH IN/PUNCH OUT com cores por skin
     Toolbar.h/.cpp                   barra de comandos sobreposta à top-bar do render (projeto, status, METRÔNOMO + volume + LEDs de tempo + BPM, UNDO/REDO, MONITOR/LYRICS/PROJECT/EXPORT/SETTINGS): botões e pílula de BPM preenchidos em cinza claro com texto cinza escuro e destaque/estado ativo apenas em tons de cinza (contorno escuro espesso, sem cores accent; volume e pontos de batida neutros); textos diretos da barra em cinza muito claro no Analog_01 e em grafite no Light
     ProjectsPanel.h/.cpp             painel lateral direito real (441x1080, mesma arte Painel-lateral.png do skin ativo) da biblioteca de projetos com paleta neutra creme/cinza (sem azul): CURRENT PROJECT, caminho da pasta-base, CHANGE FOLDER/REFRESH, lista de projetos clicável com OPEN, RENAME (diálogo com nome atual; renomeia pasta e `.rec` e atualiza o projeto aberto) e DELETE por linha (confirmação move a pasta para Backups; o projeto aberto abre o próximo), campo de nome + NEW PROJECT, status, X (mutuamente exclusivo com LyricsPanel; alterna sem redimensionar a janela)
     LyricsPanel.h/.cpp               painel lateral direito real (441x1080, arte Painel-lateral.png do skin ativo) com um único editor multilinha em creme (sem azul; seleção/foco creme quente) para letras e anotações, contagem de caracteres, X para fechar e salvamento automático no campo `lyrics` do `.rec`
@@ -1321,6 +1325,13 @@ todas as pistas → soma no bus master + retorno do reverb (Freeverb com pré-de
   limitado a IN..OUT) e um segundo clique restaurou a visão completa anterior,
   os marcadores e o escurecimento externo. O layout `IN [--] OUT` foi
   conferido nos dois skins e o `--render-preview` mostra o símbolo entre IN e OUT.
+- **Persistência do `[--]` (verificado ao vivo em pasta temporária
+  isolada)**: com o projeto de trim `2..6 s`, clicar no `[--]` gravou
+  `on` em `%APPDATA%\Seis\waveform-view.txt`; fechar e reabrir o programa com
+  o mesmo projeto restaurou o botão já aceso, a waveform enquadrada em 2..6 s
+  sem os marcadores IN/OUT; um novo clique gravou `off` e mostrou a visão
+  completa com marcadores (preferência restaurada como `off` ao final do
+  teste).
 - **Medidor Bus Comp do master (verificado ao vivo em pasta temporária
   isolada)**: com `bus-comp-screen`/`bus-comp-center` no SVG externo e o novo
   fundo, a agulha aparece apenas dentro da tela azul (recortada pelo

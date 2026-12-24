@@ -61,7 +61,13 @@ WaveformPanel::WaveformPanel()
     setTooltip ("Waveform: mouse wheel zooms horizontally, middle-button drag pans, double-click fits the whole timeline");
 
     gridButton.onClick = [this] { setGridEnabled (! gridEnabled); };
-    trimOnlyButton.onClick = [this] { setTrimOnlyEnabled (! trimOnlyEnabled); };
+    trimOnlyButton.onClick = [this]
+    {
+        setTrimOnlyEnabled (! trimOnlyEnabled);
+
+        if (onTrimOnlyChanged != nullptr)
+            onTrimOnlyChanged (trimOnlyEnabled);
+    };
     markInButton.onClick = [this] { if (onMarkIn != nullptr) onMarkIn(); };
     markOutButton.onClick = [this] { if (onMarkOut != nullptr) onMarkOut(); };
     punchButton.onClick = [this] { if (onPunchToggle != nullptr) onPunchToggle(); };

@@ -106,6 +106,10 @@ public:
     /** True while the playhead is being dragged (used to fade playback). */
     std::function<void (bool)> onSeekScrubChanged;
 
+    /** Called when the user toggles the IN/OUT-only view ([--]) button via the
+        UI, so the preference can be persisted. */
+    std::function<void (bool)> onTrimOnlyChanged;
+
     /** IN / OUT mark the trim range at the playhead; PUNCH IN / PUNCH OUT
         toggle the punch markers at the playhead. */
     std::function<void()> onMarkIn;
