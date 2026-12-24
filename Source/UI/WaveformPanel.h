@@ -59,9 +59,9 @@ public:
     bool isSnapEnabled() const noexcept { return snapEnabled; }
     void setGridBpm (float bpm);
 
-    /** When enabled, the waveform/clip/grid/punch/playhead drawing is clipped
-        to the IN..OUT region: everything outside IN/OUT is omitted from the
-        waveform view (the IN/OUT markers remain visible). */
+    /** When enabled (and IN/OUT is marked), the waveform view zooms to fit
+        exactly the IN..OUT region filling the display. Toggling off restores
+        the previous view. */
     void setTrimOnlyEnabled (bool shouldShow);
     bool isTrimOnlyEnabled() const noexcept { return trimOnlyEnabled; }
     void setTimelineSeconds (double seconds);
@@ -139,6 +139,9 @@ private:
     double playheadSeconds() const noexcept;
     double visibleSpan() const noexcept;
     double minimumVisibleSpan() const noexcept;
+    bool hasActiveTrim() const noexcept;
+    void fitViewToTrimRange();
+    void updateTrimOnlyButton();
     float xForTime (double seconds) const noexcept;
     double timeFromX (float x) const noexcept;
     void zoomAtX (float x, double zoomFactor);
@@ -172,6 +175,10 @@ private:
     bool clipEditingEnabled { true };
     bool snapEnabled { true };
     bool trimOnlyEnabled { false };
+    bool hasSavedTrimOnlyView { false };
+    double savedViewStartSeconds { 0.0 };
+    double savedViewEndSeconds { 0.0 };
+    bool savedViewFollowsTimeline { true };
     static constexpr float waveHeight = 64.0f;
     static constexpr int rollingCount = 360;
     static constexpr float horizontalPadding = 4.0f;

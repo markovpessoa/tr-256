@@ -37,7 +37,7 @@ namespace
 WaveformPanel::WaveformPanel()
     : gridButton ("GRID", theme::colours::orange),
       snapButton ("SNAP", theme::colours::orange),
-      trimOnlyButton ("IN/OUT ONLY", theme::colours::orange),
+      trimOnlyButton ("[--]", theme::colours::orange),
       markInButton ("IN", theme::colours::coral),
       markOutButton ("OUT", theme::colours::coral),
       punchButton ("PUNCH IN", theme::colours::orange),
@@ -55,7 +55,8 @@ WaveformPanel::WaveformPanel()
     gridButton.setTooltip ("Show minimalist bar grid (4/4 at the metronome BPM)");
     snapButton.setTooltip ("Snap clip edits to the bar grid (move, trim, slice, duplicate); hold Alt while dragging to bypass");
     snapButton.setActive (true);
-    trimOnlyButton.setTooltip ("Omit everything outside the IN/OUT region from the waveform view (requires IN and/or OUT marked)");
+    trimOnlyButton.setTooltip ("Zoom waveform display to fit the IN/OUT region (requires IN and/or OUT marked)");
+    trimOnlyButton.setMarkerEnabled (false);
     markInButton.setTooltip ("Set IN (trim start) at the playhead");
     markOutButton.setTooltip ("Set OUT (trim end) at the playhead");
     punchButton.setTooltip ("Arm punch-in at the playhead: REC pre-rolls, then records from the punch-in point");
@@ -91,13 +92,94 @@ void WaveformPanel::setSnapEnabled (bool shouldSnap)
     }
 }
 
+bool WaveformPanel::hasActiveTrim() const noexcept
+{
+    return timelineSeconds > 1.0e-6
+           && (trimStart > 1.0e-6 || trimEnd < 1.0 - 1.0e-6);
+}
+
+void WaveformPanel::fitViewToTrimRange()
+{
+    if (timelineSeconds <= 1.0e-6)
+        return;
+
+    const double start = juce::jlimit (0.0, timelineSeconds, trimStart * timelineSeconds);
+    const double end = juce::jlimit (start, timelineSeconds, trimEnd * timelineSeconds);
+
+    if (end <= start + 1.0e-6)
+        return;
+
+    viewStartSeconds = start;
+    viewEndSeconds = end;
+    viewFollowsTimeline = start <= 1.0e-5 && end >= timelineSeconds - 1.0e-5;
+    repaint();
+}
+
+void WaveformPanel::updateTrimOnlyButton()
+{
+    const bool available = hasActiveTrim();
+    trimOnlyButton.setMarkerEnabled (available);
+
+    if (! available && trimOnlyEnabled)
+        setTrimOnlyEnabled (false);
+}
+
 void WaveformPanel::setTrimOnlyEnabled (bool shouldShow)
 {
-    if (trimOnlyEnabled != shouldShow)
+    if (trimOnlyEnabled == shouldShow)
     {
-        trimOnlyEnabled = shouldShow;
         trimOnlyButton.setActive (trimOnlyEnabled);
-        repaint();
+        return;
+    }
+
+    if (shouldShow && ! hasActiveTrim())
+    {
+        trimOnlyEnabled = false;
+        trimOnlyButton.setActive (false);
+        return;
+    }
+
+    trimOnlyEnabled = shouldShow;
+    trimOnlyButton.setActive (trimOnlyEnabled);
+
+    if (trimOnlyEnabled)
+    {
+        savedViewStartSeconds = viewStartSeconds;
+        savedViewEndSeconds = viewEndSeconds;
+        savedViewFollowsTimeline = viewFollowsTimeline;
+        hasSavedTrimOnlyView = true;
+        fitViewToTrimRange();
+    }
+    else
+    {
+        if (hasSavedTrimOnlyView)
+        {
+            hasSavedTrimOnlyView = false;
+
+            if (timelineSeconds <= 1.0e-6)
+            {
+                viewStartSeconds = 0.0;
+                viewEndSeconds = 0.0;
+                viewFollowsTimeline = true;
+            }
+            else
+            {
+                const double span = juce::jlimit (0.0, timelineSeconds,
+                                                  savedViewEndSeconds - savedViewStartSeconds);
+                const double start = juce::jlimit (0.0, juce::jmax (0.0, timelineSeconds - span),
+                                                   savedViewStartSeconds);
+                viewStartSeconds = start;
+                viewEndSeconds = start + span;
+                viewFollowsTimeline = savedViewFollowsTimeline
+                                      || span >= timelineSeconds - 1.0e-5;
+            }
+
+            repaint();
+        }
+        else
+        {
+            repaint();
+        }
     }
 }
 
@@ -169,6 +251,13 @@ double WaveformPanel::clipTimeFromX (float x) const noexcept
 void WaveformPanel::resetView()
 {
     panning = false;
+
+    if (trimOnlyEnabled && hasActiveTrim())
+    {
+        fitViewToTrimRange();
+        return;
+    }
+
     viewFollowsTimeline = true;
     viewStartSeconds = 0.0;
     viewEndSeconds = juce::jmax (0.0, timelineSeconds);
@@ -177,7 +266,7 @@ void WaveformPanel::resetView()
 
 void WaveformPanel::zoomAtX (float x, double zoomFactor)
 {
-    if (rollingMode || timelineSeconds <= 1.0e-6 || zoomFactor <= 0.0)
+    if (rollingMode || trimOnlyEnabled || timelineSeconds <= 1.0e-6 || zoomFactor <= 0.0)
         return;
 
     const double oldSpan = visibleSpan();
@@ -205,6 +294,9 @@ void WaveformPanel::zoomAtX (float x, double zoomFactor)
 
 void WaveformPanel::beginPan (const juce::MouseEvent& e)
 {
+    if (trimOnlyEnabled)
+        return;
+
     panning = true;
     seeking = false;
     pendingClipClick = false;
@@ -651,6 +743,11 @@ void WaveformPanel::setTimelineSeconds (double seconds)
         viewFollowsTimeline = span >= timelineSeconds - 1.0e-5 && start <= 1.0e-5;
     }
 
+    if (trimOnlyEnabled && hasActiveTrim())
+        fitViewToTrimRange();
+    else
+        updateTrimOnlyButton();
+
     repaint();
 }
 
@@ -669,15 +766,14 @@ void WaveformPanel::resized()
     const float gridW = 46.0f;
     const float snapW = 42.0f;
     const float snapGap = 4.0f;
-    const float onlyW = 80.0f;
-    const float onlyGap = 4.0f;
     const float gridGap = 10.0f;
+    const float onlyW = 34.0f;
     const float inW = 34.0f;
     const float outW = 36.0f;
     const float punchInW = 62.0f;
     const float punchOutW = 70.0f;
-    const float totalW = gridW + snapGap + snapW + onlyGap + onlyW + gridGap
-                         + inW + gap + outW + gap + punchInW + gap + punchOutW;
+    const float totalW = gridW + snapGap + snapW + gridGap
+                         + inW + gap + onlyW + gap + outW + gap + punchInW + gap + punchOutW;
     const float btnH = 18.0f;
     const float y = 3.0f;
     float x = (float) getWidth() - 8.0f - totalW;
@@ -687,13 +783,13 @@ void WaveformPanel::resized()
     x += gridW + snapGap;
     snapButton.setBounds ((int) std::lround (x), (int) std::lround (y),
                           (int) std::lround (snapW), (int) std::lround (btnH));
-    x += snapW + onlyGap;
-    trimOnlyButton.setBounds ((int) std::lround (x), (int) std::lround (y),
-                              (int) std::lround (onlyW), (int) std::lround (btnH));
-    x += onlyW + gridGap;
+    x += snapW + gridGap;
     markInButton.setBounds ((int) std::lround (x), (int) std::lround (y),
                             (int) std::lround (inW), (int) std::lround (btnH));
     x += inW + gap;
+    trimOnlyButton.setBounds ((int) std::lround (x), (int) std::lround (y),
+                              (int) std::lround (onlyW), (int) std::lround (btnH));
+    x += onlyW + gap;
     markOutButton.setBounds ((int) std::lround (x), (int) std::lround (y),
                              (int) std::lround (outW), (int) std::lround (btnH));
     x += outW + gap;
@@ -750,10 +846,29 @@ void WaveformPanel::setTrim (double startNormalised, double endNormalised)
 
     if (std::abs (startNormalised - trimStart) < 1.0e-6
         && std::abs (endNormalised - trimEnd) < 1.0e-6)
+    {
+        updateTrimOnlyButton();
         return;
+    }
 
     trimStart = startNormalised;
     trimEnd = endNormalised;
+
+    if (! hasActiveTrim())
+    {
+        if (trimOnlyEnabled)
+            setTrimOnlyEnabled (false);
+
+        updateTrimOnlyButton();
+    }
+    else
+    {
+        updateTrimOnlyButton();
+
+        if (trimOnlyEnabled)
+            fitViewToTrimRange();
+    }
+
     repaint();
 }
 
