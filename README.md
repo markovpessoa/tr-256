@@ -198,10 +198,11 @@ a 1 brilhante; damping do Freeverb), no painel **em cima do master**.
     clipes, punch e playhead passam a ser desenhados nessa escala, preenchendo
     toda a largura do visor). Os **marcadores IN e OUT** (linhas, bandeirinhas
     e rótulos) também são **omitidos** enquanto o botão está aceso, deixando
-    apenas o conteúdo do trecho; Desligado, o botão restaura a visão anterior
-    com os marcadores de volta; com
-    ele aceso, a roda do mouse e o arrasto do botão do meio ficam suspensos até
-    desligar (duplo clique reencaixa no IN..OUT). Fica desabilitado enquanto
+    apenas o conteúdo do trecho. Com ele aceso, a **roda do mouse continua
+    dando zoom** e o arrasto do botão do meio continua deslocando a visão,
+    porém ambos ficam **limitados à área IN..OUT** (o zoom nunca mostra fora
+    dela; duplo clique reencaixa no IN..OUT). Desligado, o botão restaura a
+    visão anterior com os marcadores de volta; fica desabilitado enquanto
     não há IN e/ou OUT marcados; é só de visualização (não altera áudio,
     playback, exportação nem o `.rec`) e o botão fica aceso quando ativo.
 - **UNDO / REDO (barra superior)**: os botões **UNDO** e **REDO**, no início
@@ -1311,9 +1312,10 @@ todas as pistas → soma no bus master + retorno do reverb (Freeverb com pré-de
   no símbolo o acendeu e aplicou zoom enquadrando exatamente 2..6 s em toda a
   largura do visor (waveform, grid, clipes, punch e playhead nessa escala), com
   os **marcadores IN/OUT omitidos** (sem linhas, bandeirinhas ou rótulos);
-  um segundo clique restaurou a visão completa anterior, os marcadores e o
-  escurecimento externo. O layout `IN [--] OUT` foi conferido nos
-  dois skins e o `--render-preview` mostra o símbolo entre IN e OUT.
+  a roda do mouse continuou dando zoom dentro desse trecho (com o zoom
+  limitado a IN..OUT) e um segundo clique restaurou a visão completa anterior,
+  os marcadores e o escurecimento externo. O layout `IN [--] OUT` foi
+  conferido nos dois skins e o `--render-preview` mostra o símbolo entre IN e OUT.
 - **Medidor Bus Comp do master (verificado ao vivo em pasta temporária
   isolada)**: com `bus-comp-screen`/`bus-comp-center` no SVG externo e o novo
   fundo, a agulha aparece apenas dentro da tela azul (recortada pelo

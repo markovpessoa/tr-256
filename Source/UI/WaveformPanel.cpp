@@ -266,12 +266,20 @@ void WaveformPanel::resetView()
 
 void WaveformPanel::zoomAtX (float x, double zoomFactor)
 {
-    if (rollingMode || trimOnlyEnabled || timelineSeconds <= 1.0e-6 || zoomFactor <= 0.0)
+    if (rollingMode || timelineSeconds <= 1.0e-6 || zoomFactor <= 0.0)
+        return;
+
+    const bool trimLocked = trimOnlyEnabled && hasActiveTrim();
+    const double rangeStart = trimLocked ? trimStart * timelineSeconds : 0.0;
+    const double rangeEnd = trimLocked ? trimEnd * timelineSeconds : timelineSeconds;
+    const double rangeSpan = rangeEnd - rangeStart;
+
+    if (rangeSpan <= 1.0e-6)
         return;
 
     const double oldSpan = visibleSpan();
-    const double minSpan = minimumVisibleSpan();
-    const double newSpan = juce::jlimit (minSpan, timelineSeconds, oldSpan / zoomFactor);
+    const double minSpan = juce::jmin (minimumVisibleSpan(), rangeSpan);
+    const double newSpan = juce::jlimit (minSpan, rangeSpan, oldSpan / zoomFactor);
 
     if (std::abs (newSpan - oldSpan) < 1.0e-9)
         return;
@@ -283,7 +291,7 @@ void WaveformPanel::zoomAtX (float x, double zoomFactor)
                                       : 0.5;
     const double anchorTime = viewStartSeconds + anchorFraction * oldSpan;
     double newStart = anchorTime - anchorFraction * newSpan;
-    newStart = juce::jlimit (0.0, juce::jmax (0.0, timelineSeconds - newSpan), newStart);
+    newStart = juce::jlimit (rangeStart, juce::jmax (rangeStart, rangeEnd - newSpan), newStart);
 
     viewStartSeconds = newStart;
     viewEndSeconds = newStart + newSpan;
@@ -294,9 +302,6 @@ void WaveformPanel::zoomAtX (float x, double zoomFactor)
 
 void WaveformPanel::beginPan (const juce::MouseEvent& e)
 {
-    if (trimOnlyEnabled)
-        return;
-
     panning = true;
     seeking = false;
     pendingClipClick = false;
@@ -1364,12 +1369,17 @@ void WaveformPanel::mouseDrag (const juce::MouseEvent& e)
 
         const float waveW = (float) getWidth() - 2.0f * contentInset;
         const double span = panStartViewEnd - panStartViewStart;
+        const bool trimLocked = trimOnlyEnabled && hasActiveTrim();
+        const double rangeStart = trimLocked ? trimStart * timelineSeconds : 0.0;
+        const double rangeEnd = trimLocked ? trimEnd * timelineSeconds : timelineSeconds;
+        const double rangeSpan = rangeEnd - rangeStart;
 
-        if (waveW <= 1.0f || span <= 0.0 || span >= timelineSeconds - 1.0e-5)
+        if (waveW <= 1.0f || span <= 0.0 || span >= rangeSpan - 1.0e-5)
             return;
 
         const double deltaSeconds = -((double) (e.position.x - panStartMouseX) / (double) waveW) * span;
-        const double newStart = juce::jlimit (0.0, juce::jmax (0.0, timelineSeconds - span),
+        const double newStart = juce::jlimit (rangeStart,
+                                              juce::jmax (rangeStart, rangeEnd - span),
                                               panStartViewStart + deltaSeconds);
         viewStartSeconds = newStart;
         viewEndSeconds = newStart + span;
