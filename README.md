@@ -76,8 +76,8 @@ Cada pista tem:
   O compressor do master no **Light** mantém os quatro pontos. No **Analog_01**
   ele usa o medidor **Bus Comp** estilo SSL assado no novo fundo (escala
   `0, 4, 8, 12, 16, 20 COMPRESSION`; 0 = sem redução à esquerda, 20 dB à
-  direita): o JUCE desenha apenas a **agulha** vetorial (branca/azul-clara com
-  sombra escura) a partir do pivô `bus-comp-center` do `areas_clique.svg`,
+  direita): o JUCE desenha apenas a **agulha** vetorial (branca, sem
+  contorno/sombra) a partir do pivô `bus-comp-center` do `areas_clique.svg`,
   recortada pela área `bus-comp-screen`, com comprimento proporcional à
   distância pivô–topo da tela e ângulo linear em dB entre os ângulos medidos
   dos ticks 0 (`−46,6°`) e 20 (`+45°`) — redução maior que 20 dB fica no

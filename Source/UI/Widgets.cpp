@@ -660,11 +660,8 @@ void BusCompMeter::paint (juce::Graphics& g)
     needle.startNewSubPath (pivot);
     needle.lineTo (tip);
 
-    g.setColour (juce::Colours::black.withAlpha (0.58f));
-    g.strokePath (needle, juce::PathStrokeType (4.2f,
-                                                juce::PathStrokeType::curved,
-                                                juce::PathStrokeType::rounded));
-    g.setColour (juce::Colour (0xffeef2ff));
+    // Plain white needle without outline/shadow.
+    g.setColour (juce::Colours::white);
     g.strokePath (needle, juce::PathStrokeType (1.9f,
                                                 juce::PathStrokeType::curved,
                                                 juce::PathStrokeType::rounded));
