@@ -368,15 +368,44 @@ void DeckPanel::resized()
                      (int) std::lround (skin3d::tapeWindowWidth),
                      (int) std::lround (skin3d::tapeWindowHeight));
 
-    // VU glass panels: canvas x=1144.81..1440.09 (left) and 1464.50..1759.78
-    // (right), canvas y=472.83..676.32.
-    vuLeft.setBounds (45, 418, 295, 203);
-    vuRight.setBounds (365, 418, 295, 203);
+    // VU glass screens and pivots from areas_clique.svg (`UV-L`/`UV-R` limit
+    // the needle clipping area; `VU-center-L/R` are the pivots). The Light
+    // external SVG has the full original windows, while Analog_01 now limits
+    // each box to the visible face so the needle stem below the screen is
+    // clipped like the Bus Comp meter. Fall back to the Light export bounds.
+    const auto skin = skin3d::activeSkin();
+    skin3d::VuMeterLayout vuLayout;
 
-    vuLeft.setPivot ({ skin3d::vuLeftCenter.x - (float) (skin3d::deckCanvasX + vuLeft.getX()),
-                       skin3d::vuLeftCenter.y - (float) (skin3d::deckCanvasY + vuLeft.getY()) });
-    vuRight.setPivot ({ skin3d::vuRightCenter.x - (float) (skin3d::deckCanvasX + vuRight.getX()),
-                        skin3d::vuRightCenter.y - (float) (skin3d::deckCanvasY + vuRight.getY()) });
+    if (skin3d::svgVuMeters (skin, vuLayout))
+    {
+        auto placeVu = [this] (VuPanel& vu, const juce::Rectangle<float>& screen,
+                               const juce::Point<float>& pivotCanvas)
+        {
+            const int left = (int) std::lround (screen.getX());
+            const int top = (int) std::lround (screen.getY());
+            const int right = (int) std::lround (screen.getRight());
+            const int bottom = (int) std::lround (screen.getBottom());
+            vu.setBounds (left - skin3d::deckCanvasX, top - skin3d::deckCanvasY,
+                          juce::jmax (1, right - left), juce::jmax (1, bottom - top));
+            vu.setPivot ({ pivotCanvas.x - (float) left,
+                           pivotCanvas.y - (float) top });
+        };
+
+        placeVu (vuLeft, vuLayout.leftScreen, vuLayout.leftPivot);
+        placeVu (vuRight, vuLayout.rightScreen, vuLayout.rightPivot);
+    }
+    else
+    {
+        // VU glass panels: canvas x=1144.81..1440.09 (left) and 1464.50..1759.78
+        // (right), canvas y=472.83..676.32.
+        vuLeft.setBounds (45, 418, 295, 203);
+        vuRight.setBounds (365, 418, 295, 203);
+
+        vuLeft.setPivot ({ skin3d::vuLeftCenter.x - (float) (skin3d::deckCanvasX + vuLeft.getX()),
+                           skin3d::vuLeftCenter.y - (float) (skin3d::deckCanvasY + vuLeft.getY()) });
+        vuRight.setPivot ({ skin3d::vuRightCenter.x - (float) (skin3d::deckCanvasX + vuRight.getX()),
+                            skin3d::vuRightCenter.y - (float) (skin3d::deckCanvasY + vuRight.getY()) });
+    }
 
     // Counter display: canvas x=1147.48..1758.98, y=707.44..854.11.
     counter.setBounds (47, 652, 612, 147);

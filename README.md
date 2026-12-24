@@ -147,8 +147,12 @@ a 1 brilhante; damping do Freeverb), no painel **em cima do master**.
   como fallback.
 - **VUs L/R**: as escalas impressas e o texto “VU” vêm do render 3D; o JUCE
   desenha apenas as **agulhas coral** com ballistics (ataque rápido, retorno
-  lento), pivotando nos pontos `VU-center-L`/`VU-center-R` do mapeamento novo
-  (295 × 203 px lógicos cada).
+  lento), pivotando nos pontos `VU-center-L`/`VU-center-R` do mapeamento. O
+  retângulo de cada agulha é limitado pelas áreas de tela `UV-L`/`UV-R` do
+  `areas_clique.svg` (no Analog_01 elas cobrem só o vidro/face visível, então
+  a parte de baixo da agulha — o pivô fica abaixo da tela — é cortada como no
+  medidor Bus Comp; no Light o SVG mantém a janela completa original de
+  295 × 203 px lógicos).
 - **Contador** `MM:SS:CS`: dígitos em **laranja** usando a fonte digital
   embutida **`Digital Display`** (`digital_display/Digital Display.ttf`, copiada
   para `assets/fonts/DigitalDisplay.ttf`), dimensionados para caber e
@@ -795,8 +799,11 @@ a 1 brilhante; damping do Freeverb), no painel **em cima do master**.
   com 100 quadros cada (74×74, 75×74 ou 74×75 px). O arquivo
   **`Cores dos knobs.txt`** define a cor de cada controle: `input`, `comp` e
   `demais knobs` = cinza/`Knob-preto`; `HPF` = branco; `eq high` = vermelho;
-  `eq mid` = verde; `eq low` = azul; `reverb` = amarelo; `pan` = azul (o app
-  lê o arquivo a cada carga/F5 e usa os padrões acima se ele faltar).
+  `eq mid` = verde; `eq low` = azul; `reverb` = amarelo; `pan` = azul; e, nos
+  padrões atuais do master, **COMP do master = azul** (`Knob-azul`) e
+  **SAT do master = vermelho** (`Knob-vermelho`) — o arquivo pode sobrescrever
+  com `master comp - <cor>` / `master sat - <cor>` (o app lê o arquivo a cada
+  carga/F5 e usa os padrões acima se ele faltar).
   O posicionamento dos knobs vem do **`areas_clique.svg`**: cada controle é
   associado ao seu hitbox (`knob-input-chN`, `knobs-hpf-chN`,
   `knobs-eq-hi/mid/low/comp-chN`, `knobs-reverb/pan-chN`, `knob-reverb-level/time/predelay/tone`,
@@ -805,10 +812,12 @@ a 1 brilhante; damping do Freeverb), no painel **em cima do master**.
   hitbox** (não mais pelo Bounds do `coordenadas_imagens.txt`). Controles sem
   path no SVG externo (como o antigo MID do master, ausente do novo layout)
   ficam ocultos; o fallback legado de posições só é usado quando não há
-  mapeamento SVG externo. O medidor **Bus Comp** usa dois paths novos do
-  mesmo SVG: `bus-comp-screen` (retângulo de recorte/tela azul, ~148×79 px em
-  x≈969..1117, y≈305..385) e `bus-comp-center` (pivô da agulha em
-  x≈1044,2, y≈394,9, logo abaixo da tela). O **COMP** dos canais fica visível no espaço
+  mapeamento SVG externo. O medidor **Bus Comp** usa dois paths do mesmo SVG:
+  `bus-comp-screen` (retângulo de recorte/tela azul, ~148×79 px em
+  x≈969..1117, y≈305..384) e `bus-comp-center` (pivô da agulha em
+  x≈1044,2, y≈394,9, logo abaixo da tela); o mapeamento lido por F5/restart
+  acompanha ajustes finos desses paths. As agulhas dos **VUs** também são
+  recortadas pelas caixas `UV-L`/`UV-R` (com pivôs `VU-center-L/R`). O **COMP** dos canais fica visível no espaço
   entre a coluna de LEDs/escala e o rótulo COMP. O botão **Eq IN** usa
   `Eq-in-button/Eq-in-button_{inactive,pressed,active}.png` (32×45 px),
   posicionado pelo Bounds `X=88, Y=324` do `coordenadas_imagens.txt` repetido
@@ -1103,12 +1112,12 @@ Source/
     Transport.h
   UI/
     Theme.h/.cpp                     paleta escura dos painéis + paleta clara do redesign (metal, tinta, visor laranja) e acentos com contraste em superfície clara
-    Skin3D.h/.cpp                    canvas 1820x1080 (+441 do painel lateral quando aberto), coordenadas dos layouts Light (zigue-zague) e Analog_01 (knobs 3D atuais: `areas_clique.svg` + 6 pastas de cor lidas de `Cores dos knobs.txt`, faders pelo `fader-path-ch1..6`/`fader-path-master` do SVG com fallback nos trilhos medidos, medidor Bus Comp `bus-comp-screen`/`bus-comp-center`, e fallback embutido legado de 17 séries/70x70 e `coordenadas_imagens.txt`), skin ativo/persistido (light/Analog_01), carga das imagens embutidas (2 faceplates, painel lateral Painel-lateral.png de cada skin, caps, botões, tape, knobs/comp-meter) com sprites transparentes e separação dos recursos RCDATA
+    Skin3D.h/.cpp                    canvas 1820x1080 (+441 do painel lateral quando aberto), coordenadas dos layouts Light (zigue-zague) e Analog_01 (knobs 3D atuais: `areas_clique.svg` + 6 pastas de cor lidas de `Cores dos knobs.txt`, faders pelo `fader-path-ch1..6`/`fader-path-master` do SVG com fallback nos trilhos medidos, medidor Bus Comp `bus-comp-screen`/`bus-comp-center`, telas/pivôs dos VUs `UV-L`/`UV-R`/`VU-center-L/R`, e fallback embutido legado de 17 séries/70x70 e `coordenadas_imagens.txt`), skin ativo/persistido (light/Analog_01), carga das imagens embutidas (2 faceplates, painel lateral Painel-lateral.png de cada skin, caps, botões, tape, knobs/comp-meter) com sprites transparentes e separação dos recursos RCDATA
     Widgets.h/.cpp                   Knob (Light: traço curto em grafite; Analog_01: quadro da sequência exportada de 100 imagens conforme o valor), Fader com cap 3D (geometria por skin e curso opcional pelo `fader-path-*`), BusCompMeter (agulha do medidor Bus Comp do master Analog_01, recortada por `bus-comp-screen` e pivotada em `bus-comp-center`, 0..20 dB), LedMeter (laranja no Light; verde/amarelo/vermelho no Analog_01), GrLeds (4 pontos no Light/master legado; sequência comp-meter de 30 quadros nos canais Analog_01), MarkerButton (pílula escura sobre laranja, contorno dark ou estilo neutro creme/cinza nos painéis laterais), MiniToggleButton, EqInButton (sprites externos `Eq-in-button` para ligar/desligar o EQ de 3 bandas por pista), InlineName, InputBadge (azul escurecido no Light / verde de display no Analog_01; dropdown de fonte: chevron, menu INPUTS/INSTRUMENTS/DRUMS com dicas de notas GM, item marcado)
     TrackStrip.h/.cpp                overlay da pista sobre a coluna 3D (8 knobs por skin, fader 698..916 ou `fader-path-chN` do SVG limitando o centro do cap, medidor no recesso claro de 18 px, M/S/rec nos 3 recessos medidos, botão Eq IN no Bounds X=88,Y=324, nome/entrada mapeados por `trackNameBounds` do SVG/fundo, medidor de compressor no Analog_01; no Analog_01 usa os centros do `areas_clique.svg` com sprites de cor centralizados e sprites externos de Rec/Mute/Solo, trilhos/botões/medidores próprios do export)
     MasterStrip.h/.cpp               overlay do master 3D (Light: HIGH/MID/LOW/COMP/SAT; Analog_01 atual: COMP/LOW/HIGH/SAT com medidor Bus Comp `BusCompMeter` e MID antigo oculto, fader, 2 medidores L/R na fenda preta de 29,60 px; sem knob GAIN nem os 4 pontos de GR quando o Bus Comp existe)
     ReverbPanel.h/.cpp               overlay do reverb 3D (LEVEL/TIME/PRE-DELAY/TONE)
-    DeckPanel.h/.cpp                 ReelPanel (quadros Tape_XXXX.png), VuPanel (agulha), CounterPanel (dígitos), TransportButton 3D (REW/STOP/PLAY/PAUSE/FFW/REC em X/Y do export_ui, STOP 103 px)
+    DeckPanel.h/.cpp                 ReelPanel (quadros Tape_XXXX.png), VuPanel (agulha recortada pela caixa `UV-L`/`UV-R` e pivotada em `VU-center-L/R`), CounterPanel (dígitos), TransportButton 3D (REW/STOP/PLAY/PAUSE/FFW/REC em X/Y do export_ui, STOP 103 px)
     WaveformPanel.h/.cpp             visor full-width (1702x86): waveform em tinta escura no Light e verde de display antigo sobre preto no Analog_01, zoom pela roda do mouse e pan arrastando com o botão do meio (duplo clique restaura a visão completa), grid de compassos, faixas de clipes no Solo (linhas empilhadas por camada; arrastar corpo para mover, laterais para aparar, fatiar no playhead, duplicar, deletar; snap ao grid), marcadores e botões GRID/SNAP/IN/OUT/PUNCH IN/PUNCH OUT com cores por skin
     Toolbar.h/.cpp                   barra de comandos sobreposta à top-bar do render (projeto, status, METRÔNOMO + volume + LEDs de tempo + BPM, UNDO/REDO, MONITOR/LYRICS/PROJECT/EXPORT/SETTINGS): botões e pílula de BPM preenchidos em cinza claro com texto cinza escuro e contorno accent nos ativos; textos diretos da barra em cinza muito claro no Analog_01 e em grafite no Light
     ProjectsPanel.h/.cpp             painel lateral direito real (441x1080, mesma arte Painel-lateral.png do skin ativo) da biblioteca de projetos com paleta neutra creme/cinza (sem azul): CURRENT PROJECT, caminho da pasta-base, CHANGE FOLDER/REFRESH, lista de projetos clicável com OPEN, RENAME (diálogo com nome atual; renomeia pasta e `.rec` e atualiza o projeto aberto) e DELETE por linha (confirmação move a pasta para Backups; o projeto aberto abre o próximo), campo de nome + NEW PROJECT, status, X (mutuamente exclusivo com LyricsPanel; alterna sem redimensionar a janela)
@@ -1289,6 +1298,17 @@ todas as pistas → soma no bus master + retorno do reverb (Freeverb com pré-de
   continuam. Os knobs COMP/LOW/HIGH/SAT, os quatro knobs do reverb, o fader
   master (limites atualizados `Y = 726,63..895,29`) e os medidores L/R seguem
   os paths do `areas_clique.svg`.
+- **VUs recortados + cores dos knobs do master (verificado por
+  `--render-preview` e ao vivo)**: `UV-L`/`UV-R` do SVG atual do Analog_01
+  limitam a área das agulhas a `x≈1148,8..1436,1` / `1468,5..1755,8`,
+  `y≈476,3..629,7`; os pivôs continuam em `VU-center-L/R` (`y≈648,3`, abaixo
+  da tela), então a haste inferior da agulha é cortada na borda da tela como
+  no Bus Comp, sem vazar para a carcaça. O `bus-comp-screen` ajustado
+  (`y≈305,4..384,2`) foi relido pelo mesmo parser. Cores padrão conferidas no
+  preview: **COMP do master = azul** (`Knob-azul`) e **SAT do master =
+  vermelho** (`Knob-vermelho`), com `Knob-preto` nos demais; o `--render-preview`
+  do Light também foi regerado (mantém as janelas completas de VU e os quatro
+  pontos de GR do master).
 - **IN/OUT + Punch-in — status e fluxo**: com uma pista de 4 s, IN e OUT
   marcaram ~0,966 s e ~1,964 s no `.rec`; o PLAY a partir do OUT voltou ao IN,
   tocou dentro do intervalo e parou sozinho no OUT; a exportação gerou um WAV

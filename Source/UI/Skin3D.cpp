@@ -348,6 +348,11 @@ namespace
             case KnobSeries::low:    return "Knob-azul";
             case KnobSeries::reverb: return "Knob-amarelo";
             case KnobSeries::pan:    return "Knob-azul";
+            case KnobSeries::masterComp:   return "Knob-azul";
+            case KnobSeries::masterSat:    return "Knob-vermelho";
+            case KnobSeries::masterHigh:
+            case KnobSeries::masterMid:
+            case KnobSeries::masterLow:
             case KnobSeries::input:
             case KnobSeries::comp:
             case KnobSeries::other:
@@ -355,11 +360,6 @@ namespace
             case KnobSeries::reverbTime:
             case KnobSeries::reverbPreDelay:
             case KnobSeries::reverbTone:
-            case KnobSeries::masterHigh:
-            case KnobSeries::masterMid:
-            case KnobSeries::masterLow:
-            case KnobSeries::masterComp:
-            case KnobSeries::masterSat:
             default:                 return "Knob-preto";
         }
     }
@@ -446,6 +446,10 @@ namespace
                             folders[(size_t) KnobSeries::low] = folder;
                         else if (key == "comp")
                             folders[(size_t) KnobSeries::comp] = folder;
+                        else if (key == "mastercomp" || key == "compmaster")
+                            folders[(size_t) KnobSeries::masterComp] = folder;
+                        else if (key == "mastersat" || key == "satmaster" || key == "sat")
+                            folders[(size_t) KnobSeries::masterSat] = folder;
                         else if (key == "reverb")
                             folders[(size_t) KnobSeries::reverb] = folder;
                         else if (key == "pan")
@@ -455,8 +459,7 @@ namespace
                             for (auto s : { KnobSeries::other, KnobSeries::reverbLevel,
                                             KnobSeries::reverbTime, KnobSeries::reverbPreDelay,
                                             KnobSeries::reverbTone, KnobSeries::masterHigh,
-                                            KnobSeries::masterMid, KnobSeries::masterLow,
-                                            KnobSeries::masterComp, KnobSeries::masterSat })
+                                            KnobSeries::masterMid, KnobSeries::masterLow })
                                 folders[(size_t) s] = folder;
                         }
                     }
@@ -1059,6 +1062,35 @@ bool svgBusCompMeter (Skin skin, BusCompMeterLayout& out)
 
     out.screen = { s.minX, s.minY, s.maxX - s.minX, s.maxY - s.minY };
     out.pivot = { (p.minX + p.maxX) * 0.5f, (p.minY + p.maxY) * 0.5f };
+    return true;
+}
+
+bool svgVuMeters (Skin skin, VuMeterLayout& out)
+{
+    const auto& paths = svgPaths (skin);
+    const auto leftScreenIt = paths.find ("UV-L");
+    const auto rightScreenIt = paths.find ("UV-R");
+    const auto leftPivotIt = paths.find ("VU-center-L");
+    const auto rightPivotIt = paths.find ("VU-center-R");
+
+    if (leftScreenIt == paths.end() || rightScreenIt == paths.end()
+        || leftPivotIt == paths.end() || rightPivotIt == paths.end())
+        return false;
+
+    const auto& ls = leftScreenIt->second;
+    const auto& rs = rightScreenIt->second;
+
+    if (ls.maxX <= ls.minX || ls.maxY <= ls.minY
+        || rs.maxX <= rs.minX || rs.maxY <= rs.minY)
+        return false;
+
+    const auto& lp = leftPivotIt->second;
+    const auto& rp = rightPivotIt->second;
+
+    out.leftScreen = { ls.minX, ls.minY, ls.maxX - ls.minX, ls.maxY - ls.minY };
+    out.rightScreen = { rs.minX, rs.minY, rs.maxX - rs.minX, rs.maxY - rs.minY };
+    out.leftPivot = { (lp.minX + lp.maxX) * 0.5f, (lp.minY + lp.maxY) * 0.5f };
+    out.rightPivot = { (rp.minX + rp.maxX) * 0.5f, (rp.minY + rp.maxY) * 0.5f };
     return true;
 }
 

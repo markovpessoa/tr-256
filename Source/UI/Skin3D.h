@@ -344,6 +344,20 @@ struct BusCompMeterLayout
 
 bool svgBusCompMeter (Skin skin, BusCompMeterLayout& out);
 
+/** VU screen clipping boxes (`UV-L`/`UV-R`) and needle pivots
+    (`VU-center-L/R`) from the external areas_clique.svg. The screen boxes
+    include only the visible meter face so the needle's lower part (pivot
+    below the screen) is clipped like the Bus Comp meter. */
+struct VuMeterLayout
+{
+    juce::Rectangle<float> leftScreen;
+    juce::Rectangle<float> rightScreen;
+    juce::Point<float> leftPivot;
+    juce::Point<float> rightPivot;
+};
+
+bool svgVuMeters (Skin skin, VuMeterLayout& out);
+
 /** Bus Comp meter scale: 0..20 dB gain reduction, pivoting between the
     printed 0 and 20 tick angles measured from the Analog_01 meter face. */
 inline constexpr float busCompMeterFullScaleDb = 20.0f;

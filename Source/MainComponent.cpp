@@ -329,6 +329,8 @@ public:
 
         master.resized();
         master.repaint();
+        deck.resized();
+        deck.repaint();
 
         auto refreshTree = [] (auto&& self, juce::Component& c) -> void
         {
