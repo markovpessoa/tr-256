@@ -22,8 +22,8 @@ inline float clamp01 (float v) noexcept
 struct TrackSettings
 {
     float inputGain  { 0.5f };   // 0.5 = 0 dB, 1.0 = +24 dB (trim, not printed)
-    float highPass   { 0.0f };   // 0 = off, 0..1 -> 20..300 Hz
-    float eqHigh     { 0.5f };   // 0.5 = 0 dB, 0..1 -> -12..+12 dB
+    float highPass   { 0.0f };   // 0 = off, 0..1 -> 20..600 Hz
+    float eqHigh     { 0.5f };   // 0.5 = 0 dB, 0..1 -> -15..+15 dB
     float eqMid      { 0.5f };
     float eqLow      { 0.5f };
     float compAmount { 0.3f };   // 0..1 -> limiar 0..-40 dB (ratio fixo 4:1)
@@ -128,12 +128,12 @@ inline float faderGainForValue (float v) noexcept
 
 inline float eqDbForKnob (float u) noexcept
 {
-    return (clamp01 (u) - 0.5f) * 24.0f;
+    return (clamp01 (u) - 0.5f) * 30.0f;
 }
 
 inline float highPassHzForKnob (float u) noexcept
 {
-    return 20.0f + clamp01 (u) * 280.0f;
+    return 20.0f + clamp01 (u) * 580.0f;
 }
 
 inline float compressorThresholdDbForKnob (float u) noexcept

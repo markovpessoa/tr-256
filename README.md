@@ -34,9 +34,9 @@ Cada pista tem:
   ponto azul e `Esc`/clique fora cancela sem alterar a fonte.
 - **ENTRADA**: trim de 0 a +24 dB (0,5 = 0 dB). Como no Tape Recorder, o ganho
   **não** é impresso no WAV cru; vale para monitoração e exportação.
-- **HI-PASS** de 20 a 300 Hz (no mínimo = desligado).
+- **HI-PASS** de 20 a 600 Hz (no mínimo = desligado).
 - **EQ de 3 bandas**: Agudos (shelving 6 kHz), Médios (sino 1 kHz) e Graves
-  (shelving 120 Hz), de −12 a +12 dB (0,5 = 0 dB).
+  (shelving 120 Hz), de -15 a +15 dB (0,5 = 0 dB).
 - **EQ IN (Analog_01)**: botão por pista (`Eq-in-button/Eq-in-button_*.png`,
   32 × 45 px, Bounds `X=88, Y=324` repetido nos seis canais) ao lado de
   HIGH/MID/LOW para **ativar/desativar o EQ de 3 bandas** da pista; o estado
