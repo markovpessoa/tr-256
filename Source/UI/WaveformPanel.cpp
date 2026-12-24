@@ -36,7 +36,6 @@ namespace
 
 WaveformPanel::WaveformPanel()
     : gridButton ("GRID", theme::colours::orange),
-      snapButton ("SNAP", theme::colours::orange),
       trimOnlyButton ("[--]", theme::colours::orange),
       markInButton ("IN", theme::colours::coral),
       markOutButton ("OUT", theme::colours::coral),
@@ -45,16 +44,14 @@ WaveformPanel::WaveformPanel()
 {
     setMouseCursor (juce::MouseCursor::PointingHandCursor);
 
-    for (auto* button : { &gridButton, &snapButton, &trimOnlyButton, &markInButton,
+    for (auto* button : { &gridButton, &trimOnlyButton, &markInButton,
                           &markOutButton, &punchButton, &punchOutButton })
     {
         button->setOnOrangeSurface (true);
         addAndMakeVisible (*button);
     }
 
-    gridButton.setTooltip ("Show minimalist bar grid (4/4 at the metronome BPM)");
-    snapButton.setTooltip ("Snap clip edits to the bar grid (move, trim, slice, duplicate); hold Alt while dragging to bypass");
-    snapButton.setActive (true);
+    gridButton.setTooltip ("Show minimalist bar grid and enable snap to it (4/4 at the metronome BPM); hold Alt while dragging to bypass snap");
     trimOnlyButton.setTooltip ("Zoom waveform display to fit the IN/OUT region (requires IN and/or OUT marked)");
     trimOnlyButton.setMarkerEnabled (false);
     markInButton.setTooltip ("Set IN (trim start) at the playhead");
@@ -64,7 +61,6 @@ WaveformPanel::WaveformPanel()
     setTooltip ("Waveform: mouse wheel zooms horizontally, middle-button drag pans, double-click fits the whole timeline");
 
     gridButton.onClick = [this] { setGridEnabled (! gridEnabled); };
-    snapButton.onClick = [this] { setSnapEnabled (! snapEnabled); };
     trimOnlyButton.onClick = [this] { setTrimOnlyEnabled (! trimOnlyEnabled); };
     markInButton.onClick = [this] { if (onMarkIn != nullptr) onMarkIn(); };
     markOutButton.onClick = [this] { if (onMarkOut != nullptr) onMarkOut(); };
@@ -78,16 +74,6 @@ void WaveformPanel::setGridEnabled (bool shouldShow)
     {
         gridEnabled = shouldShow;
         gridButton.setActive (gridEnabled);
-        repaint();
-    }
-}
-
-void WaveformPanel::setSnapEnabled (bool shouldSnap)
-{
-    if (snapEnabled != shouldSnap)
-    {
-        snapEnabled = shouldSnap;
-        snapButton.setActive (snapEnabled);
         repaint();
     }
 }
@@ -190,7 +176,7 @@ double WaveformPanel::barGridSeconds() const noexcept
 
 bool WaveformPanel::shouldSnap (const juce::ModifierKeys& mods) const noexcept
 {
-    return snapEnabled && ! mods.isAltDown();
+    return gridEnabled && ! mods.isAltDown();
 }
 
 bool WaveformPanel::isViewZoomed() const noexcept
@@ -444,7 +430,7 @@ bool WaveformPanel::sliceSelectedClip (bool bypassSnap)
     const double rawCut = playheadSeconds();
     double cut = rawCut;
 
-    if (! bypassSnap && snapEnabled)
+    if (! bypassSnap && gridEnabled)
     {
         const double grid = barGridSeconds();
 
@@ -479,7 +465,7 @@ bool WaveformPanel::duplicateSelectedClip (bool bypassSnap)
     if (selectedClip < 0 || selectedClip >= (int) lane.clips.size())
         return false;
 
-    const double grid = (! bypassSnap && snapEnabled) ? barGridSeconds() : 0.0;
+    const double grid = (! bypassSnap && gridEnabled) ? barGridSeconds() : 0.0;
 
     if (onClipDuplicateRequested != nullptr)
         onClipDuplicateRequested (lane.trackIndex, selectedClip, grid);
@@ -769,15 +755,13 @@ void WaveformPanel::resized()
     // Compact marker/view buttons tucked into the top-right corner of the screen.
     const float gap = 4.0f;
     const float gridW = 46.0f;
-    const float snapW = 42.0f;
-    const float snapGap = 4.0f;
     const float gridGap = 10.0f;
     const float onlyW = 34.0f;
     const float inW = 34.0f;
     const float outW = 36.0f;
     const float punchInW = 62.0f;
     const float punchOutW = 70.0f;
-    const float totalW = gridW + snapGap + snapW + gridGap
+    const float totalW = gridW + gridGap
                          + inW + gap + onlyW + gap + outW + gap + punchInW + gap + punchOutW;
     const float btnH = 18.0f;
     const float y = 3.0f;
@@ -785,10 +769,7 @@ void WaveformPanel::resized()
 
     gridButton.setBounds ((int) std::lround (x), (int) std::lround (y),
                           (int) std::lround (gridW), (int) std::lround (btnH));
-    x += gridW + snapGap;
-    snapButton.setBounds ((int) std::lround (x), (int) std::lround (y),
-                          (int) std::lround (snapW), (int) std::lround (btnH));
-    x += snapW + gridGap;
+    x += gridW + gridGap;
     markInButton.setBounds ((int) std::lround (x), (int) std::lround (y),
                             (int) std::lround (inW), (int) std::lround (btnH));
     x += inW + gap;

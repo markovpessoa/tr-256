@@ -49,14 +49,11 @@ public:
     /** Independent punch-out marker (0..1) drawn in orange over the waveform. */
     void setPunchOutMarker (double normalisedPosition, bool visible);
 
-    /** Minimalist bar-only grid (4/4 at the metronome BPM) in the visor. */
+    /** Minimalist bar-only grid (4/4 at the metronome BPM) in the visor.
+        Enables snapping of clip edits to the bar grid too; holding Alt while
+        dragging bypasses it temporarily. */
     void setGridEnabled (bool shouldShow);
     bool isGridEnabled() const noexcept { return gridEnabled; }
-
-    /** Snaps clip edits (move, trim, slice, duplicate) to the bar grid.
-        Enabled by default; hold Alt while dragging to bypass it temporarily. */
-    void setSnapEnabled (bool shouldSnap);
-    bool isSnapEnabled() const noexcept { return snapEnabled; }
     void setGridBpm (float bpm);
 
     /** When enabled (and IN/OUT is marked), the waveform view zooms to fit
@@ -173,7 +170,6 @@ private:
     int selectedClip { -1 };
     std::vector<ClipLane> clipLanes;
     bool clipEditingEnabled { true };
-    bool snapEnabled { true };
     bool trimOnlyEnabled { false };
     bool hasSavedTrimOnlyView { false };
     double savedViewStartSeconds { 0.0 };
@@ -202,7 +198,6 @@ private:
     bool viewFollowsTimeline { true };
 
     MarkerButton gridButton;
-    MarkerButton snapButton;
     MarkerButton trimOnlyButton;
     MarkerButton markInButton;
     MarkerButton markOutButton;

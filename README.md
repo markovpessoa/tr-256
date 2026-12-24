@@ -188,8 +188,10 @@ a 1 brilhante; damping do Freeverb), no painel **em cima do master**.
     em tinta escura translúcida, sem rótulos, desenhadas atrás/sobre a visão
     geral na posição temporal exata de cada compasso (ex.: 120 BPM = linhas a
     cada 2 s). Desligado por padrão; acompanha mudanças de BPM e duração da
-    linha do tempo; fica oculto no modo rolante da gravação. Os botões
-    **GRID/SNAP/IN/[--]/OUT/PUNCH IN/PUNCH OUT** ficam dentro de pílulas
+    linha do tempo; fica oculto no modo rolante da gravação. O botão **GRID**
+    também liga/desliga o **snap** ao grid (não há mais botão SNAP separado; com
+    o GRID desligado a edição fica livre). Os botões
+    **GRID/IN/[--]/OUT/PUNCH IN/PUNCH OUT** ficam dentro de pílulas
     escuras com texto creme/realce para contraste sobre o laranja.
   - **IN/OUT ONLY ([--])**: o botão compacto que fica **entre IN e OUT** usa o
     símbolo **`[--]`** no lugar de texto e ativa o enquadramento da waveform no
@@ -251,12 +253,13 @@ a 1 brilhante; damping do Freeverb), no painel **em cima do master**.
   editor está em foco. O botão fica aceso quando o painel está aberto. O painel
   lateral usa paleta neutra em creme/cinza (sem azul): o `X` e a seleção de
   texto usam creme quente, enquanto o texto digitado permanece creme.
-- **GRID / SNAP / IN / [--] / OUT / PUNCH IN / PUNCH OUT**: botões
+- **GRID / IN / [--] / OUT / PUNCH IN / PUNCH OUT**: botões
   compactos (18 px de altura) no **canto superior direito da tela da waveform** —
-  `GRID` ativa o grid minimalista de compassos, `SNAP` liga o snap ao grid (aceso
-  por padrão), `IN` e `OUT` marcam o trim, o botão `[--]` entre eles dá zoom
-  para encaixar o trecho IN..OUT no display, e `PUNCH IN`/`PUNCH OUT` armam os
-  pontos de punch; os marcadores são desenhados sobre a waveform.
+  `GRID` ativa o grid minimalista de compassos e, junto com ele, o **snap** ao
+  grid (segurar **Alt** durante o arraste desliga o snap temporariamente);
+  `IN` e `OUT` marcam o trim, o botão `[--]` entre eles dá zoom para encaixar o
+  trecho IN..OUT no display, e `PUNCH IN`/`PUNCH OUT` armam os pontos de punch;
+  os marcadores são desenhados sobre a waveform.
 
 ### IN / OUT (trim) e Punch-in / Punch-out
 
@@ -374,25 +377,27 @@ a 1 brilhante; damping do Freeverb), no painel **em cima do master**.
   direito → Duplicate clip (Ctrl+D)**). Uma cópia é criada na mesma camada no
   próximo espaço livre a partir do fim do clipe, com a mesma duração e o mesmo
   conteúdo de áudio (`sourceStart` do original) — inclusive se o clipe for uma
-  duplicata já deslocada. Com o **SNAP** ligado, a cópia começa na próxima
-  linha de compasso livre (pula compassos ocupados por outros clipes da mesma
-  camada); com o snap desligado, começa colada no fim do original. Se a cópia
+  duplicata já deslocada. Com o **GRID** ligado (grid + snap ativos), a cópia
+  começa na próxima linha de compasso livre (pula compassos ocupados por outros
+  clipes da mesma camada); com o grid/snap desligado, começa colada no fim do
+  original. Se a cópia
   passar do fim atual da linha do tempo, a linha do tempo é estendida e o
   áudio duplicado toca/exporta normalmente (os WAVs das camadas continuam
   intactos). Vários Ctrl+D seguidos vão preenchendo os próximos espaços livres
   (o clipe original permanece selecionado).
-- **Snap relativo ao grid (botão SNAP)**: o botão **SNAP** no canto superior
-  direito do visor fica **aceso por padrão** (o **GRID** controla só a
-  exibição das linhas de compasso). Com o SNAP ativo, mover, aparar as
-  laterais, fatiar e duplicar encaixam as bordas/posições nas linhas de
-  compasso do grid 4/4 no BPM do metrônomo (`4 × 60 / BPM` s; 120 BPM = 2 s
-  por compasso): mover mantém a duração e encaixa o novo início na linha mais
-  próxima; aparar encaixa a borda arrastada; fatiar encaixa o corte na linha
-  mais próxima quando ela deixa pelo menos ~20 ms de cada lado (senão usa o
-  playhead exato); duplicar usa a próxima linha livre. Segure **Alt** durante
-  o arraste (ou desligue o botão **SNAP**) para edição livre fora do grid. Se
-  um encaixe colidir com um vizinho da mesma camada, o resultado é limitado ao
-  espaço livre entre os clipes.
+- **Grid + snap (botão GRID)**: o botão **GRID** no canto superior direito do
+  visor controla as duas coisas ao mesmo tempo: desligado (padrão), não mostra
+  linhas de compasso e a edição fica livre; ligado, mostra o grid minimalista de
+  compassos (4/4 no BPM do metrônomo, `4 × 60 / BPM` s; 120 BPM = 2 s por
+  compasso) e ativa o **snap** — mover, aparar as laterais, fatiar e duplicar
+  encaixam as bordas/posições nas linhas de compasso: mover mantém a duração e
+  encaixa o novo início na linha mais próxima; aparar encaixa a borda arrastada;
+  fatiar encaixa o corte na linha mais próxima quando ela deixa pelo menos
+  ~20 ms de cada lado (senão usa o playhead exato); duplicar usa a próxima linha
+  livre. Segure **Alt** durante o arraste (ou desligue o **GRID**) para edição
+  livre; não há botão SNAP separado, e o estado do GRID/snap não é salvo no
+  `.rec`. Se um encaixe colidir com um vizinho da mesma camada, o resultado é
+  limitado ao espaço livre entre os clipes.
 - **Deletar clipe**: no modo de clipes (Solo), clique num clipe para selecioná-lo
   (contorno mais grosso) e pressione **Delete** ou **Backspace**, ou clique com
   o **botão direito** sobre o clipe e escolha **Delete clip** no menu de
@@ -762,7 +767,7 @@ a 1 brilhante; damping do Freeverb), no painel **em cima do master**.
   durante o PLAY com fade); ignorados durante a gravação.
 - **S** — fatia (Slice) o clipe selecionado no playhead (modo de clipes/Solo).
 - **Ctrl+D** — duplica o clipe selecionado no próximo espaço livre (no grid se
-  o SNAP estiver ligado).
+  o GRID estiver ligado).
 - **Delete / Backspace** — deleta o clipe selecionado (modo de clipes/Solo).
 - **Ctrl+Z** — desfaz a última edição do projeto (clipes, parâmetros, trim,
   nomes, metrônomo, letras).
@@ -770,7 +775,7 @@ a 1 brilhante; damping do Freeverb), no painel **em cima do master**.
 - **F5** — recarrega os assets do skin ativo das pastas externas
   `skins/light` ou `skins/Analog_01` sem reiniciar o app.
 - **Alt** (durante o arraste de um clipe) — desliga temporariamente o snap do
-  SNAP para posicionar/aparar livremente.
+  GRID para posicionar/aparar livremente.
 - Atalhos são ignorados enquanto o nome de uma pista está sendo editado.
 
 ### Interface
@@ -1139,7 +1144,7 @@ Source/
     MasterStrip.h/.cpp               overlay do master 3D (Light: HIGH/MID/LOW/COMP/SAT; Analog_01 atual: COMP/LOW/HIGH/SAT com medidor Bus Comp `BusCompMeter` e MID antigo oculto, fader, 2 medidores L/R na fenda preta de 29,60 px; sem knob GAIN nem os 4 pontos de GR quando o Bus Comp existe)
     ReverbPanel.h/.cpp               overlay do reverb 3D (LEVEL/TIME/PRE-DELAY/TONE)
     DeckPanel.h/.cpp                 ReelPanel (quadros Tape_XXXX.png), VuPanel (agulha recortada pela caixa `UV-L`/`UV-R` e pivotada em `VU-center-L/R`), CounterPanel (dígitos), TransportButton 3D (REW/STOP/PLAY/PAUSE/FFW/REC em X/Y do export_ui, STOP 103 px)
-    WaveformPanel.h/.cpp             visor full-width (1702x86): waveform em tinta escura no Light e verde de display antigo sobre preto no Analog_01, zoom pela roda do mouse e pan arrastando com o botão do meio (duplo clique restaura a visão completa), grid de compassos, botão `[--]` entre IN e OUT que dá zoom para encaixar o intervalo IN..OUT no display (restaura a visão anterior ao desligar), faixas de clipes no Solo (linhas empilhadas por camada; arrastar corpo para mover, laterais para aparar, fatiar no playhead, duplicar, deletar; snap ao grid), marcadores e botões GRID/SNAP/IN/[--]/OUT/PUNCH IN/PUNCH OUT com cores por skin
+    WaveformPanel.h/.cpp             visor full-width (1702x86): waveform em tinta escura no Light e verde de display antigo sobre preto no Analog_01, zoom pela roda do mouse e pan arrastando com o botão do meio (duplo clique restaura a visão completa), botão GRID que mostra o grid de compassos e liga/desliga o snap junto, botão `[--]` entre IN e OUT que dá zoom para encaixar o intervalo IN..OUT no display com zoom/pan limitados ao trecho (restaura a visão anterior ao desligar), faixas de clipes no Solo (linhas empilhadas por camada; arrastar corpo para mover, laterais para aparar, fatiar no playhead, duplicar, deletar; snap ao grid quando GRID ativo), marcadores e botões GRID/IN/[--]/OUT/PUNCH IN/PUNCH OUT com cores por skin
     Toolbar.h/.cpp                   barra de comandos sobreposta à top-bar do render (projeto, status, METRÔNOMO + volume + LEDs de tempo + BPM, UNDO/REDO, MONITOR/LYRICS/PROJECT/EXPORT/SETTINGS): botões e pílula de BPM preenchidos em cinza claro com texto cinza escuro e destaque/estado ativo apenas em tons de cinza (contorno escuro espesso, sem cores accent; volume e pontos de batida neutros); textos diretos da barra em cinza muito claro no Analog_01 e em grafite no Light
     ProjectsPanel.h/.cpp             painel lateral direito real (441x1080, mesma arte Painel-lateral.png do skin ativo) da biblioteca de projetos com paleta neutra creme/cinza (sem azul): CURRENT PROJECT, caminho da pasta-base, CHANGE FOLDER/REFRESH, lista de projetos clicável com OPEN, RENAME (diálogo com nome atual; renomeia pasta e `.rec` e atualiza o projeto aberto) e DELETE por linha (confirmação move a pasta para Backups; o projeto aberto abre o próximo), campo de nome + NEW PROJECT, status, X (mutuamente exclusivo com LyricsPanel; alterna sem redimensionar a janela)
     LyricsPanel.h/.cpp               painel lateral direito real (441x1080, arte Painel-lateral.png do skin ativo) com um único editor multilinha em creme (sem azul; seleção/foco creme quente) para letras e anotações, contagem de caracteres, X para fechar e salvamento automático no campo `lyrics` do `.rec`
@@ -1513,8 +1518,9 @@ todas as pistas → soma no bus master + retorno do reverb (Freeverb com pré-de
   440 Hz em 0..2 s, 880 Hz em 2..4 s, 1320 Hz em 4..6 s e 1760 Hz em 6..8 s,
   clipe base [0..4], BPM 120 → compasso 2 s, pista em Solo): o menu de contexto
   do clipe mostrou `Slice at playhead (S)`, `Duplicate clip (Ctrl+D)` e
-  `Delete clip`; o botão **SNAP** apareceu aceso por padrão ao lado de
-  GRID/IN/OUT/PUNCH IN/PUNCH OUT. Um clique em 1,9 s selecionou o clipe e
+  `Delete clip`; os botões **GRID**/IN/OUT/PUNCH IN/PUNCH OUT estavam
+  presentes (o antigo botão SNAP foi removido depois: o snap agora liga e
+  desliga junto com o GRID). Um clique em 1,9 s selecionou o clipe e
   posicionou o playhead; **S** fatiou em 2,0 s (snap) gerando `[0..2 src0
   full0..4]` + `[2..4 src2 full0..4]`. **Ctrl+D** duplicou o pedaço
   selecionado no próximo espaço livre em 4,0 s (`[4..6 src0 full4..8]`).
@@ -1581,7 +1587,8 @@ todas as pistas → soma no bus master + retorno do reverb (Freeverb com pré-de
   tempo (a duplicação pode estendê-la além do WAV cru, mas o áudio referenciado
   continua sendo o trecho original via `sourceStart` — não há cópia física de
   samples para o WAV); o snap é por **compasso** (4/4 no BPM do metrônomo), sem
-  subdivisões (`1/2`, `1/4` etc.), e o SNAP/GRID não são persistidos no `.rec`.
+  subdivisões (`1/2`, `1/4` etc.), e o GRID (que também controla o snap) não é
+  persistido no `.rec`.
 - Não há undo/redo dentro do app. O **REC normal (sem punch)** é destrutivo:
   sobrescreve a camada base `Pista N.wav` (backup em `Backups/`) e apara os
   clipes das camadas superiores no trecho sobrescrito para que a nova take seja
