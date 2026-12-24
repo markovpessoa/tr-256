@@ -486,11 +486,17 @@ namespace
 
     // -----------------------------------------------------------------------
     // areas_clique.svg parser: knob sprites are centered on the hitbox centers
-    // declared in the SVG instead of using the old coordenadas_imagens Bounds.
+    // declared in the SVG and fader travel follows the `fader-path-*` boxes
+    // instead of using the old coordenadas_imagens Bounds.
     // -----------------------------------------------------------------------
-    using SvgCenterMap = std::unordered_map<std::string, KnobCenter>;
+    struct SvgPathBounds
+    {
+        float minX, minY, maxX, maxY;
+    };
 
-    void collectSvgPathCenters (const juce::XmlElement& element, SvgCenterMap& centers)
+    using SvgPathMap = std::unordered_map<std::string, SvgPathBounds>;
+
+    void collectSvgPaths (const juce::XmlElement& element, SvgPathMap& paths)
     {
         for (auto* child = element.getFirstChildElement(); child != nullptr;
              child = child->getNextElement())
@@ -541,18 +547,17 @@ namespace
                         maxY = juce::jmax (maxY, numbers[i + 1]);
                     }
 
-                    centers[id.toStdString()] = { (minX + maxX) * 0.5f,
-                                                  (minY + maxY) * 0.5f };
+                    paths[id.toStdString()] = { minX, minY, maxX, maxY };
                 }
             }
 
-            collectSvgPathCenters (*child, centers);
+            collectSvgPaths (*child, paths);
         }
     }
 
-    const SvgCenterMap& svgKnobCenters (Skin skin)
+    const SvgPathMap& svgPaths (Skin skin)
     {
-        static std::array<SvgCenterMap, 2> maps;
+        static std::array<SvgPathMap, 2> maps;
         static int loadedGeneration = -1;
 
         if (loadedGeneration != assetGeneration)
@@ -576,24 +581,26 @@ namespace
                     continue;
 
                 if (auto xml = juce::parseXML (file))
-                    collectSvgPathCenters (*xml, maps[(size_t) i]);
+                    collectSvgPaths (*xml, maps[(size_t) i]);
             }
         }
 
         return maps[(size_t) skinIndex (skin)];
     }
 
-    bool svgKnobCenterFor (const SvgCenterMap& centers, KnobSeries series,
+    bool svgKnobCenterFor (const SvgPathMap& paths, KnobSeries series,
                            int channel, KnobCenter& out)
     {
-        auto tryId = [&centers, &out] (const juce::String& id)
+        auto tryId = [&paths, &out] (const juce::String& id)
         {
-            const auto it = centers.find (id.toStdString());
+            const auto it = paths.find (id.toStdString());
 
-            if (it == centers.end())
+            if (it == paths.end())
                 return false;
 
-            out = it->second;
+            const auto& box = it->second;
+            out = { (box.minX + box.maxX) * 0.5f,
+                    (box.minY + box.maxY) * 0.5f };
             return true;
         };
 
@@ -658,6 +665,23 @@ namespace
             default:
                 return false;
         }
+    }
+
+    bool svgFaderTrackFor (const SvgPathMap& paths, bool master, int channel,
+                           FaderTrackLayout& out)
+    {
+        const auto id = master ? juce::String ("fader-path-master")
+                               : "fader-path-ch" + juce::String (juce::jlimit (0, 5, channel) + 1);
+        const auto it = paths.find (id.toStdString());
+
+        if (it == paths.end() || it->second.maxY <= it->second.minY)
+            return false;
+
+        const auto& box = it->second;
+        out.centerX = (box.minX + box.maxX) * 0.5f;
+        out.topY = box.minY;
+        out.bottomY = box.maxY;
+        return true;
     }
 
     // Legacy names kept for the embedded fallback (old 17-series export).
@@ -1006,6 +1030,11 @@ void reloadExternalAssets() noexcept
 bool hasExternalSkinFolder (Skin skin)
 {
     return externalSkinDirectory (skin) != juce::File();
+}
+
+bool svgFaderTrack (Skin skin, bool master, int channel, FaderTrackLayout& out)
+{
+    return svgFaderTrackFor (svgPaths (skin), master, channel, out);
 }
 
 const juce::Image& faceplate()
@@ -1468,7 +1497,7 @@ juce::Rectangle<int> analog01KnobSpriteBounds (KnobSeries series, int channel)
 
     KnobCenter center;
 
-    if (! svgKnobCenterFor (svgKnobCenters (Skin::analog01), series, channel, center))
+    if (! svgKnobCenterFor (svgPaths (Skin::analog01), series, channel, center))
         return {};
 
     const auto& frame = knobFrame (series, 0.0f);

@@ -11,7 +11,7 @@ VUs, contador, waveform, transporte e retorno de reverb.
 
 A interface usa um **redesign em metal claro** gerado no **Blender** (`export_ui-def/background_completo.png`, 1820×1080, embutido **sem recorte** em `assets/ui3d/faceplate.png`): painel cinza escovado, nomes das pistas e medidores dos canais em recessos claros, contador e fenda do medidor master em preto, VUs escuros e visor da waveform em laranja; os pixels RGB do fundo são **idênticos** aos da imagem original e o JUCE desenha por cima apenas as partes vivas: **traços curtos em grafite** como marcadores dos knobs (posições vindas do `export_ui-def/areas_clique.svg`), cap 3D do fader (`export_ui-def/Fader/Fader_0162.png`, 63×89 px, já exportado com alfa) sobre os trilhos claros do render, agulhas dos VUs, dígitos do contador, os 139 quadros do tape (`export_ui-def/Tape/Tape_0001..0139.png`, animação dos carretéis), os bitmaps de estado dos botões de transporte (`export_ui-def/<BOTÃO>/*.png`, alinhados pixel a pixel conforme `coordenadas_imagens.txt` e medição do fundo), medidores de LED, arme/M/S, nomes/entrada e a waveform em tinta escura sobre o visor laranja. Os controles da barra superior (projeto/status, metrônomo, MONITOR/PROJECT/LYRICS/EXPORT/SETTINGS) ficam em vetor (Rubik) **sobrepostos à barra de título já renderizada** (`top-bar`, à direita de “Multitrack Tape Recorder”), sem faixa extra acima da imagem, com contraste adaptado a cada superfície; o desenho usa reamostragem de alta qualidade quando a janela é redimensionada.
 
-Além do skin **Light** (padrão, `export_ui-def` → `assets/ui3d`), o projeto traz o skin **Analog_01** (`assets/ui3d-Analog_01` como fallback embutido, pasta externa `skins/Analog_01`, `--skin analog_01`): console escuro em carvão com knobs 3D coloridos (6 pastas de cor × 100 quadros, 74×75/75×74 px, posicionados pelo `areas_clique.svg`), janelas e medidores em recessos escuros, displays de nome de pista e waveform em **verde de display antigo**, contador de tempo em **vermelho**, medidores de LED no esquema clássico **verde / amarelo / vermelho**, cap de fader próprio e botões de transporte/comp-meter próprios. A troca de skin **Light ↔ Analog_01** fica na janela **SETTINGS** (seção `INTERFACE SKIN`) e a barra de título Windows fica **cinza escuro** no Analog_01.
+Além do skin **Light** (padrão, `export_ui-def` → `assets/ui3d`), o projeto traz o skin **Analog_01** (`assets/ui3d-Analog_01` como fallback embutido, pasta externa `skins/Analog_01`, `--skin analog_01`): console escuro em carvão com knobs 3D coloridos (6 pastas de cor × 100 quadros, 74×75/75×74 px, posicionados pelo `areas_clique.svg`), faders pelo `fader-path-ch1..6`/`fader-path-master` do mesmo SVG, janelas e medidores em recessos escuros, displays de nome de pista e waveform em **verde de display antigo**, contador de tempo em **vermelho**, medidores de LED no esquema clássico **verde / amarelo / vermelho**, cap de fader próprio e botões de transporte/comp-meter próprios. A troca de skin **Light ↔ Analog_01** fica na janela **SETTINGS** (seção `INTERFACE SKIN`) e a barra de título Windows fica **cinza escuro** no Analog_01.
 
 ![Interface do Seis — skin Analog_01](preview-Analog_01.png)
 
@@ -88,7 +88,10 @@ Cada pista tem:
   56 × 80 px) deslizando sobre o trilho claro assado
   no painel, sem overlay por cima do cap; o corpo visível do cap é centralizado
   na coluna de pixels exata de cada trilho (mapeamento novo do SVG/render) e o
-  curso vertical acompanha o trilho (canais e master 698..916 px lógicos).
+  curso vertical acompanha o trilho (canais e master 698..916 px lógicos no
+  fallback; no Analog_01 com `fader-path-chN`/`fader-path-master` no
+  `areas_clique.svg`, o **centro do cap** segue os limites Y mínimo/máximo e o
+  centro X desse path — topo = valor 1, base = valor 0).
   0,7 ≈ unidade, 1,0 = +6 dB. No Analog_01 o cap de 56×80 tem o corpo centrado
   a 28,5 px da esquerda. Ao lado esquerdo do trilho fica o **medidor de
   LED** de 16 segmentos em **laranja** dentro do recesso claro de 18 px do
@@ -774,10 +777,14 @@ a 1 brilhante; damping do Freeverb), no painel **em cima do master**.
   `Eq-in-button/Eq-in-button_{inactive,pressed,active}.png` (32×45 px),
   posicionado pelo Bounds `X=88, Y=324` do `coordenadas_imagens.txt` repetido
   nas seis pistas pelo passo dos canais, e alterna o EQ de 3 bandas de cada
-  pista (veja a seção da mesa). A área do fader usa
-  centros próprios do Analog_01: trilhos em
-  `x≈121,5/273,1/424,7/576,3/727,9/879,4` (master `1044,8`), medidores nos
-  slots largos de ~15,9 px (master 29,6 px). Os botões
+  pista (veja a seção da mesa). O fader também usa o **`areas_clique.svg`**:
+  os paths `fader-path-ch1..6` e `fader-path-master` definem o centro X e os
+  limites Y mínimo/máximo do **centro do cap** (o cap é desenhado em volta
+  desse centro; topo do path = valor 1, base do path = valor 0), com fallback
+  para os trilhos medidos em `x≈121,5/273,1/424,7/576,3/727,9/879,4` (master
+  `1044,8`) quando o path não existe — o Light mantém o curso fixo de
+  698..916 px. Os medidores ficam nos slots largos de ~15,9 px (master 29,6 px).
+  Os botões
   **Rec/Mute/Solo** usam as imagens externas `rec-button/rec-button_*.png`
   (28×30), `mute-button/mute-button_*.png` e `solo-button/solo-button_*.png`
   (28×29), nos estados `inactive`/`pressed`/`active`; são posicionados pelas
@@ -1060,9 +1067,9 @@ Source/
     Transport.h
   UI/
     Theme.h/.cpp                     paleta escura dos painéis + paleta clara do redesign (metal, tinta, visor laranja) e acentos com contraste em superfície clara
-    Skin3D.h/.cpp                    canvas 1820x1080 (+441 do painel lateral quando aberto), coordenadas dos layouts Light (zigue-zague) e Analog_01 (knobs 3D atuais: `areas_clique.svg` + 6 pastas de cor lidas de `Cores dos knobs.txt`, com fallback embutido legado de 17 séries/70x70 e `coordenadas_imagens.txt`), skin ativo/persistido (light/Analog_01), carga das imagens embutidas (2 faceplates, painel lateral Painel-lateral.png de cada skin, caps, botões, tape, knobs/comp-meter) com sprites transparentes e separação dos recursos RCDATA
+    Skin3D.h/.cpp                    canvas 1820x1080 (+441 do painel lateral quando aberto), coordenadas dos layouts Light (zigue-zague) e Analog_01 (knobs 3D atuais: `areas_clique.svg` + 6 pastas de cor lidas de `Cores dos knobs.txt`, faders pelo `fader-path-ch1..6`/`fader-path-master` do SVG com fallback nos trilhos medidos, e fallback embutido legado de 17 séries/70x70 e `coordenadas_imagens.txt`), skin ativo/persistido (light/Analog_01), carga das imagens embutidas (2 faceplates, painel lateral Painel-lateral.png de cada skin, caps, botões, tape, knobs/comp-meter) com sprites transparentes e separação dos recursos RCDATA
     Widgets.h/.cpp                   Knob (Light: traço curto em grafite; Analog_01: quadro da sequência exportada de 100 imagens conforme o valor), Fader com cap 3D (geometria por skin), LedMeter (laranja no Light; verde/amarelo/vermelho no Analog_01), GrLeds (4 pontos no Light/master; sequência comp-meter de 30 quadros nos canais Analog_01), MarkerButton (pílula escura sobre laranja, contorno dark ou estilo neutro creme/cinza nos painéis laterais), MiniToggleButton, EqInButton (sprites externos `Eq-in-button` para ligar/desligar o EQ de 3 bandas por pista), InlineName, InputBadge (azul escurecido no Light / verde de display no Analog_01; dropdown de fonte: chevron, menu INPUTS/INSTRUMENTS/DRUMS com dicas de notas GM, item marcado)
-    TrackStrip.h/.cpp                overlay da pista sobre a coluna 3D (8 knobs por skin, fader 698..916, medidor no recesso claro de 18 px, M/S/rec nos 3 recessos medidos, botão Eq IN no Bounds X=88,Y=324, nome/entrada mapeados por `trackNameBounds` do SVG/fundo, medidor de compressor no Analog_01; no Analog_01 usa os centros do `areas_clique.svg` com sprites de cor centralizados e sprites externos de Rec/Mute/Solo, trilhos/botões/medidores próprios do export)
+    TrackStrip.h/.cpp                overlay da pista sobre a coluna 3D (8 knobs por skin, fader 698..916 ou `fader-path-chN` do SVG limitando o centro do cap, medidor no recesso claro de 18 px, M/S/rec nos 3 recessos medidos, botão Eq IN no Bounds X=88,Y=324, nome/entrada mapeados por `trackNameBounds` do SVG/fundo, medidor de compressor no Analog_01; no Analog_01 usa os centros do `areas_clique.svg` com sprites de cor centralizados e sprites externos de Rec/Mute/Solo, trilhos/botões/medidores próprios do export)
     MasterStrip.h/.cpp               overlay do master 3D (HIGH/MID/LOW/COMP/SAT, fader, 2 medidores L/R de 9 px na fenda preta de 23,95 px, GR; sem knob GAIN)
     ReverbPanel.h/.cpp               overlay do reverb 3D (LEVEL/TIME/PRE-DELAY/TONE)
     DeckPanel.h/.cpp                 ReelPanel (quadros Tape_XXXX.png), VuPanel (agulha), CounterPanel (dígitos), TransportButton 3D (REW/STOP/PLAY/PAUSE/FFW/REC em X/Y do export_ui, STOP 103 px)
@@ -1210,6 +1217,15 @@ todas as pistas → soma no bus master + retorno do reverb (Freeverb com pré-de
   (`areas_clique.svg`, `coordenadas_imagens.txt` e medição dos pixels do
   fundo); a barra de comandos fica dentro da `top-bar` renderizada, o master
   não tem knob GAIN e os carretéis usam os 139 quadros `Tape_XXXX.png`.
+- **Fader pelo `areas_clique.svg` (verificado ao vivo em pasta temporária
+  isolada)**: com `fader-path-ch1..6` e `fader-path-master` no SVG externo do
+  Analog_01 (`Y = 726,63..887,72`, centro X `121,54` no canal 1), o cap da
+  pista 1 foi levado ao topo e à base por clique no fader; os centros medidos
+  na captura ficaram em ~726,6 px (topo) e ~887,7 px (base), e os sprites do
+  cap ficaram inteiros dentro da janela sem corte (componente expandido para a
+  altura do cap em volta dos limites do path). O `--render-preview` do
+  Analog_01 (valor 0,7 → centro Y ≈ 775 px) e o do Light (curso fixo
+  698..916 px) foram conferidos; F5/skin switch/restart relê o SVG.
 - **IN/OUT + Punch-in — status e fluxo**: com uma pista de 4 s, IN e OUT
   marcaram ~0,966 s e ~1,964 s no `.rec`; o PLAY a partir do OUT voltou ao IN,
   tocou dentro do intervalo e parou sozinho no OUT; a exportação gerou um WAV

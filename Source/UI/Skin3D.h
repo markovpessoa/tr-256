@@ -312,6 +312,22 @@ inline float masterFaderCenterX (Skin skin) noexcept
     return skin == Skin::analog01 ? masterFaderCanvasXAnalog01 : masterFaderCanvasX;
 }
 
+/** Fader travel read from the external areas_clique.svg (`fader-path-ch1..6`
+    and `fader-path-master`). The fader cap centre follows [topY, bottomY]
+    along centerX (topY = value 1, bottomY = value 0 in logical canvas
+    coordinates). */
+struct FaderTrackLayout
+{
+    float centerX;
+    float topY;
+    float bottomY;
+};
+
+/** Reads the external areas_clique.svg fader path for the selected skin.
+    Returns false when the SVG or the path is unavailable so callers keep the
+    legacy measured fader bounds. */
+bool svgFaderTrack (Skin skin, bool master, int channel, FaderTrackLayout& out);
+
 /** LED meter slots baked into each faceplate (export_ui-def vs Analog_01).
     Light slots are 18.34 px wide at the original centers; Analog_01 slots
     are ~15.9 px wide at slightly shifted centers, and the master slot is

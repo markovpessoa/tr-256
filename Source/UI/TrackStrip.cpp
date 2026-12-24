@@ -249,15 +249,34 @@ void TrackStrip::resized()
 
     // Fader / meter / arm-mute-solo area below the baked PAN label. The
     // exported cap bitmap is centred on the measured groove column of the
-    // faceplate (fader hit area y=698.44..915.91).
+    // faceplate (fader hit area y=698.44..915.91). When areas_clique.svg
+    // provides fader-path-chN, the cap centre follows the box's X centre and
+    // its top/bottom Y limits.
     const auto capLayout = skin3d::faderCapLayout (skin);
     const float trackLocalX = skin3d::channelFaderCenterX (skin, index)
                               - (float) getX();
     const float faderTop = skin3d::channelFaderTopCanvasY - (float) getY();
     const float faderH = skin3d::channelFaderBottomCanvasY - skin3d::channelFaderTopCanvasY;
-    const float faderX = trackLocalX - capLayout.bodyCenterFromLeft;
+    skin3d::FaderTrackLayout svgTrack;
 
-    fader.setBounds (toRect (faderX, faderTop, capLayout.width, faderH));
+    if (skin3d::svgFaderTrack (skin, false, index, svgTrack))
+    {
+        const float capH = (float) juce::jmax (1, skin3d::faderCap().getHeight());
+        const float topCanvas = std::floor (svgTrack.topY - capH * 0.5f);
+        const float bottomCanvas = std::ceil (svgTrack.bottomY + capH * 0.5f);
+        const float faderX = svgTrack.centerX - capLayout.bodyCenterFromLeft - (float) getX();
+
+        fader.setBounds (toRect (faderX, topCanvas - (float) getY(),
+                                 capLayout.width, bottomCanvas - topCanvas));
+        fader.setSkinCenterTravel (svgTrack.topY - topCanvas,
+                                   svgTrack.bottomY - topCanvas);
+    }
+    else
+    {
+        const float faderX = trackLocalX - capLayout.bodyCenterFromLeft;
+        fader.clearSkinCenterTravel();
+        fader.setBounds (toRect (faderX, faderTop, capLayout.width, faderH));
+    }
 
     // Use the centred column inside the skin's LED slot (Light 18.34 px,
     // Analog_01 ~15.9 px), inset 4 px vertically.

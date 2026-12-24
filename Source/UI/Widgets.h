@@ -100,6 +100,12 @@ public:
         track (with a small coloured grip line) instead of the vector cap. */
     void setSkin3D (bool on) { skin3D = on; repaint(); }
 
+    /** Explicit cap-centre travel range in component-local Y coordinates
+        (top = value 1, bottom = value 0). Used when the fader path comes from
+        areas_clique.svg so the cap centre follows the path limits. */
+    void setSkinCenterTravel (float topCenterY, float bottomCenterY);
+    void clearSkinCenterTravel() noexcept;
+
     static constexpr float preferredWidth = 46.0f;
     // Classic analogue-console fader cap: tall and narrow (height/width ~1.55).
     static constexpr float thumbWidth = 22.0f;
@@ -121,8 +127,11 @@ private:
     juce::Colour accent;
     float value;
     float defaultValue;
+    float centerTravelTop { 0.0f };
+    float centerTravelBottom { 0.0f };
     bool dragging { false };
     bool skin3D { false };
+    bool customCenterTravel { false };
 
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (Fader)
 };

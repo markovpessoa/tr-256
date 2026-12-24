@@ -128,15 +128,34 @@ void MasterStrip::resized()
     // Fader + LED meters beside the baked track, centred on its measured
     // pixel column. The Analog_01 faceplate bakes one wider black meter slot
     // for the master (29.60 px); the stereo L/R bars share it side by side
-    // (12 px each, 2 px gap, ~2 px inset from each edge).
+    // (12 px each, 2 px gap, ~2 px inset from each edge). When
+    // areas_clique.svg provides fader-path-master, its X centre and Y limits
+    // drive the cap centre.
     const auto activeSkin = skin3d::activeSkin();
     const auto capLayout = skin3d::faderCapLayout (activeSkin);
     const float trackLocalX = skin3d::masterFaderCenterX (activeSkin) - (float) getX();
     const float faderTop = skin3d::masterFaderTopCanvasY - (float) getY();
     const float faderH = skin3d::masterFaderBottomCanvasY - skin3d::masterFaderTopCanvasY;
-    const float faderX = trackLocalX - capLayout.bodyCenterFromLeft;
+    skin3d::FaderTrackLayout svgTrack;
 
-    fader.setBounds (toIntRect (faderX, faderTop, capLayout.width, faderH));
+    if (skin3d::svgFaderTrack (activeSkin, true, 0, svgTrack))
+    {
+        const float capH = (float) juce::jmax (1, skin3d::faderCap().getHeight());
+        const float topCanvas = std::floor (svgTrack.topY - capH * 0.5f);
+        const float bottomCanvas = std::ceil (svgTrack.bottomY + capH * 0.5f);
+        const float faderX = svgTrack.centerX - capLayout.bodyCenterFromLeft - (float) getX();
+
+        fader.setBounds (toIntRect (faderX, topCanvas - (float) getY(),
+                                    capLayout.width, bottomCanvas - topCanvas));
+        fader.setSkinCenterTravel (svgTrack.topY - topCanvas,
+                                   svgTrack.bottomY - topCanvas);
+    }
+    else
+    {
+        const float faderX = trackLocalX - capLayout.bodyCenterFromLeft;
+        fader.clearSkinCenterTravel();
+        fader.setBounds (toIntRect (faderX, faderTop, capLayout.width, faderH));
+    }
 
     const float meterCenterX = skin3d::masterMeterCenterX (activeSkin) - (float) getX();
     const float meterTop = skin3d::meterSlotTopCanvasY + 4.0f - (float) getY();

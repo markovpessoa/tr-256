@@ -321,6 +321,23 @@ void Fader::setValue (float newValue, bool notify)
         onValueChange (value);
 }
 
+void Fader::setSkinCenterTravel (float topCenterY, float bottomCenterY)
+{
+    centerTravelTop = topCenterY;
+    centerTravelBottom = bottomCenterY;
+    customCenterTravel = centerTravelBottom > centerTravelTop;
+    repaint();
+}
+
+void Fader::clearSkinCenterTravel() noexcept
+{
+    if (! customCenterTravel)
+        return;
+
+    customCenterTravel = false;
+    repaint();
+}
+
 void Fader::paint (juce::Graphics& g)
 {
     const float w = (float) getWidth();
@@ -333,11 +350,22 @@ void Fader::paint (juce::Graphics& g)
         if (cap.isNull())
             return;
 
-        const float capW = (float) cap.getWidth();   // 63 (Light) / 69 (Analog_01)
-        const float capH = (float) cap.getHeight();  // 89 (Light) / 100 (Analog_01)
-        const float topInset = skin3d::isDark() ? 5.5f : 0.0f;
-        const float travel = juce::jmax (1.0f, h - capH - topInset);
-        const float cy = capH * 0.5f + topInset + (1.0f - value) * travel;
+        const float capW = (float) cap.getWidth();   // 63 (Light) / 56 (Analog_01 external)
+        const float capH = (float) cap.getHeight();  // 89 (Light) / 80 (Analog_01 external)
+        float cy = 0.0f;
+
+        if (customCenterTravel)
+        {
+            // The SVG `fader-path-*` box limits the cap centre, not the cap
+            // edges: value 1 sits at the top limit and value 0 at the bottom.
+            cy = centerTravelBottom - value * (centerTravelBottom - centerTravelTop);
+        }
+        else
+        {
+            const float topInset = skin3d::isDark() ? 5.5f : 0.0f;
+            const float travel = juce::jmax (1.0f, h - capH - topInset);
+            cy = capH * 0.5f + topInset + (1.0f - value) * travel;
+        }
 
         g.setImageResamplingQuality (juce::Graphics::highResamplingQuality);
         g.drawImageAt (cap,
@@ -390,6 +418,12 @@ void Fader::paint (juce::Graphics& g)
 
 float Fader::valueFromY (float y) const noexcept
 {
+    if (customCenterTravel)
+    {
+        const float range = centerTravelBottom - centerTravelTop;
+        return clamp01 ((centerTravelBottom - y) / range);
+    }
+
     const float effectiveThumb = skin3D ? (float) juce::jmax (1, skin3d::faderCap().getHeight())
                                         : thumbHeight;
     const float topInset = skin3D && skin3d::isDark() ? 5.5f : 0.0f;
