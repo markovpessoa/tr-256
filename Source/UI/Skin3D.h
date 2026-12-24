@@ -328,6 +328,28 @@ struct FaderTrackLayout
     legacy measured fader bounds. */
 bool svgFaderTrack (Skin skin, bool master, int channel, FaderTrackLayout& out);
 
+/** True when an external areas_clique.svg was parsed for the selected skin
+    (so missing hitboxes mean "no control in this skin layout" instead of
+    falling back to the legacy embedded coordinates). */
+bool hasSvgMapping (Skin skin);
+
+/** SSL-style Bus Comp meter geometry from the external areas_clique.svg:
+    `bus-comp-screen` is the clip rectangle and `bus-comp-center` the needle
+    pivot (in logical canvas coordinates). */
+struct BusCompMeterLayout
+{
+    juce::Rectangle<float> screen;
+    juce::Point<float> pivot;
+};
+
+bool svgBusCompMeter (Skin skin, BusCompMeterLayout& out);
+
+/** Bus Comp meter scale: 0..20 dB gain reduction, pivoting between the
+    printed 0 and 20 tick angles measured from the Analog_01 meter face. */
+inline constexpr float busCompMeterFullScaleDb = 20.0f;
+inline constexpr float busCompNeedleMinAngleDeg = -46.6f;
+inline constexpr float busCompNeedleMaxAngleDeg = 45.0f;
+
 /** LED meter slots baked into each faceplate (export_ui-def vs Analog_01).
     Light slots are 18.34 px wide at the original centers; Analog_01 slots
     are ~15.9 px wide at slightly shifted centers, and the master slot is

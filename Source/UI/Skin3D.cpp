@@ -1037,6 +1037,31 @@ bool svgFaderTrack (Skin skin, bool master, int channel, FaderTrackLayout& out)
     return svgFaderTrackFor (svgPaths (skin), master, channel, out);
 }
 
+bool hasSvgMapping (Skin skin)
+{
+    return ! svgPaths (skin).empty();
+}
+
+bool svgBusCompMeter (Skin skin, BusCompMeterLayout& out)
+{
+    const auto& paths = svgPaths (skin);
+    const auto screenIt = paths.find ("bus-comp-screen");
+    const auto pivotIt = paths.find ("bus-comp-center");
+
+    if (screenIt == paths.end() || pivotIt == paths.end())
+        return false;
+
+    const auto& s = screenIt->second;
+    const auto& p = pivotIt->second;
+
+    if (s.maxX <= s.minX || s.maxY <= s.minY)
+        return false;
+
+    out.screen = { s.minX, s.minY, s.maxX - s.minX, s.maxY - s.minY };
+    out.pivot = { (p.minX + p.maxX) * 0.5f, (p.minY + p.maxY) * 0.5f };
+    return true;
+}
+
 const juce::Image& faceplate()
 {
     static std::array<juce::Image, 2> images;

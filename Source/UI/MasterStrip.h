@@ -35,6 +35,7 @@ private:
     Knob satKnob;
 
     GrLeds grLeds;
+    BusCompMeter compMeter;
     LedMeter meterL;
     LedMeter meterR;
     Fader fader;

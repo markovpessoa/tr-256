@@ -92,18 +92,27 @@ void ReverbPanel::resized()
 
             if (! sprite.isEmpty())
             {
+                knob.setVisible (true);
                 knob.setBounds (sprite.translated (-getX(), -getY()));
+                return;
+            }
+
+            if (skin3d::hasSvgMapping (skin))
+            {
+                knob.setVisible (false);
                 return;
             }
 
             // Fallback for the legacy embedded export (old Bounds mapping).
             const auto topLeft = skin3d::analog01KnobBoundsTopLeft (series);
+            knob.setVisible (true);
             knob.setBounds ((int) std::lround (topLeft.x - (float) getX()),
                             (int) std::lround (topLeft.y - (float) getY()),
                             (int) std::lround (box), (int) std::lround (box));
             return;
         }
 
+        knob.setVisible (true);
         knob.setBounds ((int) std::lround (canvasCenter.x - (float) getX() - box * 0.5f),
                         (int) std::lround (canvasCenter.y - (float) getY() - box * 0.5f),
                         (int) std::lround (box), (int) std::lround (box));

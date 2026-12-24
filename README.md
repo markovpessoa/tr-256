@@ -11,7 +11,7 @@ VUs, contador, waveform, transporte e retorno de reverb.
 
 A interface usa um **redesign em metal claro** gerado no **Blender** (`export_ui-def/background_completo.png`, 1820×1080, embutido **sem recorte** em `assets/ui3d/faceplate.png`): painel cinza escovado, nomes das pistas e medidores dos canais em recessos claros, contador e fenda do medidor master em preto, VUs escuros e visor da waveform em laranja; os pixels RGB do fundo são **idênticos** aos da imagem original e o JUCE desenha por cima apenas as partes vivas: **traços curtos em grafite** como marcadores dos knobs (posições vindas do `export_ui-def/areas_clique.svg`), cap 3D do fader (`export_ui-def/Fader/Fader_0162.png`, 63×89 px, já exportado com alfa) sobre os trilhos claros do render, agulhas dos VUs, dígitos do contador, os 139 quadros do tape (`export_ui-def/Tape/Tape_0001..0139.png`, animação dos carretéis), os bitmaps de estado dos botões de transporte (`export_ui-def/<BOTÃO>/*.png`, alinhados pixel a pixel conforme `coordenadas_imagens.txt` e medição do fundo), medidores de LED, arme/M/S, nomes/entrada e a waveform em tinta escura sobre o visor laranja. Os controles da barra superior (projeto/status, metrônomo, MONITOR/PROJECT/LYRICS/EXPORT/SETTINGS) ficam em vetor (Rubik) **sobrepostos à barra de título já renderizada** (`top-bar`, à direita de “Multitrack Tape Recorder”), sem faixa extra acima da imagem, com contraste adaptado a cada superfície; o desenho usa reamostragem de alta qualidade quando a janela é redimensionada.
 
-Além do skin **Light** (padrão, `export_ui-def` → `assets/ui3d`), o projeto traz o skin **Analog_01** (`assets/ui3d-Analog_01` como fallback embutido, pasta externa `skins/Analog_01`, `--skin analog_01`): console escuro em carvão com knobs 3D coloridos (6 pastas de cor × 100 quadros, 74×75/75×74 px, posicionados pelo `areas_clique.svg`), faders pelo `fader-path-ch1..6`/`fader-path-master` do mesmo SVG, janelas e medidores em recessos escuros, displays de nome de pista e waveform em **verde de display antigo**, contador de tempo em **vermelho**, medidores de LED no esquema clássico **verde / amarelo / vermelho**, cap de fader próprio e botões de transporte/comp-meter próprios. A troca de skin **Light ↔ Analog_01** fica na janela **SETTINGS** (seção `INTERFACE SKIN`) e a barra de título Windows fica **cinza escuro** no Analog_01.
+Além do skin **Light** (padrão, `export_ui-def` → `assets/ui3d`), o projeto traz o skin **Analog_01** (`assets/ui3d-Analog_01` como fallback embutido, pasta externa `skins/Analog_01`, `--skin analog_01`): console escuro em carvão com knobs 3D coloridos (6 pastas de cor × 100 quadros, 74×75/75×74 px, posicionados pelo `areas_clique.svg`), faders pelo `fader-path-ch1..6`/`fader-path-master` do mesmo SVG, medidor **Bus Comp** estilo SSL com agulha no compressor do master, janelas e medidores em recessos escuros, displays de nome de pista e waveform em **verde de display antigo**, contador de tempo em **vermelho**, medidores de LED no esquema clássico **verde / amarelo / vermelho**, cap de fader próprio e botões de transporte/comp-meter próprios. A troca de skin **Light ↔ Analog_01** fica na janela **SETTINGS** (seção `INTERFACE SKIN`) e a barra de título Windows fica **cinza escuro** no Analog_01.
 
 ![Interface do Seis — skin Analog_01](preview-Analog_01.png)
 
@@ -73,7 +73,17 @@ Cada pista tem:
   (34 × 94 px, 5 LEDs verticais) em `X = 67 + deslocamento do canal`,
   `Y = 475`, mapeando redução de **0 a 6 dB** linearmente para os 30 quadros
   (os sprites são recortados em transparência para não cobrir o fundo).
-  O compressor do master mantém os quatro pontos.
+  O compressor do master no **Light** mantém os quatro pontos. No **Analog_01**
+  ele usa o medidor **Bus Comp** estilo SSL assado no novo fundo (escala
+  `0, 4, 8, 12, 16, 20 COMPRESSION`; 0 = sem redução à esquerda, 20 dB à
+  direita): o JUCE desenha apenas a **agulha** vetorial (branca/azul-clara com
+  sombra escura) a partir do pivô `bus-comp-center` do `areas_clique.svg`,
+  recortada pela área `bus-comp-screen`, com comprimento proporcional à
+  distância pivô–topo da tela e ângulo linear em dB entre os ângulos medidos
+  dos ticks 0 (`−46,6°`) e 20 (`+45°`) — redução maior que 20 dB fica no
+  batente direito. A agulha segue `engine.getMasterReductionDb()` a 60 Hz. Os
+  quatro pontos antigos do master são ocultados quando esse medidor existe no
+  SVG (o fundo novo não tem mais os recessos de LED acima do fader).
 - **Nome/entrada**: o nome editável (até 18 caracteres, maiúsculas) e o badge
   `IN1`/`IN2`/`IN1+2`/`PIANO`/`S.PIANO`/`S.BASS`/`KICK`/`SNARE`/`HI-HAT`/`TOMS`/`CYMBAL`
   (com seta de dropdown) aparecem dentro do recesso claro superior de cada canal
@@ -106,15 +116,20 @@ Cada pista tem:
 Master:
 
 - A coluna central do painel 3D traz o **Reverb** no topo (LEVEL, TIME,
-  PRE-DELAY, TONE — 171 × 211 px lógicos, knobs assados com ponteiros em
-  grafite) e abaixo o **Master** (171 × 656 px) com EQ de 3 bandas (HIGH, MID,
-  LOW), compressor (COMP), saturação (SAT), fader master e dois medidores de
-  LED à esquerda do trilho. O compressor do master continua tendo **Limiar**
-  (0 a −40 dB) e o makeup salvo no projeto (0 a +12 dB) continua sendo
-  aplicado, mas o antigo knob virtual **GAIN** foi **removido da interface**
-  (o espaço abaixo de COMP ficou limpo, como no render); os LEDs de GR do
-  master ficam entre SAT e o topo do fader. O **limiter** é fixo em −0,1 dBFS
-  (ataque instantâneo, release de 80 ms).
+  PRE-DELAY, TONE — knobs assados com ponteiros) e abaixo o **Master** com
+  compressor, EQ, saturação, fader master e dois medidores de LED à esquerda do
+  trilho. No **Light** o master tem EQ de 3 bandas (HIGH, MID, LOW), compressor
+  (COMP), saturação (SAT) e quatro LEDs de GR entre SAT e o topo do fader. No
+  **Analog_01** o fundo/mapeamento atuais trazem o medidor **Bus Comp**
+  (`bus-comp-screen`/`bus-comp-center`), o knob **COMP** logo abaixo, os knobs
+  **LOW** e **HIGH**, **SAT** e o fader; o antigo knob **MID** do master não
+  existe mais nesse layout e é **ocultado** no Analog_01 (em vez de cair no
+  fallback legado e flutuar sobre o medidor) — o parâmetro `eqMid` do master
+  continua existindo no DSP/`.rec` e editável no skin Light. O compressor do
+  master continua tendo **Limiar** (0 a −40 dB) e o makeup salvo no projeto
+  (0 a +12 dB) continua sendo aplicado, mas o antigo knob virtual **GAIN** foi
+  **removido da interface**. O **limiter** é fixo em −0,1 dBFS (ataque
+  instantâneo, release de 80 ms).
 
 Retorno do reverb (global): **NÍVEL** (`LEVEL`), **TEMPO** (`TIME`, tamanho),
 **PRÉ-DELAY** (`PRE-DELAY`, 0 a 80 ms no sinal wet) e **TOM** (`TONE`, 0 escuro
@@ -785,9 +800,15 @@ a 1 brilhante; damping do Freeverb), no painel **em cima do master**.
   O posicionamento dos knobs vem do **`areas_clique.svg`**: cada controle é
   associado ao seu hitbox (`knob-input-chN`, `knobs-hpf-chN`,
   `knobs-eq-hi/mid/low/comp-chN`, `knobs-reverb/pan-chN`, `knob-reverb-level/time/predelay/tone`,
-  `knob-eq-hi/mid/low-master`, `knob-comp-master`, `knob-sat-master`) e o PNG
-  é desenhado **centralizado no centro desse hitbox** (não mais pelo Bounds do
-  `coordenadas_imagens.txt`). O **COMP** dos canais fica visível no espaço
+  `knob-eq-hi-master`, `knob-eq-low-master`, `knob-comp-master`,
+  `knob-sat-master`) e o PNG é desenhado **centralizado no centro desse
+  hitbox** (não mais pelo Bounds do `coordenadas_imagens.txt`). Controles sem
+  path no SVG externo (como o antigo MID do master, ausente do novo layout)
+  ficam ocultos; o fallback legado de posições só é usado quando não há
+  mapeamento SVG externo. O medidor **Bus Comp** usa dois paths novos do
+  mesmo SVG: `bus-comp-screen` (retângulo de recorte/tela azul, ~148×79 px em
+  x≈969..1117, y≈305..385) e `bus-comp-center` (pivô da agulha em
+  x≈1044,2, y≈394,9, logo abaixo da tela). O **COMP** dos canais fica visível no espaço
   entre a coluna de LEDs/escala e o rótulo COMP. O botão **Eq IN** usa
   `Eq-in-button/Eq-in-button_{inactive,pressed,active}.png` (32×45 px),
   posicionado pelo Bounds `X=88, Y=324` do `coordenadas_imagens.txt` repetido
@@ -1082,10 +1103,10 @@ Source/
     Transport.h
   UI/
     Theme.h/.cpp                     paleta escura dos painéis + paleta clara do redesign (metal, tinta, visor laranja) e acentos com contraste em superfície clara
-    Skin3D.h/.cpp                    canvas 1820x1080 (+441 do painel lateral quando aberto), coordenadas dos layouts Light (zigue-zague) e Analog_01 (knobs 3D atuais: `areas_clique.svg` + 6 pastas de cor lidas de `Cores dos knobs.txt`, faders pelo `fader-path-ch1..6`/`fader-path-master` do SVG com fallback nos trilhos medidos, e fallback embutido legado de 17 séries/70x70 e `coordenadas_imagens.txt`), skin ativo/persistido (light/Analog_01), carga das imagens embutidas (2 faceplates, painel lateral Painel-lateral.png de cada skin, caps, botões, tape, knobs/comp-meter) com sprites transparentes e separação dos recursos RCDATA
-    Widgets.h/.cpp                   Knob (Light: traço curto em grafite; Analog_01: quadro da sequência exportada de 100 imagens conforme o valor), Fader com cap 3D (geometria por skin), LedMeter (laranja no Light; verde/amarelo/vermelho no Analog_01), GrLeds (4 pontos no Light/master; sequência comp-meter de 30 quadros nos canais Analog_01), MarkerButton (pílula escura sobre laranja, contorno dark ou estilo neutro creme/cinza nos painéis laterais), MiniToggleButton, EqInButton (sprites externos `Eq-in-button` para ligar/desligar o EQ de 3 bandas por pista), InlineName, InputBadge (azul escurecido no Light / verde de display no Analog_01; dropdown de fonte: chevron, menu INPUTS/INSTRUMENTS/DRUMS com dicas de notas GM, item marcado)
+    Skin3D.h/.cpp                    canvas 1820x1080 (+441 do painel lateral quando aberto), coordenadas dos layouts Light (zigue-zague) e Analog_01 (knobs 3D atuais: `areas_clique.svg` + 6 pastas de cor lidas de `Cores dos knobs.txt`, faders pelo `fader-path-ch1..6`/`fader-path-master` do SVG com fallback nos trilhos medidos, medidor Bus Comp `bus-comp-screen`/`bus-comp-center`, e fallback embutido legado de 17 séries/70x70 e `coordenadas_imagens.txt`), skin ativo/persistido (light/Analog_01), carga das imagens embutidas (2 faceplates, painel lateral Painel-lateral.png de cada skin, caps, botões, tape, knobs/comp-meter) com sprites transparentes e separação dos recursos RCDATA
+    Widgets.h/.cpp                   Knob (Light: traço curto em grafite; Analog_01: quadro da sequência exportada de 100 imagens conforme o valor), Fader com cap 3D (geometria por skin e curso opcional pelo `fader-path-*`), BusCompMeter (agulha do medidor Bus Comp do master Analog_01, recortada por `bus-comp-screen` e pivotada em `bus-comp-center`, 0..20 dB), LedMeter (laranja no Light; verde/amarelo/vermelho no Analog_01), GrLeds (4 pontos no Light/master legado; sequência comp-meter de 30 quadros nos canais Analog_01), MarkerButton (pílula escura sobre laranja, contorno dark ou estilo neutro creme/cinza nos painéis laterais), MiniToggleButton, EqInButton (sprites externos `Eq-in-button` para ligar/desligar o EQ de 3 bandas por pista), InlineName, InputBadge (azul escurecido no Light / verde de display no Analog_01; dropdown de fonte: chevron, menu INPUTS/INSTRUMENTS/DRUMS com dicas de notas GM, item marcado)
     TrackStrip.h/.cpp                overlay da pista sobre a coluna 3D (8 knobs por skin, fader 698..916 ou `fader-path-chN` do SVG limitando o centro do cap, medidor no recesso claro de 18 px, M/S/rec nos 3 recessos medidos, botão Eq IN no Bounds X=88,Y=324, nome/entrada mapeados por `trackNameBounds` do SVG/fundo, medidor de compressor no Analog_01; no Analog_01 usa os centros do `areas_clique.svg` com sprites de cor centralizados e sprites externos de Rec/Mute/Solo, trilhos/botões/medidores próprios do export)
-    MasterStrip.h/.cpp               overlay do master 3D (HIGH/MID/LOW/COMP/SAT, fader, 2 medidores L/R de 9 px na fenda preta de 23,95 px, GR; sem knob GAIN)
+    MasterStrip.h/.cpp               overlay do master 3D (Light: HIGH/MID/LOW/COMP/SAT; Analog_01 atual: COMP/LOW/HIGH/SAT com medidor Bus Comp `BusCompMeter` e MID antigo oculto, fader, 2 medidores L/R na fenda preta de 29,60 px; sem knob GAIN nem os 4 pontos de GR quando o Bus Comp existe)
     ReverbPanel.h/.cpp               overlay do reverb 3D (LEVEL/TIME/PRE-DELAY/TONE)
     DeckPanel.h/.cpp                 ReelPanel (quadros Tape_XXXX.png), VuPanel (agulha), CounterPanel (dígitos), TransportButton 3D (REW/STOP/PLAY/PAUSE/FFW/REC em X/Y do export_ui, STOP 103 px)
     WaveformPanel.h/.cpp             visor full-width (1702x86): waveform em tinta escura no Light e verde de display antigo sobre preto no Analog_01, zoom pela roda do mouse e pan arrastando com o botão do meio (duplo clique restaura a visão completa), grid de compassos, faixas de clipes no Solo (linhas empilhadas por camada; arrastar corpo para mover, laterais para aparar, fatiar no playhead, duplicar, deletar; snap ao grid), marcadores e botões GRID/SNAP/IN/OUT/PUNCH IN/PUNCH OUT com cores por skin
@@ -1253,6 +1274,21 @@ todas as pistas → soma no bus master + retorno do reverb (Freeverb com pré-de
   altura do cap em volta dos limites do path). O `--render-preview` do
   Analog_01 (valor 0,7 → centro Y ≈ 775 px) e o do Light (curso fixo
   698..916 px) foram conferidos; F5/skin switch/restart relê o SVG.
+- **Medidor Bus Comp do master (verificado ao vivo em pasta temporária
+  isolada)**: com `bus-comp-screen`/`bus-comp-center` no SVG externo e o novo
+  fundo, a agulha aparece apenas dentro da tela azul (recortada pelo
+  componente) e descansa apontando para o tick **0**. Num projeto temporário
+  com `Pista 1.wav` estéreo de 8 s (seno 220 Hz, pico 0,9), arrastar o knob
+  **COMP** do master para baixar bem o limiar e tocar fez a agulha deslocar até
+  o lado direito (20 dB, batente), acompanhando
+  `engine.getMasterReductionDb()`; ao parar/ficar sem redução ela volta ao 0.
+  Também foram conferidos no preview/live: o antigo knob **MID** do master não
+  aparece mais (fica oculto porque o novo SVG não tem
+  `knob-eq-mid-master`) e os quatro pontos de GR do master são ocultados no
+  Analog_01 (não cobrem mais o rótulo SAT); no Light os quatro pontos
+  continuam. Os knobs COMP/LOW/HIGH/SAT, os quatro knobs do reverb, o fader
+  master (limites atualizados `Y = 726,63..895,29`) e os medidores L/R seguem
+  os paths do `areas_clique.svg`.
 - **IN/OUT + Punch-in — status e fluxo**: com uma pista de 4 s, IN e OUT
   marcaram ~0,966 s e ~1,964 s no `.rec`; o PLAY a partir do OUT voltou ao IN,
   tocou dentro do intervalo e parou sozinho no OUT; a exportação gerou um WAV

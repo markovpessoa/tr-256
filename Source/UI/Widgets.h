@@ -136,6 +136,26 @@ private:
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (Fader)
 };
 
+/** Analog_01 SSL-style Bus Comp gain-reduction needle. It is drawn over the
+    baked blue meter face and clipped to the SVG `bus-comp-screen` rectangle,
+    pivoting at `bus-comp-center`: 0 dB reduction points to 0, 20 dB to 20. */
+class BusCompMeter final : public juce::Component
+{
+public:
+    BusCompMeter() { setInterceptsMouseClicks (false, false); }
+
+    void setGeometry (juce::Point<float> pivotLocal, float length);
+    void setReductionDb (float reductionDb);
+    void paint (juce::Graphics&) override;
+
+private:
+    float reductionDb { 0.0f };
+    juce::Point<float> pivot { 0.0f, 0.0f };
+    float needleLength { 0.0f };
+
+    JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (BusCompMeter)
+};
+
 /** Segmented LED bar meter (16 orange segments, top two in a lighter orange when lit). */
 class LedMeter final : public juce::Component
 {

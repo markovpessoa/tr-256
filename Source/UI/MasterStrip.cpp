@@ -46,6 +46,8 @@ MasterStrip::MasterStrip (Parameters& parameters)
     addAndMakeVisible (compThreshKnob);
     addAndMakeVisible (satKnob);
     addAndMakeVisible (grLeds);
+    addAndMakeVisible (compMeter);
+    compMeter.setVisible (false);
     addAndMakeVisible (meterL);
     addAndMakeVisible (meterR);
     addAndMakeVisible (fader);
@@ -81,6 +83,7 @@ void MasterStrip::setMeters (float peakLeft, float peakRight, float reductionDb,
     meterL.setLevelNorm (meterNormFromPeak (peakLeft), dt);
     meterR.setLevelNorm (meterNormFromPeak (peakRight), dt);
     grLeds.setReductionDb (reductionDb);
+    compMeter.setReductionDb (reductionDb);
 }
 
 void MasterStrip::resized()
@@ -103,17 +106,29 @@ void MasterStrip::resized()
 
             if (! sprite.isEmpty())
             {
+                knob.setVisible (true);
                 knob.setBounds (sprite.translated (-getX(), -getY()));
+                return;
+            }
+
+            if (skin3d::hasSvgMapping (skin))
+            {
+                // The external background/mapping may omit a legacy control
+                // (the new Analog_01 master layout has no MID knob): hide it
+                // instead of leaving the old embedded knob floating.
+                knob.setVisible (false);
                 return;
             }
 
             // Fallback for the legacy embedded export (old Bounds mapping).
             const auto topLeft = skin3d::analog01KnobBoundsTopLeft (series);
+            knob.setVisible (true);
             knob.setBounds (toIntRect (topLeft.x - (float) getX(), topLeft.y - (float) getY(),
                                        box, box));
             return;
         }
 
+        knob.setVisible (true);
         knob.setBounds (toIntRect (canvasCenter.x - (float) getX() - box * 0.5f,
                                    canvasCenter.y - (float) getY() - box * 0.5f,
                                    box, box));
@@ -170,6 +185,31 @@ void MasterStrip::resized()
     meterR.setBounds (toIntRect (barsLeft + meterW + meterGap, meterTop, meterW, meterH));
 
     grLeds.setBounds (toIntRect (cx - 20.0f, faderTop - 25.0f, 40.0f, 6.0f));
+
+    // Analog_01 SSL-style Bus Comp meter: needle clipped to the SVG screen
+    // box, pivoting below the scale at bus-comp-center. When this meter is
+    // present the old four master GR dots are hidden (the new faceplate has
+    // no LED recesses above the master fader).
+    skin3d::BusCompMeterLayout busCompLayout;
+
+    if (skin3d::svgBusCompMeter (activeSkin, busCompLayout))
+    {
+        const auto screenInt = busCompLayout.screen.getSmallestIntegerContainer();
+        const float needleLength = juce::jmax (8.0f,
+                                               (busCompLayout.pivot.y - busCompLayout.screen.getY())
+                                                   * 0.74f);
+        compMeter.setBounds (screenInt.translated (-getX(), -getY()));
+        compMeter.setGeometry ({ busCompLayout.pivot.x - (float) screenInt.getX(),
+                                 busCompLayout.pivot.y - (float) screenInt.getY() },
+                               needleLength);
+        compMeter.setVisible (true);
+        grLeds.setVisible (false);
+    }
+    else
+    {
+        compMeter.setVisible (false);
+        grLeds.setVisible (true);
+    }
 
     badgeArea = {};
     headLineY = 0.0f;

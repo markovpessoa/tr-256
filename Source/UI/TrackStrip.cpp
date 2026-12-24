@@ -218,17 +218,28 @@ void TrackStrip::resized()
 
             if (! sprite.isEmpty())
             {
+                knob.setVisible (true);
                 knob.setBounds (sprite.translated (-getX(), -getY()));
+                return;
+            }
+
+            if (skin3d::hasSvgMapping (skin))
+            {
+                // A control absent from the external SVG is not part of this
+                // skin layout; do not draw the legacy embedded knob fallback.
+                knob.setVisible (false);
                 return;
             }
 
             // Fallback for the legacy embedded export (old Bounds mapping).
             const auto topLeft = skin3d::analog01ChannelKnobTopLeft (channel, slot);
+            knob.setVisible (true);
             knob.setBounds (toRect (topLeft.x - (float) getX(), topLeft.y - (float) getY(),
                                     knobBox, knobBox));
             return;
         }
 
+        knob.setVisible (true);
         knob.setBounds (toRect (canvasCenter.x - (float) getX() - knobBox * 0.5f,
                                 canvasCenter.y - (float) getY() - knobBox * 0.5f,
                                 knobBox, knobBox));

@@ -621,6 +621,56 @@ void GrLeds::paint (juce::Graphics& g)
 }
 
 // ---------------------------------------------------------------------------
+// BusCompMeter
+// ---------------------------------------------------------------------------
+
+void BusCompMeter::setGeometry (juce::Point<float> pivotLocal, float length)
+{
+    pivot = pivotLocal;
+    needleLength = juce::jmax (0.0f, length);
+    repaint();
+}
+
+void BusCompMeter::setReductionDb (float newReductionDb)
+{
+    newReductionDb = juce::jmax (0.0f, newReductionDb);
+
+    if (std::abs (newReductionDb - reductionDb) > 0.005f)
+    {
+        reductionDb = newReductionDb;
+        repaint();
+    }
+}
+
+void BusCompMeter::paint (juce::Graphics& g)
+{
+    if (needleLength <= 0.0f)
+        return;
+
+    const float norm = juce::jlimit (0.0f, 1.0f,
+                                     reductionDb / skin3d::busCompMeterFullScaleDb);
+    const float angleDeg = skin3d::busCompNeedleMinAngleDeg
+                           + norm * (skin3d::busCompNeedleMaxAngleDeg
+                                     - skin3d::busCompNeedleMinAngleDeg);
+    const float angle = juce::degreesToRadians (angleDeg);
+    const juce::Point<float> tip (pivot.x + std::sin (angle) * needleLength,
+                                  pivot.y - std::cos (angle) * needleLength);
+
+    juce::Path needle;
+    needle.startNewSubPath (pivot);
+    needle.lineTo (tip);
+
+    g.setColour (juce::Colours::black.withAlpha (0.58f));
+    g.strokePath (needle, juce::PathStrokeType (4.2f,
+                                                juce::PathStrokeType::curved,
+                                                juce::PathStrokeType::rounded));
+    g.setColour (juce::Colour (0xffeef2ff));
+    g.strokePath (needle, juce::PathStrokeType (1.9f,
+                                                juce::PathStrokeType::curved,
+                                                juce::PathStrokeType::rounded));
+}
+
+// ---------------------------------------------------------------------------
 // MiniToggleButton
 // ---------------------------------------------------------------------------
 
