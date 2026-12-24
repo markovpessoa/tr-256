@@ -149,6 +149,8 @@ private:
     void chooseLibraryFolder();
     bool createNewProject (const juce::String& requestedName);
     void openProjectFromLibrary (const juce::File& folder);
+    void renameProjectRequested (const juce::File& folder);
+    bool renameProjectTo (const juce::File& folder, const juce::String& requestedName);
     void deleteProjectRequested (const juce::File& folder);
 
     // ---- Commands -----------------------------------------------------------

@@ -635,6 +635,21 @@ a 1 brilhante; damping do Freeverb), no painel **em cima do master**.
     camadas de punch e atualiza o painel). Se a pasta escolhida contiver um
     projeto solto na raiz, ele não é listado como subpasta — escolha a pasta
     que contém as pastas dos projetos.
+  - **RENAME** (botão neutro ao lado de DELETE em cada linha) abre um diálogo
+    `Rename project` com o nome atual já selecionado; `Enter`/`Rename` confirma
+    e `Esc`/`Cancel` fecha sem mudar nada. O nome é validado como no
+    **NEW PROJECT** (60 caracteres, caracteres inválidos do Windows
+    substituídos, vazio recusado); nomes iguais ou já existentes e o nome
+    reservado `Backups` são recusados sem tocar em nada. A pasta do projeto e o
+    `.rec` são renomeados juntos (`<nome>/<nome>.rec`), sem alterar os WAVs,
+    camadas, `Mix/` ou `Backups/` internos. Se o projeto renomeado for o
+    **aberto**, o app atualiza na hora o `projectName`/barra superior, o
+    `projectName` gravado no `.rec`, o caminho usado pelo motor de áudio e o
+    `last-project.txt` (quando a sessão não é `--project-folder`), mantendo
+    áudio carregado e histórico de undo; nos demais projetos, ao abrir depois o
+    nome da pasta passa a ser o nome exibido. A ação é bloqueada com aviso
+    durante gravação, exportação ou salvamento de pistas e mostra
+    `Project renamed: <antigo> -> <novo>` no painel e na barra de status.
   - **DELETE** (botão vermelho à direita de cada projeto na lista) apaga o
     projeto com confirmação: a pasta inteira (`.rec`, WAVs das pistas, camadas
     de punch, `Mix/` e `Backups/`) é movida para
@@ -654,7 +669,7 @@ a 1 brilhante; damping do Freeverb), no painel **em cima do master**.
     também cria. Se não houver `.rec` num projeto aberto/adotado (por exemplo
     `--project-folder`), um projeto novo é criado e eventuais `Pista N.wav`
     existentes são adotados.
-  - Trocar de projeto, escolher pasta, criar ou apagar projeto é bloqueado com
+  - Trocar de projeto, escolher pasta, criar, renomear ou apagar projeto é bloqueado com
     aviso no painel/barra de status enquanto houver gravação, exportação ou
     salvamento em andamento. Sessões iniciadas com `--project-folder` não
     gravam `projects-folder.txt` nem `last-project.txt` (a pasta-base inicial é
@@ -662,8 +677,8 @@ a 1 brilhante; damping do Freeverb), no painel **em cima do master**.
   - O painel lateral do PROJETOS usa paleta neutra em creme/cinza (sem azul):
     `CHANGE FOLDER`/`X` e os pontos de projetos inativos usam creme, a linha
     selecionada usa cinza neutro translúcido, o projeto aberto permanece em
-    laranja, `DELETE` em coral e o foco/seleção do campo de nome usa creme
-    quente.
+    laranja, `RENAME` em creme, `DELETE` em coral e o foco/seleção do campo de
+    nome usa creme quente.
 - Menu de contexto no **nome da pista** (botão direito):
   - **Importar WAV para esta pista…** — carrega qualquer WAV, converte para
     estéreo e reamostra por interpolação linear para a taxa do dispositivo,
@@ -1075,7 +1090,7 @@ Source/
     DeckPanel.h/.cpp                 ReelPanel (quadros Tape_XXXX.png), VuPanel (agulha), CounterPanel (dígitos), TransportButton 3D (REW/STOP/PLAY/PAUSE/FFW/REC em X/Y do export_ui, STOP 103 px)
     WaveformPanel.h/.cpp             visor full-width (1702x86): waveform em tinta escura no Light e verde de display antigo sobre preto no Analog_01, zoom pela roda do mouse e pan arrastando com o botão do meio (duplo clique restaura a visão completa), grid de compassos, faixas de clipes no Solo (linhas empilhadas por camada; arrastar corpo para mover, laterais para aparar, fatiar no playhead, duplicar, deletar; snap ao grid), marcadores e botões GRID/SNAP/IN/OUT/PUNCH IN/PUNCH OUT com cores por skin
     Toolbar.h/.cpp                   barra de comandos sobreposta à top-bar do render (projeto, status, METRÔNOMO + volume + LEDs de tempo + BPM, UNDO/REDO, MONITOR/LYRICS/PROJECT/EXPORT/SETTINGS): botões e pílula de BPM preenchidos em cinza claro com texto cinza escuro e contorno accent nos ativos; textos diretos da barra em cinza muito claro no Analog_01 e em grafite no Light
-    ProjectsPanel.h/.cpp             painel lateral direito real (441x1080, mesma arte Painel-lateral.png do skin ativo) da biblioteca de projetos com paleta neutra creme/cinza (sem azul): CURRENT PROJECT, caminho da pasta-base, CHANGE FOLDER/REFRESH, lista de projetos clicável com OPEN e DELETE por linha (confirmação move a pasta para Backups; o projeto aberto abre o próximo), campo de nome + NEW PROJECT, status, X (mutuamente exclusivo com LyricsPanel; alterna sem redimensionar a janela)
+    ProjectsPanel.h/.cpp             painel lateral direito real (441x1080, mesma arte Painel-lateral.png do skin ativo) da biblioteca de projetos com paleta neutra creme/cinza (sem azul): CURRENT PROJECT, caminho da pasta-base, CHANGE FOLDER/REFRESH, lista de projetos clicável com OPEN, RENAME (diálogo com nome atual; renomeia pasta e `.rec` e atualiza o projeto aberto) e DELETE por linha (confirmação move a pasta para Backups; o projeto aberto abre o próximo), campo de nome + NEW PROJECT, status, X (mutuamente exclusivo com LyricsPanel; alterna sem redimensionar a janela)
     LyricsPanel.h/.cpp               painel lateral direito real (441x1080, arte Painel-lateral.png do skin ativo) com um único editor multilinha em creme (sem azul; seleção/foco creme quente) para letras e anotações, contagem de caracteres, X para fechar e salvamento automático no campo `lyrics` do `.rec`
     LookAndFeel.h/.cpp               cores dos widgets JUCE + popups/menus compactos no tema escuro (Rubik, cartão arredondado, cabeçalhos de seção com ponto, item selecionado com ponto azul, dica à direita)
     AudioSettingsWindow.h/.cpp       janela SETTINGS com seletor INTERFACE SKIN (`LIGHT`/`ANALOG_01`), AudioDeviceSelectorComponent e seletor/status/REFRESH de entrada MIDI (instrumentos virtuais PIANO/S.PIANO/S.BASS/KICK/SNARE/HI-HAT/TOMS/CYMBAL) em janela própria
@@ -1186,6 +1201,18 @@ todas as pistas → soma no bus master + retorno do reverb (Freeverb com pré-de
   status do painel e estados dos botões foram conferidos por screenshot; a
   sessão de teste com `--project-folder` não gravou `projects-folder.txt` nem
   `last-project.txt`.
+- **Renomear projeto (verificado ao vivo em biblioteca temporária isolada)**:
+  com `Alpha` aberto e `Beta` na lista, o botão **RENAME** da linha de `Alpha`
+  abriu o diálogo `Rename project` com `Alpha` selecionado; digitar `Song One`
+  e confirmar renomeou a pasta `Alpha` → `Song One` e `Alpha.rec` →
+  `Song One.rec` (WAV preservado), manteve `Song One` aberto e destacado como
+  **OPEN**, atualizou a barra superior para `SONG ONE`, gravou `name` =
+  `Song One` no `.rec` e o status `Project renamed: Alpha -> Song One`. Em
+  seguida, **RENAME** em `Beta` (não aberto) com `Song Two` renomeou pasta e
+  `.rec` sem trocar o projeto aberto; reabrir `Song Two` com `--project-folder`
+  mostrou `SONG TWO` na barra superior. Tentar confirmar sem mudar o nome
+  mostrou `Project name unchanged` sem alterar arquivos; o diálogo também foi
+  conferido com o texto selecionado e botões `Rename`/`Cancel`.
 - **Configurações de áudio**: janela abre com seletor INTERFACE SKIN, ASIO/Universal Audio Volt,
   canais, sample rate, buffer, Test, Control Panel e Reset Device; fechar volta
   o foco à janela principal. `audio-device.xml`, `last-project.txt` e

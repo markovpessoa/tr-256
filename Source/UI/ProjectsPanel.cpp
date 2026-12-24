@@ -10,6 +10,8 @@ namespace
     constexpr int sidePadding = 32;
     constexpr int rowHeight = 44;
     constexpr float rowDeleteWidth = 62.0f;
+    constexpr float rowRenameWidth = 62.0f;
+    constexpr float rowButtonGap = 6.0f;
     constexpr float rowDeleteMargin = 8.0f;
 
     juce::String projectNameFor (const juce::File& folder)
@@ -219,8 +221,21 @@ void ProjectsPanel::paintListBoxItem (int rowNumber, juce::Graphics& g, int widt
                      theme::font (theme::Weight::semibold, 8.8f, 0.12f),
                      theme::colours::coral.withAlpha (0.95f));
 
+    const float renameLeft = deleteLeft - rowButtonGap - rowRenameWidth;
+    const auto renameArea = juce::Rectangle<float> (renameLeft,
+                                                    ((float) height - 24.0f) * 0.5f,
+                                                    rowRenameWidth, 24.0f);
+    g.setColour (cream.withAlpha (0.10f));
+    g.fillRoundedRectangle (renameArea, 4.0f);
+    g.setColour (cream.withAlpha (0.38f));
+    g.drawRoundedRectangle (renameArea, 4.0f, 1.0f);
+    theme::drawText (g, "RENAME", renameArea,
+                     juce::Justification::centred,
+                     theme::font (theme::Weight::semibold, 8.8f, 0.12f),
+                     cream.withAlpha (0.88f));
+
     const float tagWidth = isCurrent ? 46.0f : 0.0f;
-    const float nameRight = deleteLeft - 6.0f - tagWidth;
+    const float nameRight = renameLeft - 6.0f - tagWidth;
     const auto nameArea = juce::Rectangle<float> (32.0f, 0.0f,
                                                   juce::jmax (20.0f, nameRight - 32.0f),
                                                   (float) height);
@@ -233,7 +248,7 @@ void ProjectsPanel::paintListBoxItem (int rowNumber, juce::Graphics& g, int widt
     if (isCurrent)
     {
         theme::drawText (g, "OPEN",
-                         { deleteLeft - 6.0f - 46.0f, 0.0f, 46.0f, (float) height },
+                         { renameLeft - 6.0f - 46.0f, 0.0f, 46.0f, (float) height },
                          juce::Justification::centredRight,
                          theme::font (theme::Weight::semibold, 9.5f, 0.12f),
                          theme::colours::orange);
@@ -250,11 +265,23 @@ void ProjectsPanel::listBoxItemClicked (int row, const juce::MouseEvent& e)
 
     const int rowWidth = projectList.getRowPosition (row, true).getWidth();
     const float deleteLeft = (float) rowWidth - rowDeleteMargin - rowDeleteWidth;
+    const float renameLeft = deleteLeft - rowButtonGap - rowRenameWidth;
 
     if ((float) e.x >= deleteLeft)
     {
         if (onDeleteProject != nullptr)
             onDeleteProject (projects[(size_t) row]);
+
+        return;
+    }
+
+    if ((float) e.x >= renameLeft)
+    {
+        if ((float) e.x <= renameLeft + rowRenameWidth)
+        {
+            if (onRenameProject != nullptr)
+                onRenameProject (projects[(size_t) row]);
+        }
 
         return;
     }

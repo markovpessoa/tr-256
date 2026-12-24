@@ -158,6 +158,44 @@ namespace
         const auto i = juce::jlimit (0, numTracks - 1, track);
         return skin3d::isDark() ? darkPalette[i] : lightPalette[i];
     }
+
+    juce::String sanitizeProjectFolderName (const juce::String& requestedName,
+                                            const juce::String& fallback)
+    {
+        juce::String clean = requestedName.trim();
+
+        if (clean.isEmpty())
+            clean = fallback;
+
+        juce::String safeName;
+        const juce::String forbidden ("<>:\"/\\|?*");
+
+        for (auto ch : clean)
+        {
+            if (ch < 32 || forbidden.containsChar (ch))
+            {
+                if (safeName.isNotEmpty() && ! safeName.endsWithChar (' '))
+                    safeName << ' ';
+            }
+            else
+            {
+                safeName << ch;
+            }
+        }
+
+        safeName = safeName.trim();
+
+        while (safeName.isNotEmpty() && (safeName.endsWithChar ('.') || safeName.endsWithChar (' ')))
+            safeName = safeName.dropLastCharacters (1);
+
+        if (safeName.isEmpty())
+            safeName = fallback;
+
+        if (safeName.length() > 60)
+            safeName = safeName.substring (0, 60).trimEnd();
+
+        return safeName;
+    }
 }
 
 // ===========================================================================
@@ -203,6 +241,10 @@ public:
         projectsPanel.onOpenProject = [this] (const juce::File& folder)
         {
             owner.openProjectFromLibrary (folder);
+        };
+        projectsPanel.onRenameProject = [this] (const juce::File& folder)
+        {
+            owner.renameProjectRequested (folder);
         };
         projectsPanel.onDeleteProject = [this] (const juce::File& folder)
         {
@@ -1624,6 +1666,9 @@ void MainComponent::applyHistoryState (const ProjectState& state)
     restoringHistory = true;
     project = state;
 
+    if (const auto folderName = projectFolder.getFileName(); folderName.isNotEmpty())
+        project.projectName = folderName;
+
     MixSnapshot mix;
     for (int t = 0; t < numTracks; ++t)
         mix.tracks[t] = project.tracks[(size_t) t].settings;
@@ -1939,8 +1984,8 @@ void MainComponent::loadProject (const juce::File& requested, bool isInitial)
         project.songNotes.clear();
     }
 
-    if (project.projectName.isEmpty())
-        project.projectName = folder.getFileName().isNotEmpty() ? folder.getFileName() : juce::String ("My Project");
+    const auto folderName = folder.getFileName();
+    project.projectName = folderName.isNotEmpty() ? folderName : juce::String ("My Project");
 
     MixSnapshot snap;
 
@@ -2097,8 +2142,12 @@ void MainComponent::saveProjectNow()
     project.songLyrics = stage->lyricsPanel.getContent();
     project.songNotes.clear();
 
-    if (project.projectName.isEmpty())
-        project.projectName = projectFolder.getFileName().isNotEmpty() ? projectFolder.getFileName() : juce::String ("My Project");
+    const auto folderName = projectFolder.getFileName();
+
+    if (folderName.isNotEmpty())
+        project.projectName = folderName;
+    else if (project.projectName.isEmpty())
+        project.projectName = "My Project";
 
     projectFile = ProjectState::projectFileForFolder (projectFolder);
     project.saveToFile (projectFile);
@@ -2381,38 +2430,7 @@ bool MainComponent::createNewProject (const juce::String& requestedName)
         return false;
     }
 
-    juce::String clean = requestedName.trim();
-
-    if (clean.isEmpty())
-        clean = "New Project";
-
-    juce::String safeName;
-    const juce::String forbidden ("<>:\"/\\|?*");
-
-    for (auto ch : clean)
-    {
-        if (ch < 32 || forbidden.containsChar (ch))
-        {
-            if (safeName.isNotEmpty() && ! safeName.endsWithChar (' '))
-                safeName << ' ';
-        }
-        else
-        {
-            safeName << ch;
-        }
-    }
-
-    safeName = safeName.trim();
-
-    while (safeName.isNotEmpty() && (safeName.endsWithChar ('.') || safeName.endsWithChar (' ')))
-        safeName = safeName.dropLastCharacters (1);
-
-    if (safeName.isEmpty())
-        safeName = "New Project";
-
-    if (safeName.length() > 60)
-        safeName = safeName.substring (0, 60).trimEnd();
-
+    const auto safeName = sanitizeProjectFolderName (requestedName, "New Project");
     juce::File newFolder = libraryRootFolder.getChildFile (safeName);
 
     if (newFolder.exists())
@@ -2493,6 +2511,251 @@ void MainComponent::openProjectFromLibrary (const juce::File& folder)
 
     loadProject (folder, false);
     stage->projectsPanel.setStatus ("Opened: " + folder.getFileName(), theme::colours::green);
+}
+
+void MainComponent::renameProjectRequested (const juce::File& requestedFolder)
+{
+    if (mode != Mode::live || stage == nullptr)
+        return;
+
+    if (exporting)
+    {
+        stage->projectsPanel.setStatus ("Wait for the export to finish", theme::colours::coral);
+        stage->toolbar.setStatus ("Wait for the export to finish", theme::colours::coral);
+        return;
+    }
+
+    if (engine.getTransportState() == TransportState::recording)
+    {
+        stage->projectsPanel.setStatus ("Stop recording before renaming a project", theme::colours::coral);
+        stage->toolbar.setStatus ("Stop recording before renaming a project", theme::colours::coral);
+        return;
+    }
+
+    if (engine.isSavingTracks())
+    {
+        stage->projectsPanel.setStatus ("Wait for the tracks to finish saving", theme::colours::coral);
+        stage->toolbar.setStatus ("Wait for the tracks to finish saving", theme::colours::coral);
+        return;
+    }
+
+    const auto folder = requestedFolder;
+    const bool directChild = libraryRootFolder.isDirectory()
+                             && folder.getParentDirectory().getFullPathName()
+                                    .equalsIgnoreCase (libraryRootFolder.getFullPathName());
+
+    if (! folder.isDirectory() || ! directChild || ! isSeisProjectFolder (folder))
+    {
+        refreshProjectsPanel();
+        stage->projectsPanel.setStatus ("Project folder not found", theme::colours::coral);
+        return;
+    }
+
+    if (folder.getFullPathName().equalsIgnoreCase (libraryRootFolder.getChildFile ("Backups").getFullPathName()))
+    {
+        stage->projectsPanel.setStatus ("Cannot rename the library Backups folder", theme::colours::coral);
+        return;
+    }
+
+    auto* window = new juce::AlertWindow ("Rename project",
+                                          "Enter a new name for \"" + folder.getFileName() + "\":",
+                                          juce::MessageBoxIconType::NoIcon,
+                                          this);
+    window->addTextEditor ("name", folder.getFileName(), "Project name");
+
+    if (auto* editor = window->getTextEditor ("name"))
+    {
+        editor->setInputRestrictions (60);
+        editor->selectAll();
+    }
+
+    window->addButton ("Rename", 1, juce::KeyPress (juce::KeyPress::returnKey));
+    window->addButton ("Cancel", 0, juce::KeyPress (juce::KeyPress::escapeKey));
+
+    juce::Component::SafePointer<MainComponent> safe (this);
+    juce::Component::SafePointer<juce::AlertWindow> safeWindow (window);
+    window->enterModalState (true, juce::ModalCallbackFunction::create (
+        [safe, safeWindow, folder] (int result)
+        {
+            if (result != 1 || safe == nullptr || safeWindow == nullptr)
+                return;
+
+            const auto newName = safeWindow->getTextEditorContents ("name");
+            safe->renameProjectTo (folder, newName);
+        }), true);
+}
+
+bool MainComponent::renameProjectTo (const juce::File& requestedFolder, const juce::String& requestedName)
+{
+    if (mode != Mode::live || stage == nullptr)
+        return false;
+
+    if (exporting)
+    {
+        stage->projectsPanel.setStatus ("Wait for the export to finish", theme::colours::coral);
+        stage->toolbar.setStatus ("Wait for the export to finish", theme::colours::coral);
+        return false;
+    }
+
+    if (engine.getTransportState() == TransportState::recording)
+    {
+        stage->projectsPanel.setStatus ("Stop recording before renaming a project", theme::colours::coral);
+        stage->toolbar.setStatus ("Stop recording before renaming a project", theme::colours::coral);
+        return false;
+    }
+
+    if (engine.isSavingTracks())
+    {
+        stage->projectsPanel.setStatus ("Wait for the tracks to finish saving", theme::colours::coral);
+        stage->toolbar.setStatus ("Wait for the tracks to finish saving", theme::colours::coral);
+        return false;
+    }
+
+    const auto folder = requestedFolder;
+    const bool directChild = libraryRootFolder.isDirectory()
+                             && folder.getParentDirectory().getFullPathName()
+                                    .equalsIgnoreCase (libraryRootFolder.getFullPathName());
+
+    if (! folder.isDirectory() || ! directChild || ! isSeisProjectFolder (folder))
+    {
+        refreshProjectsPanel();
+        stage->projectsPanel.setStatus ("Project folder not found", theme::colours::coral);
+        stage->toolbar.setStatus ("Project folder not found", theme::colours::coral);
+        return false;
+    }
+
+    const auto backupsFolder = libraryRootFolder.getChildFile ("Backups");
+
+    if (folder.getFullPathName().equalsIgnoreCase (backupsFolder.getFullPathName()))
+    {
+        stage->projectsPanel.setStatus ("Cannot rename the library Backups folder", theme::colours::coral);
+        stage->toolbar.setStatus ("Cannot rename the library Backups folder", theme::colours::coral);
+        return false;
+    }
+
+    const auto oldName = folder.getFileName();
+    const auto newName = sanitizeProjectFolderName (requestedName, {});
+
+    if (newName.isEmpty())
+    {
+        stage->projectsPanel.setStatus ("Invalid project name", theme::colours::coral);
+        stage->toolbar.setStatus ("Invalid project name", theme::colours::coral);
+        return false;
+    }
+
+    if (newName.equalsIgnoreCase (oldName))
+    {
+        stage->projectsPanel.setStatus ("Project name unchanged", theme::colours::mute);
+        return false;
+    }
+
+    const auto targetFolder = libraryRootFolder.getChildFile (newName);
+
+    if (targetFolder.getFullPathName().equalsIgnoreCase (backupsFolder.getFullPathName()))
+    {
+        stage->projectsPanel.setStatus ("Cannot use the reserved name Backups", theme::colours::coral);
+        stage->toolbar.setStatus ("Cannot use the reserved name Backups", theme::colours::coral);
+        return false;
+    }
+
+    if (targetFolder.exists())
+    {
+        stage->projectsPanel.setStatus ("A project or folder named \"" + newName + "\" already exists",
+                                        theme::colours::coral);
+        stage->toolbar.setStatus ("A project or folder named \"" + newName + "\" already exists",
+                                  theme::colours::coral);
+        return false;
+    }
+
+    const bool isCurrent = folder.getFullPathName().equalsIgnoreCase (projectFolder.getFullPathName());
+
+    juce::File oldRec = ProjectState::projectFileForFolder (folder);
+
+    if (! oldRec.existsAsFile())
+    {
+        oldRec = juce::File();
+
+        for (const auto& entry : juce::RangedDirectoryIterator (folder, false, "*.rec",
+                                                                 juce::File::findFiles))
+        {
+            oldRec = entry.getFile();
+            break;
+        }
+    }
+
+    const auto oldRecName = oldRec.getFileName();
+    const auto renamedRec = folder.getChildFile (newName + ".rec");
+    bool recRenamed = false;
+
+    if (oldRec.existsAsFile() && oldRec.getFileName() != renamedRec.getFileName())
+    {
+        if (renamedRec.existsAsFile())
+        {
+            stage->projectsPanel.setStatus ("A file named \"" + renamedRec.getFileName()
+                                                + "\" already exists in the project folder",
+                                            theme::colours::coral);
+            stage->toolbar.setStatus ("A file named \"" + renamedRec.getFileName()
+                                          + "\" already exists in the project folder",
+                                      theme::colours::coral);
+            return false;
+        }
+
+        if (! oldRec.moveFileTo (renamedRec))
+        {
+            stage->projectsPanel.setStatus ("Could not rename the project file - project kept",
+                                            theme::colours::coral);
+            stage->toolbar.setStatus ("Could not rename the project file - project kept",
+                                      theme::colours::coral);
+            return false;
+        }
+
+        recRenamed = true;
+    }
+
+    bool moved = folder.moveFileTo (targetFolder);
+
+    if (! moved && folder.copyDirectoryTo (targetFolder))
+    {
+        if (folder.deleteRecursively())
+            moved = true;
+        else
+            targetFolder.deleteRecursively();
+    }
+
+    if (! moved)
+    {
+        if (targetFolder.exists())
+            targetFolder.deleteRecursively();
+
+        if (recRenamed && renamedRec.existsAsFile())
+            renamedRec.moveFileTo (folder.getChildFile (oldRecName));
+
+        stage->projectsPanel.setStatus ("Could not rename the project - it was kept", theme::colours::coral);
+        stage->toolbar.setStatus ("Could not rename the project - it was kept", theme::colours::coral);
+        return false;
+    }
+
+    if (isCurrent)
+    {
+        projectFolder = targetFolder;
+        projectFile = ProjectState::projectFileForFolder (targetFolder);
+        engine.setProjectFolder (targetFolder);
+        project.projectName = newName;
+
+        if (rememberProjectFolder)
+            rememberProject (targetFolder);
+
+        saveProjectNow();
+        stage->toolbar.setProjectName (project.projectName);
+    }
+
+    refreshProjectsPanel();
+
+    const auto message = "Project renamed: " + oldName + " -> " + newName;
+    stage->projectsPanel.setStatus (message, theme::colours::green);
+    stage->toolbar.setStatus (message, theme::colours::mute);
+    grabKeyboardFocus();
+    return true;
 }
 
 void MainComponent::deleteProjectRequested (const juce::File& requestedFolder)
