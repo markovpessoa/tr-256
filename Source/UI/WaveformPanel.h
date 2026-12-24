@@ -58,6 +58,12 @@ public:
     void setSnapEnabled (bool shouldSnap);
     bool isSnapEnabled() const noexcept { return snapEnabled; }
     void setGridBpm (float bpm);
+
+    /** When enabled, the waveform/clip/grid/punch/playhead drawing is clipped
+        to the IN..OUT region: everything outside IN/OUT is omitted from the
+        waveform view (the IN/OUT markers remain visible). */
+    void setTrimOnlyEnabled (bool shouldShow);
+    bool isTrimOnlyEnabled() const noexcept { return trimOnlyEnabled; }
     void setTimelineSeconds (double seconds);
 
     /** Horizontal waveform zoom/pan (mouse wheel zooms around the pointer,
@@ -165,6 +171,7 @@ private:
     std::vector<ClipLane> clipLanes;
     bool clipEditingEnabled { true };
     bool snapEnabled { true };
+    bool trimOnlyEnabled { false };
     static constexpr float waveHeight = 64.0f;
     static constexpr int rollingCount = 360;
     static constexpr float horizontalPadding = 4.0f;
@@ -189,6 +196,7 @@ private:
 
     MarkerButton gridButton;
     MarkerButton snapButton;
+    MarkerButton trimOnlyButton;
     MarkerButton markInButton;
     MarkerButton markOutButton;
     MarkerButton punchButton;

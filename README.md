@@ -189,8 +189,18 @@ a 1 brilhante; damping do Freeverb), no painel **em cima do master**.
     geral na posição temporal exata de cada compasso (ex.: 120 BPM = linhas a
     cada 2 s). Desligado por padrão; acompanha mudanças de BPM e duração da
     linha do tempo; fica oculto no modo rolante da gravação. Os botões
-    **GRID/SNAP/IN/OUT/PUNCH IN/PUNCH OUT** ficam dentro de pílulas escuras com
-    texto creme/realce para contraste sobre o laranja.
+    **GRID/SNAP/IN/OUT ONLY/IN/OUT/PUNCH IN/PUNCH OUT** ficam dentro de pílulas
+    escuras com texto creme/realce para contraste sobre o laranja.
+  - **IN/OUT ONLY**: o botão **IN/OUT ONLY** (ao lado de GRID/SNAP) ativa um
+    modo de exibição da waveform que **omite tudo o que está fora da área
+    marcada por IN/OUT** (envelope da waveform, grid, faixas de clipes em Solo,
+    marcadores de punch e playhead são recortados ao intervalo IN..OUT; fora
+    dele o visor fica vazio, sem o escurecimento translúcido). As linhas,
+    bandeirinhas e rótulos **IN**/**OUT** continuam visíveis nas bordas para
+    ajuste; sem IN e/ou OUT marcados o botão não altera a visão, e no modo
+    rolante de gravação o recorte fica suspenso. Desligado por padrão; é só de
+    visualização (não altera áudio, playback, exportação nem o `.rec`) e o
+    botão fica aceso quando ativo.
 - **UNDO / REDO (barra superior)**: os botões **UNDO** e **REDO**, no início
   do grupo direito da barra, desfazem e refazem até 50 passos de edição do projeto (mover,
   aparar, fatiar, duplicar e deletar clipes; knobs, faders, M/S/arm e fontes;
@@ -237,10 +247,12 @@ a 1 brilhante; damping do Freeverb), no painel **em cima do master**.
   editor está em foco. O botão fica aceso quando o painel está aberto. O painel
   lateral usa paleta neutra em creme/cinza (sem azul): o `X` e a seleção de
   texto usam creme quente, enquanto o texto digitado permanece creme.
-- **GRID / IN / OUT / PUNCH IN / PUNCH OUT**: botões compactos (18 px de
-  altura) no **canto superior direito da tela da waveform** — `GRID` ativa o
-  grid minimalista de compassos, `IN`/`OUT` marcam o trim, `PUNCH IN`/`PUNCH OUT`
-  armam os pontos de punch; os marcadores são desenhados sobre a waveform.
+- **GRID / SNAP / IN/OUT ONLY / IN / OUT / PUNCH IN / PUNCH OUT**: botões
+  compactos (18 px de altura) no **canto superior direito da tela da waveform** —
+  `GRID` ativa o grid minimalista de compassos, `SNAP` liga o snap ao grid (aceso
+  por padrão), `IN/OUT ONLY` omite a exibição fora do intervalo IN..OUT (veja
+  abaixo), `IN`/`OUT` marcam o trim, `PUNCH IN`/`PUNCH OUT` armam os pontos de
+  punch; os marcadores são desenhados sobre a waveform.
 
 ### IN / OUT (trim) e Punch-in / Punch-out
 
@@ -249,7 +261,8 @@ a 1 brilhante; damping do Freeverb), no painel **em cima do master**.
   não durante gravação/exportação; intervalo mínimo de 20 ms). Os marcadores
   aparecem na waveform como linhas em **vermelho muito escuro** (`#2b0b08`)
   com bandeirinhas e rótulos `IN`/`OUT`; as áreas fora do intervalo ficam
-  escurecidas com tinta translúcida. Durante o PLAY, o
+  escurecidas com tinta translúcida (ou totalmente omitidas no visor com o
+  botão **IN/OUT ONLY** ativo). Durante o PLAY, o
   playhead começa no **IN** (se estiver antes ou depois do OUT) e para no
   **OUT**; clicar/arrastar na waveform ou fazer scrub com o transporte rodando
   fica limitado ao intervalo (parado é possível posicionar livremente para
@@ -1122,7 +1135,7 @@ Source/
     MasterStrip.h/.cpp               overlay do master 3D (Light: HIGH/MID/LOW/COMP/SAT; Analog_01 atual: COMP/LOW/HIGH/SAT com medidor Bus Comp `BusCompMeter` e MID antigo oculto, fader, 2 medidores L/R na fenda preta de 29,60 px; sem knob GAIN nem os 4 pontos de GR quando o Bus Comp existe)
     ReverbPanel.h/.cpp               overlay do reverb 3D (LEVEL/TIME/PRE-DELAY/TONE)
     DeckPanel.h/.cpp                 ReelPanel (quadros Tape_XXXX.png), VuPanel (agulha recortada pela caixa `UV-L`/`UV-R` e pivotada em `VU-center-L/R`), CounterPanel (dígitos), TransportButton 3D (REW/STOP/PLAY/PAUSE/FFW/REC em X/Y do export_ui, STOP 103 px)
-    WaveformPanel.h/.cpp             visor full-width (1702x86): waveform em tinta escura no Light e verde de display antigo sobre preto no Analog_01, zoom pela roda do mouse e pan arrastando com o botão do meio (duplo clique restaura a visão completa), grid de compassos, faixas de clipes no Solo (linhas empilhadas por camada; arrastar corpo para mover, laterais para aparar, fatiar no playhead, duplicar, deletar; snap ao grid), marcadores e botões GRID/SNAP/IN/OUT/PUNCH IN/PUNCH OUT com cores por skin
+    WaveformPanel.h/.cpp             visor full-width (1702x86): waveform em tinta escura no Light e verde de display antigo sobre preto no Analog_01, zoom pela roda do mouse e pan arrastando com o botão do meio (duplo clique restaura a visão completa), grid de compassos, modo IN/OUT ONLY que recorta a exibição da waveform/grid/clipes/punch/playhead ao intervalo IN..OUT omitindo o resto, faixas de clipes no Solo (linhas empilhadas por camada; arrastar corpo para mover, laterais para aparar, fatiar no playhead, duplicar, deletar; snap ao grid), marcadores e botões GRID/SNAP/IN/OUT ONLY/IN/OUT/PUNCH IN/PUNCH OUT com cores por skin
     Toolbar.h/.cpp                   barra de comandos sobreposta à top-bar do render (projeto, status, METRÔNOMO + volume + LEDs de tempo + BPM, UNDO/REDO, MONITOR/LYRICS/PROJECT/EXPORT/SETTINGS): botões e pílula de BPM preenchidos em cinza claro com texto cinza escuro e destaque/estado ativo apenas em tons de cinza (contorno escuro espesso, sem cores accent; volume e pontos de batida neutros); textos diretos da barra em cinza muito claro no Analog_01 e em grafite no Light
     ProjectsPanel.h/.cpp             painel lateral direito real (441x1080, mesma arte Painel-lateral.png do skin ativo) da biblioteca de projetos com paleta neutra creme/cinza (sem azul): CURRENT PROJECT, caminho da pasta-base, CHANGE FOLDER/REFRESH, lista de projetos clicável com OPEN, RENAME (diálogo com nome atual; renomeia pasta e `.rec` e atualiza o projeto aberto) e DELETE por linha (confirmação move a pasta para Backups; o projeto aberto abre o próximo), campo de nome + NEW PROJECT, status, X (mutuamente exclusivo com LyricsPanel; alterna sem redimensionar a janela)
     LyricsPanel.h/.cpp               painel lateral direito real (441x1080, arte Painel-lateral.png do skin ativo) com um único editor multilinha em creme (sem azul; seleção/foco creme quente) para letras e anotações, contagem de caracteres, X para fechar e salvamento automático no campo `lyrics` do `.rec`
@@ -1287,6 +1300,16 @@ todas as pistas → soma no bus master + retorno do reverb (Freeverb com pré-de
   altura do cap em volta dos limites do path). O `--render-preview` do
   Analog_01 (valor 0,7 → centro Y ≈ 775 px) e o do Light (curso fixo
   698..916 px) foram conferidos; F5/skin switch/restart relê o SVG.
+- **IN/OUT ONLY na waveform (verificado ao vivo em pasta temporária
+  isolada)**: projeto com `Pista 1.wav` de 8 s e `trimStart = 2,0`,
+  `trimEnd = 6,0` no `.rec` mostrou os marcadores IN (25%) e OUT (75%) e, com
+  o novo botão **IN/OUT ONLY** desligado, a waveform completa com as áreas
+  externas escurecidas. Um clique no botão o acendeu e deixou apenas a waveform
+  entre 25% e 75% desenhada (grid, clipes, punch e playhead também recortados;
+  fora do trecho o visor ficou vazio, mantendo as linhas/badeirinhas IN/OUT nas
+  bordas); um segundo clique restaurou a exibição completa e o escurecimento
+  externo. O botão foi conferido nos dois skins e o preview mostra a nova
+  pílula `IN/OUT ONLY` entre SNAP e IN.
 - **Medidor Bus Comp do master (verificado ao vivo em pasta temporária
   isolada)**: com `bus-comp-screen`/`bus-comp-center` no SVG externo e o novo
   fundo, a agulha aparece apenas dentro da tela azul (recortada pelo

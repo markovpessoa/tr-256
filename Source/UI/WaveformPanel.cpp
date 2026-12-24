@@ -37,6 +37,7 @@ namespace
 WaveformPanel::WaveformPanel()
     : gridButton ("GRID", theme::colours::orange),
       snapButton ("SNAP", theme::colours::orange),
+      trimOnlyButton ("IN/OUT ONLY", theme::colours::orange),
       markInButton ("IN", theme::colours::coral),
       markOutButton ("OUT", theme::colours::coral),
       punchButton ("PUNCH IN", theme::colours::orange),
@@ -44,7 +45,8 @@ WaveformPanel::WaveformPanel()
 {
     setMouseCursor (juce::MouseCursor::PointingHandCursor);
 
-    for (auto* button : { &gridButton, &snapButton, &markInButton, &markOutButton, &punchButton, &punchOutButton })
+    for (auto* button : { &gridButton, &snapButton, &trimOnlyButton, &markInButton,
+                          &markOutButton, &punchButton, &punchOutButton })
     {
         button->setOnOrangeSurface (true);
         addAndMakeVisible (*button);
@@ -53,6 +55,7 @@ WaveformPanel::WaveformPanel()
     gridButton.setTooltip ("Show minimalist bar grid (4/4 at the metronome BPM)");
     snapButton.setTooltip ("Snap clip edits to the bar grid (move, trim, slice, duplicate); hold Alt while dragging to bypass");
     snapButton.setActive (true);
+    trimOnlyButton.setTooltip ("Omit everything outside the IN/OUT region from the waveform view (requires IN and/or OUT marked)");
     markInButton.setTooltip ("Set IN (trim start) at the playhead");
     markOutButton.setTooltip ("Set OUT (trim end) at the playhead");
     punchButton.setTooltip ("Arm punch-in at the playhead: REC pre-rolls, then records from the punch-in point");
@@ -61,6 +64,7 @@ WaveformPanel::WaveformPanel()
 
     gridButton.onClick = [this] { setGridEnabled (! gridEnabled); };
     snapButton.onClick = [this] { setSnapEnabled (! snapEnabled); };
+    trimOnlyButton.onClick = [this] { setTrimOnlyEnabled (! trimOnlyEnabled); };
     markInButton.onClick = [this] { if (onMarkIn != nullptr) onMarkIn(); };
     markOutButton.onClick = [this] { if (onMarkOut != nullptr) onMarkOut(); };
     punchButton.onClick = [this] { if (onPunchToggle != nullptr) onPunchToggle(); };
@@ -83,6 +87,16 @@ void WaveformPanel::setSnapEnabled (bool shouldSnap)
     {
         snapEnabled = shouldSnap;
         snapButton.setActive (snapEnabled);
+        repaint();
+    }
+}
+
+void WaveformPanel::setTrimOnlyEnabled (bool shouldShow)
+{
+    if (trimOnlyEnabled != shouldShow)
+    {
+        trimOnlyEnabled = shouldShow;
+        trimOnlyButton.setActive (trimOnlyEnabled);
         repaint();
     }
 }
@@ -655,12 +669,15 @@ void WaveformPanel::resized()
     const float gridW = 46.0f;
     const float snapW = 42.0f;
     const float snapGap = 4.0f;
+    const float onlyW = 80.0f;
+    const float onlyGap = 4.0f;
     const float gridGap = 10.0f;
     const float inW = 34.0f;
     const float outW = 36.0f;
     const float punchInW = 62.0f;
     const float punchOutW = 70.0f;
-    const float totalW = gridW + snapGap + snapW + gridGap + inW + gap + outW + gap + punchInW + gap + punchOutW;
+    const float totalW = gridW + snapGap + snapW + onlyGap + onlyW + gridGap
+                         + inW + gap + outW + gap + punchInW + gap + punchOutW;
     const float btnH = 18.0f;
     const float y = 3.0f;
     float x = (float) getWidth() - 8.0f - totalW;
@@ -670,7 +687,10 @@ void WaveformPanel::resized()
     x += gridW + snapGap;
     snapButton.setBounds ((int) std::lround (x), (int) std::lround (y),
                           (int) std::lround (snapW), (int) std::lround (btnH));
-    x += snapW + gridGap;
+    x += snapW + onlyGap;
+    trimOnlyButton.setBounds ((int) std::lround (x), (int) std::lround (y),
+                              (int) std::lround (onlyW), (int) std::lround (btnH));
+    x += onlyW + gridGap;
     markInButton.setBounds ((int) std::lround (x), (int) std::lround (y),
                             (int) std::lround (inW), (int) std::lround (btnH));
     x += inW + gap;
@@ -832,56 +852,98 @@ void WaveformPanel::paint (juce::Graphics& g)
         }
     }
 
-    if (values.size() < 2)
+    const float viewLeft = waveX;
+    const float viewRight = waveX + waveW;
+    const float lineTop = waveY - 5.0f;
+    const float lineBottom = waveY + waveH + 4.0f;
+    const bool hasTrimIn = trimStart > 1.0e-6;
+    const bool hasTrimOut = trimEnd < 1.0 - 1.0e-6;
+    const float inX = xForTime (trimStart * timelineSeconds);
+    const float outX = xForTime (trimEnd * timelineSeconds);
+    const bool hideOutsideTrim = trimOnlyEnabled && ! rollingMode && timelineSeconds > 0.0
+                                 && (hasTrimIn || hasTrimOut);
+    const float trimClipLeft = hideOutsideTrim ? juce::jlimit (viewLeft, viewRight, inX) : viewLeft;
+    const float trimClipRight = hideOutsideTrim ? juce::jlimit (viewLeft, viewRight, outX) : viewRight;
+    const bool trimClipValid = trimClipRight > trimClipLeft + 0.01f;
+
+    auto clipToTrimIfNeeded = [&] (juce::Graphics& gr)
     {
-        // Empty state: a flat centre line instead of a row of dots.
-        g.setColour (dark ? theme::dark::displayGreen.withAlpha (0.65f)
-                          : theme::light::waveformInk.withAlpha (0.62f));
-        g.fillRoundedRectangle (waveX, cy - 1.0f, waveW, 2.0f, 1.0f);
-    }
-    else
+        if (! hideOutsideTrim)
+            return;
+
+        gr.reduceClipRegion ((int) std::floor (trimClipLeft), 0,
+                             (int) std::ceil (trimClipRight - trimClipLeft) + 1,
+                             getHeight());
+    };
+
+    // ---- Waveform envelope --------------------------------------------------
+    if (! (hideOutsideTrim && ! trimClipValid))
     {
-        // Traditional filled waveform: a symmetric envelope (top edge left to
-        // right, bottom edge right back to left) closed and filled with the
-        // accent colour, plus a thin brighter outline for crisp edges.
-        juce::Path shape;
-        const auto n = values.size();
-        const auto xAt = [waveX, waveW, n] (size_t i) -> float
+        g.saveState();
+        clipToTrimIfNeeded (g);
+
+        if (values.size() < 2)
         {
-            return n > 1 ? waveX + (float) i / (float) (n - 1) * waveW : waveX + waveW * 0.5f;
-        };
-        const auto halfAt = [&values, ampScale] (size_t i) -> float
+            // Empty state: a flat centre line instead of a row of dots.
+            g.setColour (dark ? theme::dark::displayGreen.withAlpha (0.65f)
+                              : theme::light::waveformInk.withAlpha (0.62f));
+            g.fillRoundedRectangle (waveX, cy - 1.0f, waveW, 2.0f, 1.0f);
+        }
+        else
         {
-            return juce::jmax (0.7f, juce::jlimit (0.02f, 1.0f, values[i]) * ampScale);
-        };
+            // Traditional filled waveform: a symmetric envelope (top edge left
+            // to right, bottom edge right back to left) closed and filled with
+            // the accent colour, plus a thin brighter outline for crisp edges.
+            juce::Path shape;
+            const auto n = values.size();
+            const auto xAt = [waveX, waveW, n] (size_t i) -> float
+            {
+                return n > 1 ? waveX + (float) i / (float) (n - 1) * waveW : waveX + waveW * 0.5f;
+            };
+            const auto halfAt = [&values, ampScale] (size_t i) -> float
+            {
+                return juce::jmax (0.7f, juce::jlimit (0.02f, 1.0f, values[i]) * ampScale);
+            };
 
-        shape.startNewSubPath (xAt (0), cy - halfAt (0));
+            shape.startNewSubPath (xAt (0), cy - halfAt (0));
 
-        for (size_t i = 1; i < n; ++i)
-            shape.lineTo (xAt (i), cy - halfAt (i));
+            for (size_t i = 1; i < n; ++i)
+                shape.lineTo (xAt (i), cy - halfAt (i));
 
-        for (size_t i = n; i-- > 0;)
-            shape.lineTo (xAt (i), cy + halfAt (i));
+            for (size_t i = n; i-- > 0;)
+                shape.lineTo (xAt (i), cy + halfAt (i));
 
-        shape.closeSubPath();
+            shape.closeSubPath();
 
-        const auto waveColour = dark ? theme::dark::displayGreen : theme::light::waveformInk;
-        g.setColour (waveColour.withAlpha (dark ? 0.80f : 0.76f));
-        g.fillPath (shape);
-        g.setColour (waveColour);
-        g.strokePath (shape, juce::PathStrokeType (1.1f,
-                                                   juce::PathStrokeType::curved,
-                                                   juce::PathStrokeType::rounded));
+            const auto waveColour = dark ? theme::dark::displayGreen : theme::light::waveformInk;
+            g.setColour (waveColour.withAlpha (dark ? 0.80f : 0.76f));
+            g.fillPath (shape);
+            g.setColour (waveColour);
+            g.strokePath (shape, juce::PathStrokeType (1.1f,
+                                                       juce::PathStrokeType::curved,
+                                                       juce::PathStrokeType::rounded));
+        }
+
+        g.restoreState();
     }
 
     // All waveform/overlay drawing below is clipped to the visor area so a
     // zoomed clip or marker outside the visible range never leaks over the
     // surrounding faceplate or corner buttons.
-    const float viewLeft = waveX;
-    const float viewRight = waveX + waveW;
     g.saveState();
     g.reduceClipRegion ((int) std::floor (viewLeft), 0,
                         (int) std::ceil (waveW) + 1, getHeight());
+
+    if (hideOutsideTrim)
+    {
+        if (! trimClipValid)
+        {
+            g.restoreState();
+            return;
+        }
+
+        clipToTrimIfNeeded (g);
+    }
 
     // ---- Minimalist bar-only grid -------------------------------------------
     if (gridEnabled && ! rollingMode && timelineSeconds > 0.0)
@@ -912,22 +974,16 @@ void WaveformPanel::paint (juce::Graphics& g)
     drawClipLanes (g, waveX, waveW);
 
     // ---- IN / OUT trim range ------------------------------------------------
-    const float lineTop = waveY - 5.0f;
-    const float lineBottom = waveY + waveH + 4.0f;
-    const bool hasTrimIn = trimStart > 1.0e-6;
-    const bool hasTrimOut = trimEnd < 1.0 - 1.0e-6;
-    const float inX = xForTime (trimStart * timelineSeconds);
-    const float outX = xForTime (trimEnd * timelineSeconds);
-
+    // No frame here: the black glass display window is baked into the 3D
+    // faceplate behind this component.
+    auto drawTrimRangeMarkers = [&] (bool drawShading, bool drawMarkers)
     {
-        // No frame here: the black glass display window is baked into the 3D
-        // faceplate behind this component.
         if (hasTrimIn)
         {
             const auto trimColour = dark ? theme::colours::coral : theme::light::waveformTrim;
             const float shadeRight = juce::jlimit (viewLeft, viewRight, inX);
 
-            if (shadeRight > viewLeft)
+            if (drawShading && shadeRight > viewLeft)
             {
                 g.setColour (dark ? theme::colours::bg.withAlpha (0.78f)
                                   : theme::light::waveformInk.withAlpha (0.40f));
@@ -935,7 +991,7 @@ void WaveformPanel::paint (juce::Graphics& g)
                                                     lineBottom - lineTop));
             }
 
-            if (inX >= viewLeft - 0.5f && inX <= viewRight + 0.5f)
+            if (drawMarkers && inX >= viewLeft - 0.5f && inX <= viewRight + 0.5f)
             {
                 g.setColour (trimColour);
                 g.drawLine (inX, lineTop, inX, lineBottom, 1.8f);
@@ -954,7 +1010,7 @@ void WaveformPanel::paint (juce::Graphics& g)
             const auto trimColour = dark ? theme::colours::coral : theme::light::waveformTrim;
             const float shadeLeft = juce::jlimit (viewLeft, viewRight, outX);
 
-            if (shadeLeft < viewRight)
+            if (drawShading && shadeLeft < viewRight)
             {
                 g.setColour (dark ? theme::colours::bg.withAlpha (0.78f)
                                   : theme::light::waveformInk.withAlpha (0.40f));
@@ -962,7 +1018,7 @@ void WaveformPanel::paint (juce::Graphics& g)
                                                     lineBottom - lineTop));
             }
 
-            if (outX >= viewLeft - 0.5f && outX <= viewRight + 0.5f)
+            if (drawMarkers && outX >= viewLeft - 0.5f && outX <= viewRight + 0.5f)
             {
                 g.setColour (trimColour);
                 g.drawLine (outX, lineTop, outX, lineBottom, 1.8f);
@@ -975,8 +1031,12 @@ void WaveformPanel::paint (juce::Graphics& g)
                                  theme::font (theme::Weight::semibold, 9.0f, 0.08f), trimColour);
             }
         }
+    };
 
-        if (punchMarkerVisible)
+    drawTrimRangeMarkers (! hideOutsideTrim, ! hideOutsideTrim);
+
+    if (punchMarkerVisible)
+    {
         {
             const float punchX = xForTime (punchMarker * timelineSeconds);
             const juce::Colour punchColour = dark ? juce::Colour (0xffffa53a)
@@ -1034,6 +1094,17 @@ void WaveformPanel::paint (juce::Graphics& g)
     }
 
     g.restoreState();
+
+    if (hideOutsideTrim && trimClipValid)
+    {
+        // Redraw the IN/OUT boundary markers over the cropped view so their
+        // lines/labels/flags are not half-clipped by the trim-only crop.
+        g.saveState();
+        g.reduceClipRegion ((int) std::floor (viewLeft), 0,
+                            (int) std::ceil (waveW) + 1, getHeight());
+        drawTrimRangeMarkers (false, true);
+        g.restoreState();
+    }
 }
 
 void WaveformPanel::seekFromPosition (juce::Point<float> position)
