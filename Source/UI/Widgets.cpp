@@ -553,6 +553,65 @@ void LedMeter::paint (juce::Graphics& g)
 }
 
 // ---------------------------------------------------------------------------
+// LimiterGrMeter
+// ---------------------------------------------------------------------------
+
+void LimiterGrMeter::setReductionDb (float newReductionDb, float dt)
+{
+    newReductionDb = juce::jmax (0.0f, newReductionDb);
+    const float target = juce::jlimit (0.0f, 1.0f, newReductionDb / fullScaleDb)
+                             * (float) segments;
+    const float previousLit = lit;
+
+    if (target >= lit)
+        lit = target;
+    else
+        lit = juce::jmax (target, lit - juce::jmax (0.0f, dt) * (float) segments / 0.30f);
+
+    if (std::abs (newReductionDb - reductionDb) > 0.004f
+        || std::abs (lit - previousLit) > 0.01f)
+    {
+        reductionDb = newReductionDb;
+        repaint();
+    }
+}
+
+void LimiterGrMeter::paint (juce::Graphics& g)
+{
+    const auto bounds = getLocalBounds().toFloat();
+
+    if (bounds.getWidth() < 6.0f || bounds.getHeight() < 12.0f)
+        return;
+
+    // The dark recess is baked into the faceplate; draw the LED ladder inset
+    // so the bezel stays visible around it.
+    const auto inner = bounds.reduced (2.0f, 1.5f);
+    const float gap = 1.2f;
+    const float segH = (inner.getHeight() - gap * (float) (segments - 1)) / (float) segments;
+
+    if (segH <= 0.0f)
+        return;
+
+    const int count = juce::jlimit (0, segments, (int) std::lround (lit));
+    constexpr int yellowStart = 7; // ~58% full scale
+    constexpr int redStart = 10;   // ~83% full scale
+
+    for (int i = 0; i < segments; ++i)
+    {
+        const float y = inner.getBottom() - (float) (i + 1) * segH - (float) i * gap;
+        const juce::Colour base = i >= redStart ? theme::dark::meterRed
+                                : i >= yellowStart ? theme::dark::meterYellow
+                                                   : theme::dark::meterGreen;
+        const bool on = i < count;
+        const auto colour = on ? base : base.withMultipliedBrightness (0.22f).withAlpha (0.90f);
+
+        g.setColour (colour);
+        g.fillRoundedRectangle (inner.getX(), y, inner.getWidth(), segH,
+                                juce::jmin (1.0f, segH * 0.4f));
+    }
+}
+
+// ---------------------------------------------------------------------------
 // GrLeds
 // ---------------------------------------------------------------------------
 

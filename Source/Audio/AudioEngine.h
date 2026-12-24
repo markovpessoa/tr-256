@@ -446,6 +446,7 @@ private:
     std::atomic<float> masterPeakLeft { 0.0f };
     std::atomic<float> masterPeakRight { 0.0f };
     std::atomic<float> inputPeak { 0.0f };
+    juce::SmoothedValue<float> monitorOutGain;
 
     bool suppressDeviceSave { false };
     juce::File projectFolder;

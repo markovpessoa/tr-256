@@ -23,11 +23,14 @@ MasterStrip::MasterStrip (Parameters& parameters)
       eqLowKnob ("Low", theme::colours::coral, 0.5f, false, true, 38.0f),
       compThreshKnob ("Thresh", theme::colours::green, 0.3f, false, true, 38.0f),
       satKnob ("Sat", theme::colours::orange, 0.35f, false, true, 38.0f),
+      gainOutKnob ("Gain Out", theme::colours::blue, 0.72f, false, true, 38.0f),
+      monitorOutKnob ("Monitor Out", theme::colours::blue, 0.70710678f, false, true, 125.0f),
       meterL (true, 16),
       meterR (true, 16),
       fader (theme::colours::coral, 0.72f)
 {
-    for (auto* knob : { &eqHighKnob, &eqMidKnob, &eqLowKnob, &compThreshKnob, &satKnob })
+    for (auto* knob : { &eqHighKnob, &eqMidKnob, &eqLowKnob, &compThreshKnob, &satKnob,
+                        &gainOutKnob, &monitorOutKnob })
     {
         knob->setSkin3D (true);
     }
@@ -37,6 +40,11 @@ MasterStrip::MasterStrip (Parameters& parameters)
     eqLowKnob.setSkinKnobSeries (skin3d::KnobSeries::masterLow);
     compThreshKnob.setSkinKnobSeries (skin3d::KnobSeries::masterComp);
     satKnob.setSkinKnobSeries (skin3d::KnobSeries::masterSat);
+    gainOutKnob.setSkinKnobSeries (skin3d::KnobSeries::masterGainOut);
+    monitorOutKnob.setSkinKnobSeries (skin3d::KnobSeries::masterMonitorOut);
+
+    gainOutKnob.setTooltip ("GAIN OUT (master output gain before the limiter)");
+    monitorOutKnob.setTooltip ("MONITOR OUT (live monitoring level; not part of the exported mix)");
 
     fader.setSkin3D (true);
 
@@ -45,18 +53,24 @@ MasterStrip::MasterStrip (Parameters& parameters)
     addAndMakeVisible (eqLowKnob);
     addAndMakeVisible (compThreshKnob);
     addAndMakeVisible (satKnob);
+    addAndMakeVisible (gainOutKnob);
+    addAndMakeVisible (monitorOutKnob);
     addAndMakeVisible (grLeds);
     addAndMakeVisible (compMeter);
     compMeter.setVisible (false);
     addAndMakeVisible (meterL);
     addAndMakeVisible (meterR);
     addAndMakeVisible (fader);
+    addAndMakeVisible (limiterMeter);
+    limiterMeter.setVisible (false);
 
     eqHighKnob.onValueChange = [this] (float v) { params.masterEqHigh.store (v, std::memory_order_relaxed); notifyChanged(); };
     eqMidKnob.onValueChange = [this] (float v) { params.masterEqMid.store (v, std::memory_order_relaxed); notifyChanged(); };
     eqLowKnob.onValueChange = [this] (float v) { params.masterEqLow.store (v, std::memory_order_relaxed); notifyChanged(); };
     compThreshKnob.onValueChange = [this] (float v) { params.masterCompThresh.store (v, std::memory_order_relaxed); notifyChanged(); };
     satKnob.onValueChange = [this] (float v) { params.masterSaturation.store (v, std::memory_order_relaxed); notifyChanged(); };
+    gainOutKnob.onValueChange = [this] (float v) { params.masterFader.store (v, std::memory_order_relaxed); notifyChanged(); };
+    monitorOutKnob.onValueChange = [this] (float v) { params.masterMonitorOut.store (v, std::memory_order_relaxed); notifyChanged(); };
     fader.onValueChange = [this] (float v) { params.masterFader.store (v, std::memory_order_relaxed); notifyChanged(); };
 
     syncFromParameters();
@@ -75,15 +89,19 @@ void MasterStrip::syncFromParameters()
     eqLowKnob.setValue (params.masterEqLow.load (std::memory_order_relaxed));
     compThreshKnob.setValue (params.masterCompThresh.load (std::memory_order_relaxed));
     satKnob.setValue (params.masterSaturation.load (std::memory_order_relaxed));
+    gainOutKnob.setValue (params.masterFader.load (std::memory_order_relaxed));
+    monitorOutKnob.setValue (params.masterMonitorOut.load (std::memory_order_relaxed));
     fader.setValue (params.masterFader.load (std::memory_order_relaxed));
 }
 
-void MasterStrip::setMeters (float peakLeft, float peakRight, float reductionDb, float dt)
+void MasterStrip::setMeters (float peakLeft, float peakRight, float reductionDb,
+                             float limiterReductionDb, float dt)
 {
     meterL.setLevelNorm (meterNormFromPeak (peakLeft), dt);
     meterR.setLevelNorm (meterNormFromPeak (peakRight), dt);
     grLeds.setReductionDb (reductionDb);
     compMeter.setReductionDb (reductionDb);
+    limiterMeter.setReductionDb (limiterReductionDb, dt);
 }
 
 void MasterStrip::resized()
@@ -114,8 +132,9 @@ void MasterStrip::resized()
             if (skin3d::hasSvgMapping (skin))
             {
                 // The external background/mapping may omit a legacy control
-                // (the new Analog_01 master layout has no MID knob): hide it
-                // instead of leaving the old embedded knob floating.
+                // (the new Analog_01 master layout has no MID knob, and an old
+                // SVG has no GAIN OUT/MONITOR OUT): hide it instead of leaving
+                // an old embedded knob floating.
                 knob.setVisible (false);
                 return;
             }
@@ -140,13 +159,29 @@ void MasterStrip::resized()
     placeKnob (compThreshKnob, skin3d::KnobSeries::masterComp, skin3d::masterCompCenter);
     placeKnob (satKnob,        skin3d::KnobSeries::masterSat,  skin3d::masterSatCenter);
 
+    // New master output controls only exist in the updated Analog_01 layout
+    // (`knob-gain-out` / `knob-monitor-out` in areas_clique.svg). Keep them
+    // hidden in the Light skin and in older Analog_01 mappings.
+    if (skin == skin3d::Skin::analog01)
+    {
+        placeKnob (gainOutKnob,    skin3d::KnobSeries::masterGainOut,    skin3d::masterGainOutCenter);
+        placeKnob (monitorOutKnob, skin3d::KnobSeries::masterMonitorOut, skin3d::masterMonitorOutCenter);
+    }
+    else
+    {
+        gainOutKnob.setVisible (false);
+        monitorOutKnob.setVisible (false);
+    }
+
     // Fader + LED meters beside the baked track, centred on its measured
     // pixel column. The Analog_01 faceplate bakes one wider black meter slot
     // for the master (29.60 px); the stereo L/R bars share it side by side
     // (12 px each, 2 px gap, ~2 px inset from each edge). When
     // areas_clique.svg provides fader-path-master, its X centre and Y limits
-    // drive the cap centre.
-    const auto activeSkin = skin3d::activeSkin();
+    // drive the cap centre. The updated Analog_01 master replaced the fader
+    // with the GAIN OUT knob and removed Meter-Master, so those legacy
+    // overlays are hidden when the SVG mapping says they are absent.
+    const auto activeSkin = skin;
     const auto capLayout = skin3d::faderCapLayout (activeSkin);
     const float trackLocalX = skin3d::masterFaderCenterX (activeSkin) - (float) getX();
     const float faderTop = skin3d::masterFaderTopCanvasY - (float) getY();
@@ -160,29 +195,50 @@ void MasterStrip::resized()
         const float bottomCanvas = std::ceil (svgTrack.bottomY + capH * 0.5f);
         const float faderX = svgTrack.centerX - capLayout.bodyCenterFromLeft - (float) getX();
 
+        fader.setVisible (true);
         fader.setBounds (toIntRect (faderX, topCanvas - (float) getY(),
                                     capLayout.width, bottomCanvas - topCanvas));
         fader.setSkinCenterTravel (svgTrack.topY - topCanvas,
                                    svgTrack.bottomY - topCanvas);
     }
+    else if (activeSkin == skin3d::Skin::analog01 && skin3d::hasSvgMapping (activeSkin))
+    {
+        fader.setVisible (false);
+        fader.clearSkinCenterTravel();
+    }
     else
     {
         const float faderX = trackLocalX - capLayout.bodyCenterFromLeft;
+        fader.setVisible (true);
         fader.clearSkinCenterTravel();
         fader.setBounds (toIntRect (faderX, faderTop, capLayout.width, faderH));
     }
 
-    const float meterCenterX = skin3d::masterMeterCenterX (activeSkin) - (float) getX();
-    const float meterTop = skin3d::meterSlotTopCanvasY + 4.0f - (float) getY();
-    const float meterH = (skin3d::meterSlotBottomCanvasY - skin3d::meterSlotTopCanvasY) - 8.0f;
+    juce::Rectangle<float> masterMeterRect;
+    const bool hasMasterMeterPath = skin3d::svgPathBounds (activeSkin, "Meter-Master", masterMeterRect);
 
-    const float usableW = skin3d::masterMeterSlotWidth (activeSkin) - 4.0f;
-    const float meterGap = 2.0f;
-    const float meterW = (usableW - meterGap) * 0.5f;
-    const float barsLeft = meterCenterX - usableW * 0.5f;
+    if (activeSkin == skin3d::Skin::analog01
+        && skin3d::hasSvgMapping (activeSkin) && ! hasMasterMeterPath)
+    {
+        meterL.setVisible (false);
+        meterR.setVisible (false);
+    }
+    else
+    {
+        const float meterCenterX = skin3d::masterMeterCenterX (activeSkin) - (float) getX();
+        const float meterTop = skin3d::meterSlotTopCanvasY + 4.0f - (float) getY();
+        const float meterH = (skin3d::meterSlotBottomCanvasY - skin3d::meterSlotTopCanvasY) - 8.0f;
 
-    meterL.setBounds (toIntRect (barsLeft, meterTop, meterW, meterH));
-    meterR.setBounds (toIntRect (barsLeft + meterW + meterGap, meterTop, meterW, meterH));
+        const float usableW = skin3d::masterMeterSlotWidth (activeSkin) - 4.0f;
+        const float meterGap = 2.0f;
+        const float meterW = (usableW - meterGap) * 0.5f;
+        const float barsLeft = meterCenterX - usableW * 0.5f;
+
+        meterL.setBounds (toIntRect (barsLeft, meterTop, meterW, meterH));
+        meterR.setBounds (toIntRect (barsLeft + meterW + meterGap, meterTop, meterW, meterH));
+        meterL.setVisible (true);
+        meterR.setVisible (true);
+    }
 
     grLeds.setBounds (toIntRect (cx - 20.0f, faderTop - 25.0f, 40.0f, 6.0f));
 
@@ -209,6 +265,21 @@ void MasterStrip::resized()
     {
         compMeter.setVisible (false);
         grLeds.setVisible (true);
+    }
+
+    // Analog_01 updated master: limiter gain-reduction display inside the
+    // `Limiter Gain reduction` slot beside GAIN OUT.
+    juce::Rectangle<float> limiterRect;
+
+    if (activeSkin == skin3d::Skin::analog01
+        && skin3d::svgPathBounds (activeSkin, "Limiter Gain reduction", limiterRect))
+    {
+        limiterMeter.setBounds (limiterRect.toNearestInt().translated (-getX(), -getY()));
+        limiterMeter.setVisible (true);
+    }
+    else
+    {
+        limiterMeter.setVisible (false);
     }
 
     badgeArea = {};

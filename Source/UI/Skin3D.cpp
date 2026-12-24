@@ -297,12 +297,13 @@ namespace
 
     // Analog_01 dedicated per-control knob sequences in export order
     // (CMake assigns one 100-frame RCDATA block per entry).
-    const char* const knobSeriesNamesAnalog01[17] = {
+    const char* const knobSeriesNamesAnalog01[19] = {
         "knob-input", "knob-HPF", "knob-eq-hi", "knob-eq-mid", "knob-eq-low",
         "knob-comp", "knob-ch-reverb", "knob-ch-pan",
         "knob-reverb-level", "knob-reverb-time", "knob-reverb-pre-delay",
         "knob-reverb-tone", "knob-master-eq-hi", "knob-master-eq-mid",
-        "knob-master-eq-low", "knob-master-comp", "knob-master-sat"
+        "knob-master-eq-low", "knob-master-comp", "knob-master-sat",
+        "knob-master-gain-out", "knob-master-monitor-out"
     };
 
     int analog01KnobSeriesIndex (KnobSeries series) noexcept
@@ -327,6 +328,8 @@ namespace
             case KnobSeries::masterLow:    return 14;
             case KnobSeries::masterComp:   return 15;
             case KnobSeries::masterSat:    return 16;
+            case KnobSeries::masterGainOut:    return 17;
+            case KnobSeries::masterMonitorOut: return 18;
         }
 
         return 0;
@@ -350,6 +353,8 @@ namespace
             case KnobSeries::pan:    return "Knob-azul";
             case KnobSeries::masterComp:   return "Knob-azul";
             case KnobSeries::masterSat:    return "Knob-vermelho";
+            case KnobSeries::masterGainOut:    return "Knob-azul";
+            case KnobSeries::masterMonitorOut: return "Knob-azul-grande";
             case KnobSeries::masterHigh:
             case KnobSeries::masterMid:
             case KnobSeries::masterLow:
@@ -383,6 +388,8 @@ namespace
             folder = "Knob-azul";
         else if (color == "amarelo")
             folder = "Knob-amarelo";
+        else if (color == "azulgrande" || color == "azul grande" || color == "azul-grande")
+            folder = "Knob-azul-grande";
         else
             folder = "Knob-" + colorText.trim();
 
@@ -393,14 +400,14 @@ namespace
 
     const juce::String& knobFolderForSeries (KnobSeries series)
     {
-        static std::array<juce::String, 18> folders;
+        static std::array<juce::String, 20> folders;
         static int loadedGeneration = -1;
 
         if (loadedGeneration != assetGeneration)
         {
             loadedGeneration = assetGeneration;
 
-            for (int i = 0; i < 18; ++i)
+            for (int i = 0; i < 20; ++i)
                 folders[(size_t) i] = defaultKnobFolderForSeries ((KnobSeries) i);
 
             const auto dir = externalSkinDirectory (Skin::analog01);
@@ -450,6 +457,10 @@ namespace
                             folders[(size_t) KnobSeries::masterComp] = folder;
                         else if (key == "mastersat" || key == "satmaster" || key == "sat")
                             folders[(size_t) KnobSeries::masterSat] = folder;
+                        else if (key == "mastergainout" || key == "gainout")
+                            folders[(size_t) KnobSeries::masterGainOut] = folder;
+                        else if (key == "mastermonitorout" || key == "monitorout")
+                            folders[(size_t) KnobSeries::masterMonitorOut] = folder;
                         else if (key == "reverb")
                             folders[(size_t) KnobSeries::reverb] = folder;
                         else if (key == "pan")
@@ -467,7 +478,18 @@ namespace
             }
         }
 
-        return folders[(size_t) juce::jlimit (0, 17, (int) series)];
+        return folders[(size_t) juce::jlimit (0, 19, (int) series)];
+    }
+
+    /** The new big blue knob export (Knob-azul-grande) has its first two files
+        fully transparent; frames 0003..0101 hold the 99 valid angles. Map the
+        100 logical rotation frames linearly onto that non-blank range. */
+    int externalKnobSourceFrame (KnobSeries series, const juce::String& folder, int logicalFrame) noexcept
+    {
+        if (series == KnobSeries::masterMonitorOut && folder == "Knob-azul-grande")
+            return 3 + (int) std::lround ((double) (logicalFrame - 1) * 98.0 / 99.0);
+
+        return logicalFrame;
     }
 
     juce::File externalAnalogColorKnobFile (Skin skin, KnobSeries series, int frameNumber)
@@ -482,7 +504,8 @@ namespace
         if (folder.isEmpty())
             return {};
 
-        const auto name = folder + "_" + juce::String (frameNumber).paddedLeft ('0', 4) + ".png";
+        const int sourceFrame = externalKnobSourceFrame (series, folder, frameNumber);
+        const auto name = folder + "_" + juce::String (sourceFrame).paddedLeft ('0', 4) + ".png";
         const auto file = dir.getChildFile (folder).getChildFile (name);
         return file.existsAsFile() ? file : juce::File();
     }
@@ -575,16 +598,27 @@ namespace
                 const auto targetSkin = i == 0 ? Skin::light : Skin::analog01;
                 const auto dir = externalSkinDirectory (targetSkin);
 
-                if (dir == juce::File())
-                    continue;
+                if (dir != juce::File())
+                {
+                    const auto file = dir.getChildFile ("areas_clique.svg");
 
-                const auto file = dir.getChildFile ("areas_clique.svg");
+                    if (file.existsAsFile())
+                        if (auto xml = juce::parseXML (file))
+                            collectSvgPaths (*xml, maps[(size_t) i]);
+                }
 
-                if (! file.existsAsFile())
-                    continue;
+                // Embedded Analog_01 fallback mapping (assets/ui3d-Analog_01/
+                // areas_clique.svg) keeps the bundled skin aligned with the
+                // updated master layout even without an external skins folder.
+                if (maps[(size_t) i].empty() && targetSkin == Skin::analog01)
+                {
+                    const auto text = juce::String::fromUTF8 (assets_analog01::areas_clique_svg,
+                                                              assets_analog01::areas_clique_svgSize);
 
-                if (auto xml = juce::parseXML (file))
-                    collectSvgPaths (*xml, maps[(size_t) i]);
+                    if (text.isNotEmpty())
+                        if (auto xml = juce::parseXML (text))
+                            collectSvgPaths (*xml, maps[(size_t) i]);
+                }
             }
         }
 
@@ -664,6 +698,10 @@ namespace
                 return tryId ("knob-comp-master");
             case KnobSeries::masterSat:
                 return tryId ("knob-sat-master");
+            case KnobSeries::masterGainOut:
+                return tryId ("knob-gain-out") || tryId ("knob-master-gain-out");
+            case KnobSeries::masterMonitorOut:
+                return tryId ("knob-monitor-out") || tryId ("knob-master-monitor-out");
             case KnobSeries::other:
             default:
                 return false;
@@ -728,7 +766,7 @@ namespace
     constexpr int tapeMaxFrames = 139;
     constexpr int knobResourceBaseAnalog01 = 5000;
     constexpr int knobFramesPerSeries = 100;
-    constexpr int compMeterResourceBaseAnalog01 = 6700;
+    constexpr int compMeterResourceBaseAnalog01 = 6900;
     constexpr int compMeterFrames = 30;
     constexpr float compMeterFullScaleDb = 6.0f;
 
@@ -1043,6 +1081,23 @@ bool svgFaderTrack (Skin skin, bool master, int channel, FaderTrackLayout& out)
 bool hasSvgMapping (Skin skin)
 {
     return ! svgPaths (skin).empty();
+}
+
+bool svgPathBounds (Skin skin, const juce::String& id, juce::Rectangle<float>& out)
+{
+    const auto& paths = svgPaths (skin);
+    const auto it = paths.find (id.toStdString());
+
+    if (it == paths.end())
+        return false;
+
+    const auto& box = it->second;
+
+    if (box.maxX <= box.minX || box.maxY <= box.minY)
+        return false;
+
+    out = { box.minX, box.minY, box.maxX - box.minX, box.maxY - box.minY };
+    return true;
 }
 
 bool svgBusCompMeter (Skin skin, BusCompMeterLayout& out)
@@ -1564,8 +1619,28 @@ juce::Rectangle<int> analog01KnobSpriteBounds (KnobSeries series, int channel)
 
     const int width = frame.getWidth();
     const int height = frame.getHeight();
-    return { (int) std::lround (center.x - (float) width * 0.5f),
-             (int) std::lround (center.y - (float) height * 0.5f),
+
+    // The exported knob bodies are not pixel-centered in their transparent
+    // sprites: the 75x74 color frames have their pivot at (37.5, 36) and the
+    // new 125x125 Knob-azul-grande frames at (63, 61). Centering that pivot
+    // on the SVG hitbox centre keeps the rendered knob concentric with the
+    // baked tick ring of the new background.
+    float pivotX = (float) width * 0.5f;
+    float pivotY = (float) height * 0.5f;
+
+    if (width == 125 && height == 125)
+    {
+        pivotX = 63.0f;
+        pivotY = 61.0f;
+    }
+    else if (width == 75 && height == 74)
+    {
+        pivotX = 37.5f;
+        pivotY = 36.0f;
+    }
+
+    return { (int) std::lround (center.x - pivotX),
+             (int) std::lround (center.y - pivotY),
              width, height };
 }
 

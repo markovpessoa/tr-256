@@ -519,7 +519,7 @@ void MainComponent::preparePreviewSnapshot()
     for (auto& strip : stage->strips)
         strip->setMeters (0.0f, 0.0f, 0.016f);
 
-    stage->master.setMeters (0.0f, 0.0f, 0.0f, 0.016f);
+    stage->master.setMeters (0.0f, 0.0f, 0.0f, 0.0f, 0.016f);
 }
 
 void MainComponent::setSkin (skin3d::Skin skin)
@@ -1603,6 +1603,7 @@ ProjectState MainComponent::captureHistoryState()
     state.master.compMakeup    = parameters.masterCompMakeup.load (std::memory_order_relaxed);
     state.master.saturation    = parameters.masterSaturation.load (std::memory_order_relaxed);
     state.master.fader         = parameters.masterFader.load (std::memory_order_relaxed);
+    state.master.monitorOut    = parameters.masterMonitorOut.load (std::memory_order_relaxed);
 
     state.reverb.level    = parameters.reverbLevel.load (std::memory_order_relaxed);
     state.reverb.time     = parameters.reverbTime.load (std::memory_order_relaxed);
@@ -2169,6 +2170,7 @@ void MainComponent::saveProjectNow()
     project.master.compMakeup    = parameters.masterCompMakeup.load (std::memory_order_relaxed);
     project.master.saturation    = parameters.masterSaturation.load (std::memory_order_relaxed);
     project.master.fader         = parameters.masterFader.load (std::memory_order_relaxed);
+    project.master.monitorOut    = parameters.masterMonitorOut.load (std::memory_order_relaxed);
 
     project.reverb.level    = parameters.reverbLevel.load (std::memory_order_relaxed);
     project.reverb.time     = parameters.reverbTime.load (std::memory_order_relaxed);
@@ -3601,7 +3603,8 @@ void MainComponent::timerCallback()
 
     const float masterL = engine.getMasterPeakLeft();
     const float masterR = engine.getMasterPeakRight();
-    stage->master.setMeters (masterL, masterR, engine.getMasterReductionDb(), (float) dt);
+    stage->master.setMeters (masterL, masterR, engine.getMasterReductionDb(),
+                             engine.getLimiterReductionDb(), (float) dt);
     stage->deck.setVuPeaks (masterL, masterR);
     stage->deck.advance (dt, state, state == TransportState::recording ? 0.0 : (double) scrubDirection);
     syncWaveformMarkers();

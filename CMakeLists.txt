@@ -81,6 +81,7 @@ juce_add_binary_data(SeisDataAnalog01
     NAMESPACE seis::assets_analog01
     SOURCES
         assets/ui3d-Analog_01/faceplate.png
+        assets/ui3d-Analog_01/areas_clique.svg
         assets/ui3d-Analog_01/lyrics_panel.png
         assets/ui3d-Analog_01/fader.png
         assets/ui3d-Analog_01/rew_inactive.png
@@ -132,14 +133,15 @@ if(WIN32)
         file(APPEND "${SEIS_TAPE_RC}" "${frame_id} RCDATA \"${frame_file}\"\n")
     endforeach()
 
-    # Analog_01 knob rotation sequences: 17 dedicated series x 100 frames,
-    # RCDATA IDs 5000..6699 (index * 100 + frame - 1 + 5000).
+    # Analog_01 knob rotation sequences: 19 dedicated series x 100 frames,
+    # RCDATA IDs 5000..6899 (index * 100 + frame - 1 + 5000).
     set(SEIS_ANALOG_KNOB_SERIES
         knob-input knob-HPF knob-eq-hi knob-eq-mid knob-eq-low
         knob-comp knob-ch-reverb knob-ch-pan
         knob-reverb-level knob-reverb-time knob-reverb-pre-delay knob-reverb-tone
         knob-master-eq-hi knob-master-eq-mid knob-master-eq-low
-        knob-master-comp knob-master-sat)
+        knob-master-comp knob-master-sat
+        knob-master-gain-out knob-master-monitor-out)
     set(seis_analog_series_index 0)
     foreach(knob_series IN LISTS SEIS_ANALOG_KNOB_SERIES)
         file(GLOB knob_frame_files CONFIGURE_DEPENDS
@@ -158,7 +160,7 @@ if(WIN32)
         math(EXPR seis_analog_series_index "${seis_analog_series_index} + 1")
     endforeach()
 
-    # Analog_01 compressor LED meter: 30 frames, RCDATA IDs 6700..6729.
+    # Analog_01 compressor LED meter: 30 frames, RCDATA IDs 6900..6929.
     file(GLOB SEIS_ANALOG_COMP_METER_FRAMES CONFIGURE_DEPENDS
         "${CMAKE_CURRENT_SOURCE_DIR}/assets/ui3d-Analog_01/comp-meter/comp-meter_*.png")
     list(SORT SEIS_ANALOG_COMP_METER_FRAMES)
@@ -169,7 +171,7 @@ if(WIN32)
         if(frame_number STREQUAL "")
             set(frame_number 1)
         endif()
-        math(EXPR frame_id "6699 + ${frame_number}")
+        math(EXPR frame_id "6899 + ${frame_number}")
         file(APPEND "${SEIS_TAPE_RC}" "${frame_id} RCDATA \"${frame_file}\"\n")
     endforeach()
 endif()

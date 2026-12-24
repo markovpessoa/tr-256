@@ -8,15 +8,17 @@
 namespace seis
 {
 
-/** Master strip: global 3-band EQ, compressor (Limiar) with GR LEDs, tape
-    saturation, stereo LED meters and master fader. */
+/** Master strip: global 3-band EQ, compressor (Threshold/makeup), tape
+    saturation, gain out / master fader, limiter gain-reduction display,
+    monitor out, stereo LED meters and the SSL-style Bus Comp meter. */
 class MasterStrip final : public juce::Component
 {
 public:
     explicit MasterStrip (Parameters& parameters);
 
     void syncFromParameters();
-    void setMeters (float peakLeft, float peakRight, float reductionDb, float dt);
+    void setMeters (float peakLeft, float peakRight, float reductionDb,
+                    float limiterReductionDb, float dt);
 
     std::function<void()> onParameterChanged;
 
@@ -33,12 +35,15 @@ private:
     Knob eqLowKnob;
     Knob compThreshKnob;
     Knob satKnob;
+    Knob gainOutKnob;
+    Knob monitorOutKnob;
 
     GrLeds grLeds;
     BusCompMeter compMeter;
     LedMeter meterL;
     LedMeter meterR;
     Fader fader;
+    LimiterGrMeter limiterMeter;
 
     juce::Rectangle<float> badgeArea;
     float headLineY { 44.5f };

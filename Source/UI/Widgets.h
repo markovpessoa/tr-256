@@ -180,6 +180,29 @@ private:
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (LedMeter)
 };
 
+/** Vertical gain-reduction LED bar for the Analog_01 master limiter display
+    (the `Limiter Gain reduction` slot beside GAIN OUT): green/yellow/red,
+    enough segments for 0..12 dB of limiter reduction. */
+class LimiterGrMeter final : public juce::Component
+{
+public:
+    LimiterGrMeter() { setInterceptsMouseClicks (false, false); }
+
+    /** reductionDb = limiter gain reduction (0 or more dB); dt drives the
+        display's short release decay. */
+    void setReductionDb (float reductionDb, float dt);
+    void paint (juce::Graphics&) override;
+
+    static constexpr float fullScaleDb = 12.0f;
+    static constexpr int segments = 12;
+
+private:
+    float reductionDb { 0.0f };
+    float lit { 0.0f };
+
+    JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (LimiterGrMeter)
+};
+
 /** Four small LEDs showing gain reduction of a compressor. */
 class GrLeds final : public juce::Component
 {

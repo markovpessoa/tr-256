@@ -838,6 +838,9 @@ void AudioEngine::prepare (double newSampleRate, int newBlockSize)
     drumCymbal.prepare (sr);
 
     mixProcessor.prepare (sr, maxBlockSamples);
+    monitorOutGain.reset (sr, 0.02);
+    monitorOutGain.setCurrentAndTargetValue (faderGainForValue (
+        parameters.masterMonitorOut.load (std::memory_order_relaxed)));
     metronome.prepare (sr);
 
     for (auto* sound : { &pressSound, &releaseSound })
@@ -2033,6 +2036,21 @@ void AudioEngine::audioDeviceIOCallbackWithContext (const float* const* inputCha
     // Click sounds are mixed after the chain (never recorded or exported) and
     // stay audible during REW/FFW as tactile transport feedback.
     mixTransportSounds (outL, outR, n, sr);
+
+    // MONITOR OUT: live output/monitoring level applied only to what reaches
+    // the audio device (after the limiter, metronome and transport clicks).
+    // Raw track WAVs and exported mixes are never affected.
+    {
+        monitorOutGain.setTargetValue (
+            faderGainForValue (parameters.masterMonitorOut.load (std::memory_order_relaxed)));
+
+        for (int i = 0; i < n; ++i)
+        {
+            const float gain = monitorOutGain.getNextValue();
+            outL[i] = juce::jlimit (-1.0f, 1.0f, outL[i] * gain);
+            outR[i] = juce::jlimit (-1.0f, 1.0f, outR[i] * gain);
+        }
+    }
 
     const float heldLeft = masterPeakLeft.load (std::memory_order_relaxed) * 0.90f;
     const float heldRight = masterPeakRight.load (std::memory_order_relaxed) * 0.90f;

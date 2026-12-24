@@ -14,14 +14,15 @@ void setActiveSkin (Skin skin) noexcept;
 const char* skinDisplayName (Skin skin) noexcept;
 inline bool isDark() noexcept { return activeSkin() != Skin::light; }
 
-/** Exported knob rotation sequences (100 frames per series, frame 1 = value 0
-    and frame 100 = value 1). Analog_01 has dedicated sequences for every
-    channel, reverb and master control (17 series). */
+/** Exported knob rotation sequences (100 logical frames per series, frame 1 =
+    value 0 and frame 100 = value 1). Analog_01 has dedicated sequences for
+    every channel, reverb and master control (19 series). */
 enum class KnobSeries
 {
     input, hpf, high, mid, low, comp, reverb, pan, other,
     reverbLevel, reverbTime, reverbPreDelay, reverbTone,
-    masterHigh, masterMid, masterLow, masterComp, masterSat
+    masterHigh, masterMid, masterLow, masterComp, masterSat,
+    masterGainOut, masterMonitorOut
 };
 juce::Image knobFrame (KnobSeries series, float normalizedValue);
 
@@ -185,7 +186,7 @@ inline float knobOverlayBox (Skin skin) noexcept
     correspond to channel 4 and are shifted by the channel offsets below. */
 inline KnobCenter analog01KnobBoundsTopLeft (KnobSeries series) noexcept
 {
-    static constexpr KnobCenter bounds[18] = {
+    static constexpr KnobCenter bounds[20] = {
         { 510.0f, 116.0f },  // input
         { 574.0f, 116.0f },  // HPF
         { 509.0f, 226.0f },  // eq high
@@ -199,14 +200,16 @@ inline KnobCenter analog01KnobBoundsTopLeft (KnobSeries series) noexcept
         { 1053.0f, 91.0f },  // reverb time
         { 973.0f, 175.0f },  // reverb pre-delay
         { 1053.0f, 175.0f }, // reverb tone
-        { 976.0f, 320.0f },  // master high
-        { 1055.0f, 380.0f }, // master mid
-        { 975.0f, 450.0f },  // master low
-        { 1054.0f, 517.0f }, // master comp
-        { 975.0f, 591.0f },  // master sat
+        { 1055.0f, 519.0f }, // master high (new master SVG centre 1089.58,554.31)
+        { 1055.0f, 380.0f }, // master mid (absent from the new master layout)
+        { 961.0f, 519.0f },  // master low (new master SVG centre 995.76,554.31)
+        { 1006.0f, 416.0f }, // master comp (new master SVG centre 1041.44,450.53)
+        { 1007.0f, 613.0f }, // master sat (new master SVG centre 1041.76,648.29)
+        { 1007.0f, 700.0f }, // master gain out (new master SVG centre 1041.76,735.36)
+        { 1007.0f, 817.0f }  // master monitor out (new master SVG centre 1041.76,851.81)
     };
 
-    return bounds[(size_t) juce::jlimit (0, 17, (int) series)];
+    return bounds[(size_t) juce::jlimit (0, 19, (int) series)];
 }
 
 inline KnobCenter analog01ChannelKnobTopLeft (int channel, int slot) noexcept
@@ -256,6 +259,8 @@ inline constexpr KnobCenter masterMidCenter { 1084.14f, 409.38f };
 inline constexpr KnobCenter masterLowCenter { 1008.65f, 478.97f };
 inline constexpr KnobCenter masterCompCenter { 1084.12f, 547.61f };
 inline constexpr KnobCenter masterSatCenter { 1008.70f, 620.91f };
+inline constexpr KnobCenter masterGainOutCenter { 1041.76f, 735.36f };
+inline constexpr KnobCenter masterMonitorOutCenter { 1041.76f, 851.81f };
 
 /** VU needle pivots (export_ui/areas_clique.svg VU-center-L/R) and needle
     radius to the printed scale arc. */
@@ -327,6 +332,10 @@ struct FaderTrackLayout
     Returns false when the SVG or the path is unavailable so callers keep the
     legacy measured fader bounds. */
 bool svgFaderTrack (Skin skin, bool master, int channel, FaderTrackLayout& out);
+
+/** Raw SVG path geometry in logical canvas coordinates (e.g. Meter-Master or
+    Limiter Gain reduction). Returns false when the id is absent. */
+bool svgPathBounds (Skin skin, const juce::String& id, juce::Rectangle<float>& out);
 
 /** True when an external areas_clique.svg was parsed for the selected skin
     (so missing hitboxes mean "no control in this skin layout" instead of
