@@ -14,6 +14,9 @@ void setActiveSkin (Skin skin) noexcept;
 const char* skinDisplayName (Skin skin) noexcept;
 inline bool isDark() noexcept { return activeSkin() != Skin::light; }
 
+/** Colour used for a track's clip lanes (Solo) and its number badge. */
+juce::Colour clipColourForTrack (int track);
+
 /** Exported knob rotation sequences (100 logical frames per series, frame 1 =
     value 0 and frame 100 = value 1). Analog_01 has dedicated sequences for
     every channel, reverb and master control (19 series). */

@@ -374,8 +374,9 @@ void TrackStrip::resized()
     const float winY = (float) nameBox.getY() - (float) getY();
     const float winW = (float) nameBox.getWidth();
     const float winH = (float) nameBox.getHeight();
-    const float numberW = 12.0f;
-    const float labelX = winX + 9.0f + numberW;
+    constexpr float numberBadgeSize = 18.0f;
+    constexpr float numberBadgeInset = 5.0f;
+    const float labelX = winX + numberBadgeInset + numberBadgeSize + 5.0f;
     const float badgeW = InputBadge::preferredWidth();
     const float badgeH = 18.0f;
     const float badgeX = winX + winW - 7.0f - badgeW;
@@ -383,23 +384,37 @@ void TrackStrip::resized()
     nameLabel.setBounds (toRect (labelX, winY, juce::jmax (20.0f, badgeX - 4.0f - labelX), winH));
     inputBadge.setBounds (toRect (badgeX, winY + (winH - badgeH) * 0.5f, badgeW, badgeH));
 
-    badgeArea = { winX, winY, numberW, winH };
+    badgeArea = { winX + numberBadgeInset,
+                  winY + (winH - numberBadgeSize) * 0.5f,
+                  numberBadgeSize, numberBadgeSize };
     headLineY = 0.0f;
 }
 
 void TrackStrip::paint (juce::Graphics& g)
 {
-    // Channel number inside the rendered light track-name recess (the 3D
-    // faceplate itself is painted once by Stage behind all strips).
+    // Channel number inside a rounded square filled with the same colour used
+    // for this track's clip lanes in Solo mode.
     const auto nameBox = skin3d::trackNameBounds (juce::jlimit (0, 5, index));
-    const bool dark = skin3d::isDark();
-    theme::drawText (g, juce::String (index + 1),
-                     { (float) nameBox.getX() - (float) getX() + 9.0f,
-                       (float) nameBox.getY() - (float) getY(), 12.0f, (float) nameBox.getHeight() },
+    constexpr float numberBadgeSize = 18.0f;
+    constexpr float numberBadgeInset = 5.0f;
+    const float winX = (float) nameBox.getX() - (float) getX();
+    const float winY = (float) nameBox.getY() - (float) getY();
+    const float winH = (float) nameBox.getHeight();
+    const auto clipColour = skin3d::clipColourForTrack (index);
+    const juce::Rectangle<float> numberBox (winX + numberBadgeInset,
+                                            winY + (winH - numberBadgeSize) * 0.5f,
+                                            numberBadgeSize, numberBadgeSize);
+
+    g.setColour (clipColour);
+    g.fillRoundedRectangle (numberBox, 4.5f);
+
+    const auto numberColour = clipColour.getPerceivedBrightness() > 0.34f
+                                  ? juce::Colour (0xff15171b)
+                                  : theme::light::cream;
+    theme::drawText (g, juce::String (index + 1), numberBox,
                      juce::Justification::centred,
-                     theme::font (theme::Weight::semibold, 11.0f, 0.0f),
-                     dark ? theme::dark::displayGreen
-                          : theme::accentOnLight (theme::colours::orange));
+                     theme::font (theme::Weight::semibold, 10.8f, 0.0f),
+                     numberColour);
 }
 
 } // namespace seis

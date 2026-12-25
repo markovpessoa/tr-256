@@ -1101,6 +1101,29 @@ const char* skinDisplayName (Skin skin) noexcept
     return skin == Skin::analog01 ? "Analog_01" : "Light";
 }
 
+juce::Colour clipColourForTrack (int track)
+{
+    const juce::Colour lightPalette[] = {
+        juce::Colour (0xff1b110c),
+        juce::Colour (0xff14365c),
+        juce::Colour (0xff0d4a3b),
+        juce::Colour (0xff5b1420),
+        juce::Colour (0xff3c2457),
+        juce::Colour (0xff3a322a)
+    };
+    const juce::Colour darkPalette[] = {
+        theme::dark::displayGreen,
+        theme::colours::blue,
+        theme::colours::green,
+        theme::colours::coral,
+        theme::dark::displayGreenBright,
+        theme::colours::blue.interpolatedWith (juce::Colours::white, 0.30f)
+    };
+
+    const auto i = juce::jlimit (0, 5, track);
+    return isDark() ? darkPalette[i] : lightPalette[i];
+}
+
 juce::File skinPreferenceFile()
 {
     return ProjectState::appDataFolder().getChildFile ("skin.txt");
