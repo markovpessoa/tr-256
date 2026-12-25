@@ -541,7 +541,7 @@ a 1 brilhante; damping do Freeverb), no painel **em cima do master**.
 
 ### Metrônomo (barra superior)
 
-- **METRÔNOMO** liga/desliga o metrônomo e **− 120 BPM +** ajusta o andamento
+- **METRÔNOMO** (ou tecla **C**) liga/desliga o metrônomo e **− 120 BPM +** ajusta o andamento
   (30 a 300 BPM, números inteiros): clique em **−/+** (1 BPM por clique),
   **arraste** o número para cima/baixo (2,4 px por BPM; Shift = ajuste fino de
   0,5 BPM), use a **roda do mouse** sobre o controle (±2 BPM; Shift ±1) ou
@@ -908,6 +908,8 @@ a 1 brilhante; damping do Freeverb), no painel **em cima do master**.
 
 - **Espaço** — play/pause; durante a gravação, finaliza a gravação.
 - **R** — inicia/encerra a gravação (precisa de pista armada).
+- **C** — liga/desliga o metrônomo (mesmo efeito do botão METRÔNOMO; não entra
+  no undo/redo).
 - **← / →** — REW/FFW contínuos enquanto segurados (10×; silenciam a reprodução
   durante o PLAY com fade); ignorados durante a gravação.
 - **S** — fatia (Slice) o clipe selecionado no playhead (modo de clipes/Solo).
@@ -1809,6 +1811,13 @@ todas as pistas → soma no bus master + retorno do reverb (Freeverb com pré-de
   com o `[--]` desligado, REW a partir do IN não recuou além de 1,0 s e FFW
   parou em 3,0 s. Num projeto sem trim, FFW/REW continuaram percorrendo os
   limites da linha do tempo (4,0 s e 0 s).
+- **Atalho C para o metrônomo - ao vivo em projeto temporário**: com o
+  metrônomo desligado no `.rec`, pressionar **C** ligou (status
+  `Metronome on (plays in PLAY/REC)`, `metronome.enabled=true` salvo no
+  autosave) e pressionar **C** de novo desligou (`Metronome off`,
+  `metronome.enabled=false`); segurar C e soltar antes de pressionar de novo
+  alternou apenas uma vez por toque. O tratamento ignora atalhos enquanto um
+  editor de texto está em foco.
 
 ## Limitações conhecidas / ideias futuras
 

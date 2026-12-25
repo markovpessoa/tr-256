@@ -554,6 +554,18 @@ bool MainComponent::keyPressed (const juce::KeyPress& key)
 
     const auto character = key.getTextCharacter();
 
+    if (! mods.isCommandDown() && ! mods.isAltDown()
+        && (character == 'c' || character == 'C'))
+    {
+        if (! cKeyHeld)
+        {
+            cKeyHeld = true;
+            metronomeToggled();
+        }
+
+        return true;
+    }
+
     if (character == 'r' || character == 'R')
     {
         if (! rKeyHeld)
@@ -616,6 +628,12 @@ bool MainComponent::keyStateChanged (bool)
         handled = true;
     }
 
+    if (cKeyHeld && ! juce::KeyPress::isKeyCurrentlyDown ('C'))
+    {
+        cKeyHeld = false;
+        handled = true;
+    }
+
     if (rewKeyHeld && ! juce::KeyPress::isKeyCurrentlyDown (juce::KeyPress::leftKey))
     {
         rewKeyHeld = false;
@@ -655,6 +673,8 @@ void MainComponent::releaseAllHeldInputs()
         rKeyHeld = false;
         engine.playTransportSound (false);
     }
+
+    cKeyHeld = false;
 
     if (rewKeyHeld)
     {

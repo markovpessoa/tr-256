@@ -260,6 +260,7 @@ private:
     bool ffKeyHeld { false };
     bool spaceKeyHeld { false };
     bool rKeyHeld { false };
+    bool cKeyHeld { false };
     bool waveformScrubHeld { false };
     int scrubDirection { 0 };
     int lastRawScrubDirection { 0 };
