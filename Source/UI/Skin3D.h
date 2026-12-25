@@ -443,13 +443,14 @@ inline constexpr int transportButtonWidth[6] = { 102, 103, 102, 102, 102, 102 };
 constexpr int transportButtonHeight = 76;
 
 /** Analog_01 compressor LED meter sequences (assets/ui3d-Analog_01/comp-meter,
-    30 frames of 34x94; frame 1 = dark, frame 30 = full reduction). The
-    export mapping lists the ch1 rectangle (68,475); per-channel X positions
-    below keep the 5 LEDs aligned with the baked dark LEDs of the background. */
-inline constexpr float channelCompMeterCanvasX[6] = { 67.0f, 219.0f, 370.0f, 522.0f, 673.0f, 825.0f };
-constexpr float compMeterCanvasY = 475.0f;
-constexpr float compMeterWidth = 34.0f;
-constexpr float compMeterHeight = 94.0f;
+    30 frames of 17x74, LED column only). The frame for a given gain reduction
+    is calibrated to the printed faceplate scale 3/6/10/14/20 dB (1..5 LEDs).
+    Per-channel X positions and Y=485 keep the 5 LEDs pixel-aligned with the
+    baked dark LED sockets of the current background. */
+inline constexpr float channelCompMeterCanvasX[6] = { 76.0f, 227.0f, 379.0f, 531.0f, 682.0f, 834.0f };
+constexpr float compMeterCanvasY = 485.0f;
+constexpr float compMeterWidth = 17.0f;
+constexpr float compMeterHeight = 74.0f;
 
 // Embedded artwork (assets/ui3d).
 const juce::Image& faceplate();
@@ -493,8 +494,8 @@ int availableTapeFrameCount();
 int tapeLoopFrameCount();
 juce::Image tapeFrame (int frameNumber);
 
-/** Analog_01 channel compressor meter frame for reductionDb (0..6 dB saturates
-    frame 30), keyed to a transparent LED sprite over the background. */
+/** Analog_01 channel compressor meter frame for the printed 0..20 dB
+    calibration (anchors 3/6/10/14/20 dB -> 1..5 LEDs; frames 1..30). */
 juce::Image compMeterFrame (float reductionDb);
 
 } // namespace seis::skin3d

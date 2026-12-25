@@ -768,7 +768,24 @@ namespace
     constexpr int knobFramesPerSeries = 100;
     constexpr int compMeterResourceBaseAnalog01 = 6900;
     constexpr int compMeterFrames = 30;
-    constexpr float compMeterFullScaleDb = 6.0f;
+
+    /** Calibrated Analog_01 channel compressor scale: five printed LEDs
+        (bottom to top) at 3 / 6 / 10 / 14 / 20 dB. These 30-frame export
+        anchors show exactly 0, 1, 2, 3, 4 and 5 LEDs clearly lit. */
+    struct CompMeterAnchor
+    {
+        float db;
+        int frame;
+    };
+
+    constexpr CompMeterAnchor compMeterScale[] = {
+        { 0.0f, 1 },
+        { 3.0f, 7 },
+        { 6.0f, 10 },
+        { 10.0f, 14 },
+        { 14.0f, 19 },
+        { 20.0f, 30 }
+    };
 
     juce::File knobFrameFile (KnobSeries series, int frameNumber)
     {
@@ -1649,9 +1666,28 @@ juce::Image compMeterFrame (float reductionDb)
     if (! isDark())
         return {};
 
-    const float norm = juce::jlimit (0.0f, 1.0f, reductionDb / compMeterFullScaleDb);
-    const int frameNumber = 1 + juce::jlimit (0, compMeterFrames - 1,
-                                              (int) std::lround (norm * (float) (compMeterFrames - 1)));
+    const float db = juce::jmax (0.0f, reductionDb);
+    constexpr int anchorCount = (int) (sizeof (compMeterScale) / sizeof (compMeterScale[0]));
+    float framePosition = (float) compMeterScale[anchorCount - 1].frame;
+
+    if (db < compMeterScale[anchorCount - 1].db)
+    {
+        for (int i = 0; i + 1 < anchorCount; ++i)
+        {
+            const auto& a = compMeterScale[i];
+            const auto& b = compMeterScale[i + 1];
+
+            if (db <= b.db)
+            {
+                const float t = b.db > a.db ? (db - a.db) / (b.db - a.db) : 0.0f;
+                framePosition = (float) a.frame + t * (float) (b.frame - a.frame);
+                break;
+            }
+        }
+    }
+
+    const int frameNumber = juce::jlimit (1, compMeterFrames,
+                                          (int) std::lround (framePosition));
     const int cacheKey = frameNumber;
     static std::unordered_map<int, juce::Image> cache;
     static int loadedGeneration = -1;

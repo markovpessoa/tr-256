@@ -70,9 +70,14 @@ Cada pista tem:
 - **LEDs de GR / medidor do compressor**: no **Light**, quatro pontos entre
   o knob PAN e o topo do fader (acesos com 0,5 / 1,5 / 3 / 6 dB de redução).
   No **Analog_01**, cada pista usa a sequência `comp-meter_0001..0030.png`
-  (34 × 94 px, 5 LEDs verticais) em `X = 67 + deslocamento do canal`,
-  `Y = 475`, mapeando redução de **0 a 6 dB** linearmente para os 30 quadros
-  (os sprites são recortados em transparência para não cobrir o fundo).
+  (17 × 74 px, só a coluna de 5 LEDs) em `X = 76/227/379/531/682/834`,
+  `Y = 485`, **calibrada para a escala impressa 3 / 6 / 10 / 14 / 20 dB**
+  (de baixo para cima): os quadros-âncora `1, 7, 10, 14, 19, 30` mostram
+  exatamente `0..5` LEDs acesos e o valor em dB é interpolado linearmente entre
+  eles (ex.: 3 dB → quadro 7 com 1 LED; 6 dB → quadro 10 com 2 LEDs; 10 dB →
+  quadro 14 com 3 LEDs; 14 dB → quadro 19 com 4 LEDs; 20 dB → quadro 30 com os
+  5 LEDs; acima de 20 dB fica no quadro 30). Os sprites são recortados em
+  transparência para não cobrir o fundo.
   O compressor do master no **Light** mantém os quatro pontos. No **Analog_01**
   ele usa o medidor **Bus Comp** estilo SSL assado no novo fundo (escala
   `0, 4, 8, 12, 16, 20 COMPRESSION`; 0 = sem redução à esquerda, 20 dB à
@@ -975,11 +980,12 @@ a 1 brilhante; damping do Freeverb), no painel **em cima do master**.
     (`#ededed`); no **Light** continuam em grafite para contraste sobre o metal
     claro.
   - `coordenadas_imagens.txt` e `areas_clique.svg` listam só **uma** região
-    `comp-meter` (X=68, Y=475, 34×94 px, 30 quadros) para o compressor da
-    pista 1, embora o fundo tenha a coluna de LEDs nos seis canais; o app
-    replica a sequência nos seis canais com X = 67/219/370/522/673/825
-    (medido para casar com a coluna de LEDs assada no fundo) e chaveia o cinza
-    do quadro para transparência.
+    `comp-meter` para o compressor da pista 1, embora o fundo tenha a coluna de
+    LEDs nos seis canais; a exportação externa atual traz 30 quadros de
+    `17×74 px` (recorte só dos LEDs, sem os rótulos), e o app posiciona a
+    sequência nos seis canais em `X = 76/227/379/531/682/834`, `Y = 485`
+    (medido pixel a pixel contra as bases de LED assadas no fundo) e chaveia o
+    cinza/fundo do quadro para transparência.
 - Janela: abre em ~**1456×864** de conteúdo (escala 0,8; proporção exata do
   fundo), limitada à área útil da tela.
 - `Seis.exe --render-preview saida.png [largura altura] [--skin light|analog_01]`
@@ -1172,7 +1178,7 @@ assets/
   ui3d-Analog_01/fader.png           cap 3D do fader Analog_01 (56x80, de Fader/Fader_0162.png com alfa)
   ui3d-Analog_01/tape/Tape_0001..0139.png  139 quadros legados da animação dos carretéis (RCDATA IDs 7000+)
   ui3d-Analog_01/knobs/<19 séries atuais>/<série>_0001..0100.png  19 séries × 100 quadros de knobs 75×74 (MONITOR OUT 125×125 remapeado de Knob-azul-grande 0003..0101; RCDATA IDs 5000..6899; fallback quando a pasta externa não está presente)
-  ui3d-Analog_01/comp-meter/comp-meter_0001..0030.png  30 quadros do comp-meter Analog_01 (34x94, RCDATA IDs 6900..6929)
+  ui3d-Analog_01/comp-meter/comp-meter_0001..0030.png  30 quadros do comp-meter Analog_01 (17x74, RCDATA IDs 6900..6929)
   ui3d-Analog_01/{rew,stop,play,pause,ffw,rec}_{inactive,pressed,active}.png  estados das teclas 3D do skin Analog_01
   ui3d-Analog_01/lyrics_panel.png    arte Painel-lateral reutilizada no painel lateral do skin Analog_01
 export_ui-def/                       export do Blender do skin Light (background_completo.png 1820x1080, coordenadas_imagens.txt, areas_clique.svg, Fader/, Tape/, estados dos botões)
@@ -1201,7 +1207,7 @@ Source/
   UI/
     Theme.h/.cpp                     paleta escura dos painéis + paleta clara do redesign (metal, tinta, visor laranja) e acentos com contraste em superfície clara
     Skin3D.h/.cpp                    canvas 1820x1080 (+441 do painel lateral quando aberto), coordenadas dos layouts Light (zigue-zague) e Analog_01 (knobs 3D atuais: `areas_clique.svg` externo ou embutido + pastas de cor lidas de `Cores dos knobs.txt`, incluindo `Knob-azul-grande` 125×125 mapeado de 0003..0101, faders pelo `fader-path-ch1..6`/`fader-path-master`, medidor Bus Comp `bus-comp-screen`/`bus-comp-center`, display `Limiter Gain reduction`, telas/pivôs dos VUs `UV-L`/`UV-R`/`VU-center-L/R`, pivôs reais dos sprites 75×74/125×125), skin ativo/persistido (light/Analog_01), carga das imagens embutidas (2 faceplates, SVG do Analog_01, painel lateral Painel-lateral.png de cada skin, caps, botões, tape, knobs/comp-meter) com sprites transparentes e separação dos recursos RCDATA
-    Widgets.h/.cpp                   Knob (Light: traço curto em grafite; Analog_01: quadro da sequência exportada de 100 imagens conforme o valor), Fader com cap 3D (geometria por skin e curso opcional pelo `fader-path-*`), BusCompMeter (agulha do medidor Bus Comp do master Analog_01, recortada por `bus-comp-screen` e pivotada em `bus-comp-center`, 0..20 dB), LimiterGrMeter (barra vertical de 12 LEDs verde/amarelo/vermelho, 0..12 dB, no display `Limiter Gain reduction`), LedMeter (laranja no Light; verde/amarelo/vermelho no Analog_01), GrLeds (4 pontos no Light/master legado; sequência comp-meter de 30 quadros nos canais Analog_01), MarkerButton (pílula escura sobre laranja, contorno dark ou estilo neutro creme/cinza nos painéis laterais), MiniToggleButton, EqInButton (sprites externos `Eq-in-button` para ligar/desligar o EQ de 3 bandas por pista), InlineName, InputBadge (azul escurecido no Light / verde de display no Analog_01; dropdown de fonte: chevron, menu INPUTS/INSTRUMENTS/DRUMS com dicas de notas GM, item marcado)
+    Widgets.h/.cpp                   Knob (Light: traço curto em grafite; Analog_01: quadro da sequência exportada de 100 imagens conforme o valor), Fader com cap 3D (geometria por skin e curso opcional pelo `fader-path-*`), BusCompMeter (agulha do medidor Bus Comp do master Analog_01, recortada por `bus-comp-screen` e pivotada em `bus-comp-center`, 0..20 dB), LimiterGrMeter (barra vertical de 12 LEDs verde/amarelo/vermelho, 0..12 dB, no display `Limiter Gain reduction`), LedMeter (laranja no Light; verde/amarelo/vermelho no Analog_01), GrLeds (4 pontos no Light/master legado; sequência comp-meter de 30 quadros nos canais Analog_01 calibrada em 3/6/10/14/20 dB), MarkerButton (pílula escura sobre laranja, contorno dark ou estilo neutro creme/cinza nos painéis laterais), MiniToggleButton, EqInButton (sprites externos `Eq-in-button` para ligar/desligar o EQ de 3 bandas por pista), InlineName, InputBadge (azul escurecido no Light / verde de display no Analog_01; dropdown de fonte: chevron, menu INPUTS/INSTRUMENTS/DRUMS com dicas de notas GM, item marcado)
     TrackStrip.h/.cpp                overlay da pista sobre a coluna 3D (8 knobs por skin, fader 698..916 ou `fader-path-chN` do SVG limitando o centro do cap, medidor no recesso claro de 18 px, M/S/rec nos 3 recessos medidos, botão Eq IN no Bounds X=88,Y=324, nome/entrada mapeados por `trackNameBounds` do SVG/fundo, medidor de compressor no Analog_01; no Analog_01 usa os centros do `areas_clique.svg` com sprites de cor centralizados e sprites externos de Rec/Mute/Solo, trilhos/botões/medidores próprios do export)
     MasterStrip.h/.cpp               overlay do master 3D (Light: HIGH/MID/LOW/COMP/SAT, 4 LEDs de GR, fader e 2 medidores L/R; Analog_01 atual: COMP/LOW/HIGH/SAT com medidor Bus Comp `BusCompMeter`, GAIN OUT ligado ao `fader`, monitorOut no knob grande `Knob-azul-grande`, display LIM com `LimiterGrMeter`, MID/fader/medidores L/R antigos ocultos quando o SVG indica o layout novo)
     ReverbPanel.h/.cpp               overlay do reverb 3D (LEVEL/TIME/PRE-DELAY/TONE)
