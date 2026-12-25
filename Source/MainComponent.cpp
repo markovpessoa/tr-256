@@ -42,7 +42,7 @@ namespace
 
     juce::Colour clipColourForTrack (int track)
     {
-        static const juce::Colour lightPalette[] = {
+        const juce::Colour lightPalette[] = {
             juce::Colour (0xff1b110c),
             juce::Colour (0xff14365c),
             juce::Colour (0xff0d4a3b),
@@ -50,7 +50,7 @@ namespace
             juce::Colour (0xff3c2457),
             juce::Colour (0xff3a322a)
         };
-        static const juce::Colour darkPalette[] = {
+        const juce::Colour darkPalette[] = {
             theme::dark::displayGreen,
             theme::colours::blue,
             theme::colours::green,
@@ -240,6 +240,12 @@ public:
 
         for (auto& strip : strips)
             strip->applySkin();
+
+        master.refreshThemeColours();
+        reverbPanel.refreshThemeColours();
+        waveform.refreshThemeColours();
+        projectsPanel.refreshThemeColours();
+        lyricsPanel.refreshThemeColours();
 
         master.resized();
         master.repaint();
@@ -444,7 +450,9 @@ void MainComponent::setSkin (skin3d::Skin skin)
     if (mode == Mode::live)
         skin3d::persistSkin (skin);
 
+    skin3d::setActiveSkin (skin);
     skin3d::reloadExternalAssets();
+    lookAndFeel.refreshThemeColours();
     stage->applySkin (skin);
 
     if (mode == Mode::live)
@@ -3293,6 +3301,7 @@ void MainComponent::reloadSkinAssets()
         return;
 
     skin3d::reloadExternalAssets();
+    lookAndFeel.refreshThemeColours();
     const auto skin = skin3d::activeSkin();
     stage->applySkin (skin);
     syncUiFromParameters();

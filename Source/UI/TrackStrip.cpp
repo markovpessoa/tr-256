@@ -150,6 +150,18 @@ void TrackStrip::applySkin()
     nameLabel.setColour (juce::Label::textColourId,
                          dark ? theme::dark::displayGreen
                               : theme::accentOnLight (theme::colours::orange));
+    inputKnob.setAccentColour (theme::colours::blue);
+    hpKnob.setAccentColour (theme::colours::blue);
+    highKnob.setAccentColour (theme::colours::coral);
+    midKnob.setAccentColour (theme::colours::coral);
+    lowKnob.setAccentColour (theme::colours::coral);
+    compKnob.setAccentColour (theme::colours::green);
+    reverbKnob.setAccentColour (theme::colours::orange);
+    panKnob.setAccentColour (theme::colours::blue);
+    armButton.setAccentColour (theme::colours::coral);
+    muteButton.setAccentColour (theme::colours::blue);
+    soloButton.setAccentColour (theme::colours::orange);
+    fader.setAccentColour (theme::colours::green);
     meter.setLightSlot (! dark);
     resized();
     repaint();

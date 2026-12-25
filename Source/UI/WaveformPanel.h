@@ -118,6 +118,7 @@ public:
     void setPunchActive (bool active) { punchButton.setActive (active); }
     void setPunchOutActive (bool active) { punchOutButton.setActive (active); }
     void setMarkerButtonsEnabled (bool shouldEnable);
+    void refreshThemeColours();
 
     /** Shows clip lanes for the currently soloed tracks; empty hides them. */
     void setClipLanes (std::vector<ClipLane> newLanes);

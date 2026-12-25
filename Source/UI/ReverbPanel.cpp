@@ -65,6 +65,14 @@ ReverbPanel::ReverbPanel (Parameters& parameters)
     syncFromParameters();
 }
 
+void ReverbPanel::refreshThemeColours()
+{
+    for (auto* knob : { &levelKnob, &timeKnob, &preDelayKnob, &toneKnob })
+        knob->setAccentColour (theme::colours::orange);
+
+    repaint();
+}
+
 void ReverbPanel::syncFromParameters()
 {
     levelKnob.setValue (params.reverbLevel.load (std::memory_order_relaxed));

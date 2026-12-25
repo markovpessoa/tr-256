@@ -1453,6 +1453,9 @@ public:
 private:
     static void renderPreview (const juce::StringArray& arguments, int flagIndex)
     {
+        // Load the active skin's optional colors.json for the offline preview.
+        seis::skin3d::setActiveSkin (seis::skin3d::activeSkin());
+
         auto destination = juce::File::getCurrentWorkingDirectory().getChildFile ("preview.png");
 
         if (flagIndex + 1 < arguments.size() && ! arguments[flagIndex + 1].startsWith ("--"))

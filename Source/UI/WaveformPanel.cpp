@@ -82,7 +82,7 @@ void WaveformZoomKnob::paint (juce::Graphics& g)
     if (! dark)
     {
         // Dark dial matching the marker pills over the orange display.
-        const auto pill = theme::light::waveformInk;
+        const auto pill = theme::light::ink;
         g.setColour (pill.withAlpha ((hot ? 0.95f : 0.80f) * alpha));
         g.fillEllipse (circle);
 
@@ -97,7 +97,7 @@ void WaveformZoomKnob::paint (juce::Graphics& g)
         // Analog_01: solid dark dial over the brown waveform, with the display
         // ink colour marking the active vertical zoom.
         const auto mark = theme::dark::waveformInk;
-        const auto pill = theme::light::waveformInk;
+        const auto pill = theme::light::ink;
         g.setColour (pill.withAlpha ((hot ? 0.96f : 0.88f) * alpha));
         g.fillEllipse (circle);
 
@@ -827,7 +827,7 @@ void WaveformPanel::drawClipLanes (juce::Graphics& g, float waveX, float waveW) 
             const bool isSelected = selectedLane == li && selectedClip == ci;
 
             const bool dark = skin3d::isDark();
-            const auto ink = theme::light::waveformInk;
+            const auto ink = theme::light::ink;
             g.setColour (dark ? lane.colour.withAlpha (isDragged || isSelected ? 0.18f : 0.11f)
                               : ink.withAlpha (isDragged || isSelected ? 0.24f : 0.14f));
             g.fillRoundedRectangle (rect, radius);
@@ -932,6 +932,18 @@ void WaveformPanel::setMarkerButtonsEnabled (bool shouldEnable)
     markOutButton.setMarkerEnabled (shouldEnable);
     punchButton.setMarkerEnabled (shouldEnable);
     punchOutButton.setMarkerEnabled (shouldEnable);
+}
+
+void WaveformPanel::refreshThemeColours()
+{
+    gridButton.setAccentColour (theme::colours::green);
+    trimOnlyButton.setAccentColour (theme::colours::green);
+    markInButton.setAccentColour (theme::colours::coral);
+    markOutButton.setAccentColour (theme::colours::coral);
+    punchButton.setAccentColour (theme::colours::green);
+    punchOutButton.setAccentColour (theme::colours::green);
+    zoomKnob.repaint();
+    repaint();
 }
 
 void WaveformPanel::resized()

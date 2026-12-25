@@ -29,6 +29,11 @@ namespace
 
 SeisLookAndFeel::SeisLookAndFeel()
 {
+    refreshThemeColours();
+}
+
+void SeisLookAndFeel::refreshThemeColours()
+{
     namespace c = theme::colours;
 
     setColour (juce::PopupMenu::backgroundColourId, c::bg);

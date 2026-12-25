@@ -22,6 +22,7 @@ public:
 
     /** Copies the current Parameters atomics into the knobs. */
     void syncFromParameters();
+    void refreshThemeColours();
 
     std::function<void()> onReverbChanged;
 

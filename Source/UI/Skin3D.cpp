@@ -12,6 +12,7 @@
 #include <SeisDataAnalog01.h>
 
 #include "../Audio/ProjectState.h"
+#include "Theme.h"
 
 #if JUCE_WINDOWS
  #ifndef NOMINMAX
@@ -85,6 +86,24 @@ namespace
 
             if (candidate.isDirectory())
                 return candidate;
+        }
+
+        return {};
+    }
+
+    juce::File externalSkinColorsFile (Skin skin)
+    {
+        const auto dir = externalSkinDirectory (skin);
+
+        if (dir == juce::File())
+            return {};
+
+        for (const auto* name : { "colors.json", "cores.json" })
+        {
+            const auto file = dir.getChildFile (name);
+
+            if (file.existsAsFile())
+                return file;
         }
 
         return {};
@@ -1056,6 +1075,7 @@ Skin activeSkin() noexcept
 void setActiveSkin (Skin skin) noexcept
 {
     currentSkin = skin;
+    theme::loadSkinColorsFile (externalSkinColorsFile (skin));
 }
 
 const char* skinDisplayName (Skin skin) noexcept
@@ -1098,6 +1118,7 @@ void persistSkin (Skin skin)
 void reloadExternalAssets() noexcept
 {
     ++assetGeneration;
+    theme::loadSkinColorsFile (externalSkinColorsFile (currentSkin));
 }
 
 bool hasExternalSkinFolder (Skin skin)

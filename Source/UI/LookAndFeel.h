@@ -13,6 +13,9 @@ public:
     SeisLookAndFeel();
     ~SeisLookAndFeel() override = default;
 
+    /** Re-applies the theme palette to the standard JUCE widget colours. */
+    void refreshThemeColours();
+
     // Compact dark popup menus shared by the track source dropdown, the track
     // context menu, combo boxes and the audio settings window.
     juce::Font getPopupMenuFont() override;

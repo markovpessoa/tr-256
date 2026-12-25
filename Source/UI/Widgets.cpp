@@ -1008,7 +1008,7 @@ void MarkerButton::paint (juce::Graphics& g)
     {
         // Marker strip over the orange display: dark pill with cream text so
         // GRID/SNAP/IN/OUT/PUNCH stay readable and match the light hardware.
-        const auto dark = theme::light::waveformInk;
+        const auto dark = theme::light::ink;
         const auto cream = theme::light::cream;
 
         juce::Colour fill = dark.withAlpha (pressed && enabled ? 0.95f : (hover ? 0.90f : 0.78f));

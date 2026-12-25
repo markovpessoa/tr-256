@@ -102,6 +102,19 @@ void MasterStrip::syncFromParameters()
     fader.setValue (params.masterFader.load (std::memory_order_relaxed));
 }
 
+void MasterStrip::refreshThemeColours()
+{
+    eqHighKnob.setAccentColour (theme::colours::coral);
+    eqMidKnob.setAccentColour (theme::colours::coral);
+    eqLowKnob.setAccentColour (theme::colours::coral);
+    compThreshKnob.setAccentColour (theme::colours::green);
+    satKnob.setAccentColour (theme::colours::orange);
+    gainOutKnob.setAccentColour (theme::colours::blue);
+    monitorOutKnob.setAccentColour (theme::colours::blue);
+    fader.setAccentColour (theme::colours::coral);
+    repaint();
+}
+
 void MasterStrip::setMeters (float peakLeft, float peakRight, float reductionDb,
                              float limiterReductionDb, float dt)
 {

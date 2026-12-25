@@ -17,6 +17,7 @@ public:
     explicit MasterStrip (Parameters& parameters);
 
     void syncFromParameters();
+    void refreshThemeColours();
     void setMeters (float peakLeft, float peakRight, float reductionDb,
                     float limiterReductionDb, float dt);
 

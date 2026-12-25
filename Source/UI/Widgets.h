@@ -28,6 +28,7 @@ public:
 
     void setValue (float newValue, bool notify = false);
     float getValue() const noexcept { return value; }
+    void setAccentColour (juce::Colour newAccent) { accent = newAccent; repaint(); }
 
     float getPreferredWidth() const noexcept { return preferredWidth; }
     float getPreferredHeight() const noexcept { return showCaption ? diameter + 2.0f + 13.0f : diameter; }
@@ -95,6 +96,7 @@ public:
 
     void setValue (float newValue, bool notify = false);
     float getValue() const noexcept { return value; }
+    void setAccentColour (juce::Colour newAccent) { accent = newAccent; repaint(); }
 
     /** 3D faceplate skin: draws the rendered cap image moving along the baked
         track (with a small coloured grip line) instead of the vector cap. */
@@ -257,6 +259,7 @@ public:
 
     void setToggled (bool on);
     bool isToggled() const noexcept { return toggled; }
+    void setAccentColour (juce::Colour newAccent) { accent = newAccent; repaint(); }
 
     static constexpr float preferredSize = 22.0f;
 
@@ -315,6 +318,7 @@ public:
 
     void setActive (bool on);
     void setMarkerEnabled (bool shouldEnable);
+    void setAccentColour (juce::Colour newAccent) { accent = newAccent; repaint(); }
 
     /** Waveform marker buttons sit on the orange display strip and use a
         dark pill with cream text instead of the dark-panel outline style. */

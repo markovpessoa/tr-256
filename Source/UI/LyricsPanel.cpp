@@ -62,6 +62,13 @@ LyricsPanel::LyricsPanel()
     };
 }
 
+void LyricsPanel::refreshThemeColours()
+{
+    closeButton.setAccentColour (theme::light::cream);
+    styleEditor (editor);
+    repaint();
+}
+
 void LyricsPanel::setContent (const juce::String& text)
 {
     editor.setText (text, false);

@@ -1111,6 +1111,46 @@ a 1 brilhante; damping do Freeverb), no painel **em cima do master**.
   específica apenas nesta sessão, sem alterar o último projeto lembrado (útil
   para testes isolados ou uso portátil).
 
+### Arquivo de cores do skin (`colors.json`)
+
+Cada skin pode ter um arquivo opcional **`colors.json`** na sua pasta externa
+(`skins/light/colors.json` e `skins/Analog_01/colors.json`, ao lado do
+`Seis.exe` ou na pasta de trabalho; `cores.json` também é aceito como alias).
+Os arquivos padrão com todas as cores atuais já acompanham essas pastas; se o
+arquivo não existir, o JSON for inválido ou uma chave/cor estiver ausente ou
+errada, o app usa a cor padrão compilada em `Theme.h`/`Theme.cpp` sem falhar.
+**F5** recarrega o `colors.json` do skin ativo (junto com imagens/SVG/`Cores dos
+knobs.txt`), e trocar de skin relê a pasta do novo skin resetando antes as cores
+para os padrões.
+
+O JSON é dividido em três seções opcionais (qualquer chave pode ser omitida):
+
+- `colours` (compartilhada): `windowBackground`, `bg`, `stroke`, `stroke2`,
+  `text`, `mute`, `dim`, `coral`, `blue`, `green`, `orange`, `tick`, `vuTicks`.
+- `light`: `panel`, `knobMetalLight`, `knobMetalDark`, `controlFill`, `ink`,
+  `muted`, `line`, `orangeDisplay`, `waveformInk`, `waveformTrim`,
+  `waveformPunch`, `cream`.
+- `dark` (Analog_01): `displayGreen`, `displayGreenBright`, `waveformInk`,
+  `counterRed`, `meterGreen`, `meterYellow`, `meterRed`.
+
+Cores aceitam `#RGB`, `#RRGGBB` ou `#AARRGGBB` (também sem `#` ou com prefixo
+`0x`), em hexadecimal. Exemplo mínimo:
+
+```json
+{
+  "colours": { "coral": "#ff3355", "green": "#22dd88" },
+  "light": { "waveformInk": "#c4a484" },
+  "dark": { "waveformInk": "#c4a484" }
+}
+```
+
+O arquivo controla as cores do tema (waveform/displays, acentos, contador,
+medidores, fundos/painéis e textos definidos em `Theme.h`); a arte 3D/PNGs,
+sprites de transporte e as cores das pastas de knobs
+(`Cores dos knobs.txt`) continuam vindo dos próprios assets do skin. O
+`colors.json` é só de aparência: não entra no `.rec`, undo/redo, áudio nem
+exportação.
+
 ---
 
 ## Requisitos e compilação (Windows 11)
@@ -1321,8 +1361,8 @@ Source/
     ProjectState.h/.cpp              leitura/escrita do .rec (SeisProject schema 3, trimStart/trimEnd, lyrics como espaço único de letras/anotações e notes legado mesclado ao abrir, clips com layer/sourceStart e layers de punch, parâmetro eqEnabled por pista; compatível com schemas 1 e 2; monitorOut não faz parte do projeto, é preferência global em appData)
     Transport.h
   UI/
-    Theme.h/.cpp                     paleta escura dos painéis + paleta clara do redesign (metal, tinta, visor laranja) e acentos com contraste em superfície clara
-    Skin3D.h/.cpp                    canvas 1820x1080 (+441 do painel lateral quando aberto), coordenadas dos layouts Light (zigue-zague) e Analog_01 (knobs 3D atuais: `areas_clique.svg` externo ou embutido + pastas de cor lidas de `Cores dos knobs.txt`, incluindo `Knob-azul-grande` 125×125 mapeado de 0003..0101, faders pelo `fader-path-ch1..6`/`fader-path-master`, medidor Bus Comp `bus-comp-screen`/`bus-comp-center`, display `Limiter Gain reduction`, telas/pivôs dos VUs `UV-L`/`UV-R`/`VU-center-L/R`, pivôs reais dos sprites 75×74/125×125), skin ativo/persistido (light/Analog_01), carga das imagens embutidas (2 faceplates, SVG do Analog_01, painel lateral Painel-lateral.png de cada skin, caps, botões, tape, knobs/comp-meter) com sprites transparentes e separação dos recursos RCDATA
+    Theme.h/.cpp                     paleta escura dos paineis + paleta clara do redesign (metal, tinta, visor laranja) e acentos com contraste em superficie clara; cores mutaveis em runtime e loader de `colors.json` (secoes `colours`/`light`/`dark`, hex `#RGB`/`#RRGGBB`/`#AARRGGBB`) com reset para os padroes e fallback de chaves/arquivo invalido
+    Skin3D.h/.cpp                    canvas 1820x1080 (+441 do painel lateral quando aberto), coordenadas dos layouts Light (zigue-zague) e Analog_01 (knobs 3D atuais: `areas_clique.svg` externo ou embutido + pastas de cor lidas de `Cores dos knobs.txt`, incluindo `Knob-azul-grande` 125×125 mapeado de 0003..0101, faders pelo `fader-path-ch1..6`/`fader-path-master`, medidor Bus Comp `bus-comp-screen`/`bus-comp-center`, display `Limiter Gain reduction`, telas/pivôs dos VUs `UV-L`/`UV-R`/`VU-center-L/R`, pivôs reais dos sprites 75×74/125×125), skin ativo/persistido (light/Analog_01), recarga de `colors.json` do skin em `setActiveSkin`/`reloadExternalAssets` (F5), carga das imagens embutidas (2 faceplates, SVG do Analog_01, painel lateral Painel-lateral.png de cada skin, caps, botões, tape, knobs/comp-meter) com sprites transparentes e separação dos recursos RCDATA
     Widgets.h/.cpp                   Knob (Light: traço curto em grafite; Analog_01: quadro da sequência exportada de 100 imagens conforme o valor), Fader com cap 3D (geometria por skin e curso opcional pelo `fader-path-*`), BusCompMeter (agulha do medidor Bus Comp do master Analog_01, recortada por `bus-comp-screen` e pivotada em `bus-comp-center`, 0..20 dB calibrada pelos ticks impressos 0/4/8/12/16/20 dB), LimiterGrMeter (barra vertical de 12 LEDs vermelhos, 0..12 dB, acendendo de cima para baixo no display `GR` do limiter), OutputMeter (medidor de saída estéreo L/R de duas colunas × 12 segmentos verde/amarelo/vermelho na fenda `output meter` do Analog_01), LedMeter (laranja no Light; verde/amarelo/vermelho no Analog_01), GrLeds (4 pontos no Light/master legado; sequência comp-meter de 30 quadros nos canais Analog_01 calibrada em 3/6/10/14/20 dB), MarkerButton (pílula escura sobre laranja, contorno dark ou estilo neutro creme/cinza nos painéis laterais), MiniToggleButton, EqInButton (sprites externos `Eq-in-button` para ligar/desligar o EQ de 3 bandas por pista), InlineName, InputBadge (azul escurecido no Light / verde de display no Analog_01; dropdown de fonte: chevron, menu INPUTS/INSTRUMENTS/DRUMS com dicas de notas GM, item marcado)
     TrackStrip.h/.cpp                overlay da pista sobre a coluna 3D (8 knobs por skin, fader 698..916 ou `fader-path-chN` do SVG limitando o centro do cap, medidor no recesso claro de 18 px, M/S/rec nos 3 recessos medidos, botão Eq IN no Bounds X=88,Y=324, nome/entrada mapeados por `trackNameBounds` do SVG/fundo, medidor de compressor no Analog_01; no Analog_01 usa os sprites novos `ch-rec/mute/solo-button` externos ou embutidos alinhados ao fundo atual, trilhos/botões/medidores próprios do export)
     MasterStrip.h/.cpp               overlay do master 3D (Light: HIGH/MID/LOW/COMP/SAT, 4 LEDs de GR, fader e 2 medidores L/R; Analog_01 atual: COMP/LOW/HIGH/SAT com medidor Bus Comp `BusCompMeter`, GAIN OUT ligado ao `fader`, monitorOut no knob grande `Knob-azul-grande`, medidor de saída estéreo `OutputMeter` na fenda `output meter`, display GR do limiter com `LimiterGrMeter` de cima para baixo, MID/fader/medidores L/R antigos ocultos quando o SVG indica o layout novo)
@@ -1818,6 +1858,19 @@ todas as pistas → soma no bus master + retorno do reverb (Freeverb com pré-de
   `metronome.enabled=false`); segurar C e soltar antes de pressionar de novo
   alternou apenas uma vez por toque. O tratamento ignora atalhos enquanto um
   editor de texto está em foco.
+- **Arquivo de cores do skin (`colors.json`) - ao vivo**: nas pastas externas
+  `skins/light` e `skins/Analog_01` foram criados os `colors.json` padrão. No
+  Light, trocar `light.waveformInk` para `#ff00ff` e `colours.green` para
+  `#ffff00` e pressionar **F5** deixou a waveform magenta e os botões/markers
+  ativos (ex.: PUNCH IN) amarelos na hora, sem reiniciar; um `colors.json`
+  parcial só com `{"light":{"waveformInk":"#00aaff"}}` deixou a waveform azul e
+  resetou as demais cores/accent para os padrões; restaurar o arquivo padrão e
+  pressionar F5 voltou à waveform em tinta escura. No Analog_01, mudar
+  `dark.waveformInk` para `#00ffaa` e `dark.displayGreen` para `#ff8800` + F5
+  deixou a waveform verde-água e os nomes/badges das pistas laranja; um JSON
+  inválido (`{ invalid json`) caiu nos padrões sem crash; restaurar o arquivo e
+  F5 voltou ao marrom claro/padrões. Os demais arquivos dos skins e o `.rec`
+  não foram alterados pelos testes.
 
 ## Limitações conhecidas / ideias futuras
 

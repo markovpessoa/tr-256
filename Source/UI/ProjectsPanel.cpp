@@ -108,6 +108,33 @@ ProjectsPanel::~ProjectsPanel()
     projectList.setModel (nullptr);
 }
 
+void ProjectsPanel::refreshThemeColours()
+{
+    const auto cream = theme::light::cream;
+    projectList.setColour (juce::ListBox::backgroundColourId,
+                           juce::Colours::black.withAlpha (0.30f));
+    projectList.setColour (juce::ListBox::outlineColourId, cream.withAlpha (0.18f));
+    projectList.setColour (juce::ListBox::textColourId, cream);
+    projectList.setColour (juce::ScrollBar::thumbColourId, cream.withAlpha (0.42f));
+    projectList.setColour (juce::ScrollBar::trackColourId, juce::Colours::transparentBlack);
+
+    newNameEditor.setTextToShowWhenEmpty ("New Project", cream.withAlpha (0.42f));
+    newNameEditor.setColour (juce::TextEditor::backgroundColourId,
+                             juce::Colours::black.withAlpha (0.38f));
+    newNameEditor.setColour (juce::TextEditor::textColourId, cream);
+    newNameEditor.setColour (juce::TextEditor::outlineColourId, cream.withAlpha (0.22f));
+    newNameEditor.setColour (juce::TextEditor::focusedOutlineColourId, cream.withAlpha (0.68f));
+    newNameEditor.setColour (juce::TextEditor::highlightColourId, cream.withAlpha (0.24f));
+    newNameEditor.setColour (juce::TextEditor::highlightedTextColourId, juce::Colours::white);
+    newNameEditor.setColour (juce::CaretComponent::caretColourId, cream);
+
+    closeButton.setAccentColour (cream);
+    chooseFolderButton.setAccentColour (cream);
+    refreshButton.setAccentColour (cream);
+    newProjectButton.setAccentColour (theme::colours::green);
+    repaint();
+}
+
 void ProjectsPanel::setLibraryFolder (const juce::File& folder)
 {
     if (libraryFolder != folder)

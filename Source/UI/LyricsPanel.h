@@ -24,6 +24,7 @@ public:
 
     void setContent (const juce::String& text);
     juce::String getContent() const;
+    void refreshThemeColours();
 
     void focusEditor();
 

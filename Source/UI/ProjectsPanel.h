@@ -32,6 +32,7 @@ public:
     void setLibraryFolder (const juce::File& folder);
     void setProjects (const std::vector<juce::File>& folders, const juce::File& currentProjectFolder);
     void setStatus (const juce::String& text, juce::Colour colour = theme::colours::mute);
+    void refreshThemeColours();
 
     juce::File getLibraryFolder() const { return libraryFolder; }
     void resetNewProjectEditor();
