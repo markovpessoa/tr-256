@@ -191,6 +191,10 @@ public:
         {
             owner.persistWaveformTrimOnlyPreference (on);
         };
+        waveform.onVerticalZoomChanged = [this] (float value)
+        {
+            owner.persistWaveformVerticalZoomPreference (value);
+        };
         waveform.onMarkIn = [this] { owner.setTrimInAtPlayhead(); };
         waveform.onMarkOut = [this] { owner.setTrimOutAtPlayhead(); };
         waveform.onPunchToggle = [this] { owner.togglePunchIn(); };
@@ -344,6 +348,7 @@ MainComponent::MainComponent (Mode componentMode, const juce::File& startupProje
     }
 
     waveformTrimOnlyPreference = readWaveformTrimOnlyPreference();
+    waveformVerticalZoomPreference = readWaveformVerticalZoomPreference();
 
     if (startupProjectFolder != juce::File())
     {
@@ -2117,6 +2122,48 @@ void MainComponent::persistWaveformTrimOnlyPreference (bool on)
     file.replaceWithText (on ? "on" : "off");
 }
 
+juce::File MainComponent::waveformVerticalZoomPreferenceFile() const
+{
+    return ProjectState::appDataFolder().getChildFile ("waveform-zoom.txt");
+}
+
+float MainComponent::readWaveformVerticalZoomPreference() const
+{
+    const auto file = waveformVerticalZoomPreferenceFile();
+
+    if (! file.existsAsFile())
+        return 0.5f;
+
+    const auto text = file.loadFileAsString().trim();
+
+    if (text.isEmpty())
+        return 0.5f;
+
+    const auto first = text[0];
+
+    if (! ((first >= '0' && first <= '9') || first == '.' || first == '-' || first == '+'))
+        return 0.5f;
+
+    const double value = text.getDoubleValue();
+
+    if (! std::isfinite (value))
+        return 0.5f;
+
+    return (float) juce::jlimit (0.0, 1.0, value);
+}
+
+void MainComponent::persistWaveformVerticalZoomPreference (float value)
+{
+    waveformVerticalZoomPreference = juce::jlimit (0.0f, 1.0f, value);
+
+    if (mode != Mode::live)
+        return;
+
+    const auto file = waveformVerticalZoomPreferenceFile();
+    file.getParentDirectory().createDirectory();
+    file.replaceWithText (juce::String ((double) waveformVerticalZoomPreference, 6));
+}
+
 juce::File MainComponent::monitorOutPreferenceFile() const
 {
     return ProjectState::appDataFolder().getChildFile ("monitor-out.txt");
@@ -2378,6 +2425,7 @@ void MainComponent::loadProject (const juce::File& requested, bool isInitial)
     stage->waveform.setTrimOnlyEnabled (false);
     stage->waveform.resetView();
     stage->waveform.setTrimOnlyEnabled (waveformTrimOnlyPreference);
+    stage->waveform.setVerticalZoom (waveformVerticalZoomPreference);
     resetHistory();
 }
 

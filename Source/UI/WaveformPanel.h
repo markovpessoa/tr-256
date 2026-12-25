@@ -123,10 +123,17 @@ public:
     void setClipLanes (std::vector<ClipLane> newLanes);
     void setClipEditingEnabled (bool shouldEnable);
 
-    /** Enables the visual vertical-zoom knob only while at least one channel is
-        in Solo mode. Leaving Solo resets the zoom to 1x. */
+    /** Enables the visual vertical-zoom knob while at least one channel is
+        in Solo mode. The knob value is kept (and persisted globally by
+        MainComponent via onVerticalZoomChanged); outside Solo it is not
+        applied to the waveform. */
     void setSoloModeActive (bool active);
     bool isSoloModeActive() const noexcept { return soloModeActive; }
+    void setVerticalZoom (float value);
+    float getVerticalZoom() const noexcept { return zoomKnob.getValue(); }
+
+    /** Called when the user changes the vertical-zoom knob (0..1, 0.5 = 1x). */
+    std::function<void (float)> onVerticalZoomChanged;
 
     /** Called when a clip side is dragged; new bounds are already clamped to
         the clip's original full range and same-layer neighbours. */

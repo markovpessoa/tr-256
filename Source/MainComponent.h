@@ -127,6 +127,9 @@ private:
     juce::File waveformTrimOnlyPreferenceFile() const;
     bool readWaveformTrimOnlyPreference() const;
     void persistWaveformTrimOnlyPreference (bool on);
+    juce::File waveformVerticalZoomPreferenceFile() const;
+    float readWaveformVerticalZoomPreference() const;
+    void persistWaveformVerticalZoomPreference (float value);
     juce::File monitorOutPreferenceFile() const;
     float readMonitorOutPreference() const;
     void persistMonitorOutPreference (float value);
@@ -222,6 +225,7 @@ private:
     std::array<std::vector<float>, numTracks> trackRawPeaks;
     bool projectDirty { false };
     bool waveformTrimOnlyPreference { false };
+    float waveformVerticalZoomPreference { 0.5f };
     bool lyricsPanelOpen { false };
     bool projectsPanelOpen { false };
     static constexpr size_t maxHistoryEntries = 50;

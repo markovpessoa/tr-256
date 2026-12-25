@@ -194,7 +194,13 @@ WaveformPanel::WaveformPanel()
 
     zoomKnob.setEnabled (false);
     zoomKnob.setTooltip ("Waveform vertical zoom (Solo only): drag up/down, mouse wheel or double-click resets");
-    zoomKnob.onValueChange = [this] (float) { repaint(); };
+    zoomKnob.onValueChange = [this] (float value)
+    {
+        repaint();
+
+        if (onVerticalZoomChanged != nullptr)
+            onVerticalZoomChanged (value);
+    };
     addAndMakeVisible (zoomKnob);
 
     for (auto* button : { &gridButton, &trimOnlyButton, &markInButton,
@@ -661,14 +667,16 @@ void WaveformPanel::setSoloModeActive (bool active)
         return;
 
     soloModeActive = active;
-
-    if (! soloModeActive)
-        zoomKnob.setValue (WaveformZoomKnob::defaultValue, false);
-
     zoomKnob.setEnabled (soloModeActive);
     zoomKnob.setMouseCursor (soloModeActive ? juce::MouseCursor::UpDownResizeCursor
                                             : juce::MouseCursor::NormalCursor);
     zoomKnob.repaint();
+    repaint();
+}
+
+void WaveformPanel::setVerticalZoom (float value)
+{
+    zoomKnob.setValue (juce::jlimit (0.0f, 1.0f, value), false);
     repaint();
 }
 
