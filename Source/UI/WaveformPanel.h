@@ -1,6 +1,5 @@
 #pragma once
 
-#include <deque>
 #include <functional>
 #include <vector>
 
@@ -14,8 +13,9 @@ namespace seis
 
 /**
     Full-width waveform strip below the whole console (channels, master and
-    deck). Shows the mix overview with a playhead, or a rolling envelope while
-    recording. A click/drag seeks the playhead to that horizontal position.
+    deck). Shows the mix overview with a playhead; while recording, keeps the
+    current view/overview and overlays the live captured envelope only on the
+    recorded time range. A click/drag seeks the playhead to that position.
     The IN / OUT / PUNCH IN / PUNCH OUT marker buttons sit in its top-right
     corner.
 */
@@ -36,9 +36,19 @@ public:
 
     WaveformPanel();
 
-    void setOverview (const std::vector<float>& peaks, double playheadPosition, bool hasAudio);
-    void setRollingMode (bool shouldRoll);
-    void pushRollingPeak (float amplitude);
+    /** peaksTimelineSeconds is the duration represented by peaks (may be
+        shorter than timelineSeconds while a take extends the timeline). */
+    void setOverview (const std::vector<float>& peaks, double playheadPosition,
+                      bool hasAudio, double peaksTimelineSeconds = 0.0);
+
+    /** Live capture overlay: begins at startSeconds, grows with
+        updateLiveCaptureEnd()/pushLiveCapturePeak() and only replaces the
+        waveform inside [start, end], keeping the rest of the overview/view. */
+    void beginLiveCapture (double startSeconds);
+    void updateLiveCaptureEnd (double endSeconds);
+    void pushLiveCapturePeak (double timeSeconds, float amplitude);
+    void clearLiveCapture();
+    bool isLiveCaptureActive() const noexcept { return liveCaptureActive; }
 
     /** Normalised 0..1 audible trim range (IN/OUT). 0..1 = whole timeline. */
     void setTrim (double startNormalised, double endNormalised);
@@ -180,14 +190,24 @@ private:
     double savedViewEndSeconds { 0.0 };
     bool savedViewFollowsTimeline { true };
     static constexpr float waveHeight = 64.0f;
-    static constexpr int rollingCount = 360;
     static constexpr float horizontalPadding = 4.0f;
 
+    struct LivePeak
+    {
+        double timeSeconds { 0.0 };
+        float amplitude { 0.0f };
+    };
+
+    float liveAmplitudeAt (double timeSeconds) const noexcept;
+
     std::vector<float> overviewPeaks;
+    double overviewTimelineSeconds { 0.0 };
     double playheadNormalised { 0.0 };
     bool hasAudio { false };
-    bool rollingMode { false };
-    std::deque<float> rolling;
+    bool liveCaptureActive { false };
+    double liveCaptureStartSeconds { 0.0 };
+    double liveCaptureEndSeconds { 0.0 };
+    std::vector<LivePeak> livePeaks;
     double trimStart { 0.0 };
     double trimEnd { 1.0 };
     double punchMarker { 0.0 };

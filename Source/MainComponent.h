@@ -232,8 +232,9 @@ private:
     juce::String lastHistoryTag;
     double lastHistoryTimeMs { -1.0e9 };
     bool restoringHistory { false };
-    double rollingAccumMs { 0.0 };
-    float rollingPeak { 0.0f };
+    double liveAccumMs { 0.0 };
+    float livePeak { 0.0f };
+    bool waveformLiveCaptureActive { false };
     double overviewTimeline { -1.0 };
     std::vector<float> mixPeaks;
     TransportState previousState { TransportState::stopped };

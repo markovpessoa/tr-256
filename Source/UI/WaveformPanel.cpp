@@ -258,7 +258,7 @@ void WaveformPanel::resetView()
 
 void WaveformPanel::zoomAtX (float x, double zoomFactor)
 {
-    if (rollingMode || timelineSeconds <= 1.0e-6 || zoomFactor <= 0.0)
+    if (timelineSeconds <= 1.0e-6 || zoomFactor <= 0.0)
         return;
 
     const bool trimLocked = trimOnlyEnabled && hasActiveTrim();
@@ -792,7 +792,8 @@ void WaveformPanel::resized()
                               (int) std::lround (punchOutW), (int) std::lround (btnH));
 }
 
-void WaveformPanel::setOverview (const std::vector<float>& peaks, double playheadPosition, bool hasAudioIn)
+void WaveformPanel::setOverview (const std::vector<float>& peaks, double playheadPosition,
+                                 bool hasAudioIn, double peaksTimelineSeconds)
 {
     // Repaint when the playhead has moved at least ~1/4 pixel on screen. The
     // stored position is only advanced when repainting, so slow movement on
@@ -803,11 +804,16 @@ void WaveformPanel::setOverview (const std::vector<float>& peaks, double playhea
                                        : 1.0;
     const double onScreenWidth = width / visibleFraction;
     const bool playheadMoved = std::abs (playheadPosition - playheadNormalised) * onScreenWidth >= 0.25;
+    const double newOverviewSeconds = peaksTimelineSeconds > 0.0
+                                          ? peaksTimelineSeconds
+                                          : (peaks.empty() ? 0.0 : timelineSeconds);
     const bool changed = overviewPeaks != peaks
                          || playheadMoved
-                         || hasAudio != hasAudioIn;
+                         || hasAudio != hasAudioIn
+                         || std::abs (newOverviewSeconds - overviewTimelineSeconds) > 1.0e-6;
 
     overviewPeaks = peaks;
+    overviewTimelineSeconds = newOverviewSeconds;
     hasAudio = hasAudioIn;
 
     if (changed)
@@ -817,18 +823,87 @@ void WaveformPanel::setOverview (const std::vector<float>& peaks, double playhea
     }
 }
 
-void WaveformPanel::setRollingMode (bool shouldRoll)
+void WaveformPanel::beginLiveCapture (double startSeconds)
 {
-    if (rollingMode != shouldRoll)
-    {
-        rollingMode = shouldRoll;
-        rolling.clear();
+    liveCaptureActive = true;
+    liveCaptureStartSeconds = juce::jmax (0.0, startSeconds);
+    liveCaptureEndSeconds = liveCaptureStartSeconds;
+    livePeaks.clear();
+    repaint();
+}
 
-        if (rollingMode)
-            resetView();
+void WaveformPanel::updateLiveCaptureEnd (double endSeconds)
+{
+    if (! liveCaptureActive)
+        return;
 
-        repaint();
-    }
+    const double clamped = juce::jmax (liveCaptureStartSeconds, endSeconds);
+
+    if (clamped > liveCaptureEndSeconds)
+        liveCaptureEndSeconds = clamped;
+}
+
+void WaveformPanel::pushLiveCapturePeak (double timeSeconds, float amplitude)
+{
+    if (! liveCaptureActive)
+        return;
+
+    LivePeak peak;
+    peak.timeSeconds = juce::jmax (liveCaptureStartSeconds, timeSeconds);
+    peak.amplitude = juce::jlimit (0.0f, 1.0f, amplitude);
+
+    if (! livePeaks.empty() && peak.timeSeconds < livePeaks.back().timeSeconds)
+        peak.timeSeconds = livePeaks.back().timeSeconds;
+
+    livePeaks.push_back (peak);
+    liveCaptureEndSeconds = juce::jmax (liveCaptureEndSeconds, peak.timeSeconds);
+    repaint();
+}
+
+void WaveformPanel::clearLiveCapture()
+{
+    if (! liveCaptureActive && livePeaks.empty())
+        return;
+
+    liveCaptureActive = false;
+    liveCaptureStartSeconds = 0.0;
+    liveCaptureEndSeconds = 0.0;
+    livePeaks.clear();
+    repaint();
+}
+
+float WaveformPanel::liveAmplitudeAt (double timeSeconds) const noexcept
+{
+    if (livePeaks.empty())
+        return 0.0f;
+
+    if (timeSeconds <= livePeaks.front().timeSeconds)
+        return livePeaks.front().amplitude;
+
+    if (timeSeconds >= livePeaks.back().timeSeconds)
+        return livePeaks.back().amplitude;
+
+    auto it = std::lower_bound (livePeaks.begin(), livePeaks.end(), timeSeconds,
+                                [] (const LivePeak& peak, double time)
+                                {
+                                    return peak.timeSeconds < time;
+                                });
+
+    if (it == livePeaks.begin())
+        return it->amplitude;
+
+    if (it == livePeaks.end())
+        return livePeaks.back().amplitude;
+
+    const auto& hi = *it;
+    const auto& lo = *(it - 1);
+    const double span = hi.timeSeconds - lo.timeSeconds;
+
+    if (span <= 1.0e-9)
+        return hi.amplitude;
+
+    const float mix = (float) ((timeSeconds - lo.timeSeconds) / span);
+    return lo.amplitude + (hi.amplitude - lo.amplitude) * mix;
 }
 
 void WaveformPanel::setTrim (double startNormalised, double endNormalised)
@@ -890,16 +965,6 @@ void WaveformPanel::setPunchOutMarker (double normalisedPosition, bool visible)
     repaint();
 }
 
-void WaveformPanel::pushRollingPeak (float amplitude)
-{
-    rolling.push_back (juce::jlimit (0.0f, 1.0f, amplitude));
-
-    while ((int) rolling.size() > rollingCount)
-        rolling.pop_front();
-
-    repaint();
-}
-
 void WaveformPanel::paint (juce::Graphics& g)
 {
     const auto bounds = getLocalBounds().toFloat();
@@ -916,46 +981,48 @@ void WaveformPanel::paint (juce::Graphics& g)
     const float ampScale = (18.0f / 40.0f) * waveH;
     const bool dark = skin3d::isDark();
 
+    const bool hasOverview = hasAudio && overviewPeaks.size() >= 2
+                             && overviewTimelineSeconds > 1.0e-6;
+    const double liveEnd = juce::jmax (liveCaptureEndSeconds,
+                                       livePeaks.empty() ? liveCaptureStartSeconds
+                                                         : livePeaks.back().timeSeconds);
+    const bool hasLive = liveCaptureActive && ! livePeaks.empty()
+                         && timelineSeconds > 1.0e-6
+                         && liveEnd > liveCaptureStartSeconds + 1.0e-9;
     std::vector<float> values;
 
-    if (rollingMode)
+    if (hasOverview || hasLive)
     {
-        values.assign ((size_t) juce::jmax (0, rollingCount - (int) rolling.size()), 0.04f);
-        values.insert (values.end(), rolling.begin(), rolling.end());
-    }
-    else if (hasAudio && overviewPeaks.size() >= 2)
-    {
-        const bool zoomed = timelineSeconds > 1.0e-6
-                            && (viewStartSeconds > 1.0e-5
-                                || viewEndSeconds < timelineSeconds - 1.0e-5);
+        // Resample the overview to the pixel width across the visible time
+        // range; when recording, replace only the live-captured time interval
+        // with the incoming waveform (the rest of the overview/view stays put).
+        const int sampleCount = juce::jlimit (2, 4096, (int) std::ceil (waveW) + 1);
+        values.assign ((size_t) sampleCount, 0.0f);
+        const double span = viewEndSeconds - viewStartSeconds;
+        const double overviewN = (double) overviewPeaks.size();
 
-        if (zoomed)
+        for (int i = 0; i < sampleCount; ++i)
         {
-            // Resample the overview peaks across the visible time range so
-            // zooming stretches the waveform smoothly instead of scaling a
-            // fixed 1024-point shape past the display resolution.
-            const int sampleCount = juce::jlimit (2, 4096, (int) std::ceil (waveW) + 1);
-            values.resize ((size_t) sampleCount);
-            const double n = (double) overviewPeaks.size();
-            const double u0 = viewStartSeconds / timelineSeconds;
-            const double u1 = viewEndSeconds / timelineSeconds;
+            const double t = (double) i / (double) (sampleCount - 1);
+            const double time = viewStartSeconds + span * t;
+            float value = 0.0f;
 
-            for (int i = 0; i < sampleCount; ++i)
+            if (hasOverview && time >= 0.0 && time <= overviewTimelineSeconds + 1.0e-9)
             {
-                const double t = (double) i / (double) (sampleCount - 1);
-                const double u = juce::jlimit (0.0, 1.0, u0 + (u1 - u0) * t);
-                const double bin = juce::jlimit (0.0, n - 1.0, u * (n - 1.0));
+                const double u = juce::jlimit (0.0, 1.0, time / overviewTimelineSeconds);
+                const double bin = juce::jlimit (0.0, overviewN - 1.0, u * (overviewN - 1.0));
                 const int i0 = (int) std::floor (bin);
-                const int i1 = juce::jmin ((int) n - 1, i0 + 1);
+                const int i1 = juce::jmin ((int) overviewN - 1, i0 + 1);
                 const double frac = bin - (double) i0;
-                values[(size_t) i] = (float) (overviewPeaks[(size_t) i0]
-                                             + (overviewPeaks[(size_t) i1]
-                                                - overviewPeaks[(size_t) i0]) * frac);
+                value = (float) (overviewPeaks[(size_t) i0]
+                                 + (overviewPeaks[(size_t) i1]
+                                    - overviewPeaks[(size_t) i0]) * frac);
             }
-        }
-        else
-        {
-            values = overviewPeaks;
+
+            if (hasLive && time >= liveCaptureStartSeconds && time <= liveEnd + 1.0e-9)
+                value = liveAmplitudeAt (time);
+
+            values[(size_t) i] = value;
         }
     }
 
@@ -967,7 +1034,7 @@ void WaveformPanel::paint (juce::Graphics& g)
     const bool hasTrimOut = trimEnd < 1.0 - 1.0e-6;
     const float inX = xForTime (trimStart * timelineSeconds);
     const float outX = xForTime (trimEnd * timelineSeconds);
-    const bool hideOutsideTrim = trimOnlyEnabled && ! rollingMode && timelineSeconds > 0.0
+    const bool hideOutsideTrim = trimOnlyEnabled && timelineSeconds > 0.0
                                  && (hasTrimIn || hasTrimOut);
     const float trimClipLeft = hideOutsideTrim ? juce::jlimit (viewLeft, viewRight, inX) : viewLeft;
     const float trimClipRight = hideOutsideTrim ? juce::jlimit (viewLeft, viewRight, outX) : viewRight;
@@ -1053,7 +1120,7 @@ void WaveformPanel::paint (juce::Graphics& g)
     }
 
     // ---- Minimalist bar-only grid -------------------------------------------
-    if (gridEnabled && ! rollingMode && timelineSeconds > 0.0)
+    if (gridEnabled && timelineSeconds > 0.0)
     {
         const double bpm = (double) juce::jlimit (30.0f, 300.0f, gridBpm);
         const double barSeconds = 4.0 * 60.0 / bpm;
@@ -1188,7 +1255,7 @@ void WaveformPanel::paint (juce::Graphics& g)
         }
     }
 
-    if (! rollingMode && hasAudio)
+    if (hasAudio || hasLive)
     {
         const float px = xForTime (playheadNormalised * timelineSeconds);
 
@@ -1351,7 +1418,7 @@ void WaveformPanel::mouseDrag (const juce::MouseEvent& e)
 {
     if (panning)
     {
-        if (rollingMode || timelineSeconds <= 1.0e-6)
+        if (timelineSeconds <= 1.0e-6)
             return;
 
         const float waveW = (float) getWidth() - 2.0f * contentInset;
@@ -1626,7 +1693,7 @@ void WaveformPanel::mouseExit (const juce::MouseEvent&)
 
 void WaveformPanel::mouseWheelMove (const juce::MouseEvent& e, const juce::MouseWheelDetails& wheel)
 {
-    if (rollingMode || timelineSeconds <= 1.0e-6)
+    if (timelineSeconds <= 1.0e-6)
         return;
 
     const float delta = std::abs (wheel.deltaY) > 0.0f ? wheel.deltaY : wheel.deltaX;
@@ -1641,7 +1708,7 @@ void WaveformPanel::mouseWheelMove (const juce::MouseEvent& e, const juce::Mouse
 
 void WaveformPanel::mouseDoubleClick (const juce::MouseEvent& e)
 {
-    if (e.mods.isPopupMenu() || e.mods.isMiddleButtonDown() || rollingMode)
+    if (e.mods.isPopupMenu() || e.mods.isMiddleButtonDown())
         return;
 
     if (isViewZoomed())

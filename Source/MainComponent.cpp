@@ -931,21 +931,23 @@ void MainComponent::handleToggleRecord()
     pendingRecording = std::move (pending);
 
     recordingTakeHandled = false;
-    rollingPeak = 0.0f;
-    rollingAccumMs = 0.0;
+    livePeak = 0.0f;
+    liveAccumMs = 0.0;
 
     if (engine.isPunchPreRollActive())
     {
-        // Pre-roll plays the existing tracks toward the punch marker; the
-        // rolling capture waveform only starts when capture begins.
+        // Pre-roll plays the existing tracks toward the punch marker; the live
+        // waveform overlay only starts when capture actually begins.
         punchPreRollActiveUi = true;
-        stage->waveform.setRollingMode (false);
+        stage->waveform.clearLiveCapture();
+        waveformLiveCaptureActive = false;
         stage->toolbar.setStatus ("Punch pre-roll...", theme::colours::green);
     }
     else
     {
         punchPreRollActiveUi = false;
-        stage->waveform.setRollingMode (true);
+        stage->waveform.beginLiveCapture (engine.getRecordingCaptureStartSeconds());
+        waveformLiveCaptureActive = true;
     }
 
     syncArmButtons (engine.getTransportState());
@@ -1290,7 +1292,8 @@ void MainComponent::togglePunchOut()
 
 void MainComponent::handleRecordingFinished()
 {
-    stage->waveform.setRollingMode (false);
+    stage->waveform.clearLiveCapture();
+    waveformLiveCaptureActive = false;
     punchPreRollActiveUi = false;
 
     for (auto& strip : stage->strips)
@@ -2335,9 +2338,10 @@ void MainComponent::loadProject (const juce::File& requested, bool isInitial)
     syncUiFromParameters();
     stage->lyricsPanel.setContent (project.songLyrics);
     stage->toolbar.setProjectName (project.projectName);
-    stage->waveform.setRollingMode (false);
+    stage->waveform.clearLiveCapture();
+    waveformLiveCaptureActive = false;
     stage->deck.setCounterSeconds (0.0);
-    stage->waveform.setOverview ({}, 0.0, false);
+    stage->waveform.setOverview ({}, 0.0, false, 0.0);
     clearPunchMarkers();
     applyTrimRangeToEngine();
     syncWaveformMarkers();
@@ -2353,8 +2357,8 @@ void MainComponent::loadProject (const juce::File& requested, bool isInitial)
     previousState = TransportState::stopped;
     recordingTakeHandled = false;
     projectDirty = false;
-    rollingAccumMs = 0.0;
-    rollingPeak = 0.0f;
+    liveAccumMs = 0.0;
+    livePeak = 0.0f;
 
     if (rememberProjectFolder)
         rememberProject (folder);
@@ -3578,7 +3582,7 @@ void MainComponent::refreshOverview (bool force)
         overviewTimeline = 0.0;
         peaksDirty = false;
         rawPeaksDirty = false;
-        stage->waveform.setOverview (mixPeaks, 0.0, false);
+        stage->waveform.setOverview (mixPeaks, 0.0, false, 0.0);
         return;
     }
 
@@ -3625,7 +3629,7 @@ void MainComponent::refreshOverview (bool force)
 
     overviewTimeline = timeline;
     peaksDirty = false;
-    stage->waveform.setOverview (mixPeaks, engine.getPlayheadSeconds() / timeline, true);
+    stage->waveform.setOverview (mixPeaks, engine.getPlayheadSeconds() / timeline, true, timeline);
 }
 
 // ---------------------------------------------------------------------------
@@ -3676,19 +3680,26 @@ void MainComponent::timerCallback()
 
         if (state == TransportState::recording)
         {
-            rollingPeak = 0.0f;
-            rollingAccumMs = 0.0;
+            livePeak = 0.0f;
+            liveAccumMs = 0.0;
 
             if (engine.isPunchPreRollActive())
             {
                 punchPreRollActiveUi = true;
-                stage->waveform.setRollingMode (false);
+                stage->waveform.clearLiveCapture();
+                waveformLiveCaptureActive = false;
                 stage->toolbar.setStatus ("Punch pre-roll...", theme::colours::green);
             }
             else
             {
                 punchPreRollActiveUi = false;
-                stage->waveform.setRollingMode (true);
+
+                if (! waveformLiveCaptureActive)
+                {
+                    stage->waveform.beginLiveCapture (engine.getRecordingCaptureStartSeconds());
+                    waveformLiveCaptureActive = true;
+                }
+
                 stage->toolbar.setStatus ("Recording", theme::colours::coral);
             }
         }
@@ -3716,20 +3727,27 @@ void MainComponent::timerCallback()
         stage->toolbar.setStatus ("Punch-out - Playing", theme::colours::orange);
     }
 
-    // Punch pre-roll reached the punch point: switch the waveform from the
-    // overview to the live rolling capture display.
+    // Punch pre-roll reached the punch point: start the live overlay from the
+    // punch-in point while keeping the existing overview/view on screen.
     if (state == TransportState::recording && punchPreRollActiveUi
         && ! engine.isPunchPreRollActive())
     {
         punchPreRollActiveUi = false;
-        stage->waveform.setRollingMode (true);
-        rollingPeak = 0.0f;
-        rollingAccumMs = 0.0;
+        stage->waveform.beginLiveCapture (engine.getRecordingCaptureStartSeconds());
+        waveformLiveCaptureActive = true;
+        livePeak = 0.0f;
+        liveAccumMs = 0.0;
         stage->toolbar.setStatus ("Recording", theme::colours::coral);
     }
     else if (state != TransportState::recording)
     {
         punchPreRollActiveUi = false;
+
+        if (waveformLiveCaptureActive)
+        {
+            stage->waveform.clearLiveCapture();
+            waveformLiveCaptureActive = false;
+        }
     }
 
     if (state == TransportState::recording)
@@ -3738,16 +3756,28 @@ void MainComponent::timerCallback()
 
         if (! engine.isPunchPreRollActive())
         {
-            const float peak = juce::jmax (engine.getMasterPeakLeft(), engine.getMasterPeakRight());
-            rollingPeak = juce::jmax (rollingPeak, peak);
-            rollingAccumMs += dt * 1000.0;
-
-            if (rollingAccumMs >= 40.0)
+            if (! waveformLiveCaptureActive)
             {
-                stage->waveform.pushRollingPeak (juce::jlimit (0.03f, 1.0f, rollingPeak * 2.2f));
-                rollingPeak = 0.0f;
-                rollingAccumMs = 0.0;
+                stage->waveform.beginLiveCapture (engine.getRecordingCaptureStartSeconds());
+                waveformLiveCaptureActive = true;
+                livePeak = 0.0f;
+                liveAccumMs = 0.0;
             }
+
+            const double captureEnd = engine.getRecordingCaptureEndSeconds();
+            const float peak = juce::jmax (engine.getMasterPeakLeft(), engine.getMasterPeakRight());
+            livePeak = juce::jmax (livePeak, peak);
+            liveAccumMs += dt * 1000.0;
+
+            if (liveAccumMs >= 20.0)
+            {
+                stage->waveform.pushLiveCapturePeak (captureEnd,
+                                                     juce::jlimit (0.03f, 1.0f, livePeak * 2.2f));
+                livePeak = 0.0f;
+                liveAccumMs = 0.0;
+            }
+
+            stage->waveform.updateLiveCaptureEnd (captureEnd);
         }
     }
 
@@ -3822,15 +3852,14 @@ void MainComponent::timerCallback()
         stage->toolbar.setBeatIndicator (metronomeActive, beatIndex, beatBrightness);
     }
 
-    // While recording the rolling capture replaces the overview, except during
-    // punch-in pre-roll where the existing timeline overview keeps moving.
-    const bool rollingCapture = state == TransportState::recording && ! engine.isPunchPreRollActive();
+    // Keep the overview (and current zoom/pan/clip lanes) on screen while
+    // recording; the live overlay only redraws the captured interval. The
+    // overview itself is refreshed only after the take finishes.
+    const double waveformTimeline = engine.getTimelineLengthSeconds();
 
-    if (! rollingCapture)
+    if (state != TransportState::recording)
     {
-        const double timeline = engine.getTimelineLengthSeconds();
-
-        if (std::abs (timeline - overviewTimeline) > 1.0e-6)
+        if (std::abs (waveformTimeline - overviewTimeline) > 1.0e-6)
         {
             peaksDirty = true;
             rawPeaksDirty = true;
@@ -3838,12 +3867,15 @@ void MainComponent::timerCallback()
 
         if (peaksDirty && nowMs - lastOverviewMs >= 60.0)
             refreshOverview (false);
-
-        if (timeline > 0.0 && (int) mixPeaks.size() == overviewBins)
-            stage->waveform.setOverview (mixPeaks, playhead / timeline, true);
-        else
-            stage->waveform.setOverview ({}, 0.0, false);
     }
+
+    if (waveformTimeline > 0.0 && (int) mixPeaks.size() == overviewBins
+        && overviewTimeline > 0.0)
+        stage->waveform.setOverview (mixPeaks, playhead / waveformTimeline, true,
+                                     overviewTimeline);
+    else
+        stage->waveform.setOverview ({}, waveformTimeline > 0.0 ? playhead / waveformTimeline : 0.0,
+                                     false, overviewTimeline > 0.0 ? overviewTimeline : 0.0);
 
     // ---- Meters -------------------------------------------------------------
     for (int t = 0; t < numTracks; ++t)

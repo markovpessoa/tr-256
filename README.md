@@ -218,9 +218,7 @@ a 1 brilhante; damping do Freeverb), no painel **em cima do master**.
   lateral. Desenho tradicional: envelope simétrico preenchido em **tinta
   escura** (`#1b110c`), com contorno fino; sem áudio mostra uma linha central
   fina escura. Mostra
-  **1024 bins** de visão geral (playhead em linha escura) ou o envelope rolante
-  de **360 amostras** enquanto grava, amostrado a cada **40 ms** (~25
-  atualizações/s, ~14,4 s de histórico):
+  **1024 bins** de visão geral (playhead em linha escura):
   - parado/tocando/pausado: visão geral do mix (soma das pistas audíveis com
     seus faders) e linha de playhead; **clique ou arraste na waveform posiciona
     o playhead** (durante o PLAY o arraste faz fade/silencia a reprodução e o
@@ -229,16 +227,26 @@ a 1 brilhante; damping do Freeverb), no painel **em cima do master**.
     afasta a visão em torno do ponteiro (até ~0,25 s visíveis); **arrastar com o
     botão do meio** desloca a janela temporal como uma mão; **duplo clique**
     volta à linha do tempo inteira. O zoom acompanha waveform, grid, clipes,
-    IN/OUT, punch e playhead (recortados ao visor), e fica suspenso no modo
-    rolante da gravação;
-  - gravando: envelope rolante do sinal de saída.
+    IN/OUT, punch e playhead (recortados ao visor) e **permanece ativo também
+    durante a gravação** (REC/overdub/punch), sem trocar de modo;
+  - **gravando (REC/overdub/punch)**: a visão/zoom/pan atuais permanecem na tela
+    e a waveform **só é redesenhada no trecho que está sendo capturado**
+    (`[início da captura, captura atual]`): sobre a visão geral é sobreposto um
+    envelope ao vivo do sinal de saída, amostrado a cada **20 ms** (~50
+    atualizações/s), que substitui o desenho apenas dentro desse intervalo.
+    Fora dele a visão geral, o grid, os clipes (Solo), os marcadores IN/OUT e
+    PUNCH, o playhead e o zoom continuam exatamente como estavam. Durante o
+    pré-roll do punch-in nada é sobreposto (a waveform fica intacta) e numa
+    linha do tempo vazia a visão cresce junto com a duração capturada. Ao parar
+    (ou no punch-out) a visão geral é atualizada com a take final, mantendo o
+    zoom/pan atuais.
   - **Grid de compassos**: o botão **GRID** no canto superior direito do visor
     ativa/desativa um grid minimalista **só de compassos** (4/4 no BPM do
     metrônomo, sem subdivisões de tempos): linhas verticais finas e discretas
     em tinta escura translúcida, sem rótulos, desenhadas atrás/sobre a visão
     geral na posição temporal exata de cada compasso (ex.: 120 BPM = linhas a
     cada 2 s). Desligado por padrão; acompanha mudanças de BPM e duração da
-    linha do tempo; fica oculto no modo rolante da gravação. O botão **GRID**
+    linha do tempo e continua visível durante a gravação. O botão **GRID**
     também liga/desliga o **snap** ao grid (não há mais botão SNAP separado; com
     o GRID desligado a edição fica livre). Os botões
     **GRID/IN/[--]/OUT/PUNCH IN/PUNCH OUT** ficam dentro de pílulas
@@ -365,8 +373,9 @@ a 1 brilhante; damping do Freeverb), no painel **em cima do master**.
   começa **exatamente no ponto de punch-in**, de forma precisa em amostras. Se
   o playhead já estiver no/depois do ponto, a captura começa na hora. O status
   mostra `Punch pre-roll...` (verde) durante o pré-roll e `Recording` (coral)
-  quando a captura começa; a waveform sai da visão geral e entra no modo
-  rolante nesse momento. A captura é **não destrutiva em camadas**: cada pista
+  quando a captura começa; a waveform permanece na visão geral (com o zoom/pan
+  atuais) e passa a redesenhar ao vivo apenas o intervalo capturado a partir do
+  punch-in. A captura é **não destrutiva em camadas**: cada pista
   armada grava em uma **nova camada superior** (buffer RAM próprio e arquivo
   `Pista N camada K.wav`, cujo sample 0 fica no ponto de captura); as camadas
   existentes (base e punches anteriores) não são alteradas nem somadas.
@@ -386,7 +395,8 @@ a 1 brilhante; damping do Freeverb), no painel **em cima do master**.
   no playhead atual). Com pelo menos uma pista armada, ao atingir o ponto de
   punch-out a captura é encerrada **exatamente na amostra do marcador**, a
   camada nova cobre o trecho capturado, as pistas armadas voltam a tocar a
-  camada de cima existente depois do punch-out e o transporte continua em
+  camada de cima existente depois do punch-out, a waveform atualiza a visão
+  geral com a take final mantendo o zoom/pan e o transporte continua em
   **PLAY** (status `Punch-out - Playing` em laranja; depois `Track saved`). As
   pistas gravadas são salvas automaticamente: o arquivo `Pista N camada K.wav`
   da camada nova é escrito em segundo plano e o `Pista N.wav` base permanece
@@ -1729,6 +1739,25 @@ todas as pistas → soma no bus master + retorno do reverb (Freeverb com pré-de
   `Pista 2.wav`/clipe `layer 0` e o undo removeu o WAV (backup em `Backups/`);
   punch cancelado no pré-roll não deixou camada órfã; reabrir o projeto
   manteve exatamente as camadas/clipes/hashes.
+- **Waveform ao vivo sem modo rolante (REC/overdub/punch) - ao vivo em pastas
+  temporárias isoladas** (Light, 44,1 kHz): projeto com base de 4 s (envelope
+  constante) e punch-in em 1,0 s / punch-out em 3,0 s: durante o pré-roll a
+  waveform ficou idêntica à visão geral (só o playhead andou); na captura o
+  trecho 1,0..captura atual foi redesenhado ao vivo mantendo a visão geral
+  intacta antes do punch-in e depois do fim da captura; no punch-out a visão
+  geral atualizou 1..3 s (camada nova) e o `Pista 1.wav` base manteve SHA-1
+  `8e20b234a8...` (o WAV cru da camada ficou com 2,000 s). Com zoom (roda) e
+  pan (arrasto do botão do meio) antes de um punch, a mesma janela
+  ampliada/deslocada permaneceu no pré-roll, captura e punch-out, com o overlay
+  ao vivo restrito ao intervalo gravado; num teste com **SOLO** ativo as faixas
+  de clipes (`L1`/`L2`) continuaram visíveis durante pré-roll/captura. Em REC
+  normal sobre pista com conteúdo a visão geral manteve 0..1 s e retomou o
+  áudio base após o fim da take (camada nova silenciosa sem entrada), inclusive
+  com zoom/pan ativos; em linha do tempo vazia (duração 0) o REC gravou
+  `Pista 1.wav`/clipe `layer 0` de ~2,07 s e a visão acompanhou o crescimento
+  durante a captura. Cancelar com R durante o pré-roll não criou WAV, camada
+  nem clipe e a waveform ficou inalterada. `--clips-selftest` passou
+  (`OVERALL: OK`).
 
 ## Limitações conhecidas / ideias futuras
 
