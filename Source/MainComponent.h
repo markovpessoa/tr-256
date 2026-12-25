@@ -178,6 +178,8 @@ private:
     void setProjectsPanelOpen (bool shouldOpen);
     void toggleLyricsPanel();
     void setLyricsPanelOpen (bool shouldOpen);
+    void toggleInfoPanel();
+    void setInfoPanelOpen (bool shouldOpen);
     void handleLyricsChanged();
     void refreshProjectsPanel();
     void chooseLibraryFolder();
@@ -228,6 +230,7 @@ private:
     float waveformVerticalZoomPreference { 0.5f };
     bool lyricsPanelOpen { false };
     bool projectsPanelOpen { false };
+    bool infoPanelOpen { false };
     static constexpr size_t maxHistoryEntries = 50;
     std::vector<HistoryEntry> undoHistory;
     std::vector<HistoryEntry> redoHistory;

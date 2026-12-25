@@ -110,12 +110,14 @@ public:
     void setExportState (bool active, float progress);
     void setCommandEnabled (bool projectEnabled, bool exportEnabled);
     void setLyricsPanelOpen (bool open);
+    void setInfoPanelOpen (bool open);
     void setUndoRedoEnabled (bool canUndo, bool canRedo);
 
     std::function<void()> onChooseProject;
     std::function<void()> onLyricsToggled;
     std::function<void()> onExport;
     std::function<void()> onSettings;
+    std::function<void()> onInfoToggled;
     std::function<void()> onMonitorToggled;
     std::function<void()> onMetronomeToggled;
     std::function<void (float)> onBpmChanged;
@@ -132,6 +134,7 @@ private:
     ToolbarButton lyricsButton;
     ToolbarButton exportButton;
     ToolbarButton settingsButton;
+    ToolbarButton infoButton;
     ToolbarButton undoButton;
     ToolbarButton redoButton;
 

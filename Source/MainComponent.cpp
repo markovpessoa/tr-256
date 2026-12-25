@@ -5,6 +5,7 @@
 
 #include "Audio/ClipEditing.h"
 #include "UI/DeckPanel.h"
+#include "UI/InfoPanel.h"
 #include "UI/LyricsPanel.h"
 #include "UI/MasterStrip.h"
 #include "UI/ProjectsPanel.h"
@@ -162,10 +163,15 @@ public:
         lyricsPanel.onCloseRequested = [this] { owner.setLyricsPanelOpen (false); };
         lyricsPanel.onTextChanged = [this] { owner.handleLyricsChanged(); };
 
+        addAndMakeVisible (infoPanel);
+        infoPanel.setVisible (false);
+        infoPanel.onCloseRequested = [this] { owner.setInfoPanelOpen (false); };
+
         toolbar.onChooseProject = [this] { owner.toggleProjectsPanel(); };
         toolbar.onLyricsToggled = [this] { owner.toggleLyricsPanel(); };
         toolbar.onExport = [this] { owner.exportMix(); };
         toolbar.onSettings = [this] { owner.openAudioSettings(); };
+        toolbar.onInfoToggled = [this] { owner.toggleInfoPanel(); };
         toolbar.onMonitorToggled = [this] { owner.monitorToggled(); };
         toolbar.onMetronomeToggled = [this] { owner.metronomeToggled(); };
         toolbar.onBpmChanged = [this] (float bpm) { owner.metronomeBpmChanged (bpm); };
@@ -246,6 +252,7 @@ public:
         waveform.refreshThemeColours();
         projectsPanel.refreshThemeColours();
         lyricsPanel.refreshThemeColours();
+        infoPanel.refreshThemeColours();
 
         master.resized();
         master.repaint();
@@ -261,6 +268,23 @@ public:
         };
 
         refreshTree (refreshTree, *this);
+    }
+
+    void setInfoPanelOpen (bool open)
+    {
+        infoPanel.setVisible (open);
+        toolbar.setInfoPanelOpen (open);
+
+        if (open)
+        {
+            infoPanel.refreshThemeColours();
+            infoPanel.toFront (false);
+            toolbar.toFront (false);
+        }
+        else
+        {
+            repaint();
+        }
     }
 
     void paint (juce::Graphics& g) override
@@ -298,6 +322,7 @@ public:
                                  ProjectsPanel::preferredWidth, ProjectsPanel::preferredHeight);
         lyricsPanel.setBounds ((int) skin3d::canvasWidth, 0,
                                LyricsPanel::preferredWidth, LyricsPanel::preferredHeight);
+        infoPanel.setBounds (0, 0, (int) skin3d::canvasWidth, (int) skin3d::canvasHeight);
     }
 
     MainComponent& owner;
@@ -309,6 +334,7 @@ public:
     WaveformPanel waveform;
     ProjectsPanel projectsPanel;
     LyricsPanel lyricsPanel;
+    InfoPanel infoPanel;
 };
 
 // ===========================================================================
@@ -517,6 +543,17 @@ bool MainComponent::keyPressed (const juce::KeyPress& key)
     {
         reloadSkinAssets();
         return true;
+    }
+
+    if (infoPanelOpen)
+    {
+        if (code == juce::KeyPress::escapeKey)
+        {
+            setInfoPanelOpen (false);
+            return true;
+        }
+
+        return false;
     }
 
     if (code == juce::KeyPress::deleteKey || code == juce::KeyPress::backspaceKey)
@@ -2649,6 +2686,38 @@ void MainComponent::setLyricsPanelOpen (bool shouldOpen)
 
     if (! shouldOpen)
         grabKeyboardFocus();
+}
+
+void MainComponent::toggleInfoPanel()
+{
+    if (mode != Mode::live || stage == nullptr)
+        return;
+
+    setInfoPanelOpen (! infoPanelOpen);
+}
+
+void MainComponent::setInfoPanelOpen (bool shouldOpen)
+{
+    if (mode != Mode::live || stage == nullptr)
+        return;
+
+    if (infoPanelOpen == shouldOpen)
+        return;
+
+    if (shouldOpen)
+    {
+        if (projectsPanelOpen)
+            setProjectsPanelOpen (false);
+
+        if (lyricsPanelOpen)
+            setLyricsPanelOpen (false);
+
+        releaseAllHeldInputs();
+    }
+
+    infoPanelOpen = shouldOpen;
+    stage->setInfoPanelOpen (shouldOpen);
+    grabKeyboardFocus();
 }
 
 void MainComponent::handleLyricsChanged()

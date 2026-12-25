@@ -493,6 +493,9 @@ constexpr float compMeterHeight = 74.0f;
 // Embedded artwork (assets/ui3d).
 const juce::Image& faceplate();
 const juce::Image& lyricsPanelImage();
+/** Rear-panel illustration shown by the INFO overlay (optional external
+    `backplate.png` / `traseira.png`, embedded fallback per skin). */
+const juce::Image& infoBackplate();
 const juce::Image& faderCap();
 
 /** Fader cap bitmap geometry for the active skin. Light cap: 63 x 89 px,
