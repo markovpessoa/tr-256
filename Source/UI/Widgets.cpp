@@ -553,6 +553,76 @@ void LedMeter::paint (juce::Graphics& g)
 }
 
 // ---------------------------------------------------------------------------
+// OutputMeter
+// ---------------------------------------------------------------------------
+
+void OutputMeter::setLevels (float peakLeftLinear, float peakRightLinear, float dt)
+{
+    auto advance = [] (float peakLinear, float& lit, float delta)
+    {
+        const float target = meterNormFromPeak (peakLinear) * (float) segments;
+        const float decay = juce::jmax (0.0f, delta) * (float) segments / 0.45f;
+
+        if (target >= lit)
+            lit = target;
+        else
+            lit = juce::jmax (target, lit - decay);
+    };
+
+    const float previousLeft = litLeft;
+    const float previousRight = litRight;
+    advance (peakLeftLinear, litLeft, dt);
+    advance (peakRightLinear, litRight, dt);
+
+    if (std::abs (litLeft - previousLeft) > 0.01f
+        || std::abs (litRight - previousRight) > 0.01f)
+        repaint();
+}
+
+void OutputMeter::paint (juce::Graphics& g)
+{
+    const auto bounds = getLocalBounds().toFloat();
+
+    if (bounds.getWidth() < 8.0f || bounds.getHeight() < 12.0f)
+        return;
+
+    const auto inner = bounds.reduced (2.0f, 1.5f);
+    const float gapX = 1.5f;
+    const float colW = (inner.getWidth() - gapX) * 0.5f;
+    const float gapY = 1.0f;
+    const float segH = (inner.getHeight() - gapY * (float) (segments - 1)) / (float) segments;
+
+    if (colW <= 0.5f || segH <= 0.0f)
+        return;
+
+    constexpr int yellowStart = 8;
+    constexpr int redStart = 10;
+    const int counts[2] = {
+        juce::jlimit (0, segments, (int) std::lround (litLeft)),
+        juce::jlimit (0, segments, (int) std::lround (litRight))
+    };
+
+    for (int channel = 0; channel < 2; ++channel)
+    {
+        const float x = inner.getX() + (float) channel * (colW + gapX);
+
+        for (int i = 0; i < segments; ++i)
+        {
+            const float y = inner.getBottom() - (float) (i + 1) * segH - (float) i * gapY;
+            const juce::Colour base = i >= redStart ? theme::dark::meterRed
+                                    : i >= yellowStart ? theme::dark::meterYellow
+                                                       : theme::dark::meterGreen;
+            const bool on = i < counts[channel];
+            const auto colour = on ? base : base.withMultipliedBrightness (0.20f).withAlpha (0.90f);
+
+            g.setColour (colour);
+            g.fillRoundedRectangle (x, y, colW, segH,
+                                    juce::jmin (1.0f, segH * 0.4f));
+        }
+    }
+}
+
+// ---------------------------------------------------------------------------
 // LimiterGrMeter
 // ---------------------------------------------------------------------------
 
@@ -596,7 +666,8 @@ void LimiterGrMeter::paint (juce::Graphics& g)
 
     for (int i = 0; i < segments; ++i)
     {
-        const float y = inner.getBottom() - (float) (i + 1) * segH - (float) i * gap;
+        // GR bar measures from top to bottom: the top segment lights first.
+        const float y = inner.getY() + (float) i * (segH + gap);
         const auto base = theme::dark::meterRed;
         const bool on = i < count;
         const auto colour = on ? base : base.withMultipliedBrightness (0.22f).withAlpha (0.90f);

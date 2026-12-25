@@ -61,6 +61,8 @@ MasterStrip::MasterStrip (Parameters& parameters)
     addAndMakeVisible (meterL);
     addAndMakeVisible (meterR);
     addAndMakeVisible (fader);
+    addAndMakeVisible (outputMeter);
+    outputMeter.setVisible (false);
     addAndMakeVisible (limiterMeter);
     limiterMeter.setVisible (false);
 
@@ -105,6 +107,7 @@ void MasterStrip::setMeters (float peakLeft, float peakRight, float reductionDb,
 {
     meterL.setLevelNorm (meterNormFromPeak (peakLeft), dt);
     meterR.setLevelNorm (meterNormFromPeak (peakRight), dt);
+    outputMeter.setLevels (peakLeft, peakRight, dt);
     grLeds.setReductionDb (reductionDb);
     compMeter.setReductionDb (reductionDb);
     limiterMeter.setReductionDb (limiterReductionDb, dt);
@@ -271,6 +274,22 @@ void MasterStrip::resized()
     {
         compMeter.setVisible (false);
         grLeds.setVisible (true);
+    }
+
+    // Analog_01 updated master: stereo output meter inside the `output meter`
+    // slot left of GAIN OUT (path id has a leading space in the export; the
+    // SVG lookup also matches trimmed ids).
+    juce::Rectangle<float> outputMeterRect;
+
+    if (activeSkin == skin3d::Skin::analog01
+        && skin3d::svgPathBounds (activeSkin, "output meter", outputMeterRect))
+    {
+        outputMeter.setBounds (outputMeterRect.toNearestInt().translated (-getX(), -getY()));
+        outputMeter.setVisible (true);
+    }
+    else
+    {
+        outputMeter.setVisible (false);
     }
 
     // Analog_01 updated master: limiter gain-reduction display inside the

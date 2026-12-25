@@ -44,6 +44,7 @@ private:
     LedMeter meterL;
     LedMeter meterR;
     Fader fader;
+    OutputMeter outputMeter;
     LimiterGrMeter limiterMeter;
 
     juce::Rectangle<float> badgeArea;

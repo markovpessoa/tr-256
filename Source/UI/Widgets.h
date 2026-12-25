@@ -180,9 +180,32 @@ private:
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (LedMeter)
 };
 
+/** Compact stereo master output LED meter for the Analog_01 `OUT` slot beside
+    GAIN OUT: two columns (L/R), 12 segments each, green/yellow/red, fed by
+    the master output peaks (post-limiter, pre-MONITOR OUT). */
+class OutputMeter final : public juce::Component
+{
+public:
+    OutputMeter() { setInterceptsMouseClicks (false, false); }
+
+    /** peakLeft/peakRight are linear master peaks; dt is the frame time used
+        for the release decay. */
+    void setLevels (float peakLeftLinear, float peakRightLinear, float dt);
+    void paint (juce::Graphics&) override;
+
+    static constexpr int segments = 12;
+
+private:
+    float litLeft { 0.0f };
+    float litRight { 0.0f };
+
+    JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (OutputMeter)
+};
+
 /** Vertical gain-reduction LED bar for the Analog_01 master limiter display
     (the `Limiter Gain reduction` slot beside GAIN OUT): all 12 red segments,
-    enough segments for 0..12 dB of limiter reduction. */
+    lights from top to bottom, enough segments for 0..12 dB of limiter
+    reduction. */
 class LimiterGrMeter final : public juce::Component
 {
 public:

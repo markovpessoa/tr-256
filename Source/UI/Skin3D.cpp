@@ -1103,7 +1103,22 @@ bool hasSvgMapping (Skin skin)
 bool svgPathBounds (Skin skin, const juce::String& id, juce::Rectangle<float>& out)
 {
     const auto& paths = svgPaths (skin);
-    const auto it = paths.find (id.toStdString());
+    auto it = paths.find (id.toStdString());
+
+    if (it == paths.end())
+    {
+        // Some exports leave stray whitespace around ids (e.g. " output meter").
+        const auto wanted = id.trim();
+
+        for (auto candidate = paths.begin(); candidate != paths.end(); ++candidate)
+        {
+            if (juce::String (candidate->first).trim().equalsIgnoreCase (wanted))
+            {
+                it = candidate;
+                break;
+            }
+        }
+    }
 
     if (it == paths.end())
         return false;
