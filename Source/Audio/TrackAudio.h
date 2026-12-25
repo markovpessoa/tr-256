@@ -110,6 +110,10 @@ public:
     /** Deep copy of the current audio (used by recording undo/redo snapshots). */
     std::unique_ptr<TrackAudio> clone() const;
 
+    /** Exact content comparison of the valid sample range (used to skip
+        unnecessary audio restores/WAV rewrites during undo/redo). */
+    bool contentEquals (const TrackAudio& other) const noexcept;
+
 private:
     float* chunkPtr (int index) const noexcept { return chunks[(size_t) index].get(); }
 

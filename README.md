@@ -404,10 +404,13 @@ a 1 brilhante; damping do Freeverb), no painel **em cima do master**.
   instante só a **camada mais alta** cujo clipe cobre aquele ponto é tocada e
   exportada — as camadas **não são somadas** fora das bordas do punch, onde há
   um crossfade curto de 10 ms com o áudio resolvido das camadas de baixo (ver
-  a seção de gravação/punch). Já no **REC normal** (sem punch),
-  o overwrite destrutivo apara/divide os clipes de todas as camadas no trecho
-  sobrescrito e cria um clipe novo na camada base (0), de modo que a nova take
-  é a ouvida ali.
+  a seção de gravação/punch). No **REC normal** (sem punch) sobre uma pista que
+  já tem gravação, camadas ou clipes, a take também é **totalmente não
+  destrutiva**: ela vira uma nova camada superior (novo `Pista N camada K.wav`),
+  sem aparar, dividir nem sobrescrever os clipes/WAVs existentes; só uma pista
+  completamente vazia grava na camada base (0). Nos dois casos o clipe novo
+  cobre o trecho capturado e fica por cima até ser aparado/deletado, revelando
+  a camada de baixo.
 - Pressionar o botão **S** (**SOLO**) de uma pista ativa o **modo de clipes** no
   visor de waveform: os clipes da(s) pista(s) em solo aparecem como
   **retângulos de cantos arredondados** na posição temporal exata (preenchimento
@@ -436,8 +439,9 @@ a 1 brilhante; damping do Freeverb), no painel **em cima do master**.
   áudio da camada é reproduzido no novo local sem alterar nenhum WAV. A linha
   do tempo global acompanha a maior duração de áudio ou o maior fim de clipe
   (duplicatas podem estendê-la); sem nenhum clipe cobrindo um trecho, ele fica
-  em silêncio (um clipe não ultrapassa seu intervalo original nem o áudio
-  sobrescrito por um REC normal posterior).
+  em silêncio (um clipe não ultrapassa seu intervalo original; takes
+  posteriores em pista com conteúdo vão para novas camadas, sem sobrescrever
+  as anteriores).
 - **Mover clipe**: arraste o **corpo** do clipe (fora das laterais; cursor de
   mão) para a esquerda/direita. O clipe mantém a duração e leva o mesmo áudio
   (`sourceStart` não muda; `start/end` e `fullStart/fullEnd` deslocam juntos),
@@ -538,28 +542,33 @@ a 1 brilhante; damping do Freeverb), no painel **em cima do master**.
 ### Gravação multipista e overdub (modelo de fita)
 
 - Cada pista é uma faixa estéreo independente (`Pista 1.wav` … `Pista 6.wav`,
-  **WAV 24-bit estéreo** na taxa do dispositivo). As camadas de punch ficam em
-  arquivos próprios `Pista N camada K.wav` (também 24-bit estéreo).
-- A gravação é **não destrutiva**: o WAV cru guarda a entrada selecionada da
-  pista, antes de trim, hi-pass, EQ, compressor, pan, fader e reverb.
+  **WAV 24-bit estéreo** na taxa do dispositivo). As camadas adicionais (punch
+  ou overdub não destrutivo) ficam em arquivos próprios `Pista N camada K.wav`
+  (também 24-bit estéreo).
+- A gravação é **totalmente não destrutiva**: o WAV cru guarda a entrada
+  selecionada da pista, antes de trim, hi-pass, EQ, compressor, pan, fader e
+  reverb, e nenhuma take apaga ou reescreve áudio já gravado.
 - **Overdub**: com o transporte rodando (ou parado em qualquer posição), as
   pistas **armadas** gravam ao vivo a partir do playhead e as **demais tocam**
   suas faixas já gravadas através de suas cadeias — dá para gravar uma pista
-  ouvindo as outras.
-- **REC normal (sem punch armado)** sobrescreve a camada base `Pista N.wav` a
-  partir do playhead, como fita: o trecho anterior ao ponto de início e o que
-  estiver depois do ponto de parada são preservados na base, os clipes das
-  camadas superiores que cobriam o trecho sobrescrito são aparados/divididos
-  (para que a nova take da camada base fique audível ali) e o WAV base anterior
-  é copiado para `Backups/` antes de o novo ser salvo. Os arquivos das camadas
-  superiores não são reescritos. A take entra no undo/redo: desfazer restaura o
-  áudio base, os clipes e o WAV anteriores; refazer reaplica a take e o novo
-  WAV (as versões trocadas ficam em `Backups/`).
+  ouvindo as outras. Se a pista armada já tiver conteúdo, a take vai para uma
+  nova camada superior; só uma pista vazia grava na camada base.
+- **REC normal (sem punch armado)** em pista com conteúdo é **não destrutivo**:
+  se a pista já tem qualquer áudio, camada ou clipe, a take vai para uma
+  **nova camada superior** (`Pista N camada K.wav`, com offset no playhead), os
+  clipes/WAVs existentes (base e camadas anteriores) não são alterados,
+  aparados nem divididos. O novo clipe cobre o trecho capturado e é a camada
+  ouvida ali; aparar/deletar o clipe revela o áudio anterior. Só uma pista
+  **completamente vazia** grava na camada base `Pista N.wav` (camada 0). A take
+  entra no undo/redo: desfazer remove a nova camada/clipe (ou a base numa pista
+  vazia) e refazer restaura; camadas inalteradas não são regravadas nem geram
+  backup.
 - **Punch-in/punch-out em camadas (não destrutivo)**: quando o REC é iniciado
   com **PUNCH IN** e/ou **PUNCH OUT** armados, cada pista armada grava em uma
   **nova camada superior** (arquivo próprio `Pista N camada K.wav`, com offset
-  do início da captura). As camadas de baixo (base e punches anteriores) não são
-  modificadas nem somadas. O som que se ouve e exporta em cada instante é
+  do início da captura), mesmo numa pista vazia. As camadas de baixo (base e
+  punches/overdubs anteriores) não são modificadas nem somadas. O som que se
+  ouve e exporta em cada instante é
   sempre o da **camada mais alta** cujo clipe cobre aquele ponto: no trecho
   capturado, o novo clipe da camada nova substitui a audição das camadas de
   baixo (mesmo que a entrada gravada seja silenciosa); fora dele, vale a camada
@@ -587,7 +596,8 @@ a 1 brilhante; damping do Freeverb), no painel **em cima do master**.
   antigos 0–5 continuam compatíveis.
 - Gravação em RAM em blocos de 16 384 amostras (o callback de áudio nunca
   aloca nem toca no disco); ao parar, um **thread de fundo** grava o WAV da
-  camada alvo (`Pista N.wav` no REC normal ou `Pista N camada K.wav` no punch,
+  camada alvo (`Pista N.wav` só quando a pista estava vazia; `Pista N camada
+  K.wav` no punch ou no REC/overdub sobre pista com conteúdo,
   via `.tmp` → troca atômica) e o `.rec` é atualizado com durações, camadas e
   clipes.
 - O contador/limite da linha do tempo é a maior duração entre as pistas (e a
@@ -726,11 +736,12 @@ a 1 brilhante; damping do Freeverb), no painel **em cima do master**.
   `%APPDATA%\Seis\projects-folder.txt`):
   - `Pista 1.wav` … `Pista 6.wav` — camada base (camada 0) em capturas cruas
     24-bit estéreo;
-  - `Pista N camada K.wav` — camadas de punch (K = 1, 2, ...; 24-bit estéreo),
-    com sample 0 no offset de captura salvo no `.rec`;
+  - `Pista N camada K.wav` — camadas adicionais (punch ou overdub não
+    destrutivo; K = 1, 2, ...; 24-bit estéreo), com sample 0 no offset de
+    captura salvo no `.rec`;
   - `<nome da pasta>.rec` — projeto JSON (formato `SeisProject`, schema 3) com
     nome, taxa, parâmetros de todas as pistas (knobs/pan/fader/mute/solo/fonte),
-    clipes (`clips`, com `layer` e `sourceStart`), camadas de punch (`layers`:
+    clipes (`clips`, com `layer` e `sourceStart`), camadas adicionais (`layers`:
     índice, arquivo e `offsetSeconds`), master, reverb, metrônomo e durações.
     Autosave ~0,8 s após cada alteração e ao sair; projetos schema 1 e 2
     continuam compatíveis (sem `layer` = camada 0; sem `sourceStart` =
@@ -738,13 +749,13 @@ a 1 brilhante; damping do Freeverb), no painel **em cima do master**.
   - `Mix/<projeto> (mix).wav` — exportações;
   - `Backups/` — cópias de segurança automáticas:
     - `Pista N anterior <data-hora>.wav` — versão anterior da camada base,
-      copiada **antes** de um REC normal substituir o `Pista N.wav` (se a cópia
-      falhar, a gravação é abortada e o WAV antigo fica intacto), antes de o
-      undo/redo regravar a base ou remover uma base que voltou a ficar vazia.
-      Punch em camadas não reescreve a base, então não gera backup dela;
-    - `Pista N camada K anterior <data-hora>.wav` — camada de punch copiada
-      para cá quando o undo/redo regrava seu WAV ou o undo remove a camada do
-      projeto (o arquivo do projeto é substituído/removido em seguida);
+      copiada antes de o undo/redo regravar a base ou remover uma base que
+      voltou a ficar vazia. O REC/punch/overdub sobre pista com conteúdo grava
+      em nova camada e não reescreve a base, então não gera backup dela;
+    - `Pista N camada K anterior <data-hora>.wav` — camada adicional (punch ou
+      overdub) copiada para cá quando o undo/redo regrava seu WAV ou o undo
+      remove a camada do projeto (o arquivo do projeto é substituído/removido
+      em seguida);
     - `Pista N limpa <data-hora>.wav` (e `Pista N camada K limpa ...`) — WAVs
       movidos para cá pelo **Limpar pista** (nada é apagado de fato);
     - `<projeto> (anterior).rec` — cópia rolante da versão anterior do `.rec`,
@@ -1142,13 +1153,16 @@ $cmake = "C:\Program Files\Microsoft Visual Studio\18\Community\Common7\IDE\Comm
    menu **DRUMS** e arme cinco pistas com `KICK`, `SNARE`, `HI-HAT`, `TOMS` e
    `CYMBAL`: o mesmo fluxo MIDI toca os cinco instrumentos separados no mapa GM
    e cada pista grava o seu (a sexta pista fica livre).
-4. Para overdub: deixe a nova pista armada e pressione **PLAY** (ou `R` a partir
+4. Para overdub: deixe a pista armada e pressione **PLAY** (ou `R` a partir
    da posição desejada). As outras pistas tocam e a pista armada grava ao vivo
    no ponto do playhead. Use o clique na waveform ou REW/FFW para posicionar.
-   Para um **punch não destrutivo**, arme **PUNCH IN** e **PUNCH OUT** (ou só
-   um deles), deixe a pista armada e pressione **REC**: a nova take vai para
-   uma camada de cima, que é a ouvida/exportada no trecho; a camada de baixo
-   continua guardada. Ative **SOLO** na pista para ver as camadas como linhas
+   Se a pista já tiver gravação, o **REC sem punch** também é não destrutivo:
+   a take vai para uma nova camada de cima (a base e as camadas anteriores
+   ficam intactas); só uma pista vazia grava na camada base. Para um **punch
+   com pontos definidos**, arme **PUNCH IN** e **PUNCH OUT** (ou só um deles),
+   deixe a pista armada e pressione **REC**: a nova take vai para uma camada de
+   cima, que é a ouvida/exportada no trecho; a camada de baixo continua
+   guardada. Ative **SOLO** na pista para ver as camadas como linhas
    empilhadas (`L2` em cima, `L1` embaixo) e arraste/delete o clipe de cima
    para revelar a de baixo.
 5. Ajuste a mixagem pelos knobs/faders; tudo é aplicado ao vivo e salvo no
@@ -1305,7 +1319,7 @@ controlador MIDI USB → juce::MidiInput → MidiMessageCollector
    → SampledInstrument CYMBAL (drums, 16 vozes) → cymbalBuffer (CYMBAL)
 entradas do dispositivo (até 2)
    └─ pistas armadas: fonte IN1/IN2/IN1+2 ou PIANO/S.PIANO/S.BASS/KICK/SNARE/HI-HAT/TOMS/CYMBAL (buffer do instrumento)
-                                          → captura crua na camada alvo (base no REC normal; nova camada no punch)
+                                          → captura crua na camada alvo (base só em pista vazia; nova camada em pista com conteúdo, punch ou overdub)
                                           → channel strip (trim → HP → EQ → comp → pan → fader → envio)
    └─ demais pistas (tocando/gravando): resolve a camada mais alta cujo clipe cobre o playhead → channel strip
 todas as pistas → soma no bus master + retorno do reverb (Freeverb com pré-delay e retorno)
@@ -1538,12 +1552,6 @@ todas as pistas → soma no bus master + retorno do reverb (Freeverb com pré-de
     mesmos valores (pico ~0,912/RMS ~0,225; 440 Hz ~0,0016 no punch). O injetor
     temporário de MIDI foi removido antes do commit e o build final foi
     recompilado e testado (autoteste, preview e testes ao vivo).
-  - *REC normal continua destrutivo*: pista com seno 440 Hz / 6 s (pico 0,25),
-    REC sem punch armado gravando ~2,68 s de silêncio (`PIANO` sem tocar)
-    sobrescreveu a base em 0..2,55 s (pico/RMS 0) mantendo 2,80..5,90 s (pico
-    0,25/RMS 0,1768); `Backups/` guardou o WAV original de 16-bit intacto e o
-    `.rec` ficou com clipes `layer 0 [0..2.682]` e `layer 0 [2.682..6.0]`, sem
-    camada extra.
 - **Clipes + Solo (verificado em pasta temporária isolada)**: no modo Solo os
   clipes aparecem como retângulos arredondados nas linhas por camada
   (`L2`/`L1`); o arraste de laterais e o Delete/Backspace funcionaram como
@@ -1685,20 +1693,15 @@ todas as pistas → soma no bus master + retorno do reverb (Freeverb com pré-de
   `--clips-selftest`, `--drums-selftest`, `--sampled-selftest`,
   `--piano-selftest` e `--render-preview` passaram (`OVERALL: OK`).
 - **Undo/redo de takes (REC/overdub/punch) - ao vivo em pastas temporárias
-  isoladas** (Light, 44,1 kHz): sobre uma base de 4 s, um REC normal de ~1,39 s
-  sobrescreveu a base e dividiu o clipe; o botão **UNDO** e **Ctrl+Z**
-  restauraram o clipe [0..4] e o WAV anterior (take guardada em `Backups/`), e
-  **REDO**/**Ctrl+Y** reaplicaram a take e o WAV; numa pista vazia, o undo de
-  uma take de ~1,20 s removeu o `Pista N.wav` do projeto (`dur=0`, `clips=[]`,
-  WAV copiado para `Backups/`) e o redo o recriou. Dois punches em camadas
-  (camada 1 em ~1 s e camada 2 em ~2,5 s) seguidos de 2 undos removeram as
-  camadas/clipes/arquivos e 2 redos restauraram ambos os `Pista N camada K.wav`
-  com offsets e clipes originais; um REC normal posterior sobre a pista com
-  camadas e uma cadeia de 3 undos + 3 redos também restaurou base, camadas 1 e
-  2, `layers` e clipes sem inconsistência no `.rec`/WAVs. Em overdub com PLAY
-  rodando e as pistas 1 e 2 armadas, o undo restaurou a base/clipes da pista 1
-  e removeu `Pista 2.wav`/clipe da pista 2 (redo restaurou as duas takes), e
-  reabrir o projeto depois do undo manteve a pista 2 vazia.
+  isoladas** (Light, 44,1 kHz): numa pista vazia, uma take de ~1,20 s gravou o
+  `Pista N.wav` na camada base (`layer 0`), o undo removeu o WAV/clipe
+  (`dur=0`, `clips=[]`, WAV copiado para `Backups/`) e o redo o recriou. Sobre
+  uma base de 4 s, o REC normal sem punch virou nova camada sem tocar na base:
+  o undo removeu a camada/clipe e o redo restaurou, mantendo o hash do WAV
+  base; um segundo REC e punches em camadas também preservaram as camadas
+  anteriores, e cadeias de undo/redo restauraram base, camadas 1/2/3, `layers`
+  e clipes sem inconsistência no `.rec`/WAVs; reabrir o projeto depois do undo
+  manteve o estado restaurado.
 
 - **Novos botões Rec/Mute/Solo do Analog_01 - preview e ao vivo**: o preview
   renderizado (`--render-preview ... --skin analog_01`) com a skin externa
@@ -1713,6 +1716,19 @@ todas as pistas → soma no bus master + retorno do reverb (Freeverb com pré-de
   (~0,52) até 1,000 s, a transição cruzada em ~10 ms (0,467/0,121 em 1,000 s →
   0,130/0,401 em 1,005 s → 0,024/0,502 em 1,010 s) e a volta 880→440 em
   ~2,990..3,000 s, sem corte seco; o WAV cru da camada não é alterado.
+- **REC normal/overdub totalmente não destrutivo - ao vivo em pasta temporária
+  isolada** (Light, 44,1 kHz): pista 1 com base de 4 s (`Pista 1.wav`,
+  1.058.444 bytes, SHA-1 `8e20b234a8...`) recebeu um REC normal **sem punch** de
+  ~1,09 s a partir de ~0,999 s: o WAV base ficou com tamanho e hash idênticos
+  (nenhum backup da base), nasceu `Pista 1 camada 1.wav` (288.872 bytes, offset
+  0,9986 s) e o `.rec` manteve o clipe base `[0..4]` intacto + clipe
+  `layer 1 [0,9986..2,0899]`; um segundo REC em ~2,5 s criou `Pista 1 camada
+  2.wav` sem alterar base/camada 1, e um punch posterior criou a camada 3. O
+  undo removeu a camada 3 (e, no teste inicial, a camada 1) sem regravar a
+  base; o redo restaurou; numa pista vazia o REC normal gravou
+  `Pista 2.wav`/clipe `layer 0` e o undo removeu o WAV (backup em `Backups/`);
+  punch cancelado no pré-roll não deixou camada órfã; reabrir o projeto
+  manteve exatamente as camadas/clipes/hashes.
 
 ## Limitações conhecidas / ideias futuras
 
@@ -1769,21 +1785,18 @@ todas as pistas → soma no bus master + retorno do reverb (Freeverb com pré-de
   e punch guardam cópias do áudio das pistas armadas (base e todas as camadas
   existentes), então muitas takes longas no histórico aumentam o uso de
   memória; o histórico é zerado ao trocar de projeto, importar ou limpar pista
-  (não há undo/redo de take enquanto o transporte está gravando). O **REC
-  normal (sem punch)** grava por cima da camada base `Pista N.wav` (backup em
-  `Backups/`) e apara os clipes das camadas superiores no trecho sobrescrito
-  para que a nova take seja ouvida ali; os arquivos das camadas superiores não
-  são reescritos e o undo restaura o áudio/clipes anteriores. O **punch
-  em camadas** é não destrutivo: cada take vira uma camada/arquivo WAV próprio
-  (`Pista N camada K.wav`), a **camada de cima é a única ouvida/exportada** onde
-  seu clipe existe (as camadas não são somadas) e encolher ou deletar esse
-  clipe revela a camada de baixo. Limitações: cada punch adiciona uma camada na
-  RAM e no disco (não há controle de volume por camada, botão para apagar o
+  (não há undo/redo de take enquanto o transporte está gravando). **Todas as
+  takes são não destrutivas**: REC normal e punch em pista com conteúdo gravam
+  numa nova camada/arquivo `Pista N camada K.wav`; a base `Pista N.wav` só é
+  usada quando a pista está totalmente vazia. Cada camada adicional fica na RAM
+  e no disco (não há controle de volume por camada, botão para apagar o
   arquivo de uma camada nem importação manual de camadas; deletar um clipe
-  apenas o esconde, como no áudio base); um clipe não pode crescer além do seu
-  intervalo original `fullStart..fullEnd` nem revelar áudio de uma camada
-  sobrescrito por um REC normal posterior; apagar todos os clipes de todas as
-  camadas deixa a pista em silêncio.
+  apenas o esconde, como no áudio base). A **camada de cima é a única
+  ouvida/exportada** onde seu clipe existe (as camadas não são somadas, exceto
+  no crossfade de 10 ms das bordas); encolher ou deletar esse clipe revela a
+  camada de baixo. Limitações: um clipe não pode crescer além do seu intervalo
+  original `fullStart..fullEnd`; apagar todos os clipes de todas as camadas
+  deixa a pista em silêncio.
 - A biblioteca do painel de projetos lista apenas as **subpastas imediatas** da
   pasta-base que contenham `.rec` ou `Pista *.wav`; não há renomear projetos
   pelo painel nem listagem recursiva (use o Explorer/REFRESH); apagar move a

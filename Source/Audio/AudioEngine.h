@@ -22,11 +22,13 @@ namespace seis
 /**
     Owns the audio device and the real-time 6-track signal path.
 
-    Tracks are layered: layer 0 is the base audio ("Pista N.wav"); every
-    non-destructive punch take is captured into its own new layer (its own WAV
-    file, starting at the punch point) and gets a clip. At any moment the
-    highest layer whose clip covers it is the one heard/exported; clearing,
-    trimming or deleting a top clip reveals the lower layer underneath.
+    Tracks are layered: layer 0 is the base audio ("Pista N.wav"); every take
+    on a track that already has audio/clips (normal overdub or punch) is
+    captured non-destructively into its own new layer (its own WAV file) and
+    gets a clip. Only a truly empty track records into base layer 0. At any
+    moment the highest layer whose clip covers the time is the one
+    heard/exported; clearing, trimming or deleting a top clip reveals the lower
+    layer underneath.
 
     Signal flow in the audio callback:
       USB MIDI      -> MidiMessageCollector -> VirtualPiano (synth PIANO) and
@@ -35,8 +37,8 @@ namespace seis
       armed tracks  -> live input (input 1, input 2, 1+2, synth PIANO,
                        sampled S.PIANO / S.BASS or one of the GM drum
                        instruments) -> raw capture into
-                       the target layer RAM buffer (base for normal REC, new
-                       layer for punch) -> strip
+                       the target layer RAM buffer (new top layer for every
+                       take on non-empty tracks; base layer 0 only when empty) -> strip
       other tracks  -> effective (top layer per clip) audio at the playhead
       all strips    -> master bus (+ reverb return) -> MixProcessor -> output
 
@@ -106,7 +108,10 @@ public:
         non-destructive and layered: each armed track gets a new top layer
         captured into its own buffer; existing lower layers stay intact. The
         top layer is what plays/exports in the captured interval, and if its
-        clip is trimmed or deleted the lower layer is heard again. When
+        clip is trimmed or deleted the lower layer is heard again. Normal REC
+        (without punch) is also non-destructive on tracks that already have
+        audio/clips: it creates a new top layer instead of overwriting the
+        base; only a truly empty track records into base layer 0. When
         punchOutSeconds > 0, capture stops sample-accurately there, the
         transport switches back to PLAY and the armed tracks are finalized. */
     juce::String beginPunchRecording (double punchPointSeconds, double punchOutSeconds = -1.0);
@@ -165,14 +170,9 @@ public:
         return recordingCaptureStarted.load (std::memory_order_relaxed);
     }
     bool wasTrackArmedInLastRecording (int track) const noexcept;
-    /** True when the last/current take was started with beginPunchRecording()
-        (new top layer) instead of normal REC (overwrite). */
-    bool wasLastRecordingLayeredPunch() const noexcept
-    {
-        return lastTakeLayeredPunch.load (std::memory_order_relaxed);
-    }
     /** Layer index targeted by the last/current take for a track: 0 = base
-        buffer (normal REC), >0 = punch layer created for that take. */
+        buffer (first take on a truly empty track), >0 = new top layer created
+        for a non-destructive overdub or punch take. */
     int getRecordingLayerIndex (int track) const noexcept
     {
         return track >= 0 && track < numTracks
@@ -193,8 +193,9 @@ public:
     void saveEditedTracks (const std::vector<int>& trackList);
 
     /** One file-level audio change queued by undo/redo for a track layer.
-        layer 0 is the base track; layer > 0 is a punch layer. For remove,
-        the layer's WAV is copied to Backups and removed from the project. */
+        layer 0 is the base track; layer > 0 is an additional (punch/overdub)
+        layer. For remove, the layer's WAV is copied to Backups and removed
+        from the project. */
     struct EditedLayerSave
     {
         int track { -1 };
@@ -203,17 +204,22 @@ public:
         bool remove { false };
     };
 
-    /** Persists base/punch-layer snapshots asynchronously after undo/redo. */
+    /** Persists base/additional-layer snapshots asynchronously after undo/redo. */
     void saveEditedLayers (const std::vector<EditedLayerSave>& layers);
 
-    /** History support: deep-copy audio for layer 0 (base) or a punch layer. */
+    /** History support: deep-copy audio for layer 0 (base) or an extra layer. */
     std::unique_ptr<TrackAudio> cloneTrackAudio (int track, int layer) const;
-    /** History support: replace layer 0 (base) or punch layer (>0) audio.
+    /** History support: replace layer 0 (base) or additional layer (>0) audio.
         For layer > 0, audio == nullptr removes that layer; otherwise the
         layer is restored with the supplied offset/file name. */
     void replaceTrackAudio (int track, int layer, std::unique_ptr<TrackAudio> audio,
                             juce::int64 offsetSamples = 0,
                             const juce::String& fileName = {});
+    /** History support: true when the current layer already has exactly this
+        content/offset/file name (avoids rewriting untouched WAVs on undo). */
+    bool trackLayerMatches (int track, int layer, const TrackAudio& audio,
+                            juce::int64 offsetSamples = 0,
+                            const juce::String& fileName = {}) const;
 
     /** Called from the UI timer while recording to grow the RAM buffers ahead
         of the playhead on the message thread (never allocates in the callback). */
@@ -224,7 +230,7 @@ public:
     juce::File getProjectFolder() const { return projectFolder; }
     juce::File wavFileForTrack (int track) const;
     juce::File wavFileForLayer (int track, int layer) const;
-    /** Metadata for the extra (punch) layers of a track (indices >= 1). */
+    /** Metadata for the extra (punch/overdub) layers of a track (indices >= 1). */
     std::vector<TrackLayerInfo> getTrackLayers (int track) const;
 
     TrackAudio& getTrack (int track) noexcept { return tracks[(size_t) track]; }
@@ -233,9 +239,9 @@ public:
     double getTrackLayerDurationSeconds (int track, int layer) const noexcept;
     void clearTrack (int track);
     bool loadTrack (int track, const juce::File& wavFile, juce::String& error);
-    /** Loads a punch layer WAV (resampled to the device rate) or creates an
+    /** Loads an extra-layer WAV (resampled to the device rate) or creates an
         empty placeholder layer at offsetSeconds when the file does not exist
-        yet (e.g. a silent punch with no WAV written). */
+        yet (e.g. a silent take with no WAV written). */
     bool loadTrackLayer (int track, int layerIndex, const juce::File& wavFile,
                          double offsetSeconds, juce::String& error);
     void readTrackBlock (int track, juce::int64 startSample, float* dstL, float* dstR, int numSamples);
@@ -346,8 +352,9 @@ private:
     void closeMidiInput();
     void startRecordingLocked (double fromSeconds,
                                std::array<std::vector<std::unique_ptr<float[]>>, numTracks>& preallocatedBase,
-                               std::array<PendingPunchLayer, numTracks>& pendingPunchLayers,
-                               bool layeredPunch);
+                               std::array<PendingPunchLayer, numTracks>& pendingPunchLayers);
+    /** Drops any layers created by the current (empty/aborted) take. */
+    void discardNewRecordingLayers();
 
     TrackAudio* getLayerAudioPtr (int track, int layer) noexcept;
     const TrackAudio* getLayerAudioPtr (int track, int layer) const noexcept;
@@ -475,10 +482,9 @@ private:
     std::atomic<double> playbackRangeStart { 0.0 };
     std::atomic<double> playbackRangeEnd { 0.0 };
 
-    // Punch-in/out state shared with the audio callback.
-    // lastTakeLayeredPunch: true for beginPunchRecording() takes (each armed
-    // track records into a new top layer); false for normal REC (base layer).
-    std::atomic<bool> lastTakeLayeredPunch { false };
+    // Punch-in/out state shared with the audio callback. Every armed track
+    // records either into base layer 0 (only when empty) or into a new top
+    // layer (overdub/punch), tracked per track by recordingTargetLayer.
     std::atomic<bool> punchPreRollActive { false };
     std::atomic<bool> punchCaptureStarted { false };
     std::atomic<bool> punchOutReached { false };

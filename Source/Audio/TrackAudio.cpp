@@ -163,6 +163,49 @@ std::unique_ptr<TrackAudio> TrackAudio::clone() const
     return copy;
 }
 
+bool TrackAudio::contentEquals (const TrackAudio& other) const noexcept
+{
+    const auto length = getLengthSamples();
+
+    if (length != other.getLengthSamples())
+        return false;
+
+    if (length <= 0)
+        return true;
+
+    if (sampleRate > 0.0 && other.sampleRate > 0.0
+        && std::abs (sampleRate - other.sampleRate) > 1.0e-3)
+        return false;
+
+    const int chunkCount = (int) ((length + chunkSamples - 1) / chunkSamples);
+
+    for (int ci = 0; ci < chunkCount; ++ci)
+    {
+        const int count = (int) juce::jmin ((juce::int64) chunkSamples,
+                                           length - (juce::int64) ci * chunkSamples);
+        const float* mine = ci < (int) chunks.size() ? chunks[(size_t) ci].get() : nullptr;
+        const float* theirs = ci < (int) other.chunks.size()
+                                  ? other.chunks[(size_t) ci].get()
+                                  : nullptr;
+
+        if (mine == nullptr && theirs == nullptr)
+            continue;
+
+        for (int i = 0; i < count; ++i)
+        {
+            const float aL = mine != nullptr ? mine[i] : 0.0f;
+            const float bL = theirs != nullptr ? theirs[i] : 0.0f;
+            const float aR = mine != nullptr ? mine[chunkSamples + i] : 0.0f;
+            const float bR = theirs != nullptr ? theirs[chunkSamples + i] : 0.0f;
+
+            if (aL != bL || aR != bR)
+                return false;
+        }
+    }
+
+    return true;
+}
+
 void TrackAudio::clearRange (juce::int64 startSample, juce::int64 endSample) noexcept
 {
     const auto length = getLengthSamples();

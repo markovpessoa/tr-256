@@ -142,7 +142,7 @@ private:
     struct HistoryLayerAudio
     {
         int track { -1 };
-        int layer { 0 }; // 0 = base audio, > 0 = punch layer
+        int layer { 0 }; // 0 = base audio, > 0 = additional (punch/overdub) layer
         bool present { true };
         juce::int64 offsetSamples { 0 };
         juce::String fileName;
