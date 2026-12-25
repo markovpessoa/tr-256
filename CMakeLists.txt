@@ -46,6 +46,7 @@ juce_add_binary_data(SeisData
         assets/fonts/DigitalDisplay.ttf
         assets/transport-sounds/click-press.wav
         assets/transport-sounds/click-release.wav
+        assets/transport-sounds/roll.wav
         assets/icon/seisicon.png
         assets/ui3d/faceplate.png
         assets/ui3d/lyrics_panel.png

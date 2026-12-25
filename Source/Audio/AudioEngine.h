@@ -243,6 +243,12 @@ public:
     /** Short mechanical click mixed after the limiter (not recorded/exported). */
     void playTransportSound (bool press) noexcept;
 
+    /** Enables the looping REW/FFW roll sound while a scrub button/key is held. */
+    void setRollSoundActive (bool active) noexcept
+    {
+        rollSoundActive.store (active, std::memory_order_relaxed);
+    }
+
     // ---- MIDI input (USB controller -> built-in virtual piano) ---------------
     /** MIDI input ports currently visible to Windows (enumerated on demand). */
     static juce::Array<juce::MidiDeviceInfo> getAvailableMidiInputs();
@@ -339,6 +345,15 @@ private:
         bool playing { false };
     };
 
+    struct LoopingSound
+    {
+        juce::AudioBuffer<float> samples;
+        double sampleRate { 44100.0 };
+        double position { 0.0 };
+        float gain { 0.0f };
+        bool wasActive { false };
+    };
+
     void loadTransportSounds();
     void mixTransportSounds (float* left, float* right, int numSamples, double deviceSampleRate) noexcept;
 
@@ -378,6 +393,8 @@ private:
 
     TransportSound pressSound;
     TransportSound releaseSound;
+    LoopingSound rollSound;
+    std::atomic<bool> rollSoundActive { false };
     Metronome metronome;
 
     // USB MIDI -> built-in virtual instruments (PIANO / S.PIANO / S.BASS).

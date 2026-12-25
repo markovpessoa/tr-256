@@ -16,6 +16,7 @@ namespace
     // The transport click sounds are mixed after the limiter; this trim lowers
     // them by 6 dB relative to the original recordings embedded in the binary.
     constexpr float transportClickGain = 0.5f;
+    constexpr float rollSoundFadeSeconds = 0.020f;
 
     /** Extra chunks needed to hold targetSamples in a track (0 if already big). */
     int extraChunksFor (const TrackAudio& track, juce::int64 targetSamples) noexcept
@@ -154,6 +155,66 @@ void AudioEngine::loadTransportSounds()
                       pressSound.samples, pressSound.sampleRate);
     decodeClickSound (seis::assets::clickrelease_wav, seis::assets::clickrelease_wavSize,
                       releaseSound.samples, releaseSound.sampleRate);
+
+    // REW/FFW roll sound: prefer a replaceable Som_Rolo.wav in the working
+    // directory or beside/above the executable, falling back to the embedded
+    // copy (assets/transport-sounds/roll.wav).
+    auto tryRollFile = [this] (const juce::File& file) -> bool
+    {
+        if (! file.existsAsFile())
+            return false;
+
+        juce::MemoryBlock block;
+
+        if (! file.loadFileAsData (block) || block.getSize() == 0)
+            return false;
+
+        juce::AudioBuffer<float> buffer;
+        double rate = 44100.0;
+
+        if (! decodeClickSound ((const char*) block.getData(), (int) block.getSize(), buffer, rate))
+            return false;
+
+        rollSound.samples = std::move (buffer);
+        rollSound.sampleRate = rate;
+        return true;
+    };
+
+    bool rollLoaded = tryRollFile (
+        juce::File::getCurrentWorkingDirectory().getChildFile ("Som_Rolo.wav"));
+
+    if (! rollLoaded)
+    {
+        auto dir = juce::File::getSpecialLocation (juce::File::currentExecutableFile)
+                       .getParentDirectory();
+
+        for (int depth = 0; depth < 5 && ! rollLoaded; ++depth)
+        {
+            rollLoaded = tryRollFile (dir.getChildFile ("Som_Rolo.wav"));
+            const auto parent = dir.getParentDirectory();
+
+            if (parent == dir || parent.getFullPathName().isEmpty())
+                break;
+
+            dir = parent;
+        }
+    }
+
+    if (! rollLoaded)
+    {
+        juce::AudioBuffer<float> buffer;
+        double rate = 44100.0;
+
+        if (decodeClickSound (seis::assets::roll_wav, seis::assets::roll_wavSize, buffer, rate))
+        {
+            rollSound.samples = std::move (buffer);
+            rollSound.sampleRate = rate;
+        }
+    }
+
+    rollSound.position = 0.0;
+    rollSound.gain = 0.0f;
+    rollSound.wasActive = false;
 }
 
 void AudioEngine::playTransportSound (bool press) noexcept
@@ -223,6 +284,73 @@ void AudioEngine::mixTransportSounds (float* left, float* right,
 
     renderVoice (pressSound);
     renderVoice (releaseSound);
+
+    // REW/FFW roll sound: loop while held, with 20 ms fade-in/out and direct
+    // wrap on the audio thread (never recorded/exported or shown in meters).
+    {
+        const int length = rollSound.samples.getNumSamples();
+        const bool active = rollSoundActive.load (std::memory_order_relaxed);
+
+        if (length < 2)
+        {
+            rollSound.gain = 0.0f;
+            rollSound.position = 0.0;
+            rollSound.wasActive = active;
+        }
+        else
+        {
+            if (active && ! rollSound.wasActive)
+                rollSound.position = 0.0;
+
+            rollSound.wasActive = active;
+
+            const auto* sourceLeft = rollSound.samples.getReadPointer (0);
+            const auto* sourceRight = rollSound.samples.getNumChannels() > 1
+                                          ? rollSound.samples.getReadPointer (1)
+                                          : sourceLeft;
+            const double rate = rollSound.sampleRate > 0.0 ? rollSound.sampleRate : 44100.0;
+            const double step = rate / juce::jmax (1.0, deviceSampleRate);
+            const double loopLength = (double) (length - 1);
+            const float fadeStep = 1.0f / juce::jmax (1.0f, rollSoundFadeSeconds * (float) deviceSampleRate);
+            float gain = rollSound.gain;
+            double position = rollSound.position;
+
+            for (int i = 0; i < numSamples; ++i)
+            {
+                if (active)
+                    gain = juce::jmin (1.0f, gain + fadeStep);
+                else
+                    gain = juce::jmax (0.0f, gain - fadeStep);
+
+                if (gain > 0.0f)
+                {
+                    if (position >= loopLength)
+                        position = std::fmod (position, loopLength);
+
+                    const int index = (int) position;
+                    const int next = juce::jmin (index + 1, length - 1);
+                    const float fraction = (float) (position - (double) index);
+                    const float l = (sourceLeft[index] + (sourceLeft[next] - sourceLeft[index]) * fraction) * gain;
+                    const float r = (sourceRight[index] + (sourceRight[next] - sourceRight[index]) * fraction) * gain;
+
+                    left[i] = juce::jlimit (-1.0f, 1.0f, left[i] + l);
+                    right[i] = juce::jlimit (-1.0f, 1.0f, right[i] + r);
+
+                    position += step;
+
+                    if (position >= loopLength)
+                        position = std::fmod (position, loopLength);
+                }
+                else if (! active)
+                {
+                    position = 0.0;
+                }
+            }
+
+            rollSound.gain = gain;
+            rollSound.position = (active || gain > 0.0f) ? position : 0.0;
+        }
+    }
 }
 
 juce::File AudioEngine::getDeviceStateFile() const

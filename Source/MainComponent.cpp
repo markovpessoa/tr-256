@@ -780,6 +780,9 @@ void MainComponent::updateScrubDirection()
 
     scrubDirection = direction;
     engine.setScrubMuted (scrubDirection != 0 || waveformScrubHeld);
+
+    const bool rollHeld = rewMouseHeld || rewKeyHeld || ffMouseHeld || ffKeyHeld;
+    engine.setRollSoundActive (rollHeld && engine.getTransportState() != TransportState::recording);
 }
 
 void MainComponent::handleTransportPress (TransportAction action)

@@ -280,7 +280,13 @@ a 1 brilhante; damping do Freeverb), no painel **em cima do master**.
     durante a gravação. Durante o PLAY, segurar REW/FFW **silencia suavemente**
     a reprodução e o metrônomo (fade de 6 ms; os saltos do playhead ficam
     inaudíveis) e, ao soltar, o áudio volta com fade-in na nova posição; o
-    clique mecânico das teclas continua soando como retorno tátil.
+    clique mecânico das teclas continua soando como retorno tátil. Enquanto
+    REW/FFW estão segurados (mouse ou setas), o som de rolo
+    `Som_Rolo.wav`/`roll.wav` toca em loop com fade de 20 ms; ele é misturado
+    após o limiter/cliques (não é gravado, não entra nos medidores nem no
+    export, e passa pelo MONITOR OUT). Se existir um `Som_Rolo.wav` na pasta de
+    trabalho ou próxima ao executável (até 5 níveis acima), ele substitui o
+    `assets/transport-sounds/roll.wav` embutido.
   - **STOP** para e volta o contador para 0.
   - **PLAY** alterna play/pause; **PAUSE** pausa quando tocando e retoma quando
     pausado; PLAY para automaticamente no fim da linha do tempo (ou no OUT
@@ -469,7 +475,10 @@ a 1 brilhante; damping do Freeverb), no painel **em cima do master**.
 - **Sons de clique** dos botões (`click-press.wav` / `click-release.wav`
   embutidos) misturados após o limiter com **atenuação de 6 dB** (ganho 0,5×)
   em relação aos arquivos originais, para ficarem mais discretos; não entram na
-  gravação nem no export.
+  gravação nem no export. O som de rolo para REW/FFW segurado
+  (`Som_Rolo.wav`, cópia embutida em `assets/transport-sounds/roll.wav`) é
+  reproduzido em loop, em volume unitário, com fade-in/out de 20 ms e a mesma
+  regra de não ser gravado/exportado nem entrar nos medidores.
 - **Status** agora aparece na área de mensagens da barra superior (ao lado do
   nome do projeto), com a cor do estado: "Tocando" (verde), "Gravando" (coral),
   "Pausado"/"Parado" (cinza), além dos avisos (ex.: "Arme uma pista",
@@ -1180,6 +1189,7 @@ assets/
   fonts/Rubik-{Regular,Medium,SemiBold}.ttf   embutidas via BinaryData
   fonts/DigitalDisplay.ttf            fonte digital do contador (de digital_display/, embutida via BinaryData)
   transport-sounds/click-{press,release}.wav  embutidos via BinaryData
+  transport-sounds/roll.wav          som de rolo REW/FFW (cópia de Som_Rolo.wav, 3,625 s estéreo 44,1 kHz, embutido via BinaryData; um Som_Rolo.wav externo na pasta de trabalho/executável tem prioridade)
   icon/seisicon.png                   ícone do app (256x256, embutido via BinaryData e usado na janela)
   icon/seis.ico                       ícone multi-resolução (16..256) embutido no executável via Seis.rc
   icon/seisicon-1024.png              fonte rasterizada do ícone (1024x1024, carretel laranja sobre tile escuro)
@@ -1215,7 +1225,7 @@ Source/
     TrackAudio.h/.cpp                buffer em chunks (16 384), leitura/escrita RT, resample, WAV load, picos, clearRange
     VirtualPiano.h/.cpp              piano sintetizado embutido (juce::Synthesiser + vozes aditivas, 20 vozes, sustain CC64, fonte PIANO)
     SampledInstrument.h/.cpp         instrumento sample-based leve (packs SEISPK01 em FLAC: Salamander Grand Piano V3 180 zonas/6 velocidades, Finger Bass YR 12 zonas e bateria MuldjordKit 892 zonas/5 packs; amostras em int16; modo melódico com pitch-shift, interpolação cúbica, velocity, sustain CC64 e release; modos drums/hiHat one-shot com round-robin aleatório por camada de velocidade e choke de hi-hat aberto; sem alocação no callback)
-    AudioEngine.h/.cpp               dispositivo (ASIO/WASAPI/DS), callback RT, MIDI In + buffers dos 8 instrumentos (PIANO/S.PIANO/S.BASS/KICK/SNARE/HI-HAT/TOMS/CYMBAL), camadas por pista (base + punch em WAVs próprios), resolução da camada mais alta por clipe (mapeamento sourceStart/duração incluindo fins de clipe em playback, picos e export), transporte, range IN/OUT, punch-in pré-roll/punch-out por amostra, MONITOR OUT atenuador (máx. 0 dB) suavizado e com teto −0,1 dBFS só na saída ao vivo, save em thread
+    AudioEngine.h/.cpp               dispositivo (ASIO/WASAPI/DS), callback RT, MIDI In + buffers dos 8 instrumentos (PIANO/S.PIANO/S.BASS/KICK/SNARE/HI-HAT/TOMS/CYMBAL), camadas por pista (base + punch em WAVs próprios), resolução da camada mais alta por clipe (mapeamento sourceStart/duração incluindo fins de clipe em playback, picos e export), transporte, range IN/OUT, punch-in pré-roll/punch-out por amostra, MONITOR OUT atenuador (máx. 0 dB) suavizado e com teto −0,1 dBFS só na saída ao vivo, cliques e som de rolo REW/FFW em loop (Som_Rolo.wav externo ou roll.wav embutido), save em thread
     Exporter.h/.cpp                  MixdownExporter: render offline pelo mesmo MixProcessor (respeita IN/OUT; não aplica MONITOR OUT)
     ProjectState.h/.cpp              leitura/escrita do .rec (SeisProject schema 3, trimStart/trimEnd, lyrics como espaço único de letras/anotações e notes legado mesclado ao abrir, clips com layer/sourceStart e layers de punch, parâmetro eqEnabled por pista; compatível com schemas 1 e 2; monitorOut não faz parte do projeto, é preferência global em appData)
     Transport.h
