@@ -263,20 +263,27 @@ a 1 brilhante; damping do Freeverb), no painel **em cima do master**.
     (se o projeto tiver IN/OUT marcados, o botão já reabre aceso e com o zoom
     enquadrado; sem IN/OUT o botão fica desabilitado até marcar).
 - **UNDO / REDO (barra superior)**: os botões **UNDO** e **REDO**, no início
-  do grupo direito da barra, desfazem e refazem até 50 passos de edição do projeto (mover,
-  aparar, fatiar, duplicar e deletar clipes; knobs e faders das pistas, master
-  e reverb; fonte de entrada; nomes de pista; BPM/volume do metrônomo;
-  letras/anotações). Cada passo restaura o estado no motor e no `.rec`; edições
-  contínuas do mesmo controle em menos de 0,5 s viram um único passo.
+  do grupo direito da barra, desfazem e refazem até 50 passos de edição do
+  projeto: takes de gravação/overdub (REC normal e punch em camadas), clipes
+  (mover, aparar, fatiar, duplicar e deletar), knobs e faders das pistas,
+  master e reverb, fonte de entrada, nomes de pista, BPM/volume do metrônomo e
+  letras/anotações. Cada passo restaura o estado no motor e no `.rec`; nas
+  takes gravadas também restaura o áudio da camada base e de todas as camadas
+  de punch da pista (incluindo clipes, metadados `layers` e os WAVs em disco:
+  um WAV substituído ou removido pelo undo/redo vai antes para `Backups/`, e
+  um WAV base restaurado é regravado em segundo plano). Desfazer uma take que
+  gravou numa pista vazia remove o `Pista N.wav` do projeto; refazer grava o
+  áudio de volta. Edições contínuas do mesmo controle em menos de 0,5 s viram
+  um único passo; o undo/redo aguarda o salvamento em andamento e fica
+  bloqueado enquanto o transporte está gravando.
   **Ativações/estados de interface não entram no undo/redo**: SOLO/MUTE/GRAVAR
   (arm), EQ IN, metrônomo on/off, GRID, `[--]` (fit da waveform), marcadores
   IN/OUT e PUNCH IN/PUNCH OUT, MONITOR e views da waveform ficam como estão no
   momento do desfazer/refazer (e continuam sendo salvos no projeto quando
-  aplicável). Os botões só ficam ativos
-  quando há o que desfazer/refazer; trocar de projeto, gravar, importar ou
-  limpar pista recomeça o histórico. Atalhos equivalentes: **Ctrl+Z** e
-  **Ctrl+Shift+Z** / **Ctrl+Y** (desativados enquanto um editor de texto está em
-  foco).
+  aplicável). Os botões só ficam ativos quando há o que desfazer/refazer;
+  trocar de projeto, importar ou limpar pista recomeça o histórico. Atalhos
+  equivalentes: **Ctrl+Z** e **Ctrl+Shift+Z** / **Ctrl+Y** (desativados enquanto
+  um editor de texto está em foco).
 - **Transporte**: seis teclas na base do deck — REW, STOP (parar/rewind),
   PLAY (play/pause), **PAUSE** (pausa/retoma), FFW e REC. Cada estado
   (inactive/pressed/active) usa diretamente o bitmap correspondente exportado
@@ -541,7 +548,9 @@ a 1 brilhante; damping do Freeverb), no painel **em cima do master**.
   camadas superiores que cobriam o trecho sobrescrito são aparados/divididos
   (para que a nova take da camada base fique audível ali) e o WAV base anterior
   é copiado para `Backups/` antes de o novo ser salvo. Os arquivos das camadas
-  superiores não são reescritos.
+  superiores não são reescritos. A take entra no undo/redo: desfazer restaura o
+  áudio base, os clipes e o WAV anteriores; refazer reaplica a take e o novo
+  WAV (as versões trocadas ficam em `Backups/`).
 - **Punch-in/punch-out em camadas (não destrutivo)**: quando o REC é iniciado
   com **PUNCH IN** e/ou **PUNCH OUT** armados, cada pista armada grava em uma
   **nova camada superior** (arquivo próprio `Pista N camada K.wav`, com offset
@@ -719,8 +728,12 @@ a 1 brilhante; damping do Freeverb), no painel **em cima do master**.
   - `Backups/` — cópias de segurança automáticas:
     - `Pista N anterior <data-hora>.wav` — versão anterior da camada base,
       copiada **antes** de um REC normal substituir o `Pista N.wav` (se a cópia
-      falhar, a gravação é abortada e o WAV antigo fica intacto). Punch em
-      camadas não reescreve a base, então não gera backup dela;
+      falhar, a gravação é abortada e o WAV antigo fica intacto), antes de o
+      undo/redo regravar a base ou remover uma base que voltou a ficar vazia.
+      Punch em camadas não reescreve a base, então não gera backup dela;
+    - `Pista N camada K anterior <data-hora>.wav` — camada de punch copiada
+      para cá quando o undo/redo regrava seu WAV ou o undo remove a camada do
+      projeto (o arquivo do projeto é substituído/removido em seguida);
     - `Pista N limpa <data-hora>.wav` (e `Pista N camada K limpa ...`) — WAVs
       movidos para cá pelo **Limpar pista** (nada é apagado de fato);
     - `<projeto> (anterior).rec` — cópia rolante da versão anterior do `.rec`,
@@ -1225,7 +1238,7 @@ preview.png                          prévia renderizada do skin Light
 preview-Analog_01.png                prévia renderizada do skin Analog_01
 Source/
   Main.cpp                           JUCEApplication, janela com proporção travada, --render-preview, --skin light|analog_01, --metronome-selftest, --piano-selftest, --sampled-selftest, --drums-selftest, --clips-selftest
-  MainComponent.h/.cpp               Stage 1820x1080, troca de skin (Light/Analog_01), timer 60 Hz, projeto, autosave, histórico undo/redo (até 50 passos, Ctrl+Z/Ctrl+Y; só clipes/parâmetros/letras/nomes/BPM-volume, preservando SOLO/MUTE/GRAVAR/EQ IN/IN-OUT/PUNCH/GRID/fit e metrônomo on/off), biblioteca de projetos (painel lateral, scan de subpastas, criar/trocar/apagar com confirmação e Backups), comandos, atalhos, IN/OUT/PUNCH IN/PUNCH OUT, clipes/Solo (mover, aparar, fatiar, duplicar, deletar)
+  MainComponent.h/.cpp               Stage 1820x1080, troca de skin (Light/Analog_01), timer 60 Hz, projeto, autosave, histórico undo/redo (até 50 passos, Ctrl+Z/Ctrl+Y; takes de gravação/overdub e punch com snapshot de áudio base/camadas + clipes/parâmetros/letras/nomes/BPM-volume, preservando SOLO/MUTE/GRAVAR/EQ IN/IN-OUT/PUNCH/GRID/fit e metrônomo on/off), biblioteca de projetos (painel lateral, scan de subpastas, criar/trocar/apagar com confirmação e Backups), comandos, atalhos, IN/OUT/PUNCH IN/PUNCH OUT, clipes/Solo (mover, aparar, fatiar, duplicar, deletar)
   AppInfo.h
   Audio/
     MixSettings.h                    structs normalizados + mapeamentos (trim, fader, dB, Hz...)
@@ -1234,10 +1247,10 @@ Source/
     Metronome.h/.cpp                 metrônomo: agendamento por amostra na linha do tempo + clique sintetizado
     Clip.h                           TrackClip (região + camada em segundos, full bounds e sourceStart) e TrackLayerInfo (camada de punch: índice, arquivo, offset)
     ClipEditing.h/.cpp               edição pura de clipes: grid/snap ao compasso, mover, aparar, fatiar, duplicar, mapeamento timeline→origem e limites entre vizinhos da mesma camada
-    TrackAudio.h/.cpp                buffer em chunks (16 384), leitura/escrita RT, resample, WAV load, picos, clearRange
+    TrackAudio.h/.cpp                buffer em chunks (16 384), leitura/escrita RT, resample, WAV load, picos, clearRange, clone profundo para snapshots de undo/redo
     VirtualPiano.h/.cpp              piano sintetizado embutido (juce::Synthesiser + vozes aditivas, 20 vozes, sustain CC64, fonte PIANO)
     SampledInstrument.h/.cpp         instrumento sample-based leve (packs SEISPK01 em FLAC: Salamander Grand Piano V3 180 zonas/6 velocidades, Finger Bass YR 12 zonas e bateria MuldjordKit 892 zonas/5 packs; amostras em int16; modo melódico com pitch-shift, interpolação cúbica, velocity, sustain CC64 e release; modos drums/hiHat one-shot com round-robin aleatório por camada de velocidade e choke de hi-hat aberto; sem alocação no callback)
-    AudioEngine.h/.cpp               dispositivo (ASIO/WASAPI/DS), callback RT, MIDI In + buffers dos 8 instrumentos (PIANO/S.PIANO/S.BASS/KICK/SNARE/HI-HAT/TOMS/CYMBAL), camadas por pista (base + punch em WAVs próprios), resolução da camada mais alta por clipe (mapeamento sourceStart/duração incluindo fins de clipe em playback, picos e export), transporte, range IN/OUT, punch-in pré-roll/punch-out por amostra, MONITOR OUT atenuador (máx. 0 dB) suavizado e com teto −0,1 dBFS só na saída ao vivo, cliques e som de rolo REW/FFW em loop (Som_Rolo.wav externo ou roll.wav embutido), save em thread
+    AudioEngine.h/.cpp               dispositivo (ASIO/WASAPI/DS), callback RT, MIDI In + buffers dos 8 instrumentos (PIANO/S.PIANO/S.BASS/KICK/SNARE/HI-HAT/TOMS/CYMBAL), camadas por pista (base + punch em WAVs próprios), resolução da camada mais alta por clipe (mapeamento sourceStart/duração incluindo fins de clipe em playback, picos e export), transporte, range IN/OUT, punch-in pré-roll/punch-out por amostra, MONITOR OUT atenuador (máx. 0 dB) suavizado e com teto −0,1 dBFS só na saída ao vivo, cliques e som de rolo REW/FFW em loop (Som_Rolo.wav externo ou roll.wav embutido), save em thread, snapshots de áudio (clone/substituição de camadas) e gravação/remoção de WAVs com backup em Backups para undo/redo
     Exporter.h/.cpp                  MixdownExporter: render offline pelo mesmo MixProcessor (respeita IN/OUT; não aplica MONITOR OUT)
     ProjectState.h/.cpp              leitura/escrita do .rec (SeisProject schema 3, trimStart/trimEnd, lyrics como espaço único de letras/anotações e notes legado mesclado ao abrir, clips com layer/sourceStart e layers de punch, parâmetro eqEnabled por pista; compatível com schemas 1 e 2; monitorOut não faz parte do projeto, é preferência global em appData)
     Transport.h
@@ -1650,6 +1663,21 @@ todas as pistas → soma no bus master + retorno do reverb (Freeverb com pré-de
   WAV de camada foi alterado. O build final foi recompilado sem warnings e
   `--clips-selftest`, `--drums-selftest`, `--sampled-selftest`,
   `--piano-selftest` e `--render-preview` passaram (`OVERALL: OK`).
+- **Undo/redo de takes (REC/overdub/punch) - ao vivo em pastas temporárias
+  isoladas** (Light, 44,1 kHz): sobre uma base de 4 s, um REC normal de ~1,39 s
+  sobrescreveu a base e dividiu o clipe; o botão **UNDO** e **Ctrl+Z**
+  restauraram o clipe [0..4] e o WAV anterior (take guardada em `Backups/`), e
+  **REDO**/**Ctrl+Y** reaplicaram a take e o WAV; numa pista vazia, o undo de
+  uma take de ~1,20 s removeu o `Pista N.wav` do projeto (`dur=0`, `clips=[]`,
+  WAV copiado para `Backups/`) e o redo o recriou. Dois punches em camadas
+  (camada 1 em ~1 s e camada 2 em ~2,5 s) seguidos de 2 undos removeram as
+  camadas/clipes/arquivos e 2 redos restauraram ambos os `Pista N camada K.wav`
+  com offsets e clipes originais; um REC normal posterior sobre a pista com
+  camadas e uma cadeia de 3 undos + 3 redos também restaurou base, camadas 1 e
+  2, `layers` e clipes sem inconsistência no `.rec`/WAVs. Em overdub com PLAY
+  rodando e as pistas 1 e 2 armadas, o undo restaurou a base/clipes da pista 1
+  e removeu `Pista 2.wav`/clipe da pista 2 (redo restaurou as duas takes), e
+  reabrir o projeto depois do undo manteve a pista 2 vazia.
 
 ## Limitações conhecidas / ideias futuras
 
@@ -1691,9 +1719,9 @@ todas as pistas → soma no bus master + retorno do reverb (Freeverb com pré-de
   ficou no workspace sem uso (o pack do piano agora é só Salamander).
 
 - A edição de clipes é **não destrutiva** (fatiar, duplicar, mover, aparar e
-  deletar só alteram o `.rec`; nenhum WAV de camada é reescrito), mas não há
-  undo/redo: as ações de clipe podem ser desfeitas apenas restaurando um
-  backup do `.rec` em `Backups/` ou reajustando manualmente. Limitações: mover e
+  deletar só alteram `.rec`/clipes em memória; nenhum WAV de camada é
+  reescrito) e entra no undo/redo junto com os demais passos do projeto.
+  Limitações: mover e
   duplicar permanecem na **mesma camada** (não se arrasta um clipe para outra
   pista/camada); a cópia é sempre criada para a direita, no próximo espaço
   livre; o corpo do clipe só é arrastado dentro da largura atual da linha do
@@ -1702,10 +1730,15 @@ todas as pistas → soma no bus master + retorno do reverb (Freeverb com pré-de
   samples para o WAV); o snap é por **compasso** (4/4 no BPM do metrônomo), sem
   subdivisões (`1/2`, `1/4` etc.), e o GRID (que também controla o snap) não é
   persistido no `.rec`.
-- Não há undo/redo dentro do app. O **REC normal (sem punch)** é destrutivo:
-  sobrescreve a camada base `Pista N.wav` (backup em `Backups/`) e apara os
-  clipes das camadas superiores no trecho sobrescrito para que a nova take seja
-  ouvida ali; os arquivos das camadas superiores não são reescritos. O **punch
+- O undo/redo usa snapshots em RAM (até 50 passos): takes de gravação/overdub
+  e punch guardam cópias do áudio das pistas armadas (base e todas as camadas
+  existentes), então muitas takes longas no histórico aumentam o uso de
+  memória; o histórico é zerado ao trocar de projeto, importar ou limpar pista
+  (não há undo/redo de take enquanto o transporte está gravando). O **REC
+  normal (sem punch)** grava por cima da camada base `Pista N.wav` (backup em
+  `Backups/`) e apara os clipes das camadas superiores no trecho sobrescrito
+  para que a nova take seja ouvida ali; os arquivos das camadas superiores não
+  são reescritos e o undo restaura o áudio/clipes anteriores. O **punch
   em camadas** é não destrutivo: cada take vira uma camada/arquivo WAV próprio
   (`Pista N camada K.wav`), a **camada de cima é a única ouvida/exportada** onde
   seu clipe existe (as camadas não são somadas) e encolher ou deletar esse

@@ -976,7 +976,52 @@ void MainComponent::handleToggleRecord()
     for (int t = 0; t < numTracks; ++t)
         durationsBefore[(size_t) t] = engine.getTrackDurationSeconds (t);
 
-    if (usePunchIn || usePunchOut)
+    const bool punchTake = usePunchIn || usePunchOut;
+
+    // Snapshot the pre-take project state and base audio before touching the
+    // project clips or letting the audio callback write into the track buffers.
+    PendingRecording pending;
+    pending.preEntry.state = captureHistoryState();
+
+    for (int t = 0; t < numTracks; ++t)
+        if (parameters.tracks[(size_t) t].armed.load (std::memory_order_relaxed))
+            appendRecordingTrackAudioSnapshot (pending.preEntry, t);
+
+    // Represent any pre-existing audio on the armed tracks as a base clip so
+    // a normal REC take can split/replace it. Punch takes are layered and add
+    // a new top clip only, leaving existing clips/layers untouched (and not
+    // resurrecting base audio whose clips were intentionally deleted).
+    struct ClipBackup
+    {
+        std::vector<TrackClip> clips;
+        bool hasClipsData { false };
+    };
+
+    std::array<ClipBackup, numTracks> clipBackups;
+    std::array<bool, numTracks> clipChanged {};
+
+    if (! punchTake)
+    {
+        for (int t = 0; t < numTracks; ++t)
+        {
+            if (! parameters.tracks[(size_t) t].armed.load (std::memory_order_relaxed))
+                continue;
+
+            auto& clips = project.tracks[(size_t) t].clips;
+
+            if (clips.empty() && durationsBefore[(size_t) t] > 1.0e-4)
+            {
+                clipBackups[(size_t) t].clips = clips;
+                clipBackups[(size_t) t].hasClipsData = project.tracks[(size_t) t].hasClipsData;
+                clipChanged[(size_t) t] = true;
+                clips.emplace_back (0.0, durationsBefore[(size_t) t], 0);
+                project.tracks[(size_t) t].hasClipsData = true;
+                engine.setTrackClips (t, clips);
+            }
+        }
+    }
+
+    if (punchTake)
     {
         const double position = engine.getPlayheadSeconds();
         const double punchInPoint = usePunchIn ? punchInSeconds : position;
@@ -990,33 +1035,45 @@ void MainComponent::handleToggleRecord()
 
     if (error.isNotEmpty())
     {
+        for (int t = 0; t < numTracks; ++t)
+        {
+            if (! clipChanged[(size_t) t])
+                continue;
+
+            project.tracks[(size_t) t].clips = clipBackups[(size_t) t].clips;
+            project.tracks[(size_t) t].hasClipsData = clipBackups[(size_t) t].hasClipsData;
+            engine.setTrackClips (t, project.tracks[(size_t) t].clips);
+        }
+
         stage->deck.flashStatus (error, theme::colours::coral);
         return;
     }
 
-    // Represent any pre-existing audio on the armed tracks as a base clip so
-    // a normal REC take can split/replace it. Punch takes are layered and add
-    // a new top clip only, leaving existing clips/layers untouched (and not
-    // resurrecting base audio whose clips were intentionally deleted).
-    const bool punchTake = usePunchIn || usePunchOut;
+    pending.active = true;
 
-    if (! punchTake)
+    if (punchTake)
     {
         for (int t = 0; t < numTracks; ++t)
         {
             if (! parameters.tracks[(size_t) t].armed.load (std::memory_order_relaxed))
                 continue;
 
-            auto& clips = project.tracks[(size_t) t].clips;
+            const int targetLayer = engine.getRecordingLayerIndex (t);
 
-            if (clips.empty() && durationsBefore[(size_t) t] > 1.0e-4)
+            if (targetLayer > 0)
             {
-                clips.emplace_back (0.0, durationsBefore[(size_t) t], 0);
-                project.tracks[(size_t) t].hasClipsData = true;
-                engine.setTrackClips (t, clips);
+                HistoryLayerAudio snapshot;
+                snapshot.track = t;
+                snapshot.layer = targetLayer;
+                snapshot.present = false;
+                snapshot.fileName = "Pista " + juce::String (t + 1)
+                                    + " camada " + juce::String (targetLayer) + ".wav";
+                pending.preEntry.audio.push_back (std::move (snapshot));
             }
         }
     }
+
+    pendingRecording = std::move (pending);
 
     recordingTakeHandled = false;
     rollingPeak = 0.0f;
@@ -1384,6 +1441,8 @@ void MainComponent::handleRecordingFinished()
     for (auto& strip : stage->strips)
         strip->setArmEnabled (true);
 
+    bool capturedTake = false;
+
     if (! recordingTakeHandled)
     {
         recordingTakeHandled = true;
@@ -1392,6 +1451,7 @@ void MainComponent::handleRecordingFinished()
 
         if (engine.wasRecordingCaptureStarted() && captureEnd > captureStart + 1.0e-4)
         {
+            capturedTake = true;
             const bool layeredPunch = engine.wasLastRecordingLayeredPunch();
 
             for (int t = 0; t < numTracks; ++t)
@@ -1428,9 +1488,34 @@ void MainComponent::handleRecordingFinished()
     syncWaveformMarkers();
     updateMarkerUi();
     markProjectDirty();
-    // Recording added raw audio/layers that undo snapshots do not own, so the
-    // safe behavior is a fresh history baseline after each finished take.
-    resetHistory();
+
+    // Commit the recording take as an undoable/redoable history entry with
+    // audio snapshots (base track overwritten by normal REC or new punch layer).
+    if (pendingRecording.active)
+    {
+        if (capturedTake)
+        {
+            HistoryEntry post;
+            post.state = captureHistoryState();
+
+            for (int t = 0; t < numTracks; ++t)
+                if (engine.wasTrackArmedInLastRecording (t))
+                    appendRecordingTrackAudioSnapshot (post, t);
+
+            undoHistory.push_back (std::move (pendingRecording.preEntry));
+
+            if (undoHistory.size() > maxHistoryEntries)
+                undoHistory.erase (undoHistory.begin());
+
+            redoHistory.clear();
+            lastHistoryTag = "recording";
+            lastHistoryTimeMs = juce::Time::getMillisecondCounterHiRes();
+            historyCurrentState = std::move (post);
+            updateUndoRedoButtons();
+        }
+
+        pendingRecording = PendingRecording{};
+    }
 }
 
 void MainComponent::handleClipTrimmed (int trackIndex, int clipIndex, double newStart, double newEnd)
@@ -1674,22 +1759,74 @@ void MainComponent::updateUndoRedoButtons()
     stage->toolbar.setUndoRedoEnabled (! undoHistory.empty(), ! redoHistory.empty());
 }
 
+void MainComponent::appendRecordingTrackAudioSnapshot (HistoryEntry& entry, int track)
+{
+    if (track < 0 || track >= numTracks)
+        return;
+
+    auto appendLayer = [&entry, this, track] (int layer, bool present,
+                                              juce::int64 offsetSamples,
+                                              const juce::String& fileName)
+    {
+        HistoryLayerAudio snapshot;
+        snapshot.track = track;
+        snapshot.layer = layer;
+        snapshot.present = present;
+        snapshot.offsetSamples = offsetSamples;
+        snapshot.fileName = fileName;
+
+        if (present)
+        {
+            auto cloned = engine.cloneTrackAudio (track, layer);
+
+            if (cloned != nullptr)
+                snapshot.audio = std::shared_ptr<TrackAudio> (cloned.release());
+            else
+                snapshot.present = false;
+        }
+
+        entry.audio.push_back (std::move (snapshot));
+    };
+
+    // Full snapshot for this track: base layer plus every existing punch
+    // layer. Undo/redo can then jump between any two recording states even
+    // after stacked takes added, removed or left lower layers untouched.
+    appendLayer (0, true, 0, {});
+
+    const double sr = engine.getSampleRate() > 1000.0 ? engine.getSampleRate() : 48000.0;
+
+    for (const auto& info : engine.getTrackLayers (track))
+    {
+        if (info.index <= 0)
+            continue;
+
+        appendLayer (info.index, true,
+                     (juce::int64) std::llround (info.offsetSeconds * sr),
+                     info.file);
+    }
+}
+
 void MainComponent::resetHistory()
 {
     undoHistory.clear();
     redoHistory.clear();
+    pendingRecording = PendingRecording{};
     lastHistoryTag.clear();
     lastHistoryTimeMs = -1.0e9;
 
     if (mode == Mode::live && stage != nullptr)
-        historyCurrentState = captureHistoryState();
+    {
+        historyCurrentState = HistoryEntry{};
+        historyCurrentState.state = captureHistoryState();
+    }
 
     updateUndoRedoButtons();
 }
 
 void MainComponent::recordHistoryStep (const juce::String& tag, bool coalesce)
 {
-    if (mode != Mode::live || stage == nullptr || restoringHistory)
+    if (mode != Mode::live || stage == nullptr || restoringHistory
+        || engine.getTransportState() == TransportState::recording)
         return;
 
     const double now = juce::Time::getMillisecondCounterHiRes();
@@ -1708,15 +1845,17 @@ void MainComponent::recordHistoryStep (const juce::String& tag, bool coalesce)
 
     lastHistoryTag = tag;
     lastHistoryTimeMs = now;
-    historyCurrentState = captureHistoryState();
+    historyCurrentState = HistoryEntry{};
+    historyCurrentState.state = captureHistoryState();
     updateUndoRedoButtons();
 }
 
-void MainComponent::applyHistoryState (const ProjectState& state)
+void MainComponent::applyHistoryState (const HistoryEntry& entry)
 {
     if (mode != Mode::live || stage == nullptr)
         return;
 
+    const ProjectState& state = entry.state;
     restoringHistory = true;
 
     // Activation and marker states are not part of undo/redo: keep whatever
@@ -1775,6 +1914,47 @@ void MainComponent::applyHistoryState (const ProjectState& state)
     parameters.metronomeVolume.store (juce::jlimit (0.0f, 1.0f, project.metronomeVolume),
                                       std::memory_order_relaxed);
 
+    // Apply recording audio snapshots (base WAV/buffer or punch layers) and
+    // queue the matching asynchronous disk updates so WAVs follow undo/redo.
+    // Removed/emptied files are copied to Backups before leaving the project.
+    std::vector<AudioEngine::EditedLayerSave> audioSaves;
+
+    for (const auto& snapshot : entry.audio)
+    {
+        if (snapshot.track < 0 || snapshot.track >= numTracks)
+            continue;
+
+        AudioEngine::EditedLayerSave save;
+        save.track = snapshot.track;
+        save.layer = snapshot.layer;
+        save.fileName = snapshot.fileName;
+
+        if (snapshot.layer <= 0)
+        {
+            std::unique_ptr<TrackAudio> audio;
+
+            if (snapshot.present && snapshot.audio != nullptr)
+                audio = snapshot.audio->clone();
+
+            engine.replaceTrackAudio (snapshot.track, 0, std::move (audio));
+            save.remove = ! snapshot.present || snapshot.audio == nullptr;
+        }
+        else if (snapshot.present && snapshot.audio != nullptr)
+        {
+            engine.replaceTrackAudio (snapshot.track, snapshot.layer,
+                                      snapshot.audio->clone(),
+                                      snapshot.offsetSamples, snapshot.fileName);
+            save.remove = false;
+        }
+        else
+        {
+            engine.replaceTrackAudio (snapshot.track, snapshot.layer, nullptr);
+            save.remove = true;
+        }
+
+        audioSaves.push_back (std::move (save));
+    }
+
     for (int t = 0; t < numTracks; ++t)
         engine.setTrackClips (t, project.tracks[(size_t) t].clips);
 
@@ -1796,6 +1976,9 @@ void MainComponent::applyHistoryState (const ProjectState& state)
     restoringHistory = false;
     projectDirty = true;
     saveProjectNow();
+
+    if (! audioSaves.empty())
+        engine.saveEditedLayers (audioSaves);
 }
 
 bool MainComponent::undo()
@@ -1803,9 +1986,26 @@ bool MainComponent::undo()
     if (mode != Mode::live || stage == nullptr || restoringHistory)
         return false;
 
-    if (exporting || engine.isSavingTracks() || engine.getTransportState() == TransportState::recording)
+    if (exporting || engine.getTransportState() == TransportState::recording)
     {
         stage->toolbar.setStatus ("Stop before undo", theme::colours::coral);
+        return false;
+    }
+
+    if (engine.isSavingTracks())
+    {
+        if (! engine.waitForSaveToFinish (8000))
+        {
+            stage->toolbar.setStatus ("Wait for saving to finish", theme::colours::coral);
+            return false;
+        }
+    }
+
+    handleSaveFinishedIfAny();
+
+    if (engine.isSavingTracks())
+    {
+        stage->toolbar.setStatus ("Wait for saving to finish", theme::colours::coral);
         return false;
     }
 
@@ -1829,9 +2029,26 @@ bool MainComponent::redo()
     if (mode != Mode::live || stage == nullptr || restoringHistory)
         return false;
 
-    if (exporting || engine.isSavingTracks() || engine.getTransportState() == TransportState::recording)
+    if (exporting || engine.getTransportState() == TransportState::recording)
     {
         stage->toolbar.setStatus ("Stop before redo", theme::colours::coral);
+        return false;
+    }
+
+    if (engine.isSavingTracks())
+    {
+        if (! engine.waitForSaveToFinish (8000))
+        {
+            stage->toolbar.setStatus ("Wait for saving to finish", theme::colours::coral);
+            return false;
+        }
+    }
+
+    handleSaveFinishedIfAny();
+
+    if (engine.isSavingTracks())
+    {
+        stage->toolbar.setStatus ("Wait for saving to finish", theme::colours::coral);
         return false;
     }
 

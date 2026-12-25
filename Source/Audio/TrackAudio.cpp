@@ -1,5 +1,6 @@
 #include "TrackAudio.h"
 
+#include <algorithm>
 #include <cmath>
 
 namespace seis
@@ -130,6 +131,36 @@ void TrackAudio::readBlock (juce::int64 startSample, float* dstL, float* dstR,
         dstL[i] = data[off];
         dstR[i] = data[chunkSamples + off];
     }
+}
+
+std::unique_ptr<TrackAudio> TrackAudio::clone() const
+{
+    auto copy = std::make_unique<TrackAudio>();
+
+    if (lengthSamples.load (std::memory_order_relaxed) <= 0)
+        return copy;
+
+    const auto length = lengthSamples.load (std::memory_order_relaxed);
+    const int chunkCount = (int) ((length + chunkSamples - 1) / chunkSamples);
+    copy->setSampleRate (sampleRate);
+    copy->chunks.reserve ((size_t) chunkCount);
+
+    for (int ci = 0; ci < chunkCount; ++ci)
+    {
+        auto data = std::make_unique<float[]> ((size_t) chunkSamples * 2);
+
+        if (ci < (int) chunks.size())
+            std::copy (chunks[(size_t) ci].get(),
+                       chunks[(size_t) ci].get() + (size_t) chunkSamples * 2,
+                       data.get());
+        else
+            std::fill (data.get(), data.get() + (size_t) chunkSamples * 2, 0.0f);
+
+        copy->chunks.push_back (std::move (data));
+    }
+
+    copy->lengthSamples.store (length, std::memory_order_relaxed);
+    return copy;
 }
 
 void TrackAudio::clearRange (juce::int64 startSample, juce::int64 endSample) noexcept

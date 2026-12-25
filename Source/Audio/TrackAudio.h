@@ -107,6 +107,9 @@ public:
         std::swap (sampleRate, other.sampleRate);
     }
 
+    /** Deep copy of the current audio (used by recording undo/redo snapshots). */
+    std::unique_ptr<TrackAudio> clone() const;
+
 private:
     float* chunkPtr (int index) const noexcept { return chunks[(size_t) index].get(); }
 

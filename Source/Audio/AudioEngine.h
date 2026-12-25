@@ -188,6 +188,32 @@ public:
     void silenceTrackRange (int track, double startSeconds, double endSeconds) noexcept;
     /** Saves an edited track asynchronously (previous WAV goes to Backups). */
     void saveEditedTrack (int track);
+    /** Saves several edited base tracks asynchronously in one save job. An
+        empty base buffer backs up and removes its WAV (used by undo). */
+    void saveEditedTracks (const std::vector<int>& trackList);
+
+    /** One file-level audio change queued by undo/redo for a track layer.
+        layer 0 is the base track; layer > 0 is a punch layer. For remove,
+        the layer's WAV is copied to Backups and removed from the project. */
+    struct EditedLayerSave
+    {
+        int track { -1 };
+        int layer { 0 };
+        juce::String fileName;
+        bool remove { false };
+    };
+
+    /** Persists base/punch-layer snapshots asynchronously after undo/redo. */
+    void saveEditedLayers (const std::vector<EditedLayerSave>& layers);
+
+    /** History support: deep-copy audio for layer 0 (base) or a punch layer. */
+    std::unique_ptr<TrackAudio> cloneTrackAudio (int track, int layer) const;
+    /** History support: replace layer 0 (base) or punch layer (>0) audio.
+        For layer > 0, audio == nullptr removes that layer; otherwise the
+        layer is restored with the supplied offset/file name. */
+    void replaceTrackAudio (int track, int layer, std::unique_ptr<TrackAudio> audio,
+                            juce::int64 offsetSamples = 0,
+                            const juce::String& fileName = {});
 
     /** Called from the UI timer while recording to grow the RAM buffers ahead
         of the playhead on the message thread (never allocates in the callback). */
@@ -309,6 +335,8 @@ private:
         int track { 0 };
         int layer { 0 };
         juce::File destination;
+        bool remove { false };        // back up and remove the file
+        bool removeIfEmpty { false }; // remove when the layer has no audio
     };
 
     void prepare (double newSampleRate, int newBlockSize);
@@ -363,6 +391,7 @@ private:
     void beginSaveOfArmedTracks();
     bool saveTrackLayerToFile (int track, int layer, const juce::File& destination,
                                juce::String& error) const;
+    bool removeTrackLayerFile (const juce::File& destination, juce::String& error) const;
     void joinFinishedSaveThread();
 
     Parameters& parameters;

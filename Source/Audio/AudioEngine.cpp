@@ -87,8 +87,42 @@ public:
             if (target.track < 0 || target.track >= numTracks)
                 continue;
 
-            if (engine.getTrackLayerDurationSeconds (target.track, target.layer) <= 0.0)
+            if (target.remove)
+            {
+                juce::String error;
+
+                if (! engine.removeTrackLayerFile (target.destination, error))
+                {
+                    ok = false;
+                    message = error.isNotEmpty()
+                                  ? error
+                                  : ("Failed to remove Track " + juce::String (target.track + 1)
+                                     + " audio");
+                    break;
+                }
+
                 continue;
+            }
+
+            if (engine.getTrackLayerDurationSeconds (target.track, target.layer) <= 0.0)
+            {
+                if (target.removeIfEmpty)
+                {
+                    juce::String error;
+
+                    if (! engine.removeTrackLayerFile (target.destination, error))
+                    {
+                        ok = false;
+                        message = error.isNotEmpty()
+                                      ? error
+                                      : ("Failed to remove empty Track "
+                                         + juce::String (target.track + 1) + " audio");
+                        break;
+                    }
+                }
+
+                continue;
+            }
 
             juce::String error;
 
@@ -1676,13 +1710,113 @@ void AudioEngine::silenceTrackRange (int track, double startSeconds, double endS
 
 void AudioEngine::saveEditedTrack (int track)
 {
-    if (track < 0 || track >= numTracks)
-        return;
+    saveEditedTracks ({ track });
+}
 
+void AudioEngine::saveEditedTracks (const std::vector<int>& trackList)
+{
+    std::vector<EditedLayerSave> requests;
+
+    for (int track : trackList)
+    {
+        EditedLayerSave request;
+        request.track = track;
+        request.layer = 0;
+        requests.push_back (std::move (request));
+    }
+
+    saveEditedLayers (requests);
+}
+
+void AudioEngine::saveEditedLayers (const std::vector<EditedLayerSave>& layers)
+{
     if (getTransportState() == TransportState::recording || isSavingTracks())
         return;
 
-    beginSaveTracks ({ track });
+    std::vector<SaveTarget> targets;
+
+    for (const auto& request : layers)
+    {
+        if (request.track < 0 || request.track >= numTracks || request.layer < 0)
+            continue;
+
+        const auto destination = request.layer <= 0
+                                     ? wavFileForTrack (request.track)
+                                     : projectFolder.getChildFile (
+                                           request.fileName.isNotEmpty()
+                                               ? request.fileName
+                                               : defaultLayerFileName (request.track,
+                                                                       request.layer));
+
+        SaveTarget target;
+        target.track = request.track;
+        target.layer = request.layer;
+        target.destination = destination;
+        target.remove = request.remove;
+        target.removeIfEmpty = true;
+        targets.push_back (std::move (target));
+    }
+
+    if (! targets.empty())
+        beginSaveTargets (targets);
+}
+
+std::unique_ptr<TrackAudio> AudioEngine::cloneTrackAudio (int track, int layer) const
+{
+    if (track < 0 || track >= numTracks)
+        return nullptr;
+
+    const juce::SpinLock::ScopedLockType lock (structuralLock);
+    const auto* audio = getLayerAudioPtr (track, layer);
+    return audio != nullptr ? audio->clone() : nullptr;
+}
+
+void AudioEngine::replaceTrackAudio (int track, int layer, std::unique_ptr<TrackAudio> audio,
+                                     juce::int64 offsetSamples, const juce::String& fileName)
+{
+    if (track < 0 || track >= numTracks)
+        return;
+
+    const juce::SpinLock::ScopedLockType lock (structuralLock);
+    const double sr = sampleRate.load (std::memory_order_relaxed) > 1000.0
+                          ? sampleRate.load (std::memory_order_relaxed)
+                          : 48000.0;
+
+    if (layer <= 0)
+    {
+        TrackAudio replacement;
+
+        if (audio != nullptr)
+            replacement.swapWith (*audio);
+
+        replacement.setSampleRate (sr);
+        tracks[(size_t) track].swapWith (replacement);
+        return;
+    }
+
+    auto& layers = extraLayers[(size_t) track];
+
+    for (auto it = layers.begin(); it != layers.end(); ++it)
+    {
+        if (it->index == layer)
+        {
+            layers.erase (it);
+            break;
+        }
+    }
+
+    if (audio != nullptr)
+    {
+        ExtraLayer restored;
+        restored.index = layer;
+        restored.audio = std::move (audio);
+        restored.audio->setSampleRate (sr);
+        restored.offsetSamples = offsetSamples;
+        restored.fileName = fileName.isNotEmpty() ? fileName : defaultLayerFileName (track, layer);
+        layers.push_back (std::move (restored));
+        std::sort (layers.begin(), layers.end(),
+                   [] (const ExtraLayer& a, const ExtraLayer& b) { return a.index < b.index; });
+    }
 }
 
 void AudioEngine::audioDeviceIOCallbackWithContext (const float* const* inputChannelData,
@@ -2605,6 +2739,34 @@ bool AudioEngine::saveTrackLayerToFile (int track, int layer, const juce::File& 
     {
         error = "Could not finalize: " + destination.getFileName();
         temp.deleteFile();
+        return false;
+    }
+
+    return true;
+}
+
+bool AudioEngine::removeTrackLayerFile (const juce::File& destination,
+                                        juce::String& error) const
+{
+    if (! destination.existsAsFile() || destination.getSize() <= 0)
+    {
+        if (destination.existsAsFile())
+            destination.deleteFile();
+
+        return ! destination.existsAsFile();
+    }
+
+    // Keep the file recoverable in Backups before removing it from the project.
+    if (ProjectState::copyToBackups (destination, destination.getParentDirectory(), "anterior")
+        == juce::File())
+    {
+        error = "Could not back up " + destination.getFileName() + " (nothing was removed)";
+        return false;
+    }
+
+    if (! destination.deleteFile())
+    {
+        error = "Could not remove " + destination.getFileName();
         return false;
     }
 

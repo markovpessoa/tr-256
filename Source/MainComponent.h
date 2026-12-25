@@ -139,10 +139,33 @@ private:
     void markProjectDirty();
 
     // ---- Undo / Redo (project edits, clips, parameters, lyrics) -------------
+    struct HistoryLayerAudio
+    {
+        int track { -1 };
+        int layer { 0 }; // 0 = base audio, > 0 = punch layer
+        bool present { true };
+        juce::int64 offsetSamples { 0 };
+        juce::String fileName;
+        std::shared_ptr<TrackAudio> audio;
+    };
+
+    struct HistoryEntry
+    {
+        ProjectState state;
+        std::vector<HistoryLayerAudio> audio;
+    };
+
+    struct PendingRecording
+    {
+        bool active { false };
+        HistoryEntry preEntry;
+    };
+
     ProjectState captureHistoryState();
+    void appendRecordingTrackAudioSnapshot (HistoryEntry& entry, int track);
     void resetHistory();
     void recordHistoryStep (const juce::String& tag, bool coalesce = false);
-    void applyHistoryState (const ProjectState& state);
+    void applyHistoryState (const HistoryEntry& entry);
     bool undo();
     bool redo();
     void updateUndoRedoButtons();
@@ -202,9 +225,10 @@ private:
     bool lyricsPanelOpen { false };
     bool projectsPanelOpen { false };
     static constexpr size_t maxHistoryEntries = 50;
-    std::vector<ProjectState> undoHistory;
-    std::vector<ProjectState> redoHistory;
-    ProjectState historyCurrentState;
+    std::vector<HistoryEntry> undoHistory;
+    std::vector<HistoryEntry> redoHistory;
+    HistoryEntry historyCurrentState;
+    PendingRecording pendingRecording;
     juce::String lastHistoryTag;
     double lastHistoryTimeMs { -1.0e9 };
     bool restoringHistory { false };
