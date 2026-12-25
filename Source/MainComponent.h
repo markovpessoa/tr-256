@@ -114,6 +114,7 @@ private:
     void metronomeToggled();
     void metronomeBpmChanged (float bpm);
     void metronomeVolumeChanged (float volume);
+    void monitorOutChanged();
 
     // ---- Project ------------------------------------------------------------
     juce::File rememberedProjectFile() const;
@@ -125,6 +126,9 @@ private:
     juce::File waveformTrimOnlyPreferenceFile() const;
     bool readWaveformTrimOnlyPreference() const;
     void persistWaveformTrimOnlyPreference (bool on);
+    juce::File monitorOutPreferenceFile() const;
+    float readMonitorOutPreference() const;
+    void persistMonitorOutPreference (float value);
     static bool isSeisProjectFolder (const juce::File& folder);
     std::vector<juce::File> scanLibraryProjects() const;
     void loadProject (const juce::File& folder, bool isInitial);

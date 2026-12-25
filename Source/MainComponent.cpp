@@ -278,6 +278,7 @@ public:
         }
 
         master.onParameterChanged = [this] { owner.parametersChanged(); };
+        master.onMonitorOutChanged = [this] { owner.monitorOutChanged(); };
 
         deck.onPress = [this] (TransportAction action) { owner.handleTransportPress (action); };
         deck.onRelease = [this] (TransportAction action) { owner.handleTransportRelease (action); };
@@ -407,6 +408,9 @@ MainComponent::MainComponent (Mode componentMode, const juce::File& startupProje
     setWantsKeyboardFocus (true);
     setLookAndFeel (&lookAndFeel);
     juce::LookAndFeel::setDefaultLookAndFeel (&lookAndFeel);
+
+    if (mode == Mode::live)
+        parameters.masterMonitorOut.store (readMonitorOutPreference(), std::memory_order_relaxed);
 
     stage = std::make_unique<Stage> (*this, parameters);
     addAndMakeVisible (*stage);
@@ -1603,7 +1607,6 @@ ProjectState MainComponent::captureHistoryState()
     state.master.compMakeup    = parameters.masterCompMakeup.load (std::memory_order_relaxed);
     state.master.saturation    = parameters.masterSaturation.load (std::memory_order_relaxed);
     state.master.fader         = parameters.masterFader.load (std::memory_order_relaxed);
-    state.master.monitorOut    = parameters.masterMonitorOut.load (std::memory_order_relaxed);
 
     state.reverb.level    = parameters.reverbLevel.load (std::memory_order_relaxed);
     state.reverb.time     = parameters.reverbTime.load (std::memory_order_relaxed);
@@ -1927,6 +1930,51 @@ void MainComponent::persistWaveformTrimOnlyPreference (bool on)
     file.replaceWithText (on ? "on" : "off");
 }
 
+juce::File MainComponent::monitorOutPreferenceFile() const
+{
+    return ProjectState::appDataFolder().getChildFile ("monitor-out.txt");
+}
+
+float MainComponent::readMonitorOutPreference() const
+{
+    const auto file = monitorOutPreferenceFile();
+
+    if (! file.existsAsFile())
+        return monitorOutUnityValue;
+
+    const auto text = file.loadFileAsString().trim();
+
+    if (text.isEmpty())
+        return monitorOutUnityValue;
+
+    const auto first = text[0];
+
+    if (! ((first >= '0' && first <= '9') || first == '.' || first == '-' || first == '+'))
+        return monitorOutUnityValue;
+
+    const double value = text.getDoubleValue();
+
+    if (! std::isfinite (value))
+        return monitorOutUnityValue;
+
+    return (float) juce::jlimit (0.0, (double) monitorOutUnityValue, value);
+}
+
+void MainComponent::persistMonitorOutPreference (float value)
+{
+    const auto file = monitorOutPreferenceFile();
+    file.getParentDirectory().createDirectory();
+    file.replaceWithText (juce::String ((double) juce::jlimit (0.0f, monitorOutUnityValue, value), 6));
+}
+
+void MainComponent::monitorOutChanged()
+{
+    if (mode != Mode::live)
+        return;
+
+    persistMonitorOutPreference (parameters.masterMonitorOut.load (std::memory_order_relaxed));
+}
+
 juce::File MainComponent::readRememberedProjectFolder() const
 {
     const auto file = rememberedProjectFile();
@@ -2170,7 +2218,6 @@ void MainComponent::saveProjectNow()
     project.master.compMakeup    = parameters.masterCompMakeup.load (std::memory_order_relaxed);
     project.master.saturation    = parameters.masterSaturation.load (std::memory_order_relaxed);
     project.master.fader         = parameters.masterFader.load (std::memory_order_relaxed);
-    project.master.monitorOut    = parameters.masterMonitorOut.load (std::memory_order_relaxed);
 
     project.reverb.level    = parameters.reverbLevel.load (std::memory_order_relaxed);
     project.reverb.time     = parameters.reverbTime.load (std::memory_order_relaxed);

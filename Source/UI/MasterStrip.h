@@ -21,6 +21,7 @@ public:
                     float limiterReductionDb, float dt);
 
     std::function<void()> onParameterChanged;
+    std::function<void()> onMonitorOutChanged;
 
     void paint (juce::Graphics&) override;
     void resized() override;

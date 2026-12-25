@@ -115,7 +115,6 @@ struct Parameters
         s.master.compMakeup    = masterCompMakeup.load (std::memory_order_relaxed);
         s.master.saturation    = masterSaturation.load (std::memory_order_relaxed);
         s.master.fader         = masterFader.load (std::memory_order_relaxed);
-        s.master.monitorOut    = masterMonitorOut.load (std::memory_order_relaxed);
 
         s.reverb.level    = reverbLevel.load (std::memory_order_relaxed);
         s.reverb.time     = reverbTime.load (std::memory_order_relaxed);
@@ -141,7 +140,6 @@ struct Parameters
         masterCompMakeup.store (s.master.compMakeup, std::memory_order_relaxed);
         masterSaturation.store (s.master.saturation, std::memory_order_relaxed);
         masterFader.store (s.master.fader, std::memory_order_relaxed);
-        masterMonitorOut.store (s.master.monitorOut, std::memory_order_relaxed);
 
         reverbLevel.store (s.reverb.level, std::memory_order_relaxed);
         reverbTime.store (s.reverb.time, std::memory_order_relaxed);

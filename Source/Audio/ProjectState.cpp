@@ -178,7 +178,6 @@ juce::String ProjectState::toJson() const
     m->setProperty ("compMakeup", master.compMakeup);
     m->setProperty ("saturation", master.saturation);
     m->setProperty ("fader", master.fader);
-    m->setProperty ("monitorOut", master.monitorOut);
     o->setProperty ("master", masterVar);
 
     juce::var reverbVar (new juce::DynamicObject());
@@ -307,7 +306,6 @@ bool ProjectState::fromJson (const juce::String& json)
         master.compMakeup    = readFloat (*m, "compMakeup", master.compMakeup);
         master.saturation    = readFloat (*m, "saturation", master.saturation);
         master.fader         = readFloat (*m, "fader", master.fader);
-        master.monitorOut    = readFloat (*m, "monitorOut", master.monitorOut);
         master.clampToRanges();
     }
 

@@ -158,8 +158,10 @@ Master:
   0,70710678 = unidade) e **nunca passa de 0 dB**. O ganho e o teto final ficam
   no mesmo limite do limiter (−0,1 dBFS), então o MONITOR OUT não consegue
   clipar a saída da placa; ele **não** entra no WAV exportado nem nos WAVs crus
-  e é salvo como `monitorOut` no master do `.rec`. O display **LIM** lê
-  `engine.getLimiterReductionDb()` a 60 Hz.
+  e é persistido apenas como **preferência global do software** em
+  `%APPDATA%\Seis\monitor-out.txt` (não faz parte do `.rec` do projeto nem do
+  undo/redo; campos `monitorOut` de projetos antigos são ignorados). O display
+  **LIM** lê `engine.getLimiterReductionDb()` a 60 Hz.
 
 Retorno do reverb (global): **NÍVEL** (`LEVEL`), **TEMPO** (`TIME`, tamanho),
 **PRÉ-DELAY** (`PRE-DELAY`, 0 a 80 ms no sinal wet) e **TOM** (`TONE`, 0 escuro
@@ -679,8 +681,7 @@ a 1 brilhante; damping do Freeverb), no painel **em cima do master**.
   - `<nome da pasta>.rec` — projeto JSON (formato `SeisProject`, schema 3) com
     nome, taxa, parâmetros de todas as pistas (knobs/pan/fader/mute/solo/fonte),
     clipes (`clips`, com `layer` e `sourceStart`), camadas de punch (`layers`:
-    índice, arquivo e `offsetSeconds`), master (incluindo `monitorOut`),
-    reverb, metrônomo e durações.
+    índice, arquivo e `offsetSeconds`), master, reverb, metrônomo e durações.
     Autosave ~0,8 s após cada alteração e ao sair; projetos schema 1 e 2
     continuam compatíveis (sem `layer` = camada 0; sem `sourceStart` =
     `sourceStart = start`);
@@ -805,7 +806,9 @@ a 1 brilhante; damping do Freeverb), no painel **em cima do master**.
   (rampa de 20 ms, aplicada depois do limiter/metrônomo/cliques). É só
   atenuação: máximo = unidade (0 dB), sem boost, e o teto final é o mesmo
   −0,1 dBFS do limiter, evitando clipping na placa; não afeta gravação, WAVs
-  crus nem exportação.
+  crus nem exportação. O valor não é salvo por projeto: fica na preferência
+  global `%APPDATA%\Seis\monitor-out.txt` (restaurada ao abrir o software; girar
+  o knob não marca o projeto como alterado nem entra no undo/redo).
 
 ### Atalhos de teclado (janela principal)
 
@@ -1102,7 +1105,7 @@ $cmake = "C:\Program Files\Microsoft Visual Studio\18\Community\Common7\IDE\Comm
   "channels": 2,
   "master": { "eqHigh": 0.5, "eqMid": 0.5, "eqLow": 0.5,
               "compThreshold": 0.3, "compMakeup": 0.4,
-              "saturation": 0.35, "fader": 0.72, "monitorOut": 0.70710678 },
+              "saturation": 0.35, "fader": 0.72 },
   "reverb": { "level": 0.4, "time": 0.55, "preDelay": 0.3, "tone": 0.6 },
   "metronome": { "enabled": false, "bpm": 120.0, "volume": 0.8 },
   "trimStart": 0.0,
@@ -1202,7 +1205,7 @@ Source/
     SampledInstrument.h/.cpp         instrumento sample-based leve (packs SEISPK01 em FLAC: Salamander Grand Piano V3 180 zonas/6 velocidades, Finger Bass YR 12 zonas e bateria MuldjordKit 892 zonas/5 packs; amostras em int16; modo melódico com pitch-shift, interpolação cúbica, velocity, sustain CC64 e release; modos drums/hiHat one-shot com round-robin aleatório por camada de velocidade e choke de hi-hat aberto; sem alocação no callback)
     AudioEngine.h/.cpp               dispositivo (ASIO/WASAPI/DS), callback RT, MIDI In + buffers dos 8 instrumentos (PIANO/S.PIANO/S.BASS/KICK/SNARE/HI-HAT/TOMS/CYMBAL), camadas por pista (base + punch em WAVs próprios), resolução da camada mais alta por clipe (mapeamento sourceStart/duração incluindo fins de clipe em playback, picos e export), transporte, range IN/OUT, punch-in pré-roll/punch-out por amostra, MONITOR OUT atenuador (máx. 0 dB) suavizado e com teto −0,1 dBFS só na saída ao vivo, save em thread
     Exporter.h/.cpp                  MixdownExporter: render offline pelo mesmo MixProcessor (respeita IN/OUT; não aplica MONITOR OUT)
-    ProjectState.h/.cpp              leitura/escrita do .rec (SeisProject schema 3, trimStart/trimEnd, lyrics como espaço único de letras/anotações e notes legado mesclado ao abrir, clips com layer/sourceStart e layers de punch, parâmetro eqEnabled por pista e monitorOut no master; compatível com schemas 1 e 2)
+    ProjectState.h/.cpp              leitura/escrita do .rec (SeisProject schema 3, trimStart/trimEnd, lyrics como espaço único de letras/anotações e notes legado mesclado ao abrir, clips com layer/sourceStart e layers de punch, parâmetro eqEnabled por pista; compatível com schemas 1 e 2; monitorOut não faz parte do projeto, é preferência global em appData)
     Transport.h
   UI/
     Theme.h/.cpp                     paleta escura dos painéis + paleta clara do redesign (metal, tinta, visor laranja) e acentos com contraste em superfície clara

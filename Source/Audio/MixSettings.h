@@ -66,7 +66,6 @@ struct MasterSettings
     float compMakeup    { 0.4f };  // 0..1 -> 0..+12 dB
     float saturation    { 0.35f }; // 0..1 (0 = bypass)
     float fader         { 0.72f }; // GAIN OUT / master fader: 0..1 -> -inf..+12 dB (0.707 = 0 dB)
-    float monitorOut    { monitorOutUnityValue }; // live monitor output attenuator (0.70710678 = unity, max unity)
 
     void clampToRanges() noexcept
     {
@@ -77,7 +76,6 @@ struct MasterSettings
         compMakeup    = clamp01 (compMakeup);
         saturation    = clamp01 (saturation);
         fader         = clamp01 (fader);
-        monitorOut    = clamp01 (monitorOut);
     }
 };
 

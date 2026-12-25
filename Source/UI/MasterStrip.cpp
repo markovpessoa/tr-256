@@ -70,7 +70,13 @@ MasterStrip::MasterStrip (Parameters& parameters)
     compThreshKnob.onValueChange = [this] (float v) { params.masterCompThresh.store (v, std::memory_order_relaxed); notifyChanged(); };
     satKnob.onValueChange = [this] (float v) { params.masterSaturation.store (v, std::memory_order_relaxed); notifyChanged(); };
     gainOutKnob.onValueChange = [this] (float v) { params.masterFader.store (v, std::memory_order_relaxed); notifyChanged(); };
-    monitorOutKnob.onValueChange = [this] (float v) { params.masterMonitorOut.store (monitorOutParamForKnob (v), std::memory_order_relaxed); notifyChanged(); };
+    monitorOutKnob.onValueChange = [this] (float v)
+    {
+        params.masterMonitorOut.store (monitorOutParamForKnob (v), std::memory_order_relaxed);
+
+        if (onMonitorOutChanged != nullptr)
+            onMonitorOutChanged();
+    };
     fader.onValueChange = [this] (float v) { params.masterFader.store (v, std::memory_order_relaxed); notifyChanged(); };
 
     syncFromParameters();
