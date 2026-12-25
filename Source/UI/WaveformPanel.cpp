@@ -34,6 +34,154 @@ namespace
     }
 }
 
+// ---------------------------------------------------------------------------
+// WaveformZoomKnob
+// ---------------------------------------------------------------------------
+
+WaveformZoomKnob::WaveformZoomKnob()
+{
+    setMouseCursor (juce::MouseCursor::NormalCursor);
+}
+
+void WaveformZoomKnob::setValue (float newValue, bool notify)
+{
+    newValue = juce::jlimit (0.0f, 1.0f, newValue);
+
+    if (std::abs (newValue - value) < 1.0e-5f)
+        return;
+
+    value = newValue;
+    repaint();
+
+    if (notify && onValueChange != nullptr)
+        onValueChange (value);
+}
+
+void WaveformZoomKnob::paint (juce::Graphics& g)
+{
+    const float d = (float) juce::jmin (getWidth(), getHeight());
+
+    if (d <= 4.0f)
+        return;
+
+    const auto bounds = getLocalBounds().toFloat();
+    const auto circle = juce::Rectangle<float> (d, d)
+                            .withCentre (bounds.getCentre())
+                            .reduced (1.0f);
+    const bool enabled = isEnabled();
+    const float alpha = enabled ? 1.0f : 0.36f;
+    const bool active = enabled && std::abs (value - defaultValue) > 0.005f;
+    const bool hot = enabled && (hover || dragging);
+    const bool dark = skin3d::isDark();
+    const auto cream = theme::light::cream;
+
+    juce::Colour border;
+    juce::Colour pointerColour;
+    juce::Colour tickColour;
+
+    if (! dark)
+    {
+        // Dark dial matching the marker pills over the orange display.
+        const auto pill = theme::light::waveformInk;
+        g.setColour (pill.withAlpha ((hot ? 0.95f : 0.80f) * alpha));
+        g.fillEllipse (circle);
+
+        border = active ? theme::colours::green.brighter (0.18f)
+                        : cream.withAlpha (hot ? 0.65f : 0.42f);
+        pointerColour = active ? theme::colours::green.brighter (0.30f)
+                               : cream.withAlpha (0.95f);
+        tickColour = cream.withAlpha (0.48f);
+    }
+    else
+    {
+        // Analog_01: solid dark dial over the brown waveform, with the display
+        // ink colour marking the active vertical zoom.
+        const auto mark = theme::dark::waveformInk;
+        const auto pill = theme::light::waveformInk;
+        g.setColour (pill.withAlpha ((hot ? 0.96f : 0.88f) * alpha));
+        g.fillEllipse (circle);
+
+        border = active ? mark : cream.withAlpha (hot ? 0.66f : 0.45f);
+        pointerColour = active ? mark : cream.withAlpha (0.92f);
+        tickColour = cream.withAlpha (0.44f);
+    }
+
+    g.setColour (border.withMultipliedAlpha (alpha));
+    g.drawEllipse (circle, 1.1f);
+
+    const float cx = circle.getCentreX();
+    const float cy = circle.getCentreY();
+    const float radius = circle.getWidth() * 0.5f;
+    const float pi = juce::MathConstants<float>::pi;
+
+    for (int i = 0; i < 5; ++i)
+    {
+        const float angle = (-135.0f + (float) i * 67.5f) * pi / 180.0f;
+        const float sn = std::sin (angle);
+        const float cs = std::cos (angle);
+
+        g.setColour (tickColour.withMultipliedAlpha (alpha));
+        g.drawLine (cx + sn * (radius - 2.7f), cy - cs * (radius - 2.7f),
+                    cx + sn * (radius - 1.2f), cy - cs * (radius - 1.2f), 1.0f);
+    }
+
+    const float pointerAngle = (-135.0f + value * 270.0f) * pi / 180.0f;
+    g.setColour (pointerColour.withMultipliedAlpha (alpha));
+    g.drawLine (cx, cy,
+                cx + std::sin (pointerAngle) * radius * 0.52f,
+                cy - std::cos (pointerAngle) * radius * 0.52f, 1.7f);
+}
+
+void WaveformZoomKnob::mouseDown (const juce::MouseEvent& e)
+{
+    if (! isEnabled())
+        return;
+
+    dragging = true;
+    dragStartY = e.position.y;
+    dragStartValue = value;
+    repaint();
+}
+
+void WaveformZoomKnob::mouseDrag (const juce::MouseEvent& e)
+{
+    if (! isEnabled() || ! dragging)
+        return;
+
+    const float range = e.mods.isShiftDown() ? 500.0f : 120.0f;
+    setValue (dragStartValue + (dragStartY - e.position.y) / range, true);
+}
+
+void WaveformZoomKnob::mouseUp (const juce::MouseEvent&)
+{
+    if (dragging)
+    {
+        dragging = false;
+        repaint();
+    }
+}
+
+void WaveformZoomKnob::mouseDoubleClick (const juce::MouseEvent&)
+{
+    if (isEnabled())
+        setValue (defaultValue, true);
+}
+
+void WaveformZoomKnob::mouseWheelMove (const juce::MouseEvent& e,
+                                       const juce::MouseWheelDetails& wheel)
+{
+    if (! isEnabled())
+        return;
+
+    const float delta = std::abs (wheel.deltaY) > 0.0f ? wheel.deltaY : wheel.deltaX;
+
+    if (std::abs (delta) <= 1.0e-7f)
+        return;
+
+    const float step = e.mods.isShiftDown() ? 0.015f : 0.05f;
+    setValue (value + (delta > 0.0f ? step : -step), true);
+}
+
 WaveformPanel::WaveformPanel()
     : gridButton ("GRID", theme::colours::green),
       trimOnlyButton ("[--]", theme::colours::green),
@@ -43,6 +191,11 @@ WaveformPanel::WaveformPanel()
       punchOutButton ("PUNCH OUT", theme::colours::green)
 {
     setMouseCursor (juce::MouseCursor::PointingHandCursor);
+
+    zoomKnob.setEnabled (false);
+    zoomKnob.setTooltip ("Waveform vertical zoom (Solo only): drag up/down, mouse wheel or double-click resets");
+    zoomKnob.onValueChange = [this] (float) { repaint(); };
+    addAndMakeVisible (zoomKnob);
 
     for (auto* button : { &gridButton, &trimOnlyButton, &markInButton,
                           &markOutButton, &punchButton, &punchOutButton })
@@ -502,6 +655,23 @@ void WaveformPanel::setClipEditingEnabled (bool shouldEnable)
     }
 }
 
+void WaveformPanel::setSoloModeActive (bool active)
+{
+    if (soloModeActive == active)
+        return;
+
+    soloModeActive = active;
+
+    if (! soloModeActive)
+        zoomKnob.setValue (WaveformZoomKnob::defaultValue, false);
+
+    zoomKnob.setEnabled (soloModeActive);
+    zoomKnob.setMouseCursor (soloModeActive ? juce::MouseCursor::UpDownResizeCursor
+                                            : juce::MouseCursor::NormalCursor);
+    zoomKnob.repaint();
+    repaint();
+}
+
 bool WaveformPanel::findClipAt (juce::Point<float> position, int& laneIndex, int& clipIndex) const
 {
     if (clipLanes.empty() || timelineSeconds <= 0.0)
@@ -760,6 +930,8 @@ void WaveformPanel::resized()
 {
     // Compact marker/view buttons tucked into the top-right corner of the screen.
     const float gap = 4.0f;
+    const float zoomW = 20.0f;
+    const float zoomGap = 6.0f;
     const float gridW = 46.0f;
     const float gridGap = 10.0f;
     const float onlyW = 34.0f;
@@ -767,11 +939,16 @@ void WaveformPanel::resized()
     const float outW = 36.0f;
     const float punchInW = 62.0f;
     const float punchOutW = 70.0f;
-    const float totalW = gridW + gridGap
+    const float totalW = zoomW + zoomGap + gridW + gridGap
                          + inW + gap + onlyW + gap + outW + gap + punchInW + gap + punchOutW;
     const float btnH = 18.0f;
     const float y = 3.0f;
     float x = (float) getWidth() - 8.0f - totalW;
+
+    zoomKnob.setBounds ((int) std::lround (x),
+                        (int) std::lround (y + (btnH - zoomW) * 0.5f),
+                        (int) std::lround (zoomW), (int) std::lround (zoomW));
+    x += zoomW + zoomGap;
 
     gridButton.setBounds ((int) std::lround (x), (int) std::lround (y),
                           (int) std::lround (gridW), (int) std::lround (btnH));
@@ -978,7 +1155,11 @@ void WaveformPanel::paint (juce::Graphics& g)
         return;
 
     const float cy = waveY + waveH * 0.5f;
-    const float ampScale = (18.0f / 40.0f) * waveH;
+    const float verticalZoomFactor = soloModeActive
+                                         ? std::pow (2.0f, (zoomKnob.getValue()
+                                                            - WaveformZoomKnob::defaultValue) * 4.0f)
+                                         : 1.0f;
+    const float ampScale = (18.0f / 40.0f) * waveH * verticalZoomFactor;
     const bool dark = skin3d::isDark();
 
     const bool hasOverview = hasAudio && overviewPeaks.size() >= 2
@@ -1283,6 +1464,9 @@ void WaveformPanel::seekFromPosition (juce::Point<float> position)
 
 void WaveformPanel::mouseDown (const juce::MouseEvent& e)
 {
+    if (zoomKnob.getBounds().contains (e.getPosition()))
+        return;
+
     if (e.mods.isPopupMenu())
     {
         int lane = -1;
@@ -1693,7 +1877,7 @@ void WaveformPanel::mouseExit (const juce::MouseEvent&)
 
 void WaveformPanel::mouseWheelMove (const juce::MouseEvent& e, const juce::MouseWheelDetails& wheel)
 {
-    if (timelineSeconds <= 1.0e-6)
+    if (timelineSeconds <= 1.0e-6 || zoomKnob.getBounds().contains (e.getPosition()))
         return;
 
     const float delta = std::abs (wheel.deltaY) > 0.0f ? wheel.deltaY : wheel.deltaX;
@@ -1708,7 +1892,8 @@ void WaveformPanel::mouseWheelMove (const juce::MouseEvent& e, const juce::Mouse
 
 void WaveformPanel::mouseDoubleClick (const juce::MouseEvent& e)
 {
-    if (e.mods.isPopupMenu() || e.mods.isMiddleButtonDown())
+    if (e.mods.isPopupMenu() || e.mods.isMiddleButtonDown()
+        || zoomKnob.getBounds().contains (e.getPosition()))
         return;
 
     if (isViewZoomed())

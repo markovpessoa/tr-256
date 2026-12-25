@@ -11,13 +11,50 @@
 namespace seis
 {
 
+/** Compact vertical-zoom dial shown beside the waveform GRID button. It is
+    enabled only while a channel is in Solo mode and changes the visual
+    amplitude of the waveform envelope (no audio/export effect). Values run
+    0..1 with 0.5 = 1x; dragging up/down, mouse wheel and double-click work
+    like the larger console knobs. */
+class WaveformZoomKnob final : public juce::Component,
+                              public juce::SettableTooltipClient
+{
+public:
+    WaveformZoomKnob();
+
+    void setValue (float newValue, bool notify = false);
+    float getValue() const noexcept { return value; }
+
+    static constexpr float defaultValue = 0.5f;
+
+    std::function<void (float)> onValueChange;
+
+    void paint (juce::Graphics&) override;
+    void mouseDown (const juce::MouseEvent&) override;
+    void mouseDrag (const juce::MouseEvent&) override;
+    void mouseUp (const juce::MouseEvent&) override;
+    void mouseDoubleClick (const juce::MouseEvent&) override;
+    void mouseWheelMove (const juce::MouseEvent&, const juce::MouseWheelDetails&) override;
+    void mouseEnter (const juce::MouseEvent&) override { hover = true; repaint(); }
+    void mouseExit (const juce::MouseEvent&) override { hover = false; dragging = false; repaint(); }
+
+private:
+    float value { defaultValue };
+    bool dragging { false };
+    bool hover { false };
+    float dragStartY { 0.0f };
+    float dragStartValue { defaultValue };
+
+    JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (WaveformZoomKnob)
+};
+
 /**
     Full-width waveform strip below the whole console (channels, master and
     deck). Shows the mix overview with a playhead; while recording, keeps the
     current view/overview and overlays the live captured envelope only on the
     recorded time range. A click/drag seeks the playhead to that position.
-    The IN / OUT / PUNCH IN / PUNCH OUT marker buttons sit in its top-right
-    corner.
+    The zoom dial and the IN / OUT / PUNCH IN / PUNCH OUT marker buttons sit in
+    its top-right corner.
 */
 class WaveformPanel final : public juce::Component,
                             public juce::SettableTooltipClient
@@ -85,6 +122,11 @@ public:
     /** Shows clip lanes for the currently soloed tracks; empty hides them. */
     void setClipLanes (std::vector<ClipLane> newLanes);
     void setClipEditingEnabled (bool shouldEnable);
+
+    /** Enables the visual vertical-zoom knob only while at least one channel is
+        in Solo mode. Leaving Solo resets the zoom to 1x. */
+    void setSoloModeActive (bool active);
+    bool isSoloModeActive() const noexcept { return soloModeActive; }
 
     /** Called when a clip side is dragged; new bounds are already clamped to
         the clip's original full range and same-layer neighbours. */
@@ -216,11 +258,13 @@ private:
     bool punchOutMarkerVisible { false };
     bool gridEnabled { false };
     float gridBpm { 120.0f };
+    bool soloModeActive { false };
     double timelineSeconds { 0.0 };
     double viewStartSeconds { 0.0 };
     double viewEndSeconds { 0.0 };
     bool viewFollowsTimeline { true };
 
+    WaveformZoomKnob zoomKnob;
     MarkerButton gridButton;
     MarkerButton trimOnlyButton;
     MarkerButton markInButton;

@@ -254,6 +254,14 @@ a 1 brilhante; damping do Freeverb), no painel **em cima do master**.
     ativos de `GRID`, `[--]` e `PUNCH IN`/`PUNCH OUT` usam **verde**, e os
     marcadores de punch no Analog_01 e as faixas de clipes da pista 1/5 usam
     tons de verde (sem laranja).
+  - **Zoom vertical (somente em Solo)**: um knob compacto ao lado do botão
+    **GRID** ajusta apenas visualmente a altura do envelope da waveform de
+    **0,25× a 4×** (cerca de ±12 dB, padrão **1×** no centro; duplo clique
+    volta a 1×). Arraste para cima/baixo ou use a roda do mouse sobre o knob.
+    O knob só fica ativo quando há ao menos uma pista em **SOLO**; fora do modo
+    Solo ele fica escurecido/desabilitado e a waveform volta a 1× (o valor
+    também reseta ao sair do Solo). É puramente visual: não altera áudio,
+    playback, exportação, `.rec`, undo/redo nem o zoom horizontal.
   - **IN/OUT ONLY ([--])**: o botão compacto que fica **entre IN e OUT** usa o
     símbolo **`[--]`** no lugar de texto e ativa o enquadramento da waveform no
     intervalo marcado: a visão horizontal recebe **zoom automático para
@@ -345,7 +353,9 @@ a 1 brilhante; damping do Freeverb), no painel **em cima do master**.
   grid (segurar **Alt** durante o arraste desliga o snap temporariamente);
   `IN` e `OUT` marcam o trim, o botão `[--]` entre eles dá zoom para encaixar o
   trecho IN..OUT no display, e `PUNCH IN`/`PUNCH OUT` armam os pontos de punch;
-  os marcadores são desenhados sobre a waveform.
+  os marcadores são desenhados sobre a waveform. À esquerda do `GRID` fica o
+  knob de **zoom vertical** da waveform, habilitado somente com alguma pista em
+  Solo (ver seção Waveform).
 
 ### IN / OUT (trim) e Punch-in / Punch-out
 
@@ -429,7 +439,9 @@ a 1 brilhante; damping do Freeverb), no painel **em cima do master**.
   empilhada**, com a camada mais alta (punch mais recente) na linha de cima e a
   base (L1) embaixo. Se mais de uma pista estiver em solo, as pistas aparecem
   em faixas empilhadas no visor. Desligar o solo remove a visualização de
-  clipes.
+  clipes e desabilita/reseta o knob de zoom vertical da waveform (ao lado do
+  GRID), que fica ativo enquanto alguma pista está em Solo e amplia/reduz apenas
+  visualmente o envelope sem alterar os clipes editáveis.
 - **Arrastar as laterais** de um clipe (perto da borda esquerda/direita; o
   cursor vira ↔) aumenta ou diminui o clipe: arrastar para dentro retira
   partes indesejadas e arrastar de volta para fora **restaura o áudio** até o
@@ -1307,7 +1319,7 @@ Source/
     MasterStrip.h/.cpp               overlay do master 3D (Light: HIGH/MID/LOW/COMP/SAT, 4 LEDs de GR, fader e 2 medidores L/R; Analog_01 atual: COMP/LOW/HIGH/SAT com medidor Bus Comp `BusCompMeter`, GAIN OUT ligado ao `fader`, monitorOut no knob grande `Knob-azul-grande`, medidor de saída estéreo `OutputMeter` na fenda `output meter`, display GR do limiter com `LimiterGrMeter` de cima para baixo, MID/fader/medidores L/R antigos ocultos quando o SVG indica o layout novo)
     ReverbPanel.h/.cpp               overlay do reverb 3D (LEVEL/TIME/PRE-DELAY/TONE)
     DeckPanel.h/.cpp                 ReelPanel (quadros Tape_XXXX.png; PLAY/REC ~200°/s, REW/FFW segurados aceleram para 720°/s inclusive no PLAY e param no limite), VuPanel (agulha recortada pela caixa `UV-L`/`UV-R` e pivotada em `VU-center-L/R`), CounterPanel (dígitos), TransportButton 3D (REW/STOP/PLAY/PAUSE/FFW/REC em X/Y do export_ui, STOP 103 px)
-    WaveformPanel.h/.cpp             visor full-width (1702x86): waveform em tinta escura no Light e marrom claro (`#c4a484`) no Analog_01, zoom pela roda do mouse e pan arrastando com o botão do meio (duplo clique restaura a visão completa), botão GRID que mostra o grid de compassos e liga/desliga o snap junto, botão `[--]` entre IN e OUT que dá zoom para encaixar o intervalo IN..OUT no display com zoom/pan limitados ao trecho (restaura a visão anterior ao desligar; preferência persistida em `%APPDATA%\Seis\waveform-view.txt` pelo MainComponent), faixas de clipes no Solo (linhas empilhadas por camada; arrastar corpo para mover, laterais para aparar, fatiar no playhead, duplicar, deletar; snap ao grid quando GRID ativo), marcadores e botões GRID/IN/[--]/OUT/PUNCH IN/PUNCH OUT com cores por skin
+    WaveformPanel.h/.cpp             visor full-width (1702x86): waveform em tinta escura no Light e marrom claro (`#c4a484`) no Analog_01, zoom horizontal pela roda do mouse e pan arrastando com o botão do meio (duplo clique restaura a visão completa), knob de zoom vertical (0,25x..4x, puramente visual) ao lado do GRID habilitado somente em Solo, botão GRID que mostra o grid de compassos e liga/desliga o snap junto, botão `[--]` entre IN e OUT que dá zoom para encaixar o intervalo IN..OUT no display com zoom/pan limitados ao trecho (restaura a visão anterior ao desligar; preferência persistida em `%APPDATA%\Seis\waveform-view.txt` pelo MainComponent), faixas de clipes no Solo (linhas empilhadas por camada; arrastar corpo para mover, laterais para aparar, fatiar no playhead, duplicar, deletar; snap ao grid quando GRID ativo), marcadores e botões GRID/IN/[--]/OUT/PUNCH IN/PUNCH OUT com cores por skin
     Toolbar.h/.cpp                   barra de comandos sobreposta à top-bar do render (projeto, status, METRÔNOMO + volume + LEDs de tempo + BPM, UNDO/REDO, MONITOR/LYRICS/PROJECT/EXPORT/SETTINGS): botões e pílula de BPM preenchidos em cinza claro com texto cinza escuro e destaque/estado ativo apenas em tons de cinza (contorno escuro espesso, sem cores accent; volume e pontos de batida neutros); textos diretos da barra em cinza muito claro no Analog_01 e em grafite no Light
     ProjectsPanel.h/.cpp             painel lateral direito real (441x1080, mesma arte Painel-lateral.png do skin ativo) da biblioteca de projetos com paleta neutra creme/cinza (sem azul): CURRENT PROJECT, caminho da pasta-base, CHANGE FOLDER/REFRESH, lista de projetos clicável com OPEN, RENAME (diálogo com nome atual; renomeia pasta e `.rec` e atualiza o projeto aberto) e DELETE por linha (confirmação move a pasta para Backups; o projeto aberto abre o próximo), campo de nome + NEW PROJECT, status, X (mutuamente exclusivo com LyricsPanel; alterna sem redimensionar a janela)
     LyricsPanel.h/.cpp               painel lateral direito real (441x1080, arte Painel-lateral.png do skin ativo) com um único editor multilinha em creme (sem azul; seleção/foco creme quente) para letras e anotações, contagem de caracteres, X para fechar e salvamento automático no campo `lyrics` do `.rec`
@@ -1758,6 +1770,19 @@ todas as pistas → soma no bus master + retorno do reverb (Freeverb com pré-de
   durante a captura. Cancelar com R durante o pré-roll não criou WAV, camada
   nem clipe e a waveform ficou inalterada. `--clips-selftest` passou
   (`OVERALL: OK`).
+- **Knob de zoom vertical da waveform (Solo) - Light e Analog_01 ao vivo**:
+  projeto temporário com base de 4 s (envelope constante de 0,3; barra de 28 px
+  no Light): sem Solo o knob ficou escurecido/desabilitado e clicar nele não
+  moveu o playhead nem alterou a waveform; com **SOLO** ativo o knob habilitou,
+  e arrastar +30 px (valor 0,5 → 0,75, ~2×) dobrou a altura do envelope para
+  56 px, a roda do mouse (−2 passos → ~0,76×) reduziu para 22 px e o duplo
+  clique voltou aos 28 px (1×); arrastar até o máximo (4×) preencheu todo o
+  visor (clipped em ~86 px sem vazar para o painel). Desligar o SOLO
+  desabilitou o knob e devolveu a waveform a 28 px; religar o SOLO reabilitou
+  o knob já em 1× (valor resetado). No **Analog_01** o dial escuro com ponteiro
+  em marrom claro (`#c4a484`) ficou legível sobre o display e também dobrou o
+  envelope de marrom claro; o hash do `.rec` permaneceu idêntico após o arraste
+  (o knob é só visual e não entra no autosave/undo/redo).
 
 ## Limitações conhecidas / ideias futuras
 

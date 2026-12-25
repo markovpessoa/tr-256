@@ -1525,11 +1525,14 @@ void MainComponent::handleClipDeleted (int trackIndex, int clipIndex)
 void MainComponent::syncClipOverlay (TransportState state)
 {
     std::vector<WaveformPanel::ClipLane> lanes;
+    bool anySolo = false;
 
     for (int t = 0; t < numTracks; ++t)
     {
         if (! parameters.tracks[(size_t) t].solo.load (std::memory_order_relaxed))
             continue;
+
+        anySolo = true;
 
         auto& clips = project.tracks[(size_t) t].clips;
 
@@ -1544,6 +1547,7 @@ void MainComponent::syncClipOverlay (TransportState state)
         lanes.push_back (std::move (lane));
     }
 
+    stage->waveform.setSoloModeActive (anySolo);
     stage->waveform.setClipLanes (std::move (lanes));
     stage->waveform.setClipEditingEnabled (! exporting && ! engine.isSavingTracks()
                                            && state != TransportState::recording);
