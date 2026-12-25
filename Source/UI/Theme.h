@@ -45,7 +45,7 @@ namespace light
     inline const juce::Colour muted           { 0xff4b4e53 };
     inline const juce::Colour line            { 0xff74767a };
     inline const juce::Colour orangeDisplay   { 0xffbf6734 };
-    inline const juce::Colour waveformInk     { 0xffc4a484 };
+    inline const juce::Colour waveformInk     { 0xff1b110c };
     inline const juce::Colour waveformTrim    { 0xff2b0b08 };
     inline const juce::Colour waveformPunch   { 0xff0c1b2e };
     inline const juce::Colour cream           { 0xfff2e8dc };
@@ -57,6 +57,7 @@ namespace dark
 {
     inline const juce::Colour displayGreen        { 0xff5ef07f };
     inline const juce::Colour displayGreenBright  { 0xffa8ffbc };
+    inline const juce::Colour waveformInk         { 0xffc4a484 };
     inline const juce::Colour counterRed          { 0xffff3b30 };
     inline const juce::Colour meterGreen          { 0xff36df63 };
     inline const juce::Colour meterYellow         { 0xffffd23f };
