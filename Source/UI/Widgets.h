@@ -181,7 +181,7 @@ private:
 };
 
 /** Vertical gain-reduction LED bar for the Analog_01 master limiter display
-    (the `Limiter Gain reduction` slot beside GAIN OUT): green/yellow/red,
+    (the `Limiter Gain reduction` slot beside GAIN OUT): all 12 red segments,
     enough segments for 0..12 dB of limiter reduction. */
 class LimiterGrMeter final : public juce::Component
 {

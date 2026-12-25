@@ -593,15 +593,11 @@ void LimiterGrMeter::paint (juce::Graphics& g)
         return;
 
     const int count = juce::jlimit (0, segments, (int) std::lround (lit));
-    constexpr int yellowStart = 7; // ~58% full scale
-    constexpr int redStart = 10;   // ~83% full scale
 
     for (int i = 0; i < segments; ++i)
     {
         const float y = inner.getBottom() - (float) (i + 1) * segH - (float) i * gap;
-        const juce::Colour base = i >= redStart ? theme::dark::meterRed
-                                : i >= yellowStart ? theme::dark::meterYellow
-                                                   : theme::dark::meterGreen;
+        const auto base = theme::dark::meterRed;
         const bool on = i < count;
         const auto colour = on ? base : base.withMultipliedBrightness (0.22f).withAlpha (0.90f);
 
