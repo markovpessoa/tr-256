@@ -457,8 +457,8 @@ inline float masterMeterSlotWidth (Skin skin) noexcept
     external sprite origins below. */
 inline constexpr float channelButtonCanvasX[6] = { 157.0f, 308.7f, 460.1f, 612.4f, 763.0f, 915.2f };
 inline constexpr float channelButtonCanvasY[3] = { 712.0f, 741.0f, 770.0f };
-inline constexpr float channelButtonCanvasXAnalog01[6] = { 162.5f, 314.5f, 465.5f, 617.5f, 768.5f, 920.5f };
-inline constexpr float channelButtonCanvasYAnalog01[3] = { 712.5f, 742.0f, 770.5f };
+inline constexpr float channelButtonCanvasXAnalog01[6] = { 168.5f, 319.5f, 471.5f, 623.5f, 774.5f, 926.5f };
+inline constexpr float channelButtonCanvasYAnalog01[3] = { 720.5f, 755.0f, 790.0f };
 
 inline float channelButtonCenterX (Skin skin, int channel) noexcept
 {
@@ -510,15 +510,17 @@ FaderCapLayout faderCapLayout (Skin skin) noexcept;
 enum class ButtonIcon { rew, stop, play, pause, ffw, rec };
 const juce::Image& buttonImage (ButtonIcon icon, bool pressed, bool active);
 
-/** Optional external Rec / Mute / Solo / Eq IN button sprites
-    (skins/<skin>/{rec,mute,solo}-button/*.png and Eq-in-button/*.png).
-    Null image means no external artwork and the vector button is drawn. */
+/** Analog_01 Rec / Mute / Solo channel button sprites from the updated
+    export (skins/<skin>/ch-{rec,mute,solo}-button/*.png, embedded fallback)
+    plus the optional Eq IN button; legacy {rec,mute,solo}-button folders
+    are still accepted as external fallback. Null image means no artwork. */
 enum class ChannelButton { rec, mute, solo, eqIn };
 const juce::Image& channelButtonImage (ChannelButton button, bool pressed, bool active);
 
-/** Canvas placement of an external channel button sprite; empty when the
-    skin has no external sprite for that button. Analog_01 buttons are
-    aligned to the updated background (x=155..913, rows y=712/741/770). */
+/** Canvas placement of a channel button sprite; empty when the skin has
+    no artwork for that button. Current Analog_01 sprites are aligned to
+    the updated background (X=152..910, rows Y=704/738/773); legacy
+    external old-style skins keep the previous remapped origins. */
 juce::Rectangle<float> channelButtonSpriteBounds (Skin skin, ChannelButton button, int channel);
 
 /** Canvas placement of the optional external Eq IN button for a channel

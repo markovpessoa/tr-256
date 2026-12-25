@@ -175,21 +175,36 @@ namespace
         if (dir == juce::File())
             return {};
 
-        static const char* const folderNames[] = { "rec-button", "mute-button",
-                                                   "solo-button", "Eq-in-button" };
+        static const char* const folderCandidates[][2] = {
+            { "ch-rec-button", "rec-button" },
+            { "ch-mute-button", "mute-button" },
+            { "ch-solo-button", "solo-button" },
+            { "Eq-in-button", nullptr }
+        };
         static const char* const stateNames[] = { "inactive", "pressed", "active" };
         const int button = juce::jlimit (0, 3, buttonIndex);
         const int state = juce::jlimit (0, 2, stateIndex);
-        const auto folder = juce::String (folderNames[button]);
         const auto stateName = juce::String (stateNames[state]);
-        auto file = dir.getChildFile (folder)
-                       .getChildFile (folder + "_" + stateName + ".png");
 
-        if (file.existsAsFile())
-            return file;
+        for (const char* folderName : folderCandidates[button])
+        {
+            if (folderName == nullptr)
+                continue;
 
-        file = dir.getChildFile (folder + "_" + stateName + ".png");
-        return file.existsAsFile() ? file : juce::File();
+            const auto folder = juce::String (folderName);
+            auto file = dir.getChildFile (folder)
+                           .getChildFile (folder + "_" + stateName + ".png");
+
+            if (file.existsAsFile())
+                return file;
+
+            file = dir.getChildFile (folder + "_" + stateName + ".png");
+
+            if (file.existsAsFile())
+                return file;
+        }
+
+        return {};
     }
 
     juce::Rectangle<int> externalEqInButtonBounds()
@@ -1364,6 +1379,86 @@ const juce::Image& buttonImage (ButtonIcon icon, bool pressed, bool active)
     return images[index];
 }
 
+const juce::Image& embeddedChannelButtonImage (ChannelButton button, int stateIndex)
+{
+    static std::array<juce::Image, 9> images;
+    static int loadedGeneration = -1;
+
+    if (loadedGeneration != assetGeneration)
+    {
+        images.fill ({});
+        loadedGeneration = assetGeneration;
+    }
+
+    const int b = juce::jlimit (0, 2, (int) button);
+    const int s = juce::jlimit (0, 2, stateIndex);
+    const int index = b * 3 + s;
+
+    if (images[(size_t) index].isNull())
+    {
+        static const void* const data[9] = {
+            assets_analog01::chrecbutton_inactive_png,
+            assets_analog01::chrecbutton_pressed_png,
+            assets_analog01::chrecbutton_active_png,
+            assets_analog01::chmutebutton_inactive_png,
+            assets_analog01::chmutebutton_pressed_png,
+            assets_analog01::chmutebutton_active_png,
+            assets_analog01::chsolobutton_inactive_png,
+            assets_analog01::chsolobutton_pressed_png,
+            assets_analog01::chsolobutton_active_png
+        };
+        static const size_t sizes[9] = {
+            (size_t) assets_analog01::chrecbutton_inactive_pngSize,
+            (size_t) assets_analog01::chrecbutton_pressed_pngSize,
+            (size_t) assets_analog01::chrecbutton_active_pngSize,
+            (size_t) assets_analog01::chmutebutton_inactive_pngSize,
+            (size_t) assets_analog01::chmutebutton_pressed_pngSize,
+            (size_t) assets_analog01::chmutebutton_active_pngSize,
+            (size_t) assets_analog01::chsolobutton_inactive_pngSize,
+            (size_t) assets_analog01::chsolobutton_pressed_pngSize,
+            (size_t) assets_analog01::chsolobutton_active_pngSize
+        };
+
+        images[(size_t) index] = decodePng (data[index], sizes[index]);
+    }
+
+    return images[(size_t) index];
+}
+
+bool hasExternalChannelButtonSprite (Skin skin, bool newStyle)
+{
+    const auto dir = externalSkinDirectory (skin);
+
+    if (dir == juce::File())
+        return false;
+
+    static const char* const newFolders[] = { "ch-rec-button", "ch-mute-button",
+                                               "ch-solo-button" };
+    static const char* const oldFolders[] = { "rec-button", "mute-button", "solo-button" };
+    static const char* const stateNames[] = { "inactive", "pressed", "active" };
+
+    for (int button = 0; button < 3; ++button)
+    {
+        const auto folder = juce::String (newStyle ? newFolders[button] : oldFolders[button]);
+
+        for (const char* stateName : stateNames)
+        {
+            auto file = dir.getChildFile (folder)
+                           .getChildFile (folder + "_" + stateName + ".png");
+
+            if (file.existsAsFile())
+                return true;
+
+            file = dir.getChildFile (folder + "_" + stateName + ".png");
+
+            if (file.existsAsFile())
+                return true;
+        }
+    }
+
+    return false;
+}
+
 const juce::Image& channelButtonImage (ChannelButton button, bool pressed, bool active)
 {
     static std::array<juce::Image, 12> images;
@@ -1381,9 +1476,14 @@ const juce::Image& channelButtonImage (ChannelButton button, bool pressed, bool 
 
     if (images[(size_t) index].isNull())
     {
-        if (auto external = externalChannelButtonFile (activeSkin(), buttonIndex, stateIndex);
+        const auto skin = activeSkin();
+
+        if (auto external = externalChannelButtonFile (skin, buttonIndex, stateIndex);
             external != juce::File())
             images[(size_t) index] = decodeImageFile (external);
+
+        if (images[(size_t) index].isNull() && skin == Skin::analog01 && buttonIndex <= 2)
+            images[(size_t) index] = embeddedChannelButtonImage (button, stateIndex);
     }
 
     return images[(size_t) index];
@@ -1395,23 +1495,6 @@ juce::Rectangle<float> channelButtonSpriteBounds (Skin skin, ChannelButton butto
     const int buttonIndex = juce::jlimit (0, 2, (int) button);
 
     if ((int) button > 2)
-        return {};
-
-    const auto dir = externalSkinDirectory (skin);
-
-    if (dir == juce::File())
-        return {};
-
-    bool hasSprite = false;
-
-    for (int state = 0; state < 3; ++state)
-        if (externalChannelButtonFile (skin, buttonIndex, state) != juce::File())
-        {
-            hasSprite = true;
-            break;
-        }
-
-    if (! hasSprite)
         return {};
 
     int width = 0;
@@ -1430,14 +1513,19 @@ juce::Rectangle<float> channelButtonSpriteBounds (Skin skin, ChannelButton butto
 
     for (int state = 0; state < 3 && width <= 0; ++state)
     {
+        juce::Image image;
+
         if (auto external = externalChannelButtonFile (skin, buttonIndex, state);
             external != juce::File())
+            image = decodeImageFile (external);
+
+        if (image.isNull() && skin == Skin::analog01 && buttonIndex <= 2)
+            image = embeddedChannelButtonImage (button, state);
+
+        if (! image.isNull())
         {
-            if (auto image = decodeImageFile (external); ! image.isNull())
-            {
-                width = image.getWidth();
-                height = image.getHeight();
-            }
+            width = image.getWidth();
+            height = image.getHeight();
         }
     }
 
@@ -1448,11 +1536,23 @@ juce::Rectangle<float> channelButtonSpriteBounds (Skin skin, ChannelButton butto
 
     if (skin == Skin::analog01)
     {
-        // Analog_01 sprite origins measured against the baked inactive
-        // buttons in background_completo.png (channel 4 origin X=610 ->
-        // X=155 at channel 1, step ≈151.6 px).
-        static constexpr float xOrigins[6] = { 155.0f, 307.0f, 458.0f, 610.0f, 761.0f, 913.0f };
-        static constexpr float yOrigins[3] = { 712.0f, 741.0f, 770.0f };
+        const bool legacyExternalLayout = ! hasExternalChannelButtonSprite (skin, true)
+                                          && hasExternalChannelButtonSprite (skin, false);
+
+        if (legacyExternalLayout)
+        {
+            // Legacy external Analog_01 skins (old round sprites + old
+            // background): origins measured against the baked buttons.
+            static constexpr float xOrigins[6] = { 155.0f, 307.0f, 458.0f, 610.0f, 761.0f, 913.0f };
+            static constexpr float yOrigins[3] = { 712.0f, 741.0f, 770.0f };
+            return { xOrigins[c], yOrigins[buttonIndex], (float) width, (float) height };
+        }
+
+        // Current Analog_01 square buttons: 33x33 (Rec) and 33x34
+        // (Mute/Solo) sprites aligned to the baked buttons in the updated
+        // background_completo.png (channel origins X=152..910, Y=704/738/773).
+        static constexpr float xOrigins[6] = { 152.0f, 303.0f, 455.0f, 607.0f, 758.0f, 910.0f };
+        static constexpr float yOrigins[3] = { 704.0f, 738.0f, 773.0f };
         return { xOrigins[c], yOrigins[buttonIndex], (float) width, (float) height };
     }
 

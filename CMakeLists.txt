@@ -102,7 +102,16 @@ juce_add_binary_data(SeisDataAnalog01
         assets/ui3d-Analog_01/ffw_active.png
         assets/ui3d-Analog_01/rec_inactive.png
         assets/ui3d-Analog_01/rec_pressed.png
-        assets/ui3d-Analog_01/rec_active.png)
+        assets/ui3d-Analog_01/rec_active.png
+        assets/ui3d-Analog_01/ch-rec-button/ch-rec-button_inactive.png
+        assets/ui3d-Analog_01/ch-rec-button/ch-rec-button_pressed.png
+        assets/ui3d-Analog_01/ch-rec-button/ch-rec-button_active.png
+        assets/ui3d-Analog_01/ch-mute-button/ch-mute-button_inactive.png
+        assets/ui3d-Analog_01/ch-mute-button/ch-mute-button_pressed.png
+        assets/ui3d-Analog_01/ch-mute-button/ch-mute-button_active.png
+        assets/ui3d-Analog_01/ch-solo-button/ch-solo-button_inactive.png
+        assets/ui3d-Analog_01/ch-solo-button/ch-solo-button_pressed.png
+        assets/ui3d-Analog_01/ch-solo-button/ch-solo-button_active.png)
 
 if(WIN32)
     # Embed every available Tape_XXXX.png animation frame as RCDATA

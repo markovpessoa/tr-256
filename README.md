@@ -54,10 +54,12 @@ Cada pista tem:
 - **ENVIOS**: **REVERB** (envio pós-fader para o barramento global) e **PAN**
   (equal-power em pista mono; balanço em pista estéreo).
 - **GRAVAR**, **MUDO** e **SOLO** são botões quadrados pequenos (22 × 22 px)
-  numa coluna à direita do fader no Light; no Analog_01 usam os sprites
-  exportados de 28 px (`rec-button`, `mute-button`, `solo-button`): bolinha
-  coral para **GRAVAR** (arma a pista; preenchida quando armada), **M** azul
-  para **MUDO** e **S** laranja para **SOLO**.
+  numa coluna à direita do fader no Light; no Analog_01 usam os novos sprites
+  quadrados em relevo `ch-rec-button` (33×33), `ch-mute-button` e
+  `ch-solo-button` (33×34) com estados `inactive`/`pressed`/`active`: tecla
+  clara com bolinha coral para **GRAVAR** (arma a pista), **M** escuro para
+  **MUDO** e **S** escuro para **SOLO**; o estado ativo fica iluminado
+  (tecla mais clara). O fallback embutido usa os mesmos sprites.
 - **Knobs 3D**: os oito knobs da pista são renderizados no painel Blender em
   metal claro escovado (anel e prato metálicos no fundo mais recente).
   No skin **Light** ficam em zigue-zague (INPUT, HPF, HIGH, MID, LOW, COMP,
@@ -965,13 +967,20 @@ a 1 brilhante; damping do Freeverb), no painel **em cima do master**.
   Analog antigo) é ocultado no Analog_01 atual quando `Meter-Master` não existe
   no SVG.
   Os botões
-  **Rec/Mute/Solo** usam as imagens externas `rec-button/rec-button_*.png`
-  (28×30), `mute-button/mute-button_*.png` e `solo-button/solo-button_*.png`
-  (28×29), nos estados `inactive`/`pressed`/`active`; são posicionados pelas
-  origens medidas no fundo atual `x=155/307/458/610/761/913` e
-  `y=712/741/770` (Rec/Mute/Solo), com o quadro ativo tendo prioridade sobre
-  o pressionado. Sem essas imagens externas, o skin cai nos botões vetoriais
-  compactos sobre os recessos gravados. No Windows, o skin Analog_01 também
+  **Rec/Mute/Solo** usam os novos sprites externos
+  `ch-rec-button/ch-rec-button_*.png` (33×33),
+  `ch-mute-button/ch-mute-button_*.png` e
+  `ch-solo-button/ch-solo-button_*.png` (33×34), nos estados
+  `inactive`/`pressed`/`active`; são posicionados pelas origens medidas no
+  fundo atual `x=152/303/455/607/758/910` e `y=704/738/773`
+  (Rec/Mute/Solo), com o estado ativo tendo prioridade sobre o pressionado.
+  O mesmo conjunto de sprites novos fica embutido em
+  `assets/ui3d-Analog_01/ch-*` e é usado no fallback sem a pasta externa
+  (o fundo novo já traz os botões quadrados gravados; o sprite cobre o
+  recesso para trocar de estado). As pastas antigas
+  `rec-button/`, `mute-button/` e `solo-button/` continuam aceitas como
+  fallback externo legado, mantendo as origens antigas
+  `x=155/307/458/610/761/913`, `y=712/741/770`. No Windows, o skin Analog_01 também
   deixa a **barra de título nativa da janela cinza escuro** (`#303030`)
   (`DwmSetWindowAttribute`: cores de legenda/texto/borda no Windows 11 e modo
   escuro imersivo como fallback no Windows 10); ao voltar para o Light a barra
@@ -981,8 +990,9 @@ a 1 brilhante; damping do Freeverb), no painel **em cima do master**.
   `skins/test`). Se a pasta existir, cada PNG/arquivo encontrado nela substitui
   o embutido — o layout bruto do export é aceito (`background_completo.png`,
   `areas_clique.svg`, `Cores dos knobs.txt`, `Fader/Fader_0162.png` ou
-  `knob-fader.png`, `REW/REW_inactive.png`…, `rec-button/`, `mute-button/`,
-  `solo-button/`, `Eq-in-button/`, `Knob-preto/branco/vermelho/verde/azul/amarelo/`, `Tape/`,
+  `knob-fader.png`, `REW/REW_inactive.png`…, `ch-rec-button/`, `ch-mute-button/`,
+  `ch-solo-button/` (ou os nomes legados `rec-button/`, `mute-button/`,
+  `solo-button/`), `Eq-in-button/`, `Knob-preto/branco/vermelho/verde/azul/amarelo/`, `Tape/`,
   `comp-meter/`, `knob-*/` ou `knobs/knob-*/`, inclusive os nomes antigos
   `knob-master-com_*`/`knob-rmaster-eq-mid_*`). Arquivos ausentes continuam
   vindo do executável; se a pasta externa não existir (ou faltar a nova
@@ -998,10 +1008,11 @@ a 1 brilhante; damping do Freeverb), no painel **em cima do master**.
   no Light e 7000+ no Analog_01, os knobs Analog_01 usam IDs 5000..6899
   (19 séries) e o comp-meter 6900..6929.
 - Observações sobre o pacote `export_ui-def/` atual (o que não veio mapeado):
-  - `areas_clique.svg` traz só **um** hitbox `Rec-mute-solo-chN` por pista
-    (o recesso de baixo), embora o fundo tenha **três** botões vazios em relevo
-    por canal; os centros dos três recessos (y = 712/741/770 px no canvas)
-    foram medidos direto do `background_completo.png`.
+  - `areas_clique.svg` traz **um** hitbox `Rec mute solo-bt-chN` por pista
+    (caixa de ~25,64 px do botão de cima), embora o fundo tenha **três**
+    botões em relevo por canal; as origens dos sprites novos (33×33/34,
+    x = 152/303/455/607/758/910 e y = 704/738/773) foram medidas direto do
+    `background_completo.png` atual.
   - o SVG traz **uma** fenda `Meter-Master`, agora alargada no mapeamento para
     23,95 px (o fundo também foi reexportado com a fenda mais larga); o app usa
     o centro 998,995 e coloca os dois bares estéreo L/R de 9 px lado a lado
@@ -1231,6 +1242,7 @@ assets/
   ui3d-Analog_01/comp-meter/comp-meter_0001..0030.png  30 quadros do comp-meter Analog_01 (17x74, RCDATA IDs 6900..6929)
   ui3d-Analog_01/{rew,stop,play,pause,ffw,rec}_{inactive,pressed,active}.png  estados das teclas 3D do skin Analog_01
   ui3d-Analog_01/lyrics_panel.png    arte Painel-lateral reutilizada no painel lateral do skin Analog_01
+  ui3d-Analog_01/ch-{rec,mute,solo}-button/ch-*_{inactive,pressed,active}.png  sprites novos Rec/Mute/Solo dos canais Analog_01 (33×33/34, embutidos via BinaryData)
 export_ui-def/                       export do Blender do skin Light (background_completo.png 1820x1080, coordenadas_imagens.txt, areas_clique.svg, Fader/, Tape/, estados dos botões)
 export_ui-teste/                     export original do skin Analog_01 (background_completo.png 1820x1080, knob-fader.png 69x100, areas_clique.svg/coordenadas_imagens.txt, 17 pastas knob-* com 100 quadros cada, comp-meter/ com 30 quadros, botões e 139 quadros de Tape/)
 gravador-6-pistas-v3.html            referência visual original
@@ -1258,7 +1270,7 @@ Source/
     Theme.h/.cpp                     paleta escura dos painéis + paleta clara do redesign (metal, tinta, visor laranja) e acentos com contraste em superfície clara
     Skin3D.h/.cpp                    canvas 1820x1080 (+441 do painel lateral quando aberto), coordenadas dos layouts Light (zigue-zague) e Analog_01 (knobs 3D atuais: `areas_clique.svg` externo ou embutido + pastas de cor lidas de `Cores dos knobs.txt`, incluindo `Knob-azul-grande` 125×125 mapeado de 0003..0101, faders pelo `fader-path-ch1..6`/`fader-path-master`, medidor Bus Comp `bus-comp-screen`/`bus-comp-center`, display `Limiter Gain reduction`, telas/pivôs dos VUs `UV-L`/`UV-R`/`VU-center-L/R`, pivôs reais dos sprites 75×74/125×125), skin ativo/persistido (light/Analog_01), carga das imagens embutidas (2 faceplates, SVG do Analog_01, painel lateral Painel-lateral.png de cada skin, caps, botões, tape, knobs/comp-meter) com sprites transparentes e separação dos recursos RCDATA
     Widgets.h/.cpp                   Knob (Light: traço curto em grafite; Analog_01: quadro da sequência exportada de 100 imagens conforme o valor), Fader com cap 3D (geometria por skin e curso opcional pelo `fader-path-*`), BusCompMeter (agulha do medidor Bus Comp do master Analog_01, recortada por `bus-comp-screen` e pivotada em `bus-comp-center`, 0..20 dB calibrada pelos ticks impressos 0/4/8/12/16/20 dB), LimiterGrMeter (barra vertical de 12 LEDs vermelhos, 0..12 dB, acendendo de cima para baixo no display `GR` do limiter), OutputMeter (medidor de saída estéreo L/R de duas colunas × 12 segmentos verde/amarelo/vermelho na fenda `output meter` do Analog_01), LedMeter (laranja no Light; verde/amarelo/vermelho no Analog_01), GrLeds (4 pontos no Light/master legado; sequência comp-meter de 30 quadros nos canais Analog_01 calibrada em 3/6/10/14/20 dB), MarkerButton (pílula escura sobre laranja, contorno dark ou estilo neutro creme/cinza nos painéis laterais), MiniToggleButton, EqInButton (sprites externos `Eq-in-button` para ligar/desligar o EQ de 3 bandas por pista), InlineName, InputBadge (azul escurecido no Light / verde de display no Analog_01; dropdown de fonte: chevron, menu INPUTS/INSTRUMENTS/DRUMS com dicas de notas GM, item marcado)
-    TrackStrip.h/.cpp                overlay da pista sobre a coluna 3D (8 knobs por skin, fader 698..916 ou `fader-path-chN` do SVG limitando o centro do cap, medidor no recesso claro de 18 px, M/S/rec nos 3 recessos medidos, botão Eq IN no Bounds X=88,Y=324, nome/entrada mapeados por `trackNameBounds` do SVG/fundo, medidor de compressor no Analog_01; no Analog_01 usa os centros do `areas_clique.svg` com sprites de cor centralizados e sprites externos de Rec/Mute/Solo, trilhos/botões/medidores próprios do export)
+    TrackStrip.h/.cpp                overlay da pista sobre a coluna 3D (8 knobs por skin, fader 698..916 ou `fader-path-chN` do SVG limitando o centro do cap, medidor no recesso claro de 18 px, M/S/rec nos 3 recessos medidos, botão Eq IN no Bounds X=88,Y=324, nome/entrada mapeados por `trackNameBounds` do SVG/fundo, medidor de compressor no Analog_01; no Analog_01 usa os sprites novos `ch-rec/mute/solo-button` externos ou embutidos alinhados ao fundo atual, trilhos/botões/medidores próprios do export)
     MasterStrip.h/.cpp               overlay do master 3D (Light: HIGH/MID/LOW/COMP/SAT, 4 LEDs de GR, fader e 2 medidores L/R; Analog_01 atual: COMP/LOW/HIGH/SAT com medidor Bus Comp `BusCompMeter`, GAIN OUT ligado ao `fader`, monitorOut no knob grande `Knob-azul-grande`, medidor de saída estéreo `OutputMeter` na fenda `output meter`, display GR do limiter com `LimiterGrMeter` de cima para baixo, MID/fader/medidores L/R antigos ocultos quando o SVG indica o layout novo)
     ReverbPanel.h/.cpp               overlay do reverb 3D (LEVEL/TIME/PRE-DELAY/TONE)
     DeckPanel.h/.cpp                 ReelPanel (quadros Tape_XXXX.png; PLAY/REC ~200°/s, REW/FFW segurados aceleram para 720°/s inclusive no PLAY e param no limite), VuPanel (agulha recortada pela caixa `UV-L`/`UV-R` e pivotada em `VU-center-L/R`), CounterPanel (dígitos), TransportButton 3D (REW/STOP/PLAY/PAUSE/FFW/REC em X/Y do export_ui, STOP 103 px)
@@ -1678,6 +1690,14 @@ todas as pistas → soma no bus master + retorno do reverb (Freeverb com pré-de
   rodando e as pistas 1 e 2 armadas, o undo restaurou a base/clipes da pista 1
   e removeu `Pista 2.wav`/clipe da pista 2 (redo restaurou as duas takes), e
   reabrir o projeto depois do undo manteve a pista 2 vazia.
+
+- **Novos botões Rec/Mute/Solo do Analog_01 - preview e ao vivo**: o preview
+  renderizado (`--render-preview ... --skin analog_01`) com a skin externa
+  atualizada e com uma cópia do `Seis.exe` sem `skins/` (fallback embutido)
+  mostrou os sprites quadrados 33×33/34 alinhados aos botões gravados no
+  fundo novo; no app ao vivo, clicar em Rec/Mute/Solo da pista 1 alternou os
+  estados inactive→active corretamente, sem afetar os botões de transporte
+  nem o skin Light. Build sem warnings.
 
 ## Limitações conhecidas / ideias futuras
 
