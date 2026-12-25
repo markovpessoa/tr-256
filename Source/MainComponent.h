@@ -107,6 +107,7 @@ private:
 
     // ---- Parameter callbacks ------------------------------------------------
     void parametersChanged();
+    void parametersToggled();
     void reverbChanged();
     void trackNameChanged (int index, const juce::String& name);
     void trackContextMenu (int index);

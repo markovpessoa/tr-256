@@ -27,6 +27,7 @@ public:
     void applySkin();
 
     std::function<void()> onParameterChanged;
+    std::function<void()> onToggleChanged;
     std::function<void (int, const juce::String&)> onNameChanged;
     std::function<void()> onEditFinished;
     std::function<void (int)> onContextMenu;
@@ -36,6 +37,7 @@ public:
 
 private:
     void notifyChanged();
+    void notifyToggled();
 
     int index;
     Parameters& params;

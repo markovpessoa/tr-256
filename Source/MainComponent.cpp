@@ -272,6 +272,7 @@ public:
         for (auto& strip : strips)
         {
             strip->onParameterChanged = [this] { owner.parametersChanged(); };
+            strip->onToggleChanged = [this] { owner.parametersToggled(); };
             strip->onNameChanged = [this] (int index, const juce::String& name) { owner.trackNameChanged (index, name); };
             strip->onEditFinished = [this] { owner.grabKeyboardFocus(); };
             strip->onContextMenu = [this] (int index) { owner.trackContextMenu (index); };
@@ -1208,7 +1209,6 @@ void MainComponent::setTrimInAtPlayhead()
     project.trimStartSeconds = start < 1.0e-6 ? 0.0 : start;
     project.trimEndSeconds = end >= timeline - 1.0e-6 ? 0.0 : end;
 
-    recordHistoryStep ("trim-in", false);
     applyTrimRangeToEngine();
     syncWaveformMarkers();
     updateMarkerUi();
@@ -1243,7 +1243,6 @@ void MainComponent::setTrimOutAtPlayhead()
     project.trimStartSeconds = start;
     project.trimEndSeconds = end >= timeline - 1.0e-6 ? 0.0 : end;
 
-    recordHistoryStep ("trim-out", false);
     applyTrimRangeToEngine();
     syncWaveformMarkers();
     updateMarkerUi();
@@ -1719,21 +1718,58 @@ void MainComponent::applyHistoryState (const ProjectState& state)
         return;
 
     restoringHistory = true;
+
+    // Activation and marker states are not part of undo/redo: keep whatever
+    // is currently active when restoring an edit snapshot (SOLO/MUTE/arm/EQ IN,
+    // IN/OUT trim and metronome on/off; GRID, waveform fit and PUNCH are UI
+    // states never stored in ProjectState/history).
+    const double liveTrimStart = project.trimStartSeconds;
+    const double liveTrimEnd = project.trimEndSeconds;
+    const bool liveMetronomeEnabled = parameters.metronomeEnabled.load (std::memory_order_relaxed);
+
+    struct LiveTrackToggles
+    {
+        bool armed { false };
+        bool mute { false };
+        bool solo { false };
+        bool eqEnabled { true };
+    };
+
+    std::array<LiveTrackToggles, numTracks> liveToggles;
+
+    for (int t = 0; t < numTracks; ++t)
+    {
+        const auto live = parameters.tracks[(size_t) t].snapshot();
+        liveToggles[(size_t) t] = { live.armed, live.mute, live.solo, live.eqEnabled };
+    }
+
     project = state;
 
     if (const auto folderName = projectFolder.getFileName(); folderName.isNotEmpty())
         project.projectName = folderName;
 
+    project.trimStartSeconds = liveTrimStart;
+    project.trimEndSeconds = liveTrimEnd;
+    project.metronomeEnabled = liveMetronomeEnabled;
+
     MixSnapshot mix;
+
     for (int t = 0; t < numTracks; ++t)
-        mix.tracks[t] = project.tracks[(size_t) t].settings;
+    {
+        auto& trackSettings = project.tracks[(size_t) t].settings;
+        trackSettings.armed = liveToggles[(size_t) t].armed;
+        trackSettings.mute = liveToggles[(size_t) t].mute;
+        trackSettings.solo = liveToggles[(size_t) t].solo;
+        trackSettings.eqEnabled = liveToggles[(size_t) t].eqEnabled;
+        mix.tracks[t] = trackSettings;
+    }
 
     mix.master = project.master;
     mix.reverb = project.reverb;
     mix.clampToRanges();
     parameters.apply (mix);
 
-    parameters.metronomeEnabled.store (project.metronomeEnabled, std::memory_order_relaxed);
+    parameters.metronomeEnabled.store (liveMetronomeEnabled, std::memory_order_relaxed);
     parameters.metronomeBpm.store (juce::jlimit (30.0f, 300.0f, project.metronomeBpm),
                                    std::memory_order_relaxed);
     parameters.metronomeVolume.store (juce::jlimit (0.0f, 1.0f, project.metronomeVolume),
@@ -1821,6 +1857,14 @@ void MainComponent::parametersChanged()
     peaksDirty = true;
 }
 
+void MainComponent::parametersToggled()
+{
+    // Solo / Mute / arm / EQ IN are activation states: persist them in the
+    // project but keep them out of the undo/redo history.
+    markProjectDirty();
+    peaksDirty = true;
+}
+
 void MainComponent::reverbChanged()
 {
     recordHistoryStep ("reverb", true);
@@ -1855,7 +1899,6 @@ void MainComponent::metronomeToggled()
     stage->toolbar.setStatus (enabled ? "Metronome on (plays in PLAY/REC)"
                                       : "Metronome off",
                               theme::colours::mute);
-    recordHistoryStep ("metronome", false);
     markProjectDirty();
 }
 

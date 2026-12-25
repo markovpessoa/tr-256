@@ -94,25 +94,25 @@ TrackStrip::TrackStrip (int trackIndex, Parameters& parameters)
     armButton.onClick = [this]
     {
         params.tracks[(size_t) index].setArmed (armButton.isToggled());
-        notifyChanged();
+        notifyToggled();
     };
 
     muteButton.onClick = [this]
     {
         params.tracks[(size_t) index].mute.store (muteButton.isToggled(), std::memory_order_relaxed);
-        notifyChanged();
+        notifyToggled();
     };
 
     soloButton.onClick = [this]
     {
         params.tracks[(size_t) index].solo.store (soloButton.isToggled(), std::memory_order_relaxed);
-        notifyChanged();
+        notifyToggled();
     };
 
     eqInButton.onClick = [this]
     {
         params.tracks[(size_t) index].eqEnabled.store (eqInButton.isToggled(), std::memory_order_relaxed);
-        notifyChanged();
+        notifyToggled();
     };
 
     inputBadge.onSourceSelected = [this] (int newSource)
@@ -159,6 +159,12 @@ void TrackStrip::notifyChanged()
 {
     if (onParameterChanged != nullptr)
         onParameterChanged();
+}
+
+void TrackStrip::notifyToggled()
+{
+    if (onToggleChanged != nullptr)
+        onToggleChanged();
 }
 
 void TrackStrip::syncFromParameters()

@@ -43,8 +43,9 @@ Cada pista tem:
   ativo é dourado (`active`), o desligado é cinza (`inactive`) e o clique
   pressionado usa `pressed`. Desligado faz bypass apenas de HIGH/MID/LOW (o
   **HI-PASS** com INPUT continua independente). O padrão é ligado
-  (`eqEnabled = true`), o estado é gravado no campo `eqEnabled` do `.rec`,
-  participa do undo/redo e é restaurado ao abrir o projeto. Sem a imagem
+  (`eqEnabled = true`), o estado é gravado no campo `eqEnabled` do `.rec` e é
+  restaurado ao abrir o projeto (a ativação do EQ IN não gera passo de
+  undo/redo). Sem a imagem
   externa (Light/fallback embutido), o botão fica oculto e o EQ segue o
   padrão ligado (`eqEnabled = true`).
 - **COMPRESSOR**: knob **QUANTIDADE** (0 = sem compressão, 1 = limiar −40 dB),
@@ -263,10 +264,15 @@ a 1 brilhante; damping do Freeverb), no painel **em cima do master**.
     enquadrado; sem IN/OUT o botão fica desabilitado até marcar).
 - **UNDO / REDO (barra superior)**: os botões **UNDO** e **REDO**, no início
   do grupo direito da barra, desfazem e refazem até 50 passos de edição do projeto (mover,
-  aparar, fatiar, duplicar e deletar clipes; knobs, faders, M/S/arm e fontes;
-  reverb/master; nomes de pista; metrônomo; letras/anotações; trim IN/OUT). Cada
-  passo restaura o estado no motor e no `.rec`; edições contínuas do mesmo
-  controle em menos de 0,5 s viram um único passo. Os botões só ficam ativos
+  aparar, fatiar, duplicar e deletar clipes; knobs e faders das pistas, master
+  e reverb; fonte de entrada; nomes de pista; BPM/volume do metrônomo;
+  letras/anotações). Cada passo restaura o estado no motor e no `.rec`; edições
+  contínuas do mesmo controle em menos de 0,5 s viram um único passo.
+  **Ativações/estados de interface não entram no undo/redo**: SOLO/MUTE/GRAVAR
+  (arm), EQ IN, metrônomo on/off, GRID, `[--]` (fit da waveform), marcadores
+  IN/OUT e PUNCH IN/PUNCH OUT, MONITOR e views da waveform ficam como estão no
+  momento do desfazer/refazer (e continuam sendo salvos no projeto quando
+  aplicável). Os botões só ficam ativos
   quando há o que desfazer/refazer; trocar de projeto, gravar, importar ou
   limpar pista recomeça o histórico. Atalhos equivalentes: **Ctrl+Z** e
   **Ctrl+Shift+Z** / **Ctrl+Y** (desativados enquanto um editor de texto está em
@@ -844,8 +850,9 @@ a 1 brilhante; damping do Freeverb), no painel **em cima do master**.
 - **Ctrl+D** — duplica o clipe selecionado no próximo espaço livre (no grid se
   o GRID estiver ligado).
 - **Delete / Backspace** — deleta o clipe selecionado (modo de clipes/Solo).
-- **Ctrl+Z** — desfaz a última edição do projeto (clipes, parâmetros, trim,
-  nomes, metrônomo, letras).
+- **Ctrl+Z** — desfaz a última edição do projeto (clipes, knobs/faders,
+  nomes, BPM/volume, letras; não inclui SOLO/MUTE/GRAVAR, EQ IN, GRID,
+  `[--]`, IN/OUT/PUNCH, metrônomo on/off nem views).
 - **Ctrl+Shift+Z** / **Ctrl+Y** — refaz a edição desfeita.
 - **F5** — recarrega os assets do skin ativo das pastas externas
   `skins/light` ou `skins/Analog_01` sem reiniciar o app.
@@ -1218,7 +1225,7 @@ preview.png                          prévia renderizada do skin Light
 preview-Analog_01.png                prévia renderizada do skin Analog_01
 Source/
   Main.cpp                           JUCEApplication, janela com proporção travada, --render-preview, --skin light|analog_01, --metronome-selftest, --piano-selftest, --sampled-selftest, --drums-selftest, --clips-selftest
-  MainComponent.h/.cpp               Stage 1820x1080, troca de skin (Light/Analog_01), timer 60 Hz, projeto, autosave, histórico undo/redo (até 50 passos, Ctrl+Z/Ctrl+Y), biblioteca de projetos (painel lateral, scan de subpastas, criar/trocar/apagar com confirmação e Backups), comandos, atalhos, IN/OUT/PUNCH IN/PUNCH OUT, clipes/Solo (mover, aparar, fatiar, duplicar, deletar)
+  MainComponent.h/.cpp               Stage 1820x1080, troca de skin (Light/Analog_01), timer 60 Hz, projeto, autosave, histórico undo/redo (até 50 passos, Ctrl+Z/Ctrl+Y; só clipes/parâmetros/letras/nomes/BPM-volume, preservando SOLO/MUTE/GRAVAR/EQ IN/IN-OUT/PUNCH/GRID/fit e metrônomo on/off), biblioteca de projetos (painel lateral, scan de subpastas, criar/trocar/apagar com confirmação e Backups), comandos, atalhos, IN/OUT/PUNCH IN/PUNCH OUT, clipes/Solo (mover, aparar, fatiar, duplicar, deletar)
   AppInfo.h
   Audio/
     MixSettings.h                    structs normalizados + mapeamentos (trim, fader, dB, Hz...)
