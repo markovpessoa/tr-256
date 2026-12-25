@@ -778,11 +778,49 @@ void MainComponent::updateScrubDirection()
     if (ffMouseHeld || ffKeyHeld)
         ++direction;
 
-    scrubDirection = direction;
-    engine.setScrubMuted (scrubDirection != 0 || waveformScrubHeld);
+    const bool held = direction != 0;
 
-    const bool rollHeld = rewMouseHeld || rewKeyHeld || ffMouseHeld || ffKeyHeld;
-    engine.setRollSoundActive (rollHeld && engine.getTransportState() != TransportState::recording);
+    if (direction != lastRawScrubDirection)
+    {
+        lastRawScrubDirection = direction;
+        scrubBoundaryReached = false;
+    }
+
+    const auto state = engine.getTransportState();
+    bool canMove = false;
+
+    if (held && state != TransportState::recording && ! scrubBoundaryReached)
+    {
+        const double timeline = engine.getTimelineLengthSeconds();
+        const double position = engine.getPlayheadSeconds();
+        double rangeStart = 0.0;
+        double rangeEnd = timeline;
+
+        if (state == TransportState::playing)
+        {
+            rangeStart = engine.getEffectiveRangeStart (timeline);
+            rangeEnd = engine.getEffectiveRangeEnd (timeline);
+        }
+
+        constexpr double epsilon = 1.0e-6;
+
+        if (timeline > 0.0)
+        {
+            if (direction < 0)
+                canMove = position > rangeStart + epsilon;
+            else if (direction > 0)
+                canMove = position < rangeEnd - epsilon;
+        }
+
+        if (! canMove)
+            scrubBoundaryReached = true;
+    }
+
+    // Reels, roll sound and playhead movement stop at the start/end boundary;
+    // holding REW/FFW still mutes playback until the button is released.
+    scrubDirection = canMove ? direction : 0;
+    engine.setScrubMuted (held || waveformScrubHeld);
+    engine.setRollSoundActive (canMove);
 }
 
 void MainComponent::handleTransportPress (TransportAction action)
@@ -3576,18 +3614,41 @@ void MainComponent::timerCallback()
 
     updateScrubDirection();
 
-    if (scrubDirection != 0 && state != TransportState::recording)
+    if (state != TransportState::recording && lastRawScrubDirection != 0)
     {
         const double timeline = engine.getTimelineLengthSeconds();
         const double position = engine.getPlayheadSeconds();
-        double target = juce::jlimit (0.0, timeline, position + (double) scrubDirection * 10.0 * dt);
+        double rangeStart = 0.0;
+        double rangeEnd = timeline;
 
         if (state == TransportState::playing)
-            target = juce::jlimit (engine.getEffectiveRangeStart (timeline),
-                                   engine.getEffectiveRangeEnd (timeline), target);
+        {
+            rangeStart = engine.getEffectiveRangeStart (timeline);
+            rangeEnd = engine.getEffectiveRangeEnd (timeline);
+        }
 
-        if (std::abs (target - position) > 1.0e-9)
-            engine.seekTo (target);
+        if (rangeEnd > rangeStart)
+        {
+            if (scrubBoundaryReached)
+            {
+                // Keep the playhead pinned to the reached boundary while held
+                // during playback (the transport itself stays muted).
+                if (state == TransportState::playing)
+                    engine.seekTo (lastRawScrubDirection < 0 ? rangeStart : rangeEnd);
+            }
+            else if (scrubDirection != 0)
+            {
+                const double rawTarget = position + (double) scrubDirection * 10.0 * dt;
+                const double target = juce::jlimit (rangeStart, rangeEnd, rawTarget);
+
+                if ((scrubDirection < 0 && rawTarget <= rangeStart + 1.0e-9)
+                    || (scrubDirection > 0 && rawTarget >= rangeEnd - 1.0e-9))
+                    scrubBoundaryReached = true;
+
+                if (std::abs (target - position) > 1.0e-9)
+                    engine.seekTo (target);
+            }
+        }
     }
 
     const double playhead = engine.getPlayheadSeconds();
@@ -3656,7 +3717,11 @@ void MainComponent::timerCallback()
     stage->master.setMeters (masterL, masterR, engine.getMasterReductionDb(),
                              engine.getLimiterReductionDb(), (float) dt);
     stage->deck.setVuPeaks (masterL, masterR);
-    stage->deck.advance (dt, state, state == TransportState::recording ? 0.0 : (double) scrubDirection);
+    const bool scrubHeld = (rewMouseHeld || rewKeyHeld || ffMouseHeld || ffKeyHeld)
+                           && state != TransportState::recording;
+    stage->deck.advance (dt, state,
+                         state == TransportState::recording ? 0.0 : (double) scrubDirection,
+                         scrubHeld);
     syncWaveformMarkers();
     updateMarkerUi();
     syncClipOverlay (state);

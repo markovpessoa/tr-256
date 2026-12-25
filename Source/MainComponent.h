@@ -232,6 +232,8 @@ private:
     bool rKeyHeld { false };
     bool waveformScrubHeld { false };
     int scrubDirection { 0 };
+    int lastRawScrubDirection { 0 };
+    bool scrubBoundaryReached { false };
 
     // ---- Export / dialogs ------------------------------------------------------
     std::unique_ptr<MixdownExporter> exporter;

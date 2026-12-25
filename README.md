@@ -183,7 +183,9 @@ a 1 brilhante; damping do Freeverb), no painel **em cima do master**.
   (`export_ui-def/Tape/Tape_0001.png`..`Tape_0139.png`, 628 × 391 px lógicos cada,
   embutidos como recursos RCDATA do executável) são desenhados na janela do
   tape em PLAY/REC (~200°/s, 1,8 s por volta) e acompanham REW/FFW com
-  aceleração/desaceleração suaves. Como o carretel tem 3 janelas simétricas, o
+  aceleração/desaceleração suaves: ao segurar REW/FFW os rolos vão para
+  720°/s no sentido do scrub (inclusive durante o PLAY) e param quando o
+  playhead chega ao início/fim do trecho. Como o carretel tem 3 janelas simétricas, o
   loop usa o conjunto completo ou o maior múltiplo de 46 quadros disponível
   (emenda visual contínua); se algum quadro faltar, o tape do fundo permanece
   como fallback.
@@ -281,12 +283,15 @@ a 1 brilhante; damping do Freeverb), no painel **em cima do master**.
     a reprodução e o metrônomo (fade de 6 ms; os saltos do playhead ficam
     inaudíveis) e, ao soltar, o áudio volta com fade-in na nova posição; o
     clique mecânico das teclas continua soando como retorno tátil. Enquanto
-    REW/FFW estão segurados (mouse ou setas), o som de rolo
-    `Som_Rolo.wav`/`roll.wav` toca em loop com fade de 20 ms; ele é misturado
-    após o limiter/cliques (não é gravado, não entra nos medidores nem no
-    export, e passa pelo MONITOR OUT). Se existir um `Som_Rolo.wav` na pasta de
-    trabalho ou próxima ao executável (até 5 níveis acima), ele substitui o
-    `assets/transport-sounds/roll.wav` embutido.
+    REW/FFW estão segurados (mouse ou setas) e há movimento possível, o som de
+    rolo `Som_Rolo.wav`/`roll.wav` toca em loop com fade de 20 ms; ele é
+    misturado após o limiter/cliques (não é gravado, não entra nos medidores
+    nem no export, e passa pelo MONITOR OUT). Ao chegar ao início ou ao fim do
+    trecho (ou aos limites IN/OUT durante o PLAY), os rolos e o som de rolo
+    param; se o playhead já estiver no limite, segurar o botão não inicia nem
+    os rolos nem o som (o playback permanece silenciado até soltar). Se existir
+    um `Som_Rolo.wav` na pasta de trabalho ou próxima ao executável (até 5
+    níveis acima), ele substitui o `assets/transport-sounds/roll.wav` embutido.
   - **STOP** para e volta o contador para 0.
   - **PLAY** alterna play/pause; **PAUSE** pausa quando tocando e retoma quando
     pausado; PLAY para automaticamente no fim da linha do tempo (ou no OUT
@@ -1236,7 +1241,7 @@ Source/
     TrackStrip.h/.cpp                overlay da pista sobre a coluna 3D (8 knobs por skin, fader 698..916 ou `fader-path-chN` do SVG limitando o centro do cap, medidor no recesso claro de 18 px, M/S/rec nos 3 recessos medidos, botão Eq IN no Bounds X=88,Y=324, nome/entrada mapeados por `trackNameBounds` do SVG/fundo, medidor de compressor no Analog_01; no Analog_01 usa os centros do `areas_clique.svg` com sprites de cor centralizados e sprites externos de Rec/Mute/Solo, trilhos/botões/medidores próprios do export)
     MasterStrip.h/.cpp               overlay do master 3D (Light: HIGH/MID/LOW/COMP/SAT, 4 LEDs de GR, fader e 2 medidores L/R; Analog_01 atual: COMP/LOW/HIGH/SAT com medidor Bus Comp `BusCompMeter`, GAIN OUT ligado ao `fader`, monitorOut no knob grande `Knob-azul-grande`, medidor de saída estéreo `OutputMeter` na fenda `output meter`, display GR do limiter com `LimiterGrMeter` de cima para baixo, MID/fader/medidores L/R antigos ocultos quando o SVG indica o layout novo)
     ReverbPanel.h/.cpp               overlay do reverb 3D (LEVEL/TIME/PRE-DELAY/TONE)
-    DeckPanel.h/.cpp                 ReelPanel (quadros Tape_XXXX.png), VuPanel (agulha recortada pela caixa `UV-L`/`UV-R` e pivotada em `VU-center-L/R`), CounterPanel (dígitos), TransportButton 3D (REW/STOP/PLAY/PAUSE/FFW/REC em X/Y do export_ui, STOP 103 px)
+    DeckPanel.h/.cpp                 ReelPanel (quadros Tape_XXXX.png; PLAY/REC ~200°/s, REW/FFW segurados aceleram para 720°/s inclusive no PLAY e param no limite), VuPanel (agulha recortada pela caixa `UV-L`/`UV-R` e pivotada em `VU-center-L/R`), CounterPanel (dígitos), TransportButton 3D (REW/STOP/PLAY/PAUSE/FFW/REC em X/Y do export_ui, STOP 103 px)
     WaveformPanel.h/.cpp             visor full-width (1702x86): waveform em tinta escura no Light e verde de display antigo sobre preto no Analog_01, zoom pela roda do mouse e pan arrastando com o botão do meio (duplo clique restaura a visão completa), botão GRID que mostra o grid de compassos e liga/desliga o snap junto, botão `[--]` entre IN e OUT que dá zoom para encaixar o intervalo IN..OUT no display com zoom/pan limitados ao trecho (restaura a visão anterior ao desligar; preferência persistida em `%APPDATA%\Seis\waveform-view.txt` pelo MainComponent), faixas de clipes no Solo (linhas empilhadas por camada; arrastar corpo para mover, laterais para aparar, fatiar no playhead, duplicar, deletar; snap ao grid quando GRID ativo), marcadores e botões GRID/IN/[--]/OUT/PUNCH IN/PUNCH OUT com cores por skin
     Toolbar.h/.cpp                   barra de comandos sobreposta à top-bar do render (projeto, status, METRÔNOMO + volume + LEDs de tempo + BPM, UNDO/REDO, MONITOR/LYRICS/PROJECT/EXPORT/SETTINGS): botões e pílula de BPM preenchidos em cinza claro com texto cinza escuro e destaque/estado ativo apenas em tons de cinza (contorno escuro espesso, sem cores accent; volume e pontos de batida neutros); textos diretos da barra em cinza muito claro no Analog_01 e em grafite no Light
     ProjectsPanel.h/.cpp             painel lateral direito real (441x1080, mesma arte Painel-lateral.png do skin ativo) da biblioteca de projetos com paleta neutra creme/cinza (sem azul): CURRENT PROJECT, caminho da pasta-base, CHANGE FOLDER/REFRESH, lista de projetos clicável com OPEN, RENAME (diálogo com nome atual; renomeia pasta e `.rec` e atualiza o projeto aberto) e DELETE por linha (confirmação move a pasta para Backups; o projeto aberto abre o próximo), campo de nome + NEW PROJECT, status, X (mutuamente exclusivo com LyricsPanel; alterna sem redimensionar a janela)

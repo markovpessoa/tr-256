@@ -19,7 +19,8 @@ class ReelPanel final : public juce::Component
 public:
     ReelPanel() { setInterceptsMouseClicks (false, false); }
 
-    void advance (double dtSeconds, TransportState state, double scrubDirection);
+    void advance (double dtSeconds, TransportState state, double scrubDirection,
+                  bool scrubHeld = false);
     void paint (juce::Graphics&) override;
 
 private:
@@ -113,8 +114,11 @@ public:
         vuPeakRight = rightPeak;
     }
 
-    /** Called every UI frame: advances reels, VU ballistics and button lamps. */
-    void advance (double dtSeconds, TransportState state, double scrubDirection);
+    /** Called every UI frame: advances reels, VU ballistics and button lamps.
+        scrubHeld is true while REW/FFW is physically held (so reels stop at
+        the range boundary instead of falling back to playback spin). */
+    void advance (double dtSeconds, TransportState state, double scrubDirection,
+                  bool scrubHeld = false);
     void setHeld (TransportAction action, bool held);
 
     void flashStatus (const juce::String& text, juce::Colour colour);

@@ -29,7 +29,8 @@ namespace
 // ReelPanel
 // ---------------------------------------------------------------------------
 
-void ReelPanel::advance (double dtSeconds, TransportState state, double scrubDirection)
+void ReelPanel::advance (double dtSeconds, TransportState state, double scrubDirection,
+                         bool scrubHeld)
 {
     const int loopFrames = skin3d::tapeLoopFrameCount();
 
@@ -38,10 +39,12 @@ void ReelPanel::advance (double dtSeconds, TransportState state, double scrubDir
 
     double target = 0.0;
 
-    if (state == TransportState::playing || state == TransportState::recording)
+    if (state == TransportState::recording)
+        target = 200.0; // transport running: reels always roll forward
+    else if (scrubHeld)
+        target = scrubDirection != 0.0 ? 720.0 * scrubDirection : 0.0;
+    else if (state == TransportState::playing)
         target = 200.0; // 1.8 s per turn
-    else if (scrubDirection != 0.0)
-        target = 720.0 * scrubDirection;
 
     const double dt = juce::jlimit (0.0, 0.1, dtSeconds);
     const double response = 1.0 - std::exp (-dt / 0.16);
@@ -317,7 +320,8 @@ void DeckPanel::flashStatus (const juce::String& text, juce::Colour colour)
         onStatusFlash (text, colour);
 }
 
-void DeckPanel::advance (double dtSeconds, TransportState state, double scrubDirection)
+void DeckPanel::advance (double dtSeconds, TransportState state, double scrubDirection,
+                         bool scrubHeld)
 {
     if (state != currentState)
     {
@@ -327,7 +331,7 @@ void DeckPanel::advance (double dtSeconds, TransportState state, double scrubDir
         recButton.setActive (state == TransportState::recording);
     }
 
-    reels.advance (dtSeconds, state, scrubDirection);
+    reels.advance (dtSeconds, state, scrubDirection, scrubHeld);
 
     auto targetFromPeak = [] (float peak) -> float
     {
