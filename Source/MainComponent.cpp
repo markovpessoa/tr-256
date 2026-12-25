@@ -703,14 +703,8 @@ void MainComponent::updateScrubDirection()
     {
         const double timeline = engine.getTimelineLengthSeconds();
         const double position = engine.getPlayheadSeconds();
-        double rangeStart = 0.0;
-        double rangeEnd = timeline;
-
-        if (state == TransportState::playing)
-        {
-            rangeStart = engine.getEffectiveRangeStart (timeline);
-            rangeEnd = engine.getEffectiveRangeEnd (timeline);
-        }
+        const double rangeStart = engine.getEffectiveRangeStart (timeline);
+        const double rangeEnd = engine.getEffectiveRangeEnd (timeline);
 
         constexpr double epsilon = 1.0e-6;
 
@@ -3839,14 +3833,8 @@ void MainComponent::timerCallback()
     {
         const double timeline = engine.getTimelineLengthSeconds();
         const double position = engine.getPlayheadSeconds();
-        double rangeStart = 0.0;
-        double rangeEnd = timeline;
-
-        if (state == TransportState::playing)
-        {
-            rangeStart = engine.getEffectiveRangeStart (timeline);
-            rangeEnd = engine.getEffectiveRangeEnd (timeline);
-        }
+        const double rangeStart = engine.getEffectiveRangeStart (timeline);
+        const double rangeEnd = engine.getEffectiveRangeEnd (timeline);
 
         if (rangeEnd > rangeStart)
         {

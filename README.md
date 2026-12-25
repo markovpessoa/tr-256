@@ -312,7 +312,10 @@ a 1 brilhante; damping do Freeverb), no painel **em cima do master**.
   sobre a tecla renderizada em `X=1137/1242/1348/1457/1564/1672`, `Y=861`
   (sem realces vetoriais por cima).
   - **REW/FFW** são contínuos enquanto segurados (mouse ou setas), a 10× a
-    velocidade real, limitados a 0 e ao fim da linha do tempo; ignorados
+    velocidade real, limitados ao trecho ativo: **0 e o fim da linha do tempo**
+    ou, quando o trim está marcado, **os limites IN/OUT** (o mesmo intervalo do
+    `[--]`), tanto parado/pausado quanto durante o PLAY — mesmo com o `[--]`
+    desligado, pois o limite vem do IN/OUT. Ignorados
     durante a gravação. Durante o PLAY, segurar REW/FFW **silencia suavemente**
     a reprodução e o metrônomo (fade de 6 ms; os saltos do playhead ficam
     inaudíveis) e, ao soltar, o áudio volta com fade-in na nova posição; o
@@ -321,7 +324,8 @@ a 1 brilhante; damping do Freeverb), no painel **em cima do master**.
     rolo `Som_Rolo.wav`/`roll.wav` toca em loop com fade de 20 ms; ele é
     misturado após o limiter/cliques (não é gravado, não entra nos medidores
     nem no export, e passa pelo MONITOR OUT). Ao chegar ao início ou ao fim do
-    trecho (ou aos limites IN/OUT durante o PLAY), os rolos e o som de rolo
+    trecho ativo (início/fim da linha do tempo ou limites IN/OUT quando o trim
+    está marcado), os rolos e o som de rolo
     param; se o playhead já estiver no limite, segurar o botão não inicia nem
     os rolos nem o som (o playback permanece silenciado até soltar). Se existir
     um `Som_Rolo.wav` na pasta de trabalho ou próxima ao executável (até 5
@@ -1797,6 +1801,14 @@ todas as pistas → soma no bus master + retorno do reverb (Freeverb com pré-de
   app restaurou o envelope de marrom claro ampliado (~2×) com o dial no valor
   salvo; o arquivo de preferência de teste foi removido ao final e os demais
   arquivos de `%APPDATA%\Seis` não foram alterados manualmente.
+- **REW/FFW limitado aos limites do `[--]`/IN-OUT - ao vivo em projetos
+  temporários (Light, 44,1 kHz)**: projeto com base de 4 s e trim IN=1,0 s /
+  OUT=3,0 s; com `[--]` aceso, segurar **FFW** (seta direita) por ~0,9 s parou o
+  playhead no OUT (`00:03:00`, coluna na borda direita do view 1..3 s) e segurar
+  **REW** (seta esquerda) por ~0,9 s parou no IN (`00:01:00`, borda esquerda);
+  com o `[--]` desligado, REW a partir do IN não recuou além de 1,0 s e FFW
+  parou em 3,0 s. Num projeto sem trim, FFW/REW continuaram percorrendo os
+  limites da linha do tempo (4,0 s e 0 s).
 
 ## Limitações conhecidas / ideias futuras
 
