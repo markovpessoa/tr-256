@@ -706,11 +706,7 @@ void BusCompMeter::paint (juce::Graphics& g)
     if (needleLength <= 0.0f)
         return;
 
-    const float norm = juce::jlimit (0.0f, 1.0f,
-                                     reductionDb / skin3d::busCompMeterFullScaleDb);
-    const float angleDeg = skin3d::busCompNeedleMinAngleDeg
-                           + norm * (skin3d::busCompNeedleMaxAngleDeg
-                                     - skin3d::busCompNeedleMinAngleDeg);
+    const float angleDeg = skin3d::busCompNeedleAngleDeg (reductionDb);
     const float angle = juce::degreesToRadians (angleDeg);
     const juce::Point<float> tip (pivot.x + std::sin (angle) * needleLength,
                                   pivot.y - std::cos (angle) * needleLength);

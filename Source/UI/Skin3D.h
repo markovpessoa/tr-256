@@ -367,11 +367,49 @@ struct VuMeterLayout
 
 bool svgVuMeters (Skin skin, VuMeterLayout& out);
 
-/** Bus Comp meter scale: 0..20 dB gain reduction, pivoting between the
-    printed 0 and 20 tick angles measured from the Analog_01 meter face. */
+/** Bus Comp meter scale: printed ticks 0 / 4 / 8 / 12 / 16 / 20 dB.
+    Angles measured clockwise from vertical against the printed tick marks and
+    pivot (`bus-comp-center`) of the Analog_01 background; the printed scale
+    is slightly non-linear, so the needle interpolates piecewise between ticks. */
 inline constexpr float busCompMeterFullScaleDb = 20.0f;
-inline constexpr float busCompNeedleMinAngleDeg = -46.6f;
-inline constexpr float busCompNeedleMaxAngleDeg = 45.0f;
+
+struct BusCompScalePoint
+{
+    float db;
+    float angleDeg;
+};
+
+inline constexpr BusCompScalePoint busCompScale[] = {
+    { 0.0f, -46.50f },
+    { 4.0f, -28.90f },
+    { 8.0f, -10.95f },
+    { 12.0f, 7.00f },
+    { 16.0f, 25.45f },
+    { 20.0f, 45.00f }
+};
+
+inline float busCompNeedleAngleDeg (float reductionDb) noexcept
+{
+    reductionDb = juce::jmax (0.0f, reductionDb);
+    constexpr int n = (int) (sizeof (busCompScale) / sizeof (busCompScale[0]));
+
+    if (reductionDb >= busCompScale[n - 1].db)
+        return busCompScale[n - 1].angleDeg;
+
+    for (int i = 0; i + 1 < n; ++i)
+    {
+        const auto& a = busCompScale[i];
+        const auto& b = busCompScale[i + 1];
+
+        if (reductionDb <= b.db)
+        {
+            const float t = b.db > a.db ? (reductionDb - a.db) / (b.db - a.db) : 0.0f;
+            return a.angleDeg + t * (b.angleDeg - a.angleDeg);
+        }
+    }
+
+    return busCompScale[n - 1].angleDeg;
+}
 
 /** LED meter slots baked into each faceplate (export_ui-def vs Analog_01).
     Light slots are 18.34 px wide at the original centers; Analog_01 slots
