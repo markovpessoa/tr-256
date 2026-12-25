@@ -17,6 +17,38 @@ namespace
     // them by 6 dB relative to the original recordings embedded in the binary.
     constexpr float transportClickGain = 0.5f;
     constexpr float rollSoundFadeSeconds = 0.020f;
+    // Short equal-gain crossfade at punch-layer clip edges so the transition
+    // between the new layer and the lower layer is smooth at punch-in/out.
+    constexpr double punchLayerCrossfadeSeconds = 0.010;
+
+    float punchLayerCrossfadeGain (juce::int64 sample, juce::int64 clipStart,
+                                   juce::int64 clipEnd, juce::int64 fadeSamples) noexcept
+    {
+        const auto duration = clipEnd - clipStart;
+
+        if (fadeSamples <= 0 || duration <= 0)
+            return 1.0f;
+
+        const auto fade = juce::jmin (fadeSamples, duration / 2);
+
+        if (fade <= 0)
+            return 1.0f;
+
+        const auto relStart = sample - clipStart;
+        const auto relEnd = clipEnd - sample;
+        float u = 1.0f;
+
+        if (relStart < fade)
+            u = (float) juce::jmax ((juce::int64) 0, relStart) / (float) fade;
+        else if (relEnd < fade)
+            u = (float) juce::jmax ((juce::int64) 0, relEnd) / (float) fade;
+        else
+            return 1.0f;
+
+        // Smoothstep has zero slope at both ends of the crossfade.
+        u = juce::jlimit (0.0f, 1.0f, u);
+        return u * u * (3.0f - 2.0f * u);
+    }
 
     /** Extra chunks needed to hold targetSamples in a track (0 if already big). */
     int extraChunksFor (const TrackAudio& track, juce::int64 targetSamples) noexcept
@@ -984,7 +1016,6 @@ void AudioEngine::prepare (double newSampleRate, int newBlockSize)
     cymbalBuffer.clear();
     layerScratch.setSize (2, maxBlockSamples, false, true, false);
     layerScratch.clear();
-    layerMask.assign ((size_t) maxBlockSamples, (unsigned char) 0);
 
     midiMessageBuffer.clear();
     midiMessageBuffer.ensureSize (8192);
@@ -1614,8 +1645,7 @@ void AudioEngine::resolveTrackBlock (int track, juce::int64 startSample, float* 
     if (numSamples <= 0 || dstL == nullptr || dstR == nullptr)
         return;
 
-    const int n = juce::jmin (numSamples, (int) layerMask.size(),
-                             layerScratch.getNumSamples());
+    const int n = juce::jmin (numSamples, layerScratch.getNumSamples());
     juce::FloatVectorOperations::clear (dstL, numSamples);
     juce::FloatVectorOperations::clear (dstR, numSamples);
 
@@ -1629,15 +1659,16 @@ void AudioEngine::resolveTrackBlock (int track, juce::int64 startSample, float* 
 
     const double rate = sr > 1000.0 ? sr : 48000.0;
     const auto blockEnd = startSample + n;
+    const auto crossfadeSamples = (juce::int64) std::llround (punchLayerCrossfadeSeconds * rate);
     auto* scratchL = layerScratch.getWritePointer (0);
     auto* scratchR = layerScratch.getWritePointer (1);
-    std::fill_n (layerMask.begin(), (size_t) n, (unsigned char) 0);
-
     const int maxLayer = getMaxLayerIndex (track);
 
-    // Highest layer first: every sample is taken from the top layer whose clip
-    // covers it; uncovered samples fall through to the next lower layer.
-    for (int layer = maxLayer; layer >= 0; --layer)
+    // Resolve from the base upward. Higher layers replace the lower ones,
+    // except for a short equal-gain crossfade at each punch-layer clip edge:
+    // at punch-in/out the new layer fades over the audio that would play
+    // underneath, so the handoff is smooth instead of a hard cut.
+    for (int layer = 0; layer <= maxLayer; ++layer)
     {
         const TrackAudio* audio = getLayerAudioPtr (track, layer);
 
@@ -1669,15 +1700,25 @@ void AudioEngine::resolveTrackBlock (int track, juce::int64 startSample, float* 
             const auto audioStart = sourceStartSample + (overlapStart - clipStart) - offset;
             audio->readBlock (audioStart, scratchL, scratchR, count);
 
-            for (int i = 0; i < count; ++i)
+            if (layer <= 0)
             {
-                const int pos = a + i;
-
-                if (layerMask[(size_t) pos] == 0)
+                for (int i = 0; i < count; ++i)
                 {
+                    const int pos = a + i;
                     dstL[pos] = scratchL[i];
                     dstR[pos] = scratchR[i];
-                    layerMask[(size_t) pos] = 1;
+                }
+            }
+            else
+            {
+                for (int i = 0; i < count; ++i)
+                {
+                    const int pos = a + i;
+                    const float gain = punchLayerCrossfadeGain (overlapStart + i, clipStart,
+                                                                clipEnd, crossfadeSamples);
+                    const float lowerGain = 1.0f - gain;
+                    dstL[pos] = dstL[pos] * lowerGain + scratchL[i] * gain;
+                    dstR[pos] = dstR[pos] * lowerGain + scratchR[i] * gain;
                 }
             }
         }
@@ -2571,7 +2612,8 @@ void AudioEngine::computeTrackPeaks (int track, int numBins, double timelineSeco
         remaining.clear();
         remaining.emplace_back (start, end);
 
-        // Resolve the top layer per sub-interval exactly like resolveTrackBlock.
+        // Resolve the top layer per sub-interval like resolveTrackBlock
+        // (waveform peaks ignore the short punch-layer edge crossfade).
         for (int layer = maxLayer; layer >= 0 && ! remaining.empty(); --layer)
         {
             const TrackAudio* audio = getLayerAudioPtr (track, layer);

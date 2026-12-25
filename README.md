@@ -402,7 +402,9 @@ a 1 brilhante; damping do Freeverb), no painel **em cima do master**.
   clipe novo pertence à camada nova (a de cima) e os clipes das camadas
   inferiores continuam existindo, podendo se sobrepor no tempo; em cada
   instante só a **camada mais alta** cujo clipe cobre aquele ponto é tocada e
-  exportada — as camadas **não são somadas**. Já no **REC normal** (sem punch),
+  exportada — as camadas **não são somadas** fora das bordas do punch, onde há
+  um crossfade curto de 10 ms com o áudio resolvido das camadas de baixo (ver
+  a seção de gravação/punch). Já no **REC normal** (sem punch),
   o overwrite destrutivo apara/divide os clipes de todas as camadas no trecho
   sobrescrito e cria um clipe novo na camada base (0), de modo que a nova take
   é a ouvida ali.
@@ -563,7 +565,14 @@ a 1 brilhante; damping do Freeverb), no painel **em cima do master**.
   baixo (mesmo que a entrada gravada seja silenciosa); fora dele, vale a camada
   de cima anterior. Encolher ou deletar o clipe da camada de cima **revela a
   camada de baixo** (base ou punch anterior), pois o áudio dela continua
-  guardado no seu buffer/arquivo. Com **MONITOR** desligado, apenas a entrada ao
+  guardado no seu buffer/arquivo. Nas bordas de cada clipe de camada superior
+  (punch-in e punch-out) o playback e a exportação fazem um **crossfade de
+  10 ms** (ganho complementar em smoothstep): no início do clipe a camada nova
+  entra em fade sobre o áudio resolvido das camadas de baixo; no fim ela sai em
+  fade enquanto a de baixo volta; se não houver camada inferior o fade é
+  para/do silêncio. O WAV cru da take continua sem fade (a captura grava a
+  entrada direta); o crossfade é aplicado na resolução das camadas no playback
+  e no export. Com **MONITOR** desligado, apenas a entrada ao
   vivo fica muda na monitoração durante a captura — a camada nova é gravada
   normalmente.
 - Fontes por pista: `IN1` (mono, entrada 1), `IN2` (mono, entrada 2),
@@ -1262,7 +1271,7 @@ Source/
     TrackAudio.h/.cpp                buffer em chunks (16 384), leitura/escrita RT, resample, WAV load, picos, clearRange, clone profundo para snapshots de undo/redo
     VirtualPiano.h/.cpp              piano sintetizado embutido (juce::Synthesiser + vozes aditivas, 20 vozes, sustain CC64, fonte PIANO)
     SampledInstrument.h/.cpp         instrumento sample-based leve (packs SEISPK01 em FLAC: Salamander Grand Piano V3 180 zonas/6 velocidades, Finger Bass YR 12 zonas e bateria MuldjordKit 892 zonas/5 packs; amostras em int16; modo melódico com pitch-shift, interpolação cúbica, velocity, sustain CC64 e release; modos drums/hiHat one-shot com round-robin aleatório por camada de velocidade e choke de hi-hat aberto; sem alocação no callback)
-    AudioEngine.h/.cpp               dispositivo (ASIO/WASAPI/DS), callback RT, MIDI In + buffers dos 8 instrumentos (PIANO/S.PIANO/S.BASS/KICK/SNARE/HI-HAT/TOMS/CYMBAL), camadas por pista (base + punch em WAVs próprios), resolução da camada mais alta por clipe (mapeamento sourceStart/duração incluindo fins de clipe em playback, picos e export), transporte, range IN/OUT, punch-in pré-roll/punch-out por amostra, MONITOR OUT atenuador (máx. 0 dB) suavizado e com teto −0,1 dBFS só na saída ao vivo, cliques e som de rolo REW/FFW em loop (Som_Rolo.wav externo ou roll.wav embutido), save em thread, snapshots de áudio (clone/substituição de camadas) e gravação/remoção de WAVs com backup em Backups para undo/redo
+    AudioEngine.h/.cpp               dispositivo (ASIO/WASAPI/DS), callback RT, MIDI In + buffers dos 8 instrumentos (PIANO/S.PIANO/S.BASS/KICK/SNARE/HI-HAT/TOMS/CYMBAL), camadas por pista (base + punch em WAVs próprios), resolução da camada mais alta por clipe (mapeamento sourceStart/duração incluindo fins de clipe em playback, picos e export, com crossfade de 10 ms nas bordas dos clipes de punch em camadas superiores), transporte, range IN/OUT, punch-in pré-roll/punch-out por amostra, MONITOR OUT atenuador (máx. 0 dB) suavizado e com teto −0,1 dBFS só na saída ao vivo, cliques e som de rolo REW/FFW em loop (Som_Rolo.wav externo ou roll.wav embutido), save em thread, snapshots de áudio (clone/substituição de camadas) e gravação/remoção de WAVs com backup em Backups para undo/redo
     Exporter.h/.cpp                  MixdownExporter: render offline pelo mesmo MixProcessor (respeita IN/OUT; não aplica MONITOR OUT)
     ProjectState.h/.cpp              leitura/escrita do .rec (SeisProject schema 3, trimStart/trimEnd, lyrics como espaço único de letras/anotações e notes legado mesclado ao abrir, clips com layer/sourceStart e layers de punch, parâmetro eqEnabled por pista; compatível com schemas 1 e 2; monitorOut não faz parte do projeto, é preferência global em appData)
     Transport.h
@@ -1698,6 +1707,12 @@ todas as pistas → soma no bus master + retorno do reverb (Freeverb com pré-de
   fundo novo; no app ao vivo, clicar em Rec/Mute/Solo da pista 1 alternou os
   estados inactive→active corretamente, sem afetar os botões de transporte
   nem o skin Light. Build sem warnings.
+- **Crossfade do punch em camadas - export verificado**: projeto sintético
+  com base 440 Hz (4 s) e camada de punch 880 Hz (clipe 1..3 s) exportado pelo
+  app (Light, 44,1 kHz): a varredura de 5 ms mostrou a camada base estável
+  (~0,52) até 1,000 s, a transição cruzada em ~10 ms (0,467/0,121 em 1,000 s →
+  0,130/0,401 em 1,005 s → 0,024/0,502 em 1,010 s) e a volta 880→440 em
+  ~2,990..3,000 s, sem corte seco; o WAV cru da camada não é alterado.
 
 ## Limitações conhecidas / ideias futuras
 

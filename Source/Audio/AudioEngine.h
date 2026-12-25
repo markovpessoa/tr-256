@@ -418,7 +418,6 @@ private:
     juce::AudioBuffer<float> tomsBuffer;       // 2 x maxBlock (GM drums: toms, source 9)
     juce::AudioBuffer<float> cymbalBuffer;     // 2 x maxBlock (GM drums: cymbals, source 10)
     juce::AudioBuffer<float> layerScratch;     // 2 x maxBlock (layer resolution read)
-    std::vector<unsigned char> layerMask;      // maxBlock (top layer coverage)
 
     TransportSound pressSound;
     TransportSound releaseSound;
