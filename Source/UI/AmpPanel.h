@@ -20,9 +20,11 @@ class AmpTunerDisplay;
     console, using the skin's Painel-lateral.png artwork (441x1080) as its
     background. The channel source dropdown has a single AMP insert option;
     this panel chooses the amp type (CLEAN/CRUNCH/LEAD/BASS), six knobs
-    (GAIN, BASS, MID, TREBLE, PRESENCE, MASTER) and compact input / cabinet /
-    bypass switches. A chromatic tuner above the amp head monitors the raw
-    IN1/IN2 input selected for the channel. All values are per-channel
+    (GAIN, BASS, MID, TREBLE, PRESENCE, MASTER), compact input / cabinet /
+    bypass switches above the amp type row, and two separate minimal post-amp
+    FX racks (CHORUS: RATE/DEPTH/MIX; DELAY: TIME/FDBK/TONE/MIX), each with
+    its own ON/OFF toggle. A chromatic tuner above the amp head monitors the
+    raw IN1/IN2 input selected for the channel. All values are per-channel
     parameters stored in the .rec and included in undo/redo. */
 class AmpPanel final : public juce::Component
 {
@@ -63,8 +65,18 @@ private:
     Knob trebleKnob;
     Knob presenceKnob;
     Knob masterKnob;
-    Knob chorusKnob;
-    Knob delayKnob;
+
+    // Separate post-amp FX racks: chorus (rate/depth/mix) and delay
+    // (time/feedback/tone/mix), each with its own enable toggle button.
+    Knob chorusRateKnob;
+    Knob chorusDepthKnob;
+    Knob chorusMixKnob;
+    Knob delayTimeKnob;
+    Knob delayFeedbackKnob;
+    Knob delayToneKnob;
+    Knob delayMixKnob;
+    MarkerButton chorusOnButton;
+    MarkerButton delayOnButton;
 
     MarkerButton in1Button;
     MarkerButton in2Button;

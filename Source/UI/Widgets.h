@@ -318,6 +318,7 @@ public:
     MarkerButton (const juce::String& text, juce::Colour accentColour);
 
     void setActive (bool on);
+    void setLabel (const juce::String& newLabel);
     void setMarkerEnabled (bool shouldEnable);
     void setAccentColour (juce::Colour newAccent) { accent = newAccent; repaint(); }
 

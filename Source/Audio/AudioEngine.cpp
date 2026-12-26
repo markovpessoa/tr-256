@@ -2363,7 +2363,7 @@ void AudioEngine::audioDeviceIOCallbackWithContext (const float* const* inputCha
 
                         // Small chorus + delay after the amp (monitor/playback
                         // only; the raw capture above was written dry).
-                        ampPostFx[(size_t) t].process (s.ampChorus, s.ampDelay,
+                        ampPostFx[(size_t) t].process (ampPostFxSettingsFor (s),
                                                        dstL, dstR, n);
                     }
                 }

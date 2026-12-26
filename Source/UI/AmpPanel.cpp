@@ -2,6 +2,7 @@
 
 #include <cmath>
 
+#include "Audio/AmpPostFx.h"
 #include "Audio/AmpSim.h"
 #include "Audio/AudioEngine.h"
 #include "Audio/Tuner.h"
@@ -14,18 +15,10 @@ namespace
 {
     constexpr int sidePadding = 28;
     constexpr float closeMinX = (float) (AmpPanel::preferredWidth - 34 - 30);
-
-    const char* ampDescriptionForModel (int model)
-    {
-        switch (model)
-        {
-            case 0: return "Low-gain, glassy cleans. Push GAIN for light tube breakup.";
-            case 1: return "Classic crunch with a gently scooped midrange.";
-            case 2: return "High-gain lead with tight saturation and fast attack.";
-            case 3: return "Round bass head with a darker cabinet roll-off.";
-            default: return "Choose an amp type above.";
-        }
-    }
+    // Vertical offset of the amp head illustration from its original
+    // y=310 layout (the INPUT / CABINET-BYPASS block now sits above the
+    // amp type selector and the tuner moved down).
+    constexpr float ampHeadShift = 80.0f;
 
     juce::Colour ampAccentColour()
     {
@@ -288,8 +281,15 @@ AmpPanel::AmpPanel (Parameters& parameters, AudioEngine& engine)
       trebleKnob ("Treble", theme::light::cream, 0.5f, false, true, 42.0f),
       presenceKnob ("Presence", theme::light::cream, 0.5f, false, true, 42.0f),
       masterKnob ("Master", theme::light::cream, 0.6f, false, true, 42.0f),
-      chorusKnob ("Chorus", theme::light::cream, 0.30f, false, true, 42.0f),
-      delayKnob ("Delay", theme::light::cream, 0.20f, false, true, 42.0f),
+      chorusRateKnob ("Rate", theme::light::cream, 0.07142857f, false, true, 42.0f),
+      chorusDepthKnob ("Depth", theme::light::cream, 0.75f, false, true, 42.0f),
+      chorusMixKnob ("Mix", theme::light::cream, 0.30f, false, true, 42.0f),
+      delayTimeKnob ("Time", theme::light::cream, 0.23809524f, false, true, 42.0f),
+      delayFeedbackKnob ("Fdbk", theme::light::cream, 0.40f, false, true, 42.0f),
+      delayToneKnob ("Tone", theme::light::cream, 0.54406804f, false, true, 42.0f),
+      delayMixKnob ("Mix", theme::light::cream, 0.20f, false, true, 42.0f),
+      chorusOnButton ("ON", theme::colours::green),
+      delayOnButton ("ON", theme::colours::orange),
       in1Button ("IN 1", theme::colours::green),
       in2Button ("IN 2", theme::colours::green),
       cabButton ("CAB", theme::colours::orange),
@@ -341,7 +341,8 @@ AmpPanel::AmpPanel (Parameters& parameters, AudioEngine& engine)
     }
 
     for (auto* knob : { &gainKnob, &bassKnob, &midKnob, &trebleKnob, &presenceKnob, &masterKnob,
-                        &chorusKnob, &delayKnob })
+                        &chorusRateKnob, &chorusDepthKnob, &chorusMixKnob,
+                        &delayTimeKnob, &delayFeedbackKnob, &delayToneKnob, &delayMixKnob })
         addAndMakeVisible (*knob);
 
     gainKnob.setTooltip ("Amp input drive / gain (double-click resets)");
@@ -350,8 +351,14 @@ AmpPanel::AmpPanel (Parameters& parameters, AudioEngine& engine)
     trebleKnob.setTooltip ("High shelf, +/-12 dB at 3.2 kHz (double-click resets)");
     presenceKnob.setTooltip ("Presence shelf, +/-9 dB at 4.5 kHz (double-click resets)");
     masterKnob.setTooltip ("Amp output level (double-click resets)");
-    chorusKnob.setTooltip ("Post-amp chorus mix (0 = off; fixed rate/depth)");
-    delayKnob.setTooltip ("Post-amp stereo delay mix (0 = off; fixed time/feedback)");
+
+    chorusRateKnob.setTooltip ("Post-amp chorus LFO rate: 0.1-5 Hz (double-click resets to ~0.45 Hz)");
+    chorusDepthKnob.setTooltip ("Post-amp chorus modulation depth: 0-6 ms (double-click resets to 4.5 ms)");
+    chorusMixKnob.setTooltip ("Post-amp chorus blend: 0 = dry, 100% = full chorus (double-click resets to 30%)");
+    delayTimeKnob.setTooltip ("Post-amp delay time: 60-900 ms, right channel +60 ms (double-click resets to 260/320 ms)");
+    delayFeedbackKnob.setTooltip ("Post-amp delay feedback: 0-90% repeats (double-click resets to 36%)");
+    delayToneKnob.setTooltip ("Post-amp delay tone: 0.8-8 kHz low-pass in the feedback path (double-click resets to ~2.8 kHz)");
+    delayMixKnob.setTooltip ("Post-amp delay blend: 0 = dry, 100% = full delay (double-click resets to 20%)");
 
     gainKnob.onValueChange = [this] (float v)
     {
@@ -383,22 +390,66 @@ AmpPanel::AmpPanel (Parameters& parameters, AudioEngine& engine)
         params.tracks[(size_t) trackIndex].ampMaster.store (v, std::memory_order_relaxed);
         notifyChanged();
     };
-    chorusKnob.onValueChange = [this] (float v)
+    chorusRateKnob.onValueChange = [this] (float v)
+    {
+        params.tracks[(size_t) trackIndex].ampChorusRate.store (v, std::memory_order_relaxed);
+        notifyChanged();
+    };
+    chorusDepthKnob.onValueChange = [this] (float v)
+    {
+        params.tracks[(size_t) trackIndex].ampChorusDepth.store (v, std::memory_order_relaxed);
+        notifyChanged();
+    };
+    chorusMixKnob.onValueChange = [this] (float v)
     {
         params.tracks[(size_t) trackIndex].ampChorus.store (v, std::memory_order_relaxed);
         notifyChanged();
     };
-    delayKnob.onValueChange = [this] (float v)
+    delayTimeKnob.onValueChange = [this] (float v)
+    {
+        params.tracks[(size_t) trackIndex].ampDelayTime.store (v, std::memory_order_relaxed);
+        notifyChanged();
+    };
+    delayFeedbackKnob.onValueChange = [this] (float v)
+    {
+        params.tracks[(size_t) trackIndex].ampDelayFeedback.store (v, std::memory_order_relaxed);
+        notifyChanged();
+    };
+    delayToneKnob.onValueChange = [this] (float v)
+    {
+        params.tracks[(size_t) trackIndex].ampDelayTone.store (v, std::memory_order_relaxed);
+        notifyChanged();
+    };
+    delayMixKnob.onValueChange = [this] (float v)
     {
         params.tracks[(size_t) trackIndex].ampDelay.store (v, std::memory_order_relaxed);
         notifyChanged();
     };
 
-    for (auto* button : { &in1Button, &in2Button, &cabButton, &bypassButton })
+    for (auto* button : { &in1Button, &in2Button, &cabButton, &bypassButton,
+                          &chorusOnButton, &delayOnButton })
     {
         button->setWarmNeutralStyle (true);
         addAndMakeVisible (*button);
     }
+
+    chorusOnButton.setTooltip ("Enable / disable the post-amp chorus rack");
+    delayOnButton.setTooltip ("Enable / disable the post-amp delay rack");
+
+    chorusOnButton.onClick = [this]
+    {
+        auto& on = params.tracks[(size_t) trackIndex].ampChorusOn;
+        on.store (! on.load (std::memory_order_relaxed), std::memory_order_relaxed);
+        syncFromParameters();
+        notifyChanged();
+    };
+    delayOnButton.onClick = [this]
+    {
+        auto& on = params.tracks[(size_t) trackIndex].ampDelayOn;
+        on.store (! on.load (std::memory_order_relaxed), std::memory_order_relaxed);
+        syncFromParameters();
+        notifyChanged();
+    };
 
     in1Button.setTooltip ("Record/monitor the raw hardware input IN1 through the amp");
     in2Button.setTooltip ("Record/monitor the raw hardware input IN2 through the amp");
@@ -468,13 +519,20 @@ void AmpPanel::refreshThemeColours()
     trebleKnob.setAccentColour (cream);
     presenceKnob.setAccentColour (cream);
     masterKnob.setAccentColour (cream);
-    chorusKnob.setAccentColour (cream);
-    delayKnob.setAccentColour (cream);
+    chorusRateKnob.setAccentColour (cream);
+    chorusDepthKnob.setAccentColour (cream);
+    chorusMixKnob.setAccentColour (cream);
+    delayTimeKnob.setAccentColour (cream);
+    delayFeedbackKnob.setAccentColour (cream);
+    delayToneKnob.setAccentColour (cream);
+    delayMixKnob.setAccentColour (cream);
 
     in1Button.setAccentColour (theme::colours::green);
     in2Button.setAccentColour (theme::colours::green);
     cabButton.setAccentColour (theme::colours::orange);
     bypassButton.setAccentColour (theme::colours::coral);
+    chorusOnButton.setAccentColour (theme::colours::green);
+    delayOnButton.setAccentColour (theme::colours::orange);
 
     repaint();
 }
@@ -507,8 +565,18 @@ void AmpPanel::syncFromParameters()
     trebleKnob.setValue (s.ampTreble);
     presenceKnob.setValue (s.ampPresence);
     masterKnob.setValue (s.ampMaster);
-    chorusKnob.setValue (s.ampChorus);
-    delayKnob.setValue (s.ampDelay);
+    chorusRateKnob.setValue (s.ampChorusRate);
+    chorusDepthKnob.setValue (s.ampChorusDepth);
+    chorusMixKnob.setValue (s.ampChorus);
+    delayTimeKnob.setValue (s.ampDelayTime);
+    delayFeedbackKnob.setValue (s.ampDelayFeedback);
+    delayToneKnob.setValue (s.ampDelayTone);
+    delayMixKnob.setValue (s.ampDelay);
+
+    chorusOnButton.setActive (s.ampChorusOn);
+    chorusOnButton.setLabel (s.ampChorusOn ? "ON" : "OFF");
+    delayOnButton.setActive (s.ampDelayOn);
+    delayOnButton.setLabel (s.ampDelayOn ? "ON" : "OFF");
 
     for (int i = 0; i < numTracks; ++i)
         channelButtons[(size_t) i]->setActive (i == trackIndex);
@@ -530,7 +598,10 @@ void AmpPanel::syncFromParameters()
 void AmpPanel::resized()
 {
     closeButton.setBounds ((int) closeMinX, 24, 30, 28);
-    tunerDisplay->setBounds (sidePadding, 188, preferredWidth - sidePadding * 2, 108);
+
+    // Chromatic tuner card (shifted down to keep room for the INPUT /
+    // CABINET-BYPASS block above the amp type selector).
+    tunerDisplay->setBounds (sidePadding, 268, preferredWidth - sidePadding * 2, 108);
 
     const float channelY = 94.0f;
     const float channelW = 58.0f;
@@ -541,34 +612,53 @@ void AmpPanel::resized()
         channelButtons[(size_t) i]->setBounds (juce::roundToInt (channelStart + (float) i * (channelW + channelGap)),
                                                (int) channelY, (int) channelW, 30);
 
+    // INPUT / CABINET / BYPASS switches above the amp type selector.
+    in1Button.setBounds (34, 148, 84, 30);
+    in2Button.setBounds (124, 148, 84, 30);
+    cabButton.setBounds (226, 148, 82, 30);
+    bypassButton.setBounds (314, 148, 93, 30);
+
     // Amp type selector row (CLEAN / CRUNCH / LEAD / BASS). The source
     // dropdown has a single AMP option; the model lives here.
-    const float modelW = 90.0f;
-    const float modelGap = 8.0f;
+    const float modelStartX = 34.0f;
+    const float modelW = 88.0f;
+    const float modelGap = 7.0f;
     for (int model = 0; model < numAmpModels; ++model)
         modelButtons[(size_t) model]->setBounds (
-            juce::roundToInt (channelStart + (float) model * (modelW + modelGap)),
-            148, (int) modelW, 28);
+            juce::roundToInt (modelStartX + (float) model * (modelW + modelGap)),
+            222, (int) modelW, 28);
 
     // Six knobs on the amp head control panel, centred horizontally.
     const float knobW = 60.0f;
     const float knobH = 58.0f;
     const float knobStartX = (441.0f - 6.0f * knobW) * 0.5f;
-    const float knobY = 329.0f;
+    const float knobY = 329.0f + ampHeadShift;
     Knob* knobs[] = { &gainKnob, &bassKnob, &midKnob, &trebleKnob, &presenceKnob, &masterKnob };
 
     for (int i = 0; i < 6; ++i)
         knobs[i]->setBounds (juce::roundToInt (knobStartX + (float) i * knobW), (int) knobY,
                              (int) knobW, (int) knobH);
 
-    in1Button.setBounds (34, 616, 90, 30);
-    in2Button.setBounds (130, 616, 90, 30);
-    cabButton.setBounds (240, 616, 78, 30);
-    bypassButton.setBounds (324, 616, 86, 30);
+    // Two separate post-amp FX racks. CHORUS (y=736..868) has three knobs
+    // centred horizontally; DELAY (y=880..1012) has four.
+    const int cellW = 58;
+    const int knobHpx = 58;
+    const int chorusKnobY = 736 + 46;
+    const int chorusStartX = 34 + (373 - 3 * cellW) / 2;
+    Knob* chorusKnobs[] = { &chorusRateKnob, &chorusDepthKnob, &chorusMixKnob };
 
-    // Post-amp FX card below the model card: two mix knobs (CHORUS / DELAY).
-    chorusKnob.setBounds (139, 904, 60, 58);
-    delayKnob.setBounds (243, 904, 60, 58);
+    for (int i = 0; i < 3; ++i)
+        chorusKnobs[i]->setBounds (chorusStartX + i * cellW, chorusKnobY, cellW, knobHpx);
+
+    const int delayKnobY = 880 + 46;
+    const int delayStartX = 34 + (373 - 4 * cellW) / 2;
+    Knob* delayKnobs[] = { &delayTimeKnob, &delayFeedbackKnob, &delayToneKnob, &delayMixKnob };
+
+    for (int i = 0; i < 4; ++i)
+        delayKnobs[i]->setBounds (delayStartX + i * cellW, delayKnobY, cellW, knobHpx);
+
+    chorusOnButton.setBounds (407 - 14 - 58, 736 + 9, 58, 22);
+    delayOnButton.setBounds (407 - 14 - 58, 880 + 9, 58, 22);
 }
 
 void AmpPanel::paint (juce::Graphics& g)
@@ -610,21 +700,41 @@ void AmpPanel::paint (juce::Graphics& g)
     const auto s = params.tracks[(size_t) trackIndex].snapshot();
     const bool ampSelected = isAmpSource (s.inputSource);
     const auto modelName = juce::String (AmpSim::modelName (s.ampModel));
-    const auto modelColour = ampSelected ? accent : cream.withAlpha (0.62f);
+
+    // ---- INPUT / CABINET / BYPASS block (above the amp type row) ----------
+    theme::drawText (g, "INPUT",
+                     { left, 132.0f, 120.0f, 14.0f },
+                     juce::Justification::centredLeft,
+                     theme::font (theme::Weight::medium, 9.5f, 0.12f),
+                     cream.withAlpha (0.52f));
+
+    theme::drawText (g, "CABINET / BYPASS",
+                     { 226.0f, 132.0f, 181.0f, 14.0f },
+                     juce::Justification::centredLeft,
+                     theme::font (theme::Weight::medium, 9.5f, 0.12f),
+                     cream.withAlpha (0.52f));
+
+    // Divider below the switches, before the amp type selector.
+    g.setColour (cream.withAlpha (0.14f));
+    g.fillRect (left, 190.0f, contentWidth, 1.0f);
 
     theme::drawText (g, "CHANNEL " + juce::String (trackIndex + 1),
-                     { left, 130.0f, contentWidth * 0.5f, 16.0f },
+                     { left, 200.0f, contentWidth * 0.5f, 16.0f },
                      juce::Justification::centredLeft,
                      theme::font (theme::Weight::medium, 10.5f, 0.12f),
                      cream.withAlpha (0.58f));
 
     theme::drawText (g, ampSelected ? "AMP: " + modelName : juce::String ("AMP OFF"),
-                     { left + contentWidth * 0.5f, 130.0f, contentWidth * 0.5f, 16.0f },
+                     { left + contentWidth * 0.5f, 200.0f, contentWidth * 0.5f, 16.0f },
                      juce::Justification::centredRight,
                      theme::font (theme::Weight::semibold, 10.5f, 0.10f),
                      ampSelected ? accent : cream.withAlpha (0.58f));
 
     // ---- Amp head illustration (vector, no top handle) ---------------------
+    {
+    juce::Graphics::ScopedSaveState headState (g);
+    g.addTransform (juce::AffineTransform::translation (0.0f, ampHeadShift));
+
     const juce::Rectangle<float> head (24.0f, 310.0f, 393.0f, 254.0f);
     const auto gold = juce::Colour (0xffc9a86a);
     const auto tolex = juce::Colour (0xff171514);
@@ -706,85 +816,65 @@ void AmpPanel::paint (juce::Graphics& g)
                      juce::Justification::centred,
                      theme::font (theme::Weight::medium, 10.5f, 0.22f),
                      gold.withAlpha (0.80f));
-
-    // Divider between the amp head and the switches.
-    g.setColour (cream.withAlpha (0.14f));
-    g.fillRect (left, 594.0f, contentWidth, 1.0f);
-
-    theme::drawText (g, "INPUT",
-                     { left, 578.0f, 120.0f, 14.0f },
-                     juce::Justification::centredLeft,
-                     theme::font (theme::Weight::medium, 9.5f, 0.12f),
-                     cream.withAlpha (0.52f));
-
-    theme::drawText (g, "CABINET / BYPASS",
-                     { 240.0f, 578.0f, 170.0f, 14.0f },
-                     juce::Justification::centredLeft,
-                     theme::font (theme::Weight::medium, 9.5f, 0.12f),
-                     cream.withAlpha (0.52f));
-
-    // Model description card.
-    const juce::Rectangle<float> info (left, 674.0f, contentWidth, 128.0f);
-    g.setColour (juce::Colours::black.withAlpha (0.26f));
-    g.fillRoundedRectangle (info, 8.0f);
-    g.setColour (cream.withAlpha (0.12f));
-    g.drawRoundedRectangle (info, 8.0f, 1.0f);
-
-    theme::drawText (g, ampSelected ? "MODEL: " + modelName : "AMP OFF - " + modelName,
-                     { info.getX() + 14.0f, info.getY() + 12.0f, info.getWidth() - 28.0f, 18.0f },
-                     juce::Justification::centredLeft,
-                     theme::font (theme::Weight::semibold, 10.5f, 0.12f),
-                     modelColour);
-
-    g.setFont (theme::font (theme::Weight::regular, 11.5f, 0.01f));
-    g.setColour (cream.withAlpha (0.78f));
-    g.drawFittedText (ampDescriptionForModel (s.ampModel),
-                      (info.withTrimmedTop (34.0f).withTrimmedLeft (14.0f)
-                           .withTrimmedRight (14.0f).withTrimmedBottom (12.0f)).toNearestInt(),
-                      juce::Justification::topLeft, 4, 0.92f);
+    } // headState
 
     theme::drawText (g, "Raw input is recorded; AMP is applied on monitor, playback and export.",
-                     { left, 818.0f, contentWidth, 16.0f },
+                     { left, 658.0f, contentWidth, 16.0f },
                      juce::Justification::centredLeft,
                      theme::font (theme::Weight::regular, 10.5f, 0.02f),
                      cream.withAlpha (0.55f));
 
     theme::drawText (g, "Select AMP in the source menu, then choose the type above.",
-                     { left, 837.0f, contentWidth, 16.0f },
+                     { left, 676.0f, contentWidth, 16.0f },
                      juce::Justification::centredLeft,
                      theme::font (theme::Weight::regular, 10.5f, 0.02f),
                      cream.withAlpha (0.55f));
 
-    // Post-amp FX card: chorus and delay inserted after the amp model.
-    const juce::Rectangle<float> postFx (left, 862.0f, contentWidth, 146.0f);
-    g.setColour (juce::Colours::black.withAlpha (0.26f));
-    g.fillRoundedRectangle (postFx, 8.0f);
-    g.setColour (cream.withAlpha (0.12f));
-    g.drawRoundedRectangle (postFx, 8.0f, 1.0f);
+    // ---- Post-amp FX: two separate minimal racks ----------------------------
+    g.setColour (cream.withAlpha (0.14f));
+    g.fillRect (left, 704.0f, contentWidth, 1.0f);
 
     theme::drawText (g, "POST-AMP FX",
-                     { postFx.getX() + 14.0f, postFx.getY() + 12.0f,
-                       postFx.getWidth() - 28.0f, 16.0f },
+                     { left, 714.0f, contentWidth * 0.5f, 16.0f },
                      juce::Justification::centredLeft,
                      theme::font (theme::Weight::semibold, 9.5f, 0.12f),
                      cream.withAlpha (0.72f));
 
-    theme::drawText (g, "MIX",
-                     { postFx.getRight() - 94.0f, postFx.getY() + 12.0f, 80.0f, 16.0f },
+    theme::drawText (g, "AFTER THE AMP",
+                     { left + contentWidth * 0.5f, 714.0f, contentWidth * 0.5f, 16.0f },
                      juce::Justification::centredRight,
                      theme::font (theme::Weight::medium, 9.0f, 0.12f),
                      cream.withAlpha (0.40f));
 
-    g.setColour (cream.withAlpha (0.10f));
-    g.fillRect (postFx.getX() + 14.0f, postFx.getY() + 34.0f,
-                postFx.getWidth() - 28.0f, 1.0f);
+    auto drawRack = [&] (float y, const juce::String& title, bool on)
+    {
+        const juce::Rectangle<float> rack (left, y, contentWidth, 132.0f);
+        g.setColour (juce::Colours::black.withAlpha (on ? 0.28f : 0.18f));
+        g.fillRoundedRectangle (rack, 8.0f);
+        g.setColour (cream.withAlpha (on ? 0.14f : 0.08f));
+        g.drawRoundedRectangle (rack, 8.0f, 1.0f);
 
-    theme::drawText (g, "0 = OFF - APPLIED AFTER THE AMP (MONITOR / PLAYBACK / EXPORT)",
-                     { postFx.getX() + 10.0f, postFx.getY() + 116.0f,
-                       postFx.getWidth() - 20.0f, 16.0f },
-                     juce::Justification::centred,
-                     theme::font (theme::Weight::regular, 8.8f, 0.03f),
-                     cream.withAlpha (0.42f));
+        theme::drawText (g, title,
+                         { rack.getX() + 14.0f, rack.getY() + 11.0f, 180.0f, 16.0f },
+                         juce::Justification::centredLeft,
+                         theme::font (theme::Weight::semibold, 10.5f, 0.12f),
+                         cream.withAlpha (on ? 0.78f : 0.42f));
+
+        g.setColour (cream.withAlpha (0.10f));
+        g.fillRect (rack.getX() + 14.0f, rack.getY() + 36.0f,
+                    rack.getWidth() - 28.0f, 1.0f);
+
+        theme::drawText (g, on ? "AFTER AMP - MONITOR / PLAYBACK / EXPORT"
+                               : "BYPASSED - AFTER AMP WHEN ENABLED",
+                         { rack.getX() + 10.0f, rack.getY() + 112.0f,
+                           rack.getWidth() - 20.0f, 14.0f },
+                         juce::Justification::centred,
+                         theme::font (theme::Weight::regular, 8.8f, 0.03f),
+                         cream.withAlpha (on ? 0.42f : 0.32f));
+    };
+
+    drawRack (736.0f, "CHORUS", s.ampChorusOn);
+    drawRack (880.0f, "DELAY", s.ampDelayOn);
 
     theme::drawText (g, "Amp panel - values are saved with the project and included in undo/redo.",
                      { left, (float) (getHeight() - 40), contentWidth, 18.0f },

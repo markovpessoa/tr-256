@@ -35,7 +35,8 @@ struct ProjectState
     // Schema 3 added clips/layers; schema 4 added the optional per-channel amp
     // parameters; schema 5 makes source 11 = AMP (insert: raw capture, amp on
     // monitor/playback/export) with the model in ampModel and optional
-    // post-amp chorus/delay mixes (ampChorus/ampDelay, defaults 0.30/0.20).
+    // post-amp chorus/delay settings (ampChorus/ampDelay are the mixes;
+    // On/Rate/Depth/Time/Feedback/Tone default to the original fixed values).
     // Older schemas and legacy amp sources 12..14 load with compatible defaults.
     static constexpr int currentSchemaVersion = 5;
 

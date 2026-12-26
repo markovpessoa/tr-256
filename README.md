@@ -801,26 +801,29 @@ a 1 brilhante; damping do Freeverb), no painel **em cima do master**.
 - O painel **AMP SIMULATOR** aparece no painel lateral direito (mesmo slot
   441 x 1080 e arte `Painel-lateral.png` de PROJECT/LYRICS; o canvas cresce
   para 2261 x 1080 e a janela alarga mantendo a escala). Ele abre
-  automaticamente ao escolher **AMP** no dropdown do canal e mostra um
-  cabecote de amplificador desenhado em vetor, abas **CH 1**..**CH 6** para
-  trocar o canal editado, a linha de tipo do amp com os botoes **CLEAN**,
-  **CRUNCH**, **LEAD** e **BASS**, seis knobs (**GAIN**, **BASS**, **MID**,
-  **TREBLE**, **PRESENCE**, **MASTER**) e os botoes **IN 1**/**IN 2**
-  (entrada fisica capturada), **CAB** (liga/desliga o filtro de gabinete) e
-  **BYPASS** (passa o sinal cru na monitoracao/playback/exportacao). Fechar
-  pelo **X**; reabrir pelo botao direito no nome da pista > **Amp simulator
-  panel**. Trocar a fonte do canal editado para uma fonte que nao seja amp
-  fecha o painel; as abas permitem abrir os ajustes de qualquer canal mesmo
-  quando ele ainda nao usa amp. O badge da pista mostra `AMP`; o modelo
-  escolhido aparece no topo do painel, no grille e no cartao do modelo. Os
-  knobs ficam centralizados horizontalmente no painel de controle e usam
-  ponteiros neutros em creme (sem cores por knob); o cabecote nao tem alca
-  superior nem o ponto vermelho/LED no canto superior direito; a area de
-  gabinete e mais baixa (132 px), deixando o conjunto
-  mais compacto.
-- Acima do cabecote do amp ha um **afinador cromatico (TUNER)** em um cartao
-  proprio (373 x 108 px logicos, y=188..296; o cabecote e os controles abaixo
-  desceram 110 px, com o cabecote em y=310): ele analisa o sinal **cru** da
+  automaticamente ao escolher **AMP** no dropdown do canal e mostra, de cima
+  para baixo: as abas **CH 1**..**CH 6** (troca o canal editado), o bloco
+  **INPUT** / **CABINET / BYPASS** (**IN 1**/**IN 2**, **CAB** e **BYPASS**)
+  acima do seletor de tipo, a linha `CHANNEL n` / `AMP: modelo`, a linha de
+  tipo do amp com os botoes **CLEAN**, **CRUNCH**, **LEAD** e **BASS**, o
+  cartao do afinador, o cabecote de amplificador desenhado em vetor com os seis
+  knobs (**GAIN**, **BASS**, **MID**, **TREBLE**, **PRESENCE**, **MASTER**),
+  as duas linhas de aviso e os dois racks **POST-AMP FX** (**CHORUS** e
+  **DELAY**). O cartao de descricao do modelo foi removido. **IN 1**/**IN 2**
+  escolhem a entrada fisica capturada, **CAB** liga/desliga o filtro de
+  gabinete e **BYPASS** passa o sinal cru na monitoracao/playback/exportacao.
+  Fechar pelo **X**; reabrir pelo botao direito no nome da pista > **Amp
+  simulator panel**. Trocar a fonte do canal editado para uma fonte que nao
+  seja amp fecha o painel; as abas permitem abrir os ajustes de qualquer canal
+  mesmo quando ele ainda nao usa amp. O badge da pista mostra `AMP`; o modelo
+  escolhido aparece na linha de status, no grille e na arte do cabecote. Os
+  knobs ficam centralizados horizontalmente e usam ponteiros neutros em creme
+  (sem cores por knob); o cabecote nao tem alca superior nem o ponto
+  vermelho/LED no canto superior direito; a area de gabinete e mais baixa
+  (132 px), deixando o conjunto mais compacto.
+- O **afinador cromatico (TUNER)** fica em um cartao proprio (373 x 108 px
+  logicos, y=268..376) entre o seletor de tipo do amp e o cabecote (y=390):
+  ele analisa o sinal **cru** da
   entrada fisica escolhida no canal (**IN 1**/**IN 2** pelo `ampInput`; com
   uma unica entrada o IN2 usa o mesmo sinal) e mostra a nota cientifica
   (ex.: `E2`, `A4`), o desvio em cents (`+12 CENTS`, `IN TUNE` dentro de
@@ -836,29 +839,47 @@ a 1 brilhante; damping do Freeverb), no painel **em cima do master**.
   callback com try-lock, sem alocacao no audio). O afinador e so monitoracao
   visual: nao altera o audio, nao e salvo no `.rec` e nao entra no undo/redo.
 - **Efeitos pos-amp (`POST-AMP FX`)**: depois do amp (e antes do channel strip)
-  ha um bloco pequeno de **chorus + delay** (`AmpPostFx.h/.cpp`), com dois knobs
-  de mix no cartao **POST-AMP FX** abaixo do cartao do modelo no painel AMP:
-  **CHORUS** (`ampChorus`, padrao 0.30) e **DELAY** (`ampDelay`, padrao 0.20),
-  ambos 0..1 (0 = desligado) e persistidos por canal no `.rec`/undo-redo. O
-  chorus usa delay modulado de 12 ms ±4,5 ms a 0,45 Hz com duas fases de LFO
-  (90° entre L/R) e mistura `dry*(1-0,35*mix) + wet*0,65*mix`; o delay tem
-  tempos fixos de 260 ms (L) e 320 ms (R), feedback 0,36 com passa-baixa de
-  2,8 kHz na realimentacao e wet `0,72*mix` somado ao sinal. Os mixes sao
-  suavizados por bloco para evitar cliques ao girar os knobs; `reset()` e O(1)
-  (escritas validas por contadores) e limpa as caudas em seek/bypass/parada. O
+  ha dois racks minimalistas separados (`AmpPostFx.h/.cpp`) abaixo das linhas
+  de aviso: **CHORUS** (y=736..868, 3 knobs: **RATE**, **DEPTH**, **MIX**) e
+  **DELAY** (y=880..1012, 4 knobs: **TIME**, **FDBK**, **TONE**, **MIX**),
+  cada um com seu botao **ON/OFF** no canto direito do cabecalho (quando
+  desligado o titulo escurece, o botao mostra `OFF` e a dica vira
+  `BYPASSED - AFTER AMP WHEN ENABLED`; os knobs continuam editaveis e guardam
+  o valor para quando religar). Todos os controles sao normalizados 0..1,
+  persistidos por canal no `.rec` e entram no undo/redo:
+  - Chorus: `ampChorusOn` (padrao true), `ampChorusRate` (0.0714 ~ 0,45 Hz;
+    0.1..5 Hz), `ampChorusDepth` (0.75 = 4,5 ms; 0..6 ms) e `ampChorus`
+    (mix, padrao 0.30; 0..1) com delay modulado de base 12 ms, LFO em duas
+    fases (90° entre L/R) e mistura `dry*(1-0,35*mix) + wet*0,65*mix`.
+  - Delay: `ampDelayOn` (padrao true), `ampDelayTime` (0.2381 ~ 260 ms;
+    60..900 ms, canal direito +60 ms), `ampDelayFeedback` (0.40 = 0,36;
+    0..0,9), `ampDelayTone` (0.5441 ~ 2,8 kHz; 0,8..8 kHz de passa-baixa no
+    caminho de realimentacao; 0 = escuro, 1 = brilhante) e `ampDelay` (mix,
+    padrao 0.20; 0..1) com wet `0,72*mix` somado ao sinal e ecos em L/R com
+    atrasos separados (60/120 ms no minimo, 900/960 ms no maximo).
+  Todos os parametros e os enables sao suavizados por bloco para evitar
+  cliques (o rack inativo zera sua historia); `reset()` e O(1) (escritas
+  validas por contadores) e limpa as caudas em seek/bypass/parada. O
   processamento roda em serie com o `AmpSim` na monitoracao, no playback e no
   export (`AudioEngine` e `MixProcessor` passam L/R separados para pistas AMP,
   preservando a largura estereo sem mudar a lei de pan mono), enquanto a
-  captura crua continua seca. Com **BYPASS** ligado o bloco e resetado e nao
-  processa nada (sinal cru em todos os caminhos). O `AudioEngine` e o
-  `MixdownExporter` preparam instancias proprias por pista; nenhum buffer e
-  alocado no callback.
+  captura crua continua seca. Com **BYPASS** ligado os dois racks sao resetados
+  e nao processam nada (sinal cru em todos os caminhos); com o rack em **OFF**
+  sua contribuicao wet e zero (restam apenas o amp e o outro rack). O
+  `AudioEngine` e o `MixdownExporter` preparam instancias proprias por pista
+  (~1 MB de buffers fixos por pista, alocadas no mixer/exportador); nenhum
+  buffer e alocado no callback. Os buffers de delay tiveram o anel ampliado
+  para 131.072 amostras/canal para cobrir o tempo maximo de 900 ms mesmo em
+  192 kHz (limitado pelo anel quando necessario).
 - Os ajustes do amp sao **por canal** (nao por take) e ficam guardados no
   `.rec` mesmo quando outra fonte esta selecionada na pista: `ampModel`
   (padrao 0), `ampGain` (padrao 0.45), `ampBass`/`ampMid`/`ampTreble`/
   `ampPresence` (0.5), `ampMaster` (0.6), `ampCab` (true), `ampBypass`
-  (false), `ampInput` (0 = IN1, 1 = IN2), `ampChorus` (0.30) e `ampDelay`
-  (0.20), todos normalizados 0..1 exceto modelo/botoes/entrada. Alteracoes de modelo, knobs e botoes entram no
+  (false), `ampInput` (0 = IN1, 1 = IN2), `ampChorusOn` (true), `ampChorus`
+  (0.30), `ampChorusRate` (0.0714), `ampChorusDepth` (0.75), `ampDelayOn`
+  (true), `ampDelay` (0.20), `ampDelayTime` (0.2381), `ampDelayFeedback`
+  (0.40) e `ampDelayTone` (0.5441); todos normalizados 0..1 exceto
+  modelo/botoes/entrada/on-off. Alteracoes de modelo, knobs e botoes entram no
   undo/redo junto com os demais parametros da pista (e a troca de fonte
   tambem). As cores seguem o skin ativo e o `colors.json` (F5 recarrega). O
   painel e puramente visual (sem VST/AU/CLAP, IRs, oversampling ou MIDI).
@@ -877,7 +898,7 @@ a 1 brilhante; damping do Freeverb), no painel **em cima do master**.
     nome, taxa, parâmetros de todas as pistas (knobs/pan/fader/mute/solo/fonte),
     clipes (`clips`, com `layer` e `sourceStart`), camadas adicionais (`layers`:
     índice, arquivo e `offsetSeconds`), master, reverb, metrônomo e durações.
-    Campos opcionais por pista do amp insert: `ampModel` (0=CLEAN, 1=CRUNCH, 2=LEAD, 3=BASS), `ampGain`, `ampBass`, `ampMid`, `ampTreble`, `ampPresence`, `ampMaster`, `ampCab`, `ampBypass`, `ampInput`, `ampChorus` e `ampDelay`; `inputSource=11` e o insert AMP (WAV cru, amp + chorus/delay na monitoracao/playback/export).
+    Campos opcionais por pista do amp insert: `ampModel` (0=CLEAN, 1=CRUNCH, 2=LEAD, 3=BASS), `ampGain`, `ampBass`, `ampMid`, `ampTreble`, `ampPresence`, `ampMaster`, `ampCab`, `ampBypass`, `ampInput`, `ampChorusOn`, `ampChorus`, `ampChorusRate`, `ampChorusDepth`, `ampDelayOn`, `ampDelay`, `ampDelayTime`, `ampDelayFeedback` e `ampDelayTone`; `inputSource=11` e o insert AMP (WAV cru, amp + racks pos-amp na monitoracao/playback/export).
     Autosave ~0,8 s após cada alteração e ao sair; projetos schema 1, 2, 3 e 4
     continuam compatíveis (sem `layer` = camada 0; sem `sourceStart` =
     `sourceStart = start`);
@@ -1320,8 +1341,9 @@ $cmake = "C:\Program Files\Microsoft Visual Studio\18\Community\Common7\IDE\Comm
   `& ".\build\windows-vs2026\bin\Seis.exe" --clips-selftest`
 - Autoteste do simulador de amplificador (gera `amp-selftest.txt` com os
   quatro modelos, bypass, filtro de gabinete, ganho/master/treble/bass, DC, helper de soma mono do insert
-  blocker e valores finitos, alem do bloco pos-amp CHORUS/DELAY: mix zero, modulacao/estereo,
-  ecos em 260/320 ms, reset e mixes padrao, sem dispositivo de audio):
+  blocker e valores finitos, alem dos racks pos-amp CHORUS/DELAY: mix zero, toggles
+  ON/OFF, modulacao/estereo, DEPTH/RATE do chorus, TIME 60..900 ms (L/R +60 ms),
+  FDBK, TONE, ecos em 260/320 ms, reset e mixes padrao, sem dispositivo de audio):
   `& ".\build\windows-vs2026\bin\Seis.exe" --amp-selftest`
 - Autoteste do afinador (gera `tuner-selftest.txt` com silencio, tons sinteticos
   em 48 e 44,1 kHz, harmonicos, desvio de +17 cents, entrada muito baixa e
@@ -1421,7 +1443,11 @@ $cmake = "C:\Program Files\Microsoft Visual Studio\18\Community\Common7\IDE\Comm
                       "ampGain": 0.45, "ampBass": 0.5, "ampMid": 0.5,
                       "ampTreble": 0.5, "ampPresence": 0.5, "ampMaster": 0.6,
                       "ampCab": true, "ampBypass": false, "ampModel": 0, "ampInput": 0,
-                      "ampChorus": 0.30, "ampDelay": 0.20 } }
+                      "ampChorusOn": true, "ampChorus": 0.30,
+                      "ampChorusRate": 0.0714, "ampChorusDepth": 0.75,
+                      "ampDelayOn": true, "ampDelay": 0.20,
+                      "ampDelayTime": 0.2381, "ampDelayFeedback": 0.40,
+                      "ampDelayTone": 0.5441 } }
   ]
 }
 ```
@@ -1435,7 +1461,9 @@ ganho/dB/Hz está em `Source/Audio/MixSettings.h`. Em `inputSource`,
 processamento por `ampModel` `0`=CLEAN, `1`=CRUNCH, `2`=LEAD, `3`=BASS na
 monitoração, no playback e no export; campos opcionais por pista `ampModel`,
 `ampGain`, `ampBass`, `ampMid`, `ampTreble`, `ampPresence`, `ampMaster`,
-`ampCab`, `ampBypass`, `ampInput`, `ampChorus` e `ampDelay`; ausentes em projetos antigos assumem os
+`ampCab`, `ampBypass`, `ampInput`, `ampChorusOn`, `ampChorus`, `ampChorusRate`,
+`ampChorusDepth`, `ampDelayOn`, `ampDelay`, `ampDelayTime`, `ampDelayFeedback`
+e `ampDelayTone`; ausentes em projetos antigos assumem os
 padrões). Em projetos schema 4, os antigos `inputSource` 11..14 (modelos no
 próprio código da fonte) são convertidos ao abrir para `inputSource = 11` +
 `ampModel = 0..3`.
@@ -1508,11 +1536,11 @@ Source/
     Tuner.h/.cpp                     detector cromatico do afinador do painel AMP: decimacao boxcar para ~12 kHz + YIN (CMNDF) sobre ~170 ms, faixa ~30..1500 Hz, nota MIDI/cientifica + cents + confianca + RMS; sem estado e sem alocacao no audio
     VirtualPiano.h/.cpp              piano sintetizado embutido (juce::Synthesiser + vozes aditivas, 20 vozes, sustain CC64, fonte PIANO)
     AmpSim.h/.cpp                     simulador de amp insert por pista (4 modelos CLEAN/CRUNCH/LEAD/BASS, drive/saturacao assimetrica, DC blocker, tone stack de 4 bandas, cab HP+LP, bypass/master, processStereoSum L+R->mono; sem alocacao no callback)
-    AmpPostFx.h/.cpp                  chorus (delay modulado 12 ms ±4,5 ms, 0,45 Hz, LFO em 90° L/R) + delay estereo (260 ms L / 320 ms R, feedback 0,36 com passa-baixa 2,8 kHz) pos-amp, em serie e in-place; mix 0..1 suavizado, buffers fixos 8192/65536 por canal, reset O(1), sem alocacao no callback
+    AmpPostFx.h/.cpp                  dois racks pos-amp em serie e in-place: chorus (enable, rate 0,1..5 Hz, depth 0..6 ms, mix 0..1; delay modulado 12 ms, LFO em 90° L/R) + delay estereo (enable, tempo 60..900 ms com +60 ms no R, feedback 0..0,9, tone 0,8..8 kHz no caminho de feedback, mix 0..1); parametros e enables suavizados por bloco, buffers fixos 8192/131072 por canal, reset O(1), sem alocacao no callback
     SampledInstrument.h/.cpp         instrumento sample-based leve (packs SEISPK01 em FLAC: Salamander Grand Piano V3 180 zonas/6 velocidades, Finger Bass YR 12 zonas e bateria Drums 46 amostras/64 zonas/5 packs; amostras em int16; modo melódico com pitch-shift, interpolação cúbica, velocity, sustain CC64 e release; modos drums/hiHat one-shot com round-robin aleatório por camada de velocidade e choke de hi-hat aberto; sem alocação no callback)
     AudioEngine.h/.cpp               dispositivo (ASIO/WASAPI/DS), callback RT, MIDI In + buffers dos 8 instrumentos (PIANO/S.PIANO/S.BASS/KICK/SNARE/HI-HAT/TOMS/CYMBAL), insert AMP por pista (captura crua + AmpSim + AmpPostFx na monitoracao/playback; modelos CLEAN/CRUNCH/LEAD/BASS), tap de entrada crua para o afinador (`copyLatestTunerInput`, anel de 65.536 amostras/canal, try-lock), camadas por pista (base + punch em WAVs pr?prios), resolu??o da camada mais alta por clipe (mapeamento sourceStart/dura??o incluindo fins de clipe em playback, picos e export, com crossfade de 10 ms nas bordas dos clipes de punch em camadas superiores), transporte, range IN/OUT, punch-in pr?-roll/punch-out por amostra, MONITOR OUT atenuador (m?x. 0 dB) suavizado e com teto -0,1 dBFS s? na sa?da ao vivo, cliques e som de rolo REW/FFW em loop (Som_Rolo.wav externo ou roll.wav embutido), save em thread, snapshots de ?udio (clone/substitui??o de camadas) e grava??o/remo??o de WAVs com backup em Backups para undo/redo
     Exporter.h/.cpp                  MixdownExporter: render offline pelo mesmo MixProcessor (respeita IN/OUT; nao aplica MONITOR OUT; aplica por pista o insert AmpSim + AmpPostFx numa copia antes do MixProcessor, com o WAV cru preservado)
-    ProjectState.h/.cpp              leitura/escrita do .rec (SeisProject schema 5, trimStart/trimEnd, lyrics como espaço único de letras/anotações e notes legado mesclado ao abrir, clips com layer/sourceStart e layers de punch, campos do amp (ampModel/ampGain/ampBass/ampMid/ampTreble/ampPresence/ampMaster/ampCab/ampBypass/ampInput/ampChorus/ampDelay), parâmetro eqEnabled por pista; compatível com schemas 1, 2, 3 e 4; nomes padrão de pista `Ch 1`..`Ch 6` para projetos novos e pistas sem nome; monitorOut não faz parte do projeto, é preferência global em appData)
+    ProjectState.h/.cpp              leitura/escrita do .rec (SeisProject schema 5, trimStart/trimEnd, lyrics como espaço único de letras/anotações e notes legado mesclado ao abrir, clips com layer/sourceStart e layers de punch, campos do amp (ampModel/ampGain/ampBass/ampMid/ampTreble/ampPresence/ampMaster/ampCab/ampBypass/ampInput/ampChorusOn/ampChorus/ampChorusRate/ampChorusDepth/ampDelayOn/ampDelay/ampDelayTime/ampDelayFeedback/ampDelayTone), parâmetro eqEnabled por pista; compatível com schemas 1, 2, 3 e 4; nomes padrão de pista `Ch 1`..`Ch 6` para projetos novos e pistas sem nome; monitorOut não faz parte do projeto, é preferência global em appData)
     Transport.h
   UI/
     Theme.h/.cpp                     paleta escura dos paineis + paleta clara do redesign (metal, tinta, visor laranja) e acentos com contraste em superficie clara; cores mutaveis em runtime e loader de `colors.json` (secoes `colours`/`light`/`dark`, hex `#RGB`/`#RRGGBB`/`#AARRGGBB`) com reset para os padroes e fallback de chaves/arquivo invalido
@@ -1526,7 +1554,7 @@ Source/
     Toolbar.h/.cpp                   barra de comandos sobreposta à top-bar do render (projeto, status, METRÔNOMO + volume + LEDs de tempo + BPM, UNDO/REDO, MONITOR/LYRICS/PROJECT/EXPORT/SETTINGS): botões e pílula de BPM (largura 128 px lógicos) preenchidos em cinza claro com texto cinza escuro e destaque/estado ativo apenas em tons de cinza (contorno escuro espesso, sem cores accent; volume e pontos de batida neutros); SETTINGS é um botão-ícone de engrenagem vetorial e UNDO/REDO são botões-ícone de setas curvas espelhadas (ícones 18x18 em botões de 32 px, sem texto); textos diretos da barra em cinza muito claro no Analog_01 e em grafite no Light
     ProjectsPanel.h/.cpp             painel lateral direito real (441x1080, mesma arte Painel-lateral.png do skin ativo) da biblioteca de projetos com paleta neutra creme/cinza (sem azul): CURRENT PROJECT, caminho da pasta-base, CHANGE FOLDER/REFRESH, lista de projetos clicável com OPEN, RENAME (diálogo com nome atual; renomeia pasta e `.rec` e atualiza o projeto aberto) e DELETE por linha (confirmação move a pasta para Backups; o projeto aberto abre o próximo), campo de nome + NEW PROJECT, status, X (mutuamente exclusivo com LyricsPanel; alterna sem redimensionar a janela)
     LyricsPanel.h/.cpp               painel lateral direito real (441x1080, arte Painel-lateral.png do skin ativo) com um único editor multilinha em creme (sem azul; seleção/foco creme quente) para letras e anotações, contagem de caracteres, X para fechar e salvamento automático no campo `lyrics` do `.rec`
-    AmpPanel.h/.cpp                  painel lateral AMP SIMULATOR (441x1080, arte Painel-lateral, afinador cromatico acima do amp `AmpTunerDisplay` com nota/cents/agulha e seletor IN1/IN2, cabecote vetorial em y=310, abas CH 1..6, seletor de modelo CLEAN/CRUNCH/LEAD/BASS, knobs GAIN/BASS/MID/TREBLE/PRESENCE/MASTER em y=329, IN1/IN2/CAB/BYPASS em y=616, cartao POST-AMP FX em y=862 com knobs CHORUS/DELAY em y=904, valores por canal no .rec e undo/redo)
+    AmpPanel.h/.cpp                  painel lateral AMP SIMULATOR (441x1080, arte Painel-lateral, abas CH 1..6 em y=94, bloco INPUT/CABINET-BYPASS acima do seletor de tipo com rotulos em y=132 e IN1/IN2/CAB/BYPASS em y=148, linha CHANNEL/AMP em y=200, seletor de modelo CLEAN/CRUNCH/LEAD/BASS em y=222, afinador cromatico `AmpTunerDisplay` com nota/cents/agulha e IN1/IN2 em y=268..376, cabecote vetorial em y=390..644 com knobs GAIN/BASS/MID/TREBLE/PRESENCE/MASTER em y=409, textos em y=658/676, dois racks POS-AMP FX: CHORUS em y=736..868 com 3 knobs RATE/DEPTH/MIX e DELAY em y=880..1012 com 4 knobs TIME/FDBK/TONE/MIX de 42 px, cada rack com botao ON/OFF 58x22 no cabecalho; sem cartao de descricao do modelo; valores por canal no .rec e undo/redo)
     LookAndFeel.h/.cpp               cores dos widgets JUCE + popups/menus compactos no tema escuro (Rubik, cartão arredondado, cabeçalhos de seção com ponto, item selecionado com ponto azul, dica à direita)
     SettingsPanel.h/.cpp              painel lateral SETTINGS (441x1080, arte Painel-lateral, sem seletor de skin): AudioDeviceSelectorComponent (driver/dispositivo/canais/sample rate/buffer) e seletor/status/REFRESH de entrada MIDI (PIANO/S.PIANO/S.BASS/KICK/SNARE/HI-HAT/TOMS/CYMBAL); exclusivo com PROJECT/LYRICS/AMP
 ```
@@ -2065,13 +2093,17 @@ todas as pistas → soma no bus master + retorno do reverb (Freeverb com pré-de
 
 - **Chorus + delay pos-amp (POST-AMP FX) - autoteste, painel e export ao vivo**: `AmpPostFx` foi adicionado depois do `AmpSim` em `AudioEngine` e no `MixdownExporter`, com knobs **CHORUS** (`ampChorus`, padrao 0.30) e **DELAY** (`ampDelay`, padrao 0.20) no cartao **POST-AMP FX** (y=862..1008) abaixo do cartao de modelo no painel AMP, persistidos no `.rec` e no undo/redo. `--amp-selftest` passou (`OVERALL: OK`) incluindo a secao `[Post-amp chorus + delay]`: mixes zero deixam o sinal intacto (diff 0.00000000), chorus (mix 0.80) modula e abre estereo (diff vs seco 0.2000, L/R 0.25998), delay (mix 0.80, impulso 0.5) mantem o seco no sample 0 e gera ecos em 260 ms L e 320 ms R com pico 0.288 cada (cross-talk <0.01), `reset()` zera residuos (0.000000) e os mixes padrao ficam finitos/estereo (L/R 0.09749, pico 0.272). No painel ao vivo em projeto temporario (`ChDefaultTest`), abrir o AMP mostrou o cartao **POST-AMP FX** com os knobs CHORUS/DELAY sem sobreposicoes ou cortes; arrastar o knob DELAY do canal 2 alterou `ampDelay` de 0.20 para 0.419668 e o autosave gravou o valor no `.rec`, mantendo `ampChorus=0.30`. No export ao vivo (`PostFxTest`, copia temporaria com `Pista 1.wav` seno 0.25 em 2 s, `inputSource=11`, `ampModel=1`/CRUNCH, `ampBypass=false`): com chorus/delay em 0 o mix `PostFxTest (mix) 7.wav` saiu com pico 0.910052, rms 0.527852, L/R diff 0 e SHA-256 de arquivo `7F1F00A37BBC144B...`; com chorus 0.30 e delay 0.20 o mix `PostFxTest (mix) 8.wav` saiu diferente, com pico 0.905522, rms 0.504578, L/R diff 0.423113 e SHA-256 `1CCA96050E2EE086...`; com `ampBypass=true` o export continuou sendo o sinal cru (pico 0.441836, rms 0.318255, L/R diff 0, SHA-256 `214FA679D60069D1...`) e o `.rec`/WAV cru original nao foram alterados. Durante a verificacao, `MixProcessor` foi corrigido para passar L/R separados nas pistas AMP (antes colapsava para mono e zerava a largura estereo do chorus); a lei de pan mono e o nivel do amp sem FX ficaram iguais (pico/rms do export sem FX inalterados). `--tuner-selftest`, `--clips-selftest` e `--drums-selftest` tambem passaram (`OVERALL: OK`).
 
+- **Racks pos-amp separados, INPUT/CABINET-BYPASS acima do tipo e descricao removida - autotestes e ao vivo**: o painel **AMP SIMULATOR** foi reorganizado em 441x1080: abas CH 1..6 em y=94, rotulos **INPUT** / **CABINET / BYPASS** em y=132 e botoes **IN 1**/**IN 2**/**CAB**/**BYPASS** em y=148 (acima do seletor de tipo), linha `CHANNEL n` / `AMP: modelo` em y=200, botoes **CLEAN/CRUNCH/LEAD/BASS** em y=222, cartao **TUNER** em y=268..376 (com o cabecote descido para y=390..644 e knobs GAIN/BASS/MID/TREBLE/PRESENCE/MASTER em y=409), textos em y=658/676, cabecalho **POST-AMP FX** em y=714 e dois racks separados: **CHORUS** (y=736..868) com 3 knobs de 42 px **RATE**/**DEPTH**/**MIX** mais botao **ON/OFF** 58x22 no cabecalho e **DELAY** (y=880..1012) com 4 knobs **TIME**/**FDBK**/**TONE**/**MIX** mais botao **ON/OFF**; o cartao de descricao do modelo e o texto `MODEL:` foram removidos (ficam so as duas linhas de aviso e o rodape). O `AmpPostFx` passou a expor os parametros principais e enable por rack (`ampChorusOn` true, `ampChorus` 0.30, `ampChorusRate` 0.0714 -> 0,1..5 Hz, `ampChorusDepth` 0.75 -> 0..6 ms; `ampDelayOn` true, `ampDelay` 0.20, `ampDelayTime` 0.2381 -> 60..900 ms com +60 ms no R, `ampDelayFeedback` 0.40 -> 0..0,9, `ampDelayTone` 0.5441 -> 0,8..8 kHz), todos suavizados por bloco, com anel de delay ampliado para 131.072 amostras/canal e `readDelayed` em double (evita perder o primeiro eco em atrasos fracionarios como 260 ms); `TrackSettings`/`Parameters`/`.rec` (schema 5, campos opcionais) e o `MixdownExporter`/`AudioEngine` foram atualizados. `--amp-selftest` passou (`OVERALL: OK`) com a secao `[Post-amp chorus and delay racks]`: mix zero intacto (0.00000000), toggles ON/OFF com mixes 0.30/0.20 deixam o sinal intacto (0.00000000), chorus (mix 0.80) diff vs seco 0.2000/L/R 0.25998, DEPTH 0 fica mono (L/R 0.0000000) e DEPTH 1 abre 0.25998, RATE slow/fast difere 0.25998, delay padrao com impulso 0.5 mantem o seco no sample 0 e gera ecos em 260 ms L e 320 ms R com pico 0.288 cada (cross-talk <0.01), `reset()` zera residuos (0.000000), TIME 0 = 60 ms L/120 ms R e TIME 1 = 900 ms L/960 ms R com pico 0.288 em cada, FDBK 0 vs max muda o 2o eco (0.0000 vs 0.079), TONE em seno de 6 kHz (delay 144 ms, fb 0.80) da rms 0.1698 no escuro (0.8 kHz) vs 0.2311 no brilhante (8 kHz), e os defaults ficam finitos/estereo (L/R 0.11091, pico 0.273); `--tuner-selftest`, `--clips-selftest`, `--drums-selftest` e `--sampled-selftest` tambem passaram (`OVERALL: OK`). No build Release ao vivo em projeto temporario (`PostFxTest`): o painel abriu com o bloco INPUT/CABINET/BYPASS acima do seletor, sem cartao de descricao e com os racks CHORUS/DELAY sem sobreposicoes ou cortes; clicar nos toggles gravou `ampChorusOn=false`/`ampDelayOn=false` e a UI mostrou `OFF`, titulo escurecido e dica `BYPASSED - AFTER AMP WHEN ENABLED`; religar e arrastar os 7 knobs atualizou o `.rec` por autosave para `ampChorusRate=0.2656`, `ampChorusDepth=0.8736`, `ampChorus=0.4412`, `ampDelayTime=0.3970`, `ampDelayFeedback=0.5236`, `ampDelayTone=0.6500`, `ampDelay=0.3236` com os dois enables `true`. No export ao vivo com o amp CRUNCH: com os dois racks em OFF o mix `PostFxTest (mix) 9.wav` saiu identico ao amp sem FX (pico 0.910052, rms 0.527852, L/R diff 0, SHA-256 `7F1F00A37BBC144B...`), e com os dois ON nos valores arrastados o mix `10.wav` saiu finito/estereo e diferente (pico 0.903358, rms 0.418074, L/R diff 0.714602, SHA-256 `2E94514BC84635D9...`). Em copia temporaria de projeto schema 5 sem os campos novos (`PostFxDefaultTest`, so `ampChorus=0.30`/`ampDelay=0.20`), o app carregou os defaults (`On=true`, rate 0.0714, depth 0.75, time 0.2381, fb 0.40, tone 0.5441) e o export saiu com pico/rms equivalentes ao padrao anterior (hash `99347D5E738C8043...`; diferenca maxima de 1023 LSB em 24 bits / ~0,000122 em relacao a referencia `1CCA96050E2EE086...`, inaudivel, devida ao interpolador double e mapeamento normalizado). O WAV cru da pista nao foi alterado pelas acoes de painel/knob/export.
+
 ## Limitações conhecidas / ideias futuras
 - O simulador de amplificador (`AMP`) é um **insert por canal** minimalista e
-  mono, com um pequeno bloco **pós-amp** fixo de chorus (12 ms ±4,5 ms a
-  0,45 Hz) + delay estéreo (260/320 ms, feedback 0,36): só os mixes 0..1 são
-  ajustáveis (sem controle separado de taxa/profundidade/tempo/feedback, sem
-  sincronismo de tempo/tempo de música, sem LFO por nota e sem bypass
-  individual de chorus/delay — 0 no mix desliga); a saída usa um modelo
+  mono (duas saidas L/R iguais antes dos FX pos-amp), com dois racks pos-amp
+  separados: **CHORUS** (enable, rate 0,1..5 Hz, depth 0..6 ms, mix; base de
+  12 ms, LFO em 90° L/R) e **DELAY** (enable, tempo 60..900 ms com +60 ms no
+  canal direito, feedback 0..90%, tone 0,8..8 kHz passa-baixa no caminho de
+  feedback, mix). Nao ha sincronismo de tempo/BPM, LFO por nota, tap-tempo,
+  filtro por modelo no chorus/delay ou roteamento independente por banda; a
+  saida usa um modelo
   CLEAN/CRUNCH/LEAD/BASS escolhido no painel lateral,
   entrada física IN1/IN2, sem oversampling, IRs, plugins ou automação/MIDI;
   o WAV/layer guarda o sinal cru e o amp é aplicado na monitoração, no

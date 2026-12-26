@@ -182,7 +182,7 @@ void MixdownExporter::run()
                     s.ampPresence, s.ampMaster,
                     srcL[t], srcR[t], srcL[t], srcR[t], ampMono, count);
 
-                (*ampPostFx)[(size_t) t].process (s.ampChorus, s.ampDelay,
+                (*ampPostFx)[(size_t) t].process (ampPostFxSettingsFor (s),
                                                    srcL[t], srcR[t], count);
             }
         }

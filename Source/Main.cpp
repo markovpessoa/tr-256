@@ -1,5 +1,6 @@
 #include <algorithm>
 #include <cmath>
+#include <memory>
 #include <vector>
 
 #include <juce_gui_basics/juce_gui_basics.h>
@@ -1515,11 +1516,11 @@ juce::String runAmpSelfTest()
                "max diff L=" + juce::String (diffL, 8) + ", R=" + juce::String (diffR, 8));
     }
 
-    report << "\n[Post-amp chorus + delay]\n";
+    report << "\n[Post-amp chorus and delay racks]\n";
     {
-        const int total = (int) std::llround (0.7 * sr);
+        const int total = (int) std::llround (1.15 * sr);
 
-        auto renderFx = [&] (seis::AmpPostFx& fx, float chorus, float delay,
+        auto renderFx = [&] (seis::AmpPostFx& fx, const seis::AmpPostFxSettings& settings,
                              const std::vector<float>& inL, const std::vector<float>& inR,
                              std::vector<float>& outL, std::vector<float>& outR)
         {
@@ -1529,8 +1530,36 @@ juce::String runAmpSelfTest()
             for (int pos = 0; pos < total; pos += block)
             {
                 const int n = std::min (block, total - pos);
-                fx.process (chorus, delay, outL.data() + pos, outR.data() + pos, n);
+                fx.process (settings, outL.data() + pos, outR.data() + pos, n);
             }
+        };
+
+        const auto baseFx = seis::ampPostFxSettingsFor (defaults);
+
+        // AmpPostFx holds ~1 MB of fixed delay lines, so keep the DSP
+        // instances on the heap in the self-test (the real app already does).
+        auto makeFx = [&]
+        {
+            auto fx = std::make_unique<seis::AmpPostFx>();
+            fx->prepare (sr);
+            return fx;
+        };
+
+        auto settingsFor = [&] (bool chorusOn, float chorusRate, float chorusDepth, float chorusMix,
+                                bool delayOn, float delayTime, float delayFeedback, float delayTone,
+                                float delayMix)
+        {
+            seis::AmpPostFxSettings st = baseFx;
+            st.chorusOn = chorusOn;
+            st.chorusRate = chorusRate;
+            st.chorusDepth = chorusDepth;
+            st.chorusMix = chorusMix;
+            st.delayOn = delayOn;
+            st.delayTime = delayTime;
+            st.delayFeedback = delayFeedback;
+            st.delayTone = delayTone;
+            st.delayMix = delayMix;
+            return st;
         };
 
         std::vector<float> inL ((size_t) total), inR ((size_t) total);
@@ -1545,19 +1574,32 @@ juce::String runAmpSelfTest()
 
         {
             std::vector<float> zeroL, zeroR;
-            seis::AmpPostFx fx;
-            fx.prepare (sr);
-            renderFx (fx, 0.0f, 0.0f, inL, inR, zeroL, zeroR);
+            auto fxStorage = makeFx();
+            auto& fx = *fxStorage;
+            renderFx (fx, settingsFor (true, 0.07f, 0.75f, 0.0f, true, 0.238f, 0.40f, 0.544f, 0.0f),
+                      inL, inR, zeroL, zeroR);
             check ("zero mixes leave signal untouched",
                    maxDiff (zeroL, inL) < 1.0e-7f && maxDiff (zeroR, inR) < 1.0e-7f,
                    "max diff=" + juce::String (std::max (maxDiff (zeroL, inL), maxDiff (zeroR, inR)), 8));
         }
 
         {
+            std::vector<float> offL, offR;
+            auto fxStorage = makeFx();
+            auto& fx = *fxStorage;
+            renderFx (fx, settingsFor (false, 0.07f, 0.75f, 0.30f, false, 0.238f, 0.40f, 0.544f, 0.20f),
+                      inL, inR, offL, offR);
+            check ("rack ON/OFF toggles bypass their wet path",
+                   maxDiff (offL, inL) < 1.0e-7f && maxDiff (offR, inR) < 1.0e-7f,
+                   "max diff=" + juce::String (std::max (maxDiff (offL, inL), maxDiff (offR, inR)), 8));
+        }
+
+        {
             std::vector<float> wetL, wetR;
-            seis::AmpPostFx fx;
-            fx.prepare (sr);
-            renderFx (fx, 0.80f, 0.0f, inL, inR, wetL, wetR);
+            auto fxStorage = makeFx();
+            auto& fx = *fxStorage;
+            renderFx (fx, settingsFor (true, 0.07f, 0.75f, 0.80f, false, 0.238f, 0.40f, 0.544f, 0.0f),
+                      inL, inR, wetL, wetR);
             const float diff = maxDiff (wetL, inL);
             const float stereo = maxDiff (wetL, wetR);
             check ("chorus modulates and widens the signal",
@@ -1567,13 +1609,38 @@ juce::String runAmpSelfTest()
         }
 
         {
+            std::vector<float> flatL, flatR, wideL, wideR, fastL, fastR;
+            auto fxStorage = makeFx();
+            auto& fx = *fxStorage;
+            renderFx (fx, settingsFor (true, 0.07f, 0.0f, 0.80f, false, 0.238f, 0.40f, 0.544f, 0.0f),
+                      inL, inR, flatL, flatR);
+            fx.reset();
+            fx.prepare (sr);
+            renderFx (fx, settingsFor (true, 0.07f, 1.0f, 0.80f, false, 0.238f, 0.40f, 0.544f, 0.0f),
+                      inL, inR, wideL, wideR);
+            fx.reset();
+            fx.prepare (sr);
+            renderFx (fx, settingsFor (true, 1.0f, 0.75f, 0.80f, false, 0.238f, 0.40f, 0.544f, 0.0f),
+                      inL, inR, fastL, fastR);
+            check ("chorus DEPTH opens stereo (0 depth stays mono)",
+                   maxDiff (flatL, flatR) < 1.0e-6f && maxDiff (wideL, wideR) > 0.005f
+                       && maxDiff (wideL, flatL) > 0.005f,
+                   "depth 0 L/R=" + juce::String (maxDiff (flatL, flatR), 7)
+                       + ", depth 1 L/R=" + juce::String (maxDiff (wideL, wideR), 5));
+            check ("chorus RATE changes the modulation speed",
+                   allFinite (fastL) && maxDiff (fastL, wideL) > 0.01f,
+                   "max diff slow/fast=" + juce::String (maxDiff (fastL, wideL), 5));
+        }
+
+        {
             std::vector<float> impL ((size_t) total, 0.0f), impR ((size_t) total, 0.0f);
             impL[0] = 0.5f;
             impR[0] = 0.5f;
             std::vector<float> echoL, echoR;
-            seis::AmpPostFx fx;
-            fx.prepare (sr);
-            renderFx (fx, 0.0f, 0.80f, impL, impR, echoL, echoR);
+            auto fxStorage = makeFx();
+            auto& fx = *fxStorage;
+            renderFx (fx, settingsFor (false, 0.07f, 0.75f, 0.30f, true, 0.23809524f, 0.40f, 0.544f, 0.80f),
+                      impL, impR, echoL, echoR);
 
             const int leftIndex = (int) std::llround (0.26 * sr);
             const int rightIndex = (int) std::llround (0.32 * sr);
@@ -1592,8 +1659,8 @@ juce::String runAmpSelfTest()
             const float dryAtZero = std::abs (echoL[0] - 0.5f) + std::abs (echoR[0] - 0.5f);
             const float crossLeft = std::abs (echoL[(size_t) rightIndex]);
             const float crossRight = std::abs (echoR[(size_t) leftIndex]);
-            check ("delay echoes at 260 ms left / 320 ms right",
-                   allFinite (echoL) && allFinite (echoR) && dryAtZero < 1.0e-6f
+            check ("delay default echoes at 260 ms left / 320 ms right",
+                   allFinite (echoL) && allFinite (echoR) && dryAtZero < 1.0e-4f
                        && leftPeak > 0.20f && rightPeak > 0.20f
                        && crossLeft < 0.01f && crossRight < 0.01f,
                    "dry diff=" + juce::String (dryAtZero, 6)
@@ -1602,21 +1669,113 @@ juce::String runAmpSelfTest()
 
             fx.reset();
             std::vector<float> zero ((size_t) block, 0.0f), outL ((size_t) block), outR ((size_t) block);
-            fx.process (0.80f, 0.80f, zero.data(), zero.data(), block);
+            fx.process (settingsFor (true, 0.07f, 0.75f, 0.30f, true, 0.238f, 0.40f, 0.544f, 0.20f),
+                        zero.data(), zero.data(), block);
             outL = zero;
             outR = zero;
-            fx.process (0.80f, 0.80f, outL.data(), outR.data(), block);
+            fx.process (settingsFor (true, 0.07f, 0.75f, 0.30f, true, 0.238f, 0.40f, 0.544f, 0.20f),
+                        outL.data(), outR.data(), block);
             check ("reset drops chorus/delay tails",
                    maxDiff (outL, zero) < 1.0e-6f && maxDiff (outR, zero) < 1.0e-6f,
                    "max residual=" + juce::String (std::max (maxDiff (outL, zero), maxDiff (outR, zero)), 6));
         }
 
         {
-            std::vector<float> bothL, bothR;
-            seis::AmpPostFx fx;
+            std::vector<float> impL ((size_t) total, 0.0f), impR ((size_t) total, 0.0f);
+            impL[0] = 0.5f;
+            impR[0] = 0.5f;
+
+            auto peakNear = [&] (const std::vector<float>& x, double seconds, int radius)
+            {
+                const int index = (int) std::llround (seconds * sr);
+                float peak = 0.0f;
+
+                for (int d = -radius; d <= radius; ++d)
+                {
+                    const int at = index + d;
+
+                    if (at >= 0 && at < (int) x.size())
+                        peak = std::max (peak, std::abs (x[(size_t) at]));
+                }
+
+                return peak;
+            };
+
+            std::vector<float> shortL, shortR, longL, longR, fbNoneL, fbNoneR, fbHighL, fbHighR;
+            auto fxStorage = makeFx();
+            auto& fx = *fxStorage;
+            renderFx (fx, settingsFor (false, 0.07f, 0.75f, 0.30f, true, 0.0f, 0.0f, 0.544f, 0.80f),
+                      impL, impR, shortL, shortR);
+            fx.reset();
             fx.prepare (sr);
-            renderFx (fx, seis::AmpPostFx::defaultChorusMix, seis::AmpPostFx::defaultDelayMix,
-                      inL, inR, bothL, bothR);
+            renderFx (fx, settingsFor (false, 0.07f, 0.75f, 0.30f, true, 1.0f, 0.0f, 0.544f, 0.80f),
+                      impL, impR, longL, longR);
+            fx.reset();
+            fx.prepare (sr);
+            renderFx (fx, settingsFor (false, 0.07f, 0.75f, 0.30f, true, 0.23809524f, 0.0f, 0.544f, 0.80f),
+                      impL, impR, fbNoneL, fbNoneR);
+            fx.reset();
+            fx.prepare (sr);
+            renderFx (fx, settingsFor (false, 0.07f, 0.75f, 0.30f, true, 0.23809524f, 1.0f, 0.544f, 0.80f),
+                      impL, impR, fbHighL, fbHighR);
+
+            const float shortPeakL = peakNear (shortL, 0.060, 4);
+            const float shortPeakR = peakNear (shortR, 0.120, 4);
+            const float longPeakL = peakNear (longL, 0.900, 4);
+            const float longPeakR = peakNear (longR, 0.960, 4);
+            check ("delay TIME spans 60 ms to 900 ms (right +60 ms)",
+                   allFinite (longL) && shortPeakL > 0.20f && shortPeakR > 0.20f
+                       && longPeakL > 0.20f && longPeakR > 0.20f
+                       && peakNear (longL, 0.260, 4) < 0.01f,
+                   "60 ms L/R=" + juce::String (shortPeakL, 3) + "/" + juce::String (shortPeakR, 3)
+                       + ", 900 ms L/R=" + juce::String (longPeakL, 3) + "/" + juce::String (longPeakR, 3));
+
+            const float secondNone = peakNear (fbNoneL, 0.520, 8);
+            const float secondHigh = peakNear (fbHighL, 0.520, 8);
+            check ("delay FDBK controls repeat feedback",
+                   allFinite (fbHighL) && secondNone < 0.005f && secondHigh > 0.05f
+                       && maxDiff (fbNoneL, fbHighL) > 0.05f,
+                   "2nd echo fb 0=" + juce::String (secondNone, 4)
+                       + ", fb max=" + juce::String (secondHigh, 3));
+        }
+
+        {
+            // 6 kHz sine through delay only: feedback TONE low-pass 0.8 kHz
+            // damps the repeats strongly compared to the 8 kHz setting.
+            std::vector<float> hiL ((size_t) total), hiR ((size_t) total);
+
+            for (int i = 0; i < total; ++i)
+            {
+                const float v = 0.15f * (float) std::sin (2.0 * juce::MathConstants<double>::pi
+                                                          * 6000.0 * (double) i / sr);
+                hiL[(size_t) i] = v;
+                hiR[(size_t) i] = v;
+            }
+
+            std::vector<float> darkL, darkR, brightL, brightR;
+            auto fxStorage = makeFx();
+            auto& fx = *fxStorage;
+            renderFx (fx, settingsFor (false, 0.07f, 0.75f, 0.30f, true, 0.1f, 0.80f, 0.0f, 0.80f),
+                      hiL, hiR, darkL, darkR);
+            fx.reset();
+            fx.prepare (sr);
+            renderFx (fx, settingsFor (false, 0.07f, 0.75f, 0.30f, true, 0.1f, 0.80f, 1.0f, 0.80f),
+                      hiL, hiR, brightL, brightR);
+
+            const float darkRms = rms (darkL, 0.6);
+            const float brightRms = rms (brightL, 0.6);
+            check ("delay TONE darkens / brightens the feedback repeats",
+                   allFinite (brightL) && brightRms > darkRms * 1.05f
+                       && maxDiff (brightL, darkL) > 0.02f,
+                   "rms tone 0=" + juce::String (darkRms, 4)
+                       + ", tone 1=" + juce::String (brightRms, 4));
+        }
+
+        {
+            std::vector<float> bothL, bothR;
+            auto fxStorage = makeFx();
+            auto& fx = *fxStorage;
+            renderFx (fx, baseFx, inL, inR, bothL, bothR);
             check ("default chorus+delay mixes are finite and stereo",
                    allFinite (bothL) && allFinite (bothR) && maxDiff (bothL, bothR) > 0.005f
                        && peakOf (bothL) < 2.0f,

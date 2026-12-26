@@ -71,8 +71,15 @@ namespace
         o->setProperty ("ampBypass", s.ampBypass);
         o->setProperty ("ampModel", s.ampModel);
         o->setProperty ("ampInput", s.ampInput);
+        o->setProperty ("ampChorusOn", s.ampChorusOn);
         o->setProperty ("ampChorus", s.ampChorus);
+        o->setProperty ("ampChorusRate", s.ampChorusRate);
+        o->setProperty ("ampChorusDepth", s.ampChorusDepth);
+        o->setProperty ("ampDelayOn", s.ampDelayOn);
         o->setProperty ("ampDelay", s.ampDelay);
+        o->setProperty ("ampDelayTime", s.ampDelayTime);
+        o->setProperty ("ampDelayFeedback", s.ampDelayFeedback);
+        o->setProperty ("ampDelayTone", s.ampDelayTone);
         return result;
     }
 
@@ -112,8 +119,15 @@ namespace
         s.ampCab      = readBool (o, "ampCab", s.ampCab);
         s.ampBypass   = readBool (o, "ampBypass", s.ampBypass);
         s.ampInput    = (int) readNumber (o, "ampInput", s.ampInput);
-        s.ampChorus   = readFloat (o, "ampChorus", s.ampChorus);
-        s.ampDelay    = readFloat (o, "ampDelay", s.ampDelay);
+        s.ampChorusOn      = readBool (o, "ampChorusOn", s.ampChorusOn);
+        s.ampChorus        = readFloat (o, "ampChorus", s.ampChorus);
+        s.ampChorusRate    = readFloat (o, "ampChorusRate", s.ampChorusRate);
+        s.ampChorusDepth   = readFloat (o, "ampChorusDepth", s.ampChorusDepth);
+        s.ampDelayOn       = readBool (o, "ampDelayOn", s.ampDelayOn);
+        s.ampDelay         = readFloat (o, "ampDelay", s.ampDelay);
+        s.ampDelayTime     = readFloat (o, "ampDelayTime", s.ampDelayTime);
+        s.ampDelayFeedback = readFloat (o, "ampDelayFeedback", s.ampDelayFeedback);
+        s.ampDelayTone     = readFloat (o, "ampDelayTone", s.ampDelayTone);
         s.armed = false;
         s.clampToRanges();
         return s;

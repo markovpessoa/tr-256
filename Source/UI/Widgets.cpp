@@ -986,6 +986,17 @@ void MarkerButton::setActive (bool on)
     }
 }
 
+void MarkerButton::setLabel (const juce::String& newLabel)
+{
+    const auto upper = newLabel.toUpperCase();
+
+    if (label != upper)
+    {
+        label = upper;
+        repaint();
+    }
+}
+
 void MarkerButton::setMarkerEnabled (bool shouldEnable)
 {
     if (enabled != shouldEnable)

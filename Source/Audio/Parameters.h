@@ -42,8 +42,15 @@ struct TrackParameters
     std::atomic<bool>  ampBypass   { false };
     std::atomic<int>   ampModel    { 0 };
     std::atomic<int>   ampInput    { 0 };
-    std::atomic<float> ampChorus   { 0.30f };
-    std::atomic<float> ampDelay    { 0.20f };
+    std::atomic<bool>  ampChorusOn      { true };
+    std::atomic<float> ampChorus        { 0.30f };
+    std::atomic<float> ampChorusRate    { 0.07142857f };
+    std::atomic<float> ampChorusDepth   { 0.75f };
+    std::atomic<bool>  ampDelayOn       { true };
+    std::atomic<float> ampDelay         { 0.20f };
+    std::atomic<float> ampDelayTime     { 0.23809524f };
+    std::atomic<float> ampDelayFeedback { 0.40f };
+    std::atomic<float> ampDelayTone     { 0.54406804f };
 
     TrackSettings snapshot() const noexcept
     {
@@ -72,8 +79,15 @@ struct TrackParameters
         s.ampBypass   = ampBypass.load (std::memory_order_relaxed);
         s.ampModel    = ampModel.load (std::memory_order_relaxed);
         s.ampInput    = ampInput.load (std::memory_order_relaxed);
-        s.ampChorus   = ampChorus.load (std::memory_order_relaxed);
-        s.ampDelay    = ampDelay.load (std::memory_order_relaxed);
+        s.ampChorusOn      = ampChorusOn.load (std::memory_order_relaxed);
+        s.ampChorus        = ampChorus.load (std::memory_order_relaxed);
+        s.ampChorusRate    = ampChorusRate.load (std::memory_order_relaxed);
+        s.ampChorusDepth   = ampChorusDepth.load (std::memory_order_relaxed);
+        s.ampDelayOn       = ampDelayOn.load (std::memory_order_relaxed);
+        s.ampDelay         = ampDelay.load (std::memory_order_relaxed);
+        s.ampDelayTime     = ampDelayTime.load (std::memory_order_relaxed);
+        s.ampDelayFeedback = ampDelayFeedback.load (std::memory_order_relaxed);
+        s.ampDelayTone     = ampDelayTone.load (std::memory_order_relaxed);
         s.clampToRanges();
         return s;
     }
@@ -106,8 +120,15 @@ struct TrackParameters
         ampBypass.store (s.ampBypass, std::memory_order_relaxed);
         ampModel.store (s.ampModel, std::memory_order_relaxed);
         ampInput.store (s.ampInput, std::memory_order_relaxed);
+        ampChorusOn.store (s.ampChorusOn, std::memory_order_relaxed);
         ampChorus.store (s.ampChorus, std::memory_order_relaxed);
+        ampChorusRate.store (s.ampChorusRate, std::memory_order_relaxed);
+        ampChorusDepth.store (s.ampChorusDepth, std::memory_order_relaxed);
+        ampDelayOn.store (s.ampDelayOn, std::memory_order_relaxed);
         ampDelay.store (s.ampDelay, std::memory_order_relaxed);
+        ampDelayTime.store (s.ampDelayTime, std::memory_order_relaxed);
+        ampDelayFeedback.store (s.ampDelayFeedback, std::memory_order_relaxed);
+        ampDelayTone.store (s.ampDelayTone, std::memory_order_relaxed);
     }
 
     void setArmed (bool shouldArm) noexcept { armed.store (shouldArm, std::memory_order_relaxed); }

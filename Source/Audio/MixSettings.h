@@ -3,6 +3,8 @@
 #include <algorithm>
 #include <cmath>
 
+#include "AmpPostFx.h"
+
 namespace seis
 {
 
@@ -70,10 +72,24 @@ struct TrackSettings
     bool  ampBypass   { false }; // true = no amp processing (raw everywhere)
     int   ampModel    { 0 };     // 0=CLEAN, 1=CRUNCH, 2=LEAD, 3=BASS
     int   ampInput    { 0 };     // 0 = IN1, 1 = IN2 (mono input feeding the amp)
-    // Post-amp FX after the amp model (0 = off, 1 = full; raw capture stays
-    // dry and these are applied on monitor, playback and export only).
-    float ampChorus   { 0.30f }; // = AmpPostFx::defaultChorusMix
-    float ampDelay    { 0.20f }; // = AmpPostFx::defaultDelayMix
+    // Post-amp FX after the amp model (raw capture stays dry; applied on
+    // monitor, playback and export only). Each rack has its own enable toggle
+    // and main parameters, all normalised 0..1.
+    // Chorus: ampChorus = mix (default 0.30), ampChorusRate 0..1 -> 0.1..5 Hz
+    // (0.0714 ~ 0.45 Hz), ampChorusDepth 0..1 -> 0..6 ms (0.75 = 4.5 ms).
+    // Delay: ampDelay = mix (default 0.20), ampDelayTime 0..1 -> 60..900 ms
+    // (0.2381 ~ 260 ms, right channel +60 ms), ampDelayFeedback 0..1 -> 0..0.9
+    // (0.40 = 0.36), ampDelayTone 0..1 -> 800..8000 Hz feedback low-pass
+    // (0.5441 ~ 2.8 kHz).
+    bool  ampChorusOn       { true };
+    float ampChorus         { 0.30f };
+    float ampChorusRate     { 0.07142857f };
+    float ampChorusDepth    { 0.75f };
+    bool  ampDelayOn        { true };
+    float ampDelay          { 0.20f };
+    float ampDelayTime      { 0.23809524f };
+    float ampDelayFeedback  { 0.40f };
+    float ampDelayTone      { 0.54406804f };
 
     void clampToRanges() noexcept
     {
@@ -95,10 +111,31 @@ struct TrackSettings
         ampMaster   = clamp01 (ampMaster);
         ampModel    = std::clamp (ampModel, 0, numAmpModels - 1);
         ampInput    = std::clamp (ampInput, 0, 1);
-        ampChorus   = clamp01 (ampChorus);
-        ampDelay    = clamp01 (ampDelay);
+        ampChorus        = clamp01 (ampChorus);
+        ampChorusRate    = clamp01 (ampChorusRate);
+        ampChorusDepth   = clamp01 (ampChorusDepth);
+        ampDelay         = clamp01 (ampDelay);
+        ampDelayTime     = clamp01 (ampDelayTime);
+        ampDelayFeedback = clamp01 (ampDelayFeedback);
+        ampDelayTone     = clamp01 (ampDelayTone);
     }
 };
+
+/** Copies the per-channel post-amp FX controls into the DSP block input. */
+inline AmpPostFxSettings ampPostFxSettingsFor (const TrackSettings& s) noexcept
+{
+    AmpPostFxSettings fx;
+    fx.chorusOn      = s.ampChorusOn;
+    fx.chorusRate    = s.ampChorusRate;
+    fx.chorusDepth   = s.ampChorusDepth;
+    fx.chorusMix     = s.ampChorus;
+    fx.delayOn       = s.ampDelayOn;
+    fx.delayTime     = s.ampDelayTime;
+    fx.delayFeedback = s.ampDelayFeedback;
+    fx.delayTone     = s.ampDelayTone;
+    fx.delayMix      = s.ampDelay;
+    return fx;
+}
 
 struct MasterSettings
 {
