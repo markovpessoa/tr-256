@@ -142,6 +142,11 @@ juce::String ProjectState::defaultTrackName (int index)
     return juce::String::fromUTF8 (index >= 0 && index < numTracks ? names[index] : "Ch 1");
 }
 
+juce::String ProjectState::defaultAudioFileName (int index)
+{
+    return "Pista " + juce::String (juce::jlimit (0, numTracks - 1, index) + 1) + ".wav";
+}
+
 juce::File ProjectState::appDataFolder()
 {
     return juce::File::getSpecialLocation (juce::File::userApplicationDataDirectory).getChildFile ("Seis");
@@ -187,6 +192,7 @@ ProjectState ProjectState::defaultForFolder (const juce::File& folder)
     for (int t = 0; t < numTracks; ++t)
     {
         state.tracks[(size_t) t].name = defaultTrackName (t);
+        state.tracks[(size_t) t].audioFile = defaultAudioFileName (t);
         state.tracks[(size_t) t].settings = TrackSettings {};
         state.tracks[(size_t) t].settings.channelColour = t;
 
@@ -256,7 +262,8 @@ juce::String ProjectState::toJson() const
         auto* to = trackVar.getDynamicObject();
         to->setProperty ("index", t + 1);
         to->setProperty ("name", track.name);
-        to->setProperty ("file", "Pista " + juce::String (t + 1) + ".wav");
+        to->setProperty ("file", track.audioFile.isNotEmpty() ? track.audioFile
+                                                              : defaultAudioFileName (t));
         to->setProperty ("sampleRate", sampleRate);
         to->setProperty ("bitDepth", bitDepth);
         to->setProperty ("channels", 2);
@@ -333,6 +340,7 @@ bool ProjectState::fromJson (const juce::String& json)
     {
         tracks[(size_t) t] = TrackState {};
         tracks[(size_t) t].name = defaultTrackName (t);
+        tracks[(size_t) t].audioFile = defaultAudioFileName (t);
         tracks[(size_t) t].settings.channelColour = t;
         tracks[(size_t) t].settings.inputSource = t % 2;
     }
@@ -379,6 +387,10 @@ bool ProjectState::fromJson (const juce::String& json)
             {
                 auto& track = tracks[(size_t) i];
                 track.name = readString (*item, "name", defaultTrackName (i));
+
+                const auto storedFile = juce::File (readString (*item, "file", {})).getFileName();
+                track.audioFile = storedFile.isNotEmpty() ? storedFile : defaultAudioFileName (i);
+
                 track.durationSeconds = juce::jmax (0.0, readNumber (*item, "durationSeconds", 0.0));
 
                 if (auto* p = item->getProperty ("parameters").getDynamicObject())

@@ -261,6 +261,116 @@ private:
     bool hover { false };
 };
 
+/** Tiny left/right arrow button placed right below the channel name recess:
+    moves that channel one position by swapping it with its neighbour. */
+class ChannelMoveButton final : public juce::Component,
+                                public juce::SettableTooltipClient
+{
+public:
+    explicit ChannelMoveButton (int moveDirection)
+        : direction (moveDirection < 0 ? -1 : 1)
+    {
+        setTooltip (direction < 0
+                        ? "Move channel left (swap with the channel on the left)"
+                        : "Move channel right (swap with the channel on the right)");
+        setMouseCursor (juce::MouseCursor::PointingHandCursor);
+    }
+
+    void setCanMove (bool shouldAllow)
+    {
+        if (canMove != shouldAllow)
+        {
+            canMove = shouldAllow;
+            pressed = false;
+            setMouseCursor (canMove ? juce::MouseCursor::PointingHandCursor
+                                    : juce::MouseCursor::NormalCursor);
+            repaint();
+        }
+    }
+
+    std::function<void()> onClick;
+
+    void paint (juce::Graphics& g) override
+    {
+        const auto area = getLocalBounds().toFloat().reduced (0.5f);
+        const auto cream = theme::light::cream;
+        const bool hot = canMove && hover;
+
+        g.setColour (juce::Colours::black.withAlpha (canMove ? (pressed && hot ? 0.46f : 0.30f)
+                                                             : 0.16f));
+        g.fillRoundedRectangle (area, 4.0f);
+
+        g.setColour (cream.withAlpha (canMove ? (hot ? 0.80f : 0.42f) : 0.16f));
+        g.drawRoundedRectangle (area, 4.0f, 1.0f);
+
+        const float cx = area.getCentreX();
+        const float cy = area.getCentreY();
+        const float s = 3.6f;
+        juce::Path arrow;
+
+        if (direction < 0)
+        {
+            arrow.startNewSubPath (cx + s * 0.65f, cy - s);
+            arrow.lineTo (cx - s * 0.55f, cy);
+            arrow.lineTo (cx + s * 0.65f, cy + s);
+        }
+        else
+        {
+            arrow.startNewSubPath (cx - s * 0.65f, cy - s);
+            arrow.lineTo (cx + s * 0.55f, cy);
+            arrow.lineTo (cx - s * 0.65f, cy + s);
+        }
+
+        arrow.closeSubPath();
+        g.setColour (cream.withAlpha (canMove ? (hot ? 0.98f : 0.84f) : 0.26f));
+        g.fillPath (arrow);
+    }
+
+    void mouseEnter (const juce::MouseEvent&) override
+    {
+        if (canMove)
+        {
+            hover = true;
+            repaint();
+        }
+    }
+
+    void mouseExit (const juce::MouseEvent&) override
+    {
+        hover = false;
+        pressed = false;
+        repaint();
+    }
+
+    void mouseDown (const juce::MouseEvent&) override
+    {
+        if (! canMove)
+            return;
+
+        pressed = true;
+        repaint();
+    }
+
+    void mouseUp (const juce::MouseEvent& e) override
+    {
+        if (! canMove)
+            return;
+
+        const bool wasPressed = pressed;
+        pressed = false;
+        repaint();
+
+        if (wasPressed && getLocalBounds().contains (e.getPosition()) && onClick != nullptr)
+            onClick();
+    }
+
+private:
+    int direction { 1 };
+    bool canMove { true };
+    bool hover { false };
+    bool pressed { false };
+};
+
 TrackStrip::TrackStrip (int trackIndex, Parameters& parameters)
     : index (trackIndex),
       params (parameters),
@@ -402,6 +512,23 @@ TrackStrip::TrackStrip (int trackIndex, Parameters& parameters)
             onEditFinished();
     };
     addAndMakeVisible (*colourBadge);
+
+    moveLeftButton = std::make_unique<ChannelMoveButton> (-1);
+    moveRightButton = std::make_unique<ChannelMoveButton> (1);
+    moveLeftButton->setCanMove (index > 0);
+    moveRightButton->setCanMove (index < numTracks - 1);
+    moveLeftButton->onClick = [this]
+    {
+        if (onMoveRequested != nullptr)
+            onMoveRequested (index, -1);
+    };
+    moveRightButton->onClick = [this]
+    {
+        if (onMoveRequested != nullptr)
+            onMoveRequested (index, 1);
+    };
+    addAndMakeVisible (*moveLeftButton);
+    addAndMakeVisible (*moveRightButton);
 
     juce::ignoreUnused (tp);
     applySkin();
@@ -657,6 +784,22 @@ void TrackStrip::resized()
 
     nameLabel.setBounds (toRect (labelX, winY, juce::jmax (20.0f, badgeX - 4.0f - labelX), winH));
     inputBadge.setBounds (toRect (badgeX, winY + (winH - badgeH) * 0.5f, badgeW, badgeH));
+
+    // Channel move arrows right below the name/source display, centred on it
+    // and sitting in the gap above the INPUT/HPF knobs.
+    const float arrowW = 22.0f;
+    const float arrowH = 13.0f;
+    const float arrowGap = 4.0f;
+    const float arrowY = winY + winH + 2.0f;
+    const float arrowCentre = winX + winW * 0.5f;
+
+    if (moveLeftButton != nullptr)
+        moveLeftButton->setBounds (toRect (arrowCentre - arrowGap * 0.5f - arrowW,
+                                           arrowY, arrowW, arrowH));
+
+    if (moveRightButton != nullptr)
+        moveRightButton->setBounds (toRect (arrowCentre + arrowGap * 0.5f,
+                                            arrowY, arrowW, arrowH));
 
     const juce::Rectangle<float> badgeLocal (winX + numberBadgeInset,
                                              winY + (winH - numberBadgeSize) * 0.5f,

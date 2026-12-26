@@ -12,6 +12,7 @@ namespace seis
 {
 
 class ChannelColourBadge;
+class ChannelMoveButton;
 
 /** One channel strip of the mixer: name, input source, trim, high-pass,
     3-band EQ, compressor + GR LEDs, reverb send, pan, REC/MUTE/SOLO,
@@ -37,6 +38,8 @@ public:
     std::function<void()> onEditFinished;
     std::function<void (int)> onContextMenu;
     std::function<void (int, int)> onSourceChanged;
+    /** (channel slot, direction -1 left / +1 right) from the arrows under the name. */
+    std::function<void (int, int)> onMoveRequested;
 
     void paint (juce::Graphics&) override;
     void resized() override;
@@ -51,6 +54,8 @@ private:
     InlineName nameLabel;
     InputBadge inputBadge;
     std::unique_ptr<ChannelColourBadge> colourBadge;
+    std::unique_ptr<ChannelMoveButton> moveLeftButton;
+    std::unique_ptr<ChannelMoveButton> moveRightButton;
 
     Knob inputKnob;
     Knob hpKnob;

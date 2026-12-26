@@ -230,6 +230,18 @@ public:
     // ---- Project folder and tracks -----------------------------------------
     void setProjectFolder (const juce::File& folder) { projectFolder = folder; }
     juce::File getProjectFolder() const { return projectFolder; }
+    /** Base WAV file name of the channel currently occupying a slot. */
+    void setTrackBaseFileName (int track, const juce::String& fileName);
+    juce::String getTrackBaseFileName (int track) const;
+    /** Swaps every per-channel element (raw audio, extra layers, clips and
+        base file identity) between two mixer positions; files on disk are
+        not renamed because the base file name travels with the channel. */
+    void swapTrackSlots (int a, int b);
+    /** Reorders the engine slots so their base file identities match the
+        desired list (used by undo/redo of channel moves). Returns false and
+        leaves the engine untouched when the lists are not a permutation. */
+    bool reorderTracksByBaseFiles (const std::array<juce::String, numTracks>& desiredBaseFiles);
+
     juce::File wavFileForTrack (int track) const;
     juce::File wavFileForLayer (int track, int layer) const;
     /** Metadata for the extra (punch/overdub) layers of a track (indices >= 1). */
@@ -401,6 +413,8 @@ private:
     void mixTransportSounds (float* left, float* right, int numSamples, double deviceSampleRate) noexcept;
 
     class SaveThread;
+    juce::String baseFileNameForSlot (int track) const;
+    void swapTrackSlotsLocked (int a, int b);
     void beginSaveTracks (const std::vector<int>& list);
     void beginSaveTargets (const std::vector<SaveTarget>& targets);
     void beginSaveOfArmedTracks();
@@ -415,6 +429,9 @@ private:
     std::array<TrackAudio, numTracks> tracks;
     std::array<std::vector<ExtraLayer>, numTracks> extraLayers;
     std::array<std::vector<TrackClip>, numTracks> trackClips;
+    // Channel identity for base WAV files ("Pista N.wav"); travels with the
+    // channel when positions are swapped, while files stay on disk.
+    std::array<juce::String, numTracks> baseFileNames;
 
     // Protects structural changes of the track buffers against the callback.
     // The callback uses a try-lock and simply outputs silence when the message

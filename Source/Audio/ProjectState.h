@@ -15,6 +15,11 @@ namespace seis
 struct TrackState
 {
     juce::String name;
+    /** Base WAV file name inside the project folder ("Pista N.wav" by default).
+        It is a channel identity: swapping channel positions carries this name
+        (and the layer file names) with the channel, so audio files never need
+        to be renamed on disk. */
+    juce::String audioFile;
     double durationSeconds { 0.0 };
     TrackSettings settings;
     std::vector<TrackClip> clips;
@@ -68,6 +73,7 @@ struct ProjectState
     static juce::File defaultProjectFolder();
     static juce::File appDataFolder();
     static juce::String defaultTrackName (int index);
+    static juce::String defaultAudioFileName (int index);
 
     juce::String toJson() const;
     bool fromJson (const juce::String& json);

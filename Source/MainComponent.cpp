@@ -395,6 +395,10 @@ public:
             {
                 owner.trackSourceChanged (index, source);
             };
+            strip->onMoveRequested = [this] (int slot, int direction)
+            {
+                owner.moveChannel (slot, direction);
+            };
         }
 
         master.onParameterChanged = [this] { owner.parametersChanged(); };
@@ -1867,6 +1871,7 @@ ProjectState MainComponent::captureHistoryState()
     for (int t = 0; t < numTracks; ++t)
     {
         auto& track = state.tracks[(size_t) t];
+        track.audioFile = engine.getTrackBaseFileName (t);
         track.durationSeconds = engine.getTrackDurationSeconds (t);
         track.settings = parameters.tracks[(size_t) t].snapshot();
         track.layers = engine.getTrackLayers (t);
@@ -2475,6 +2480,24 @@ void MainComponent::applyHistoryState (const HistoryEntry& entry)
     }
 
     project = state;
+
+    // Channel moves (and their undo/redo) change only the slot order while
+    // audio files keep their identity names: reorder the engine slots so the
+    // raw audio/layers/clips match the restored project order before applying
+    // any audio snapshots.
+    {
+        std::array<juce::String, numTracks> desiredBaseFiles;
+
+        for (int t = 0; t < numTracks; ++t)
+        {
+            const auto& name = project.tracks[(size_t) t].audioFile;
+            desiredBaseFiles[(size_t) t] = name.isNotEmpty()
+                                               ? name
+                                               : ProjectState::defaultAudioFileName (t);
+        }
+
+        engine.reorderTracksByBaseFiles (desiredBaseFiles);
+    }
 
     if (const auto folderName = projectFolder.getFileName(); folderName.isNotEmpty())
         project.projectName = folderName;
@@ -3110,7 +3133,13 @@ void MainComponent::loadProject (const juce::File& requested, bool isInitial)
 
     for (int t = 0; t < numTracks; ++t)
     {
-        const auto wav = folder.getChildFile ("Pista " + juce::String (t + 1) + ".wav");
+        const auto baseName = project.tracks[(size_t) t].audioFile.isNotEmpty()
+                                  ? project.tracks[(size_t) t].audioFile
+                                  : ProjectState::defaultAudioFileName (t);
+        project.tracks[(size_t) t].audioFile = baseName;
+        engine.setTrackBaseFileName (t, baseName);
+
+        const auto wav = folder.getChildFile (baseName);
 
         if (wav.existsAsFile())
         {
@@ -3221,6 +3250,7 @@ void MainComponent::saveProjectNow()
     for (int t = 0; t < numTracks; ++t)
     {
         auto& track = project.tracks[(size_t) t];
+        track.audioFile = engine.getTrackBaseFileName (t);
         track.durationSeconds = engine.getTrackDurationSeconds (t);
         track.settings = parameters.tracks[(size_t) t].snapshot();
         track.settings.armed = false;
@@ -3548,6 +3578,72 @@ void MainComponent::trackSourceChanged (int index, int source)
     {
         setAmpPanelOpen (false);
     }
+}
+
+void MainComponent::moveChannel (int slot, int direction)
+{
+    if (mode != Mode::live || stage == nullptr)
+        return;
+
+    const int other = slot + direction;
+
+    if (slot < 0 || slot >= numTracks || other < 0 || other >= numTracks
+        || direction == 0)
+        return;
+
+    if (exporting)
+    {
+        stage->toolbar.setStatus ("Wait for the export to finish", theme::colours::coral);
+        return;
+    }
+
+    if (engine.getTransportState() == TransportState::recording)
+    {
+        stage->toolbar.setStatus ("Stop recording before moving channels", theme::colours::coral);
+        return;
+    }
+
+    if (engine.isSavingTracks())
+    {
+        stage->toolbar.setStatus ("Wait for the tracks to finish saving", theme::colours::coral);
+        return;
+    }
+
+    const int a = slot;
+    const int b = other;
+
+    // Move every per-channel element: project track state (name, clips,
+    // layers, colour, audio file identity), live parameters and engine audio.
+    std::swap (project.tracks[(size_t) a], project.tracks[(size_t) b]);
+
+    const auto settingsA = parameters.tracks[(size_t) a].snapshot();
+    const auto settingsB = parameters.tracks[(size_t) b].snapshot();
+    parameters.tracks[(size_t) a].apply (settingsB);
+    parameters.tracks[(size_t) b].apply (settingsA);
+
+    engine.swapTrackSlots (a, b);
+
+    project.tracks[(size_t) a].audioFile = engine.getTrackBaseFileName (a);
+    project.tracks[(size_t) b].audioFile = engine.getTrackBaseFileName (b);
+
+    recordHistoryStep ("channel-move", false);
+    markProjectDirty();
+
+    syncUiFromParameters();
+    syncWaveformMarkers();
+    updateMarkerUi();
+    syncClipOverlay (engine.getTransportState());
+
+    peaksDirty = true;
+    rawPeaksDirty = true;
+    overviewTimeline = -1.0;
+    lastOverviewMs = 0.0;
+    mixPeaks.clear();
+
+    saveProjectNow();
+
+    stage->toolbar.setStatus ("Channel moved to position " + juce::String (b + 1),
+                              theme::colours::mute);
 }
 
 void MainComponent::toggleSettingsPanel()

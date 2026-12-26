@@ -1325,6 +1325,29 @@ juce::String runClipsSelfTest()
                    + ", legacy=" + juce::String ((int) legacyOk));
     }
 
+    report << "\n[Channel order]\n";
+    {
+        auto state = seis::ProjectState::defaultForFolder (juce::File ("SeisMoveTest"));
+        bool defaultsOk = true;
+
+        for (int t = 0; t < seis::numTracks; ++t)
+            defaultsOk = defaultsOk
+                         && state.tracks[(size_t) t].audioFile
+                                == seis::ProjectState::defaultAudioFileName (t);
+
+        std::swap (state.tracks[0], state.tracks[1]);
+        seis::ProjectState loaded;
+        const bool roundTrip = loaded.fromJson (state.toJson())
+                               && loaded.tracks[0].audioFile == "Pista 2.wav"
+                               && loaded.tracks[1].audioFile == "Pista 1.wav"
+                               && loaded.tracks[0].name == "Ch 2"
+                               && loaded.tracks[0].settings.channelColour == 1;
+
+        check ("channel audio file identity moves with swapped positions",
+               defaultsOk && roundTrip,
+               "pos1=" + loaded.tracks[0].audioFile + ", pos2=" + loaded.tracks[1].audioFile);
+    }
+
     report << "\nOVERALL: " << (allOk ? "OK" : "FAIL") << "\n";
     return report;
 }

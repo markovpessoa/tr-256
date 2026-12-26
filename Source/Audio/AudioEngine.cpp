@@ -62,10 +62,14 @@ namespace
         return juce::jmax (0, desired - current);
     }
 
-    juce::String defaultLayerFileName (int track, int layer) noexcept
+    juce::String defaultLayerFileNameForBase (const juce::String& baseFileName, int layer)
     {
-        return "Pista " + juce::String (track + 1)
-               + " camada " + juce::String (layer) + ".wav";
+        auto stem = juce::File (baseFileName).getFileNameWithoutExtension();
+
+        if (stem.isEmpty())
+            stem = "Pista";
+
+        return stem + " camada " + juce::String (layer) + ".wav";
     }
 
     bool decodeClickSound (const char* data, int size,
@@ -1299,7 +1303,7 @@ juce::String AudioEngine::toggleRecording()
             auto& pending = pendingPunchLayers[(size_t) t];
             pending.index = getNextLayerIndex (t);
             pending.offsetSamples = positionSample;
-            pending.fileName = defaultLayerFileName (t, pending.index);
+            pending.fileName = defaultLayerFileNameForBase (baseFileNameForSlot (t), pending.index);
             pending.audio = std::make_unique<TrackAudio>();
             pending.audio->setSampleRate (sr);
 
@@ -1369,7 +1373,7 @@ juce::String AudioEngine::beginPunchRecording (double punchPointSeconds, double 
         auto& pending = pendingPunchLayers[(size_t) t];
         pending.index = getNextLayerIndex (t);
         pending.offsetSamples = captureStartSample;
-        pending.fileName = defaultLayerFileName (t, pending.index);
+        pending.fileName = defaultLayerFileNameForBase (baseFileNameForSlot (t), pending.index);
         pending.audio = std::make_unique<TrackAudio>();
         pending.audio->setSampleRate (sr);
 
@@ -1833,8 +1837,9 @@ void AudioEngine::saveEditedLayers (const std::vector<EditedLayerSave>& layers)
                                      : projectFolder.getChildFile (
                                            request.fileName.isNotEmpty()
                                                ? request.fileName
-                                               : defaultLayerFileName (request.track,
-                                                                       request.layer));
+                                               : defaultLayerFileNameForBase (
+                                                     baseFileNameForSlot (request.track),
+                                                     request.layer));
 
         SaveTarget target;
         target.track = request.track;
@@ -1886,7 +1891,7 @@ bool AudioEngine::trackLayerMatches (int track, int layer, const TrackAudio& aud
             {
                 const auto currentName = extra.fileName.isNotEmpty()
                                              ? extra.fileName
-                                             : defaultLayerFileName (track, layer);
+                                             : defaultLayerFileNameForBase (baseFileNameForSlot (track), layer);
 
                 if (currentName != fileName)
                     return false;
@@ -1942,7 +1947,9 @@ void AudioEngine::replaceTrackAudio (int track, int layer, std::unique_ptr<Track
         restored.audio = std::move (audio);
         restored.audio->setSampleRate (sr);
         restored.offsetSamples = offsetSamples;
-        restored.fileName = fileName.isNotEmpty() ? fileName : defaultLayerFileName (track, layer);
+        restored.fileName = fileName.isNotEmpty()
+                                ? fileName
+                                : defaultLayerFileNameForBase (baseFileNameForSlot (track), layer);
         layers.push_back (std::move (restored));
         std::sort (layers.begin(), layers.end(),
                    [] (const ExtraLayer& a, const ExtraLayer& b) { return a.index < b.index; });
@@ -2567,9 +2574,121 @@ void AudioEngine::audioDeviceIOCallbackWithContext (const float* const* inputCha
 // Tracks
 // ---------------------------------------------------------------------------
 
+juce::String AudioEngine::baseFileNameForSlot (int track) const
+{
+    const int t = juce::jlimit (0, numTracks - 1, track);
+    const auto& stored = baseFileNames[(size_t) t];
+    return stored.isNotEmpty() ? stored : ("Pista " + juce::String (t + 1) + ".wav");
+}
+
+void AudioEngine::setTrackBaseFileName (int track, const juce::String& fileName)
+{
+    if (track < 0 || track >= numTracks)
+        return;
+
+    const juce::SpinLock::ScopedLockType lock (structuralLock);
+    const auto clean = juce::File (fileName).getFileName();
+    baseFileNames[(size_t) track] = clean.isNotEmpty()
+                                        ? clean
+                                        : ("Pista " + juce::String (track + 1) + ".wav");
+}
+
+juce::String AudioEngine::getTrackBaseFileName (int track) const
+{
+    if (track < 0 || track >= numTracks)
+        return {};
+
+    const juce::SpinLock::ScopedLockType lock (structuralLock);
+    return baseFileNameForSlot (track);
+}
+
+void AudioEngine::swapTrackSlotsLocked (int a, int b)
+{
+    if (a == b || a < 0 || a >= numTracks || b < 0 || b >= numTracks)
+        return;
+
+    const auto nameA = baseFileNameForSlot (a);
+    const auto nameB = baseFileNameForSlot (b);
+
+    tracks[(size_t) a].swapWith (tracks[(size_t) b]);
+    extraLayers[(size_t) a].swap (extraLayers[(size_t) b]);
+    trackClips[(size_t) a].swap (trackClips[(size_t) b]);
+    baseFileNames[(size_t) a] = nameB;
+    baseFileNames[(size_t) b] = nameA;
+
+    ampSims[(size_t) a].reset();
+    ampSims[(size_t) b].reset();
+    ampPostFx[(size_t) a].reset();
+    ampPostFx[(size_t) b].reset();
+}
+
+void AudioEngine::swapTrackSlots (int a, int b)
+{
+    if (a == b || a < 0 || a >= numTracks || b < 0 || b >= numTracks)
+        return;
+
+    const juce::SpinLock::ScopedLockType lock (structuralLock);
+    swapTrackSlotsLocked (a, b);
+}
+
+bool AudioEngine::reorderTracksByBaseFiles (const std::array<juce::String, numTracks>& desiredBaseFiles)
+{
+    const juce::SpinLock::ScopedLockType lock (structuralLock);
+
+    std::array<juce::String, numTracks> desired;
+
+    for (int t = 0; t < numTracks; ++t)
+    {
+        const auto clean = juce::File (desiredBaseFiles[(size_t) t]).getFileName();
+        desired[(size_t) t] = clean.isNotEmpty()
+                                  ? clean
+                                  : ("Pista " + juce::String (t + 1) + ".wav");
+    }
+
+    // Validate the permutation first so a mismatch never leaves the engine
+    // partially reordered.
+    std::array<bool, numTracks> used {};
+
+    for (int t = 0; t < numTracks; ++t)
+    {
+        int found = -1;
+
+        for (int s = 0; s < numTracks; ++s)
+        {
+            if (! used[(size_t) s] && baseFileNameForSlot (s) == desired[(size_t) t])
+            {
+                found = s;
+                break;
+            }
+        }
+
+        if (found < 0)
+            return false;
+
+        used[(size_t) found] = true;
+    }
+
+    for (int t = 0; t < numTracks; ++t)
+    {
+        if (baseFileNameForSlot (t) == desired[(size_t) t])
+            continue;
+
+        for (int s = t + 1; s < numTracks; ++s)
+        {
+            if (baseFileNameForSlot (s) == desired[(size_t) t])
+            {
+                swapTrackSlotsLocked (t, s);
+                break;
+            }
+        }
+    }
+
+    return true;
+}
+
 juce::File AudioEngine::wavFileForTrack (int track) const
 {
-    return projectFolder.getChildFile ("Pista " + juce::String (track + 1) + ".wav");
+    return projectFolder.getChildFile (baseFileNameForSlot (track));
 }
 
 juce::File AudioEngine::wavFileForLayer (int track, int layer) const
@@ -2585,12 +2704,12 @@ juce::File AudioEngine::wavFileForLayer (int track, int layer) const
             {
                 return projectFolder.getChildFile (extra.fileName.isNotEmpty()
                                                         ? extra.fileName
-                                                        : defaultLayerFileName (track, layer));
+                                                        : defaultLayerFileNameForBase (baseFileNameForSlot (track), layer));
             }
         }
     }
 
-    return projectFolder.getChildFile (defaultLayerFileName (track, layer));
+    return projectFolder.getChildFile (defaultLayerFileNameForBase (baseFileNameForSlot (track), layer));
 }
 
 std::vector<TrackLayerInfo> AudioEngine::getTrackLayers (int track) const
@@ -2610,7 +2729,7 @@ std::vector<TrackLayerInfo> AudioEngine::getTrackLayers (int track) const
         info.index = extra.index;
         info.file = extra.fileName.isNotEmpty()
                         ? extra.fileName
-                        : defaultLayerFileName (track, extra.index);
+                        : defaultLayerFileNameForBase (baseFileNameForSlot (track), extra.index);
         info.offsetSeconds = (double) extra.offsetSamples / sr;
         result.push_back (info);
     }
@@ -2702,7 +2821,7 @@ bool AudioEngine::loadTrackLayer (int track, int layerIndex, const juce::File& w
     layer.offsetSamples = (juce::int64) std::llround (juce::jmax (0.0, offsetSeconds) * sr);
     layer.fileName = wavFile.getFileName().isNotEmpty()
                          ? wavFile.getFileName()
-                         : defaultLayerFileName (track, layerIndex);
+                         : defaultLayerFileNameForBase (baseFileNameForSlot (track), layerIndex);
     layer.audio = std::move (audio);
 
     {
