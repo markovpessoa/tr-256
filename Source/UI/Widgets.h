@@ -4,6 +4,7 @@
 
 #include <juce_gui_basics/juce_gui_basics.h>
 
+#include "Audio/MixSettings.h"
 #include "Skin3D.h"
 #include "Theme.h"
 
@@ -379,7 +380,7 @@ class InputBadge final : public juce::Component,
 public:
     InputBadge();
 
-    static constexpr int numSources = 11;
+    static constexpr int numSources = numSourceOptions;
 
     static const juce::String& sourceLabel (int source);
 

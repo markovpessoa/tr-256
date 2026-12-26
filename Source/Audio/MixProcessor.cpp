@@ -288,7 +288,8 @@ void MixProcessor::processBlock (const MixSnapshot& snapshot,
         const float inputTarget = inputGainForKnob (s.inputGain);
         const float fader = faderGainForValue (s.fader);
         const float angle = clamp01 (s.pan) * pi * 0.5f;
-        const bool stereo = s.inputSource >= 2;
+        // Amp models are mono sources (dual-mono output), same pan law as IN1/IN2.
+        const bool stereo = s.inputSource >= 2 && ! isAmpSource (s.inputSource);
         float targetL, targetR;
 
         if (stereo)

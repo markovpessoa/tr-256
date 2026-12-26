@@ -29,11 +29,13 @@ Cada pista tem:
   cores escuras no Light e texto escuro sobre cores vivas no Analog_01); o
   nome continua em **laranja** e vem seguido do **badge de fonte de
   entrada** (`IN1`, `IN2`, `IN1+2`, `PIANO`, `S.PIANO`, `S.BASS`, `KICK`,
-  `SNARE`, `HI-HAT`, `TOMS`, `CYMBAL`) com uma pequena seta (chevron): clique
-  abre um **menu dropdown compacto** com os grupos **INPUTS**, **INSTRUMENTS**
-  e **DRUMS** para escolher de qual entrada do dispositivo ou instrumento
+  `SNARE`, `HI-HAT`, `TOMS`, `CYMBAL`, `CLEAN`, `CRUNCH`, `LEAD`,
+  `BASS`) com uma pequena seta (chevron): clique
+  abre um **menu dropdown compacto** com os grupos **INPUTS**, **INSTRUMENTS**,
+  **DRUMS** e **AMPS** para escolher de qual entrada do dispositivo, instrumento
   virtual (piano sintetizado, piano sampleado, baixo sampleado ou um dos cinco
-  instrumentos de bateria GM) a pista grava. O item atual fica marcado com um
+  instrumentos de bateria GM) ou simulador de amplificador (CLEAN, CRUNCH, LEAD
+  ou BASS) a pista grava/monitora. O item atual fica marcado com um
   ponto azul e `Esc`/clique fora cancela sem alterar a fonte.
 - **ENTRADA**: trim de 0 a +24 dB (0,5 = 0 dB). Como no Tape Recorder, o ganho
   **não** é impresso no WAV cru; vale para monitoração e exportação.
@@ -761,6 +763,47 @@ a 1 brilhante; damping do Freeverb), no painel **em cima do master**.
   instrumentos continuam sendo gravados nas pistas armadas, mas não são
   monitorados ao vivo.
 
+### Simuladores de amplificador (AMPS)
+
+- O menu dropdown do badge de fonte ganhou o grupo **AMPS** com quatro
+  modelos: **CLEAN**, **CRUNCH**, **LEAD** e **BASS** (`inputSource`
+  `11`..`14`). O modelo escolhido e a fonte da pista: ele recebe uma entrada
+  fisica mono (**IN1** por padrao, **IN2** opcional) e passa por um DSP
+  minimo por pista (`AmpSim.h/.cpp`, sem alocacao, locks ou chamadas virtuais
+  no callback de audio), na ordem drive -> saturacao assimetrica (`tanh`) ->
+  DC blocker -> tone stack de 4 bandas (graves, medios, agudos e presence) ->
+  filtro de gabinete (HP de 2a ordem + LP de 4a ordem, opcional) -> master.
+  CLEAN tem ganho baixo e quebra suave; CRUNCH e LEAD tem scoop de medios
+  embutido (mais ganho no LEAD); BASS usa filtro de gabinete mais escuro
+  (LP ~3 kHz, HP ~45 Hz). O sinal processado e monitorado e gravado como
+  qualquer fonte virtual: a captura continua nao destrutiva (camada base so
+  em pista vazia; nova camada `Pista N camada K.wav` em pista com conteudo,
+  punch ou overdub), e o WAV recebe o som do amp ja processado.
+- O painel **AMP SIMULATOR** aparece no painel lateral direito (mesmo slot
+  441 x 1080 e arte `Painel-lateral.png` de PROJECT/LYRICS; o canvas cresce
+  para 2261 x 1080 e a janela alarga mantendo a escala). Ele abre
+  automaticamente ao escolher um modelo em **AMPS** no dropdown do canal e
+  mostra um cabecote de amplificador desenhado em vetor, abas **CH 1**..
+  **CH 6** para trocar o canal editado, seis knobs (**GAIN**, **BASS**,
+  **MID**, **TREBLE**, **PRESENCE**, **MASTER**) e os botoes **IN 1**/
+  **IN 2** (entrada fisica do amp), **CAB** (liga/desliga o filtro de
+  gabinete) e **BYPASS** (passa a entrada crua sem processar). Fechar pelo
+  **X**; reabrir pelo botao direito no nome da pista > **Amp simulator
+  panel**. Trocar a fonte do canal editado para uma fonte que nao seja amp
+  fecha o painel; as abas permitem abrir os ajustes de qualquer canal mesmo
+  quando ele ainda nao usa amp. O modelo atual do canal aparece no titulo,
+  no grille e no badge da pista (ex.: `CLEAN`, `CRUNCH`, `LEAD`, `BASS`).
+- Os ajustes do amp sao **por canal** (nao por take) e ficam guardados no
+  `.rec` mesmo quando outra fonte esta selecionada na pista: `ampGain`
+  (padrao 0.45), `ampBass`/`ampMid`/`ampTreble`/`ampPresence` (0.5),
+  `ampMaster` (0.6), `ampCab` (true), `ampBypass` (false) e `ampInput`
+  (0 = IN1, 1 = IN2), todos normalizados 0..1 exceto os botoes/entrada.
+  Alteracoes de knobs e botoes entram no undo/redo junto com os demais
+  parametros da pista (e a troca de fonte tambem); como o amp e a propria
+  fonte, nao ha um botao de ligar/desligar fora do undo. As cores seguem o
+  skin ativo e o `colors.json` (F5 recarrega). O painel e puramente visual
+  (sem VST/AU/CLAP, IRs, oversampling ou MIDI).
+
 ### Projeto e arquivos
 
 - Pasta de projeto (padrão `Documentos/Seis/Meu Projeto`, lembrada em
@@ -771,11 +814,12 @@ a 1 brilhante; damping do Freeverb), no painel **em cima do master**.
   - `Pista N camada K.wav` — camadas adicionais (punch ou overdub não
     destrutivo; K = 1, 2, ...; 24-bit estéreo), com sample 0 no offset de
     captura salvo no `.rec`;
-  - `<nome da pasta>.rec` — projeto JSON (formato `SeisProject`, schema 3) com
+  - `<nome da pasta>.rec` — projeto JSON (formato `SeisProject`, schema 4) com
     nome, taxa, parâmetros de todas as pistas (knobs/pan/fader/mute/solo/fonte),
     clipes (`clips`, com `layer` e `sourceStart`), camadas adicionais (`layers`:
     índice, arquivo e `offsetSeconds`), master, reverb, metrônomo e durações.
-    Autosave ~0,8 s após cada alteração e ao sair; projetos schema 1 e 2
+    Campos opcionais por pista do amp: `ampGain`, `ampBass`, `ampMid`, `ampTreble`, `ampPresence`, `ampMaster`, `ampCab`, `ampBypass` e `ampInput`.
+    Autosave ~0,8 s após cada alteração e ao sair; projetos schema 1, 2 e 3
     continuam compatíveis (sem `layer` = camada 0; sem `sourceStart` =
     `sourceStart = start`);
   - `Mix/<projeto> (mix).wav` — exportações;
@@ -1219,6 +1263,13 @@ $cmake = "C:\Program Files\Microsoft Visual Studio\18\Community\Common7\IDE\Comm
   mover/aparar preservando o mapeamento de origem, fatiar, duplicar, desvio de
   compassos ocupados e limites entre clipes vizinhos, sem dispositivo de áudio):
   `& ".\build\windows-vs2026\bin\Seis.exe" --clips-selftest`
+- Autoteste do simulador de amplificador (gera `amp-selftest.txt` com os
+  quatro modelos, bypass, filtro de gabinete, ganho/master/treble/bass, DC
+  blocker e valores finitos, sem dispositivo de audio):
+  `& ".\build\windows-vs2026\bin\Seis.exe" --amp-selftest`
+- Para rodar um autoteste ou uma instância de teste ao lado de um Seis já
+  aberto, acrescente `--allow-multiple` (sem essa opção o app continua com
+  instância única).
 - Build de Debug: `& $cmake --build --preset windows-vs2026-debug`.
 
 ---
@@ -1247,7 +1298,10 @@ $cmake = "C:\Program Files\Microsoft Visual Studio\18\Community\Common7\IDE\Comm
    e gravado como qualquer outra entrada. Para uma **bateria completa**, use o
    menu **DRUMS** e arme cinco pistas com `KICK`, `SNARE`, `HI-HAT`, `TOMS` e
    `CYMBAL`: o mesmo fluxo MIDI toca os cinco instrumentos separados no mapa GM
-   e cada pista grava o seu (a sexta pista fica livre).
+   e cada pista grava o seu (a sexta pista fica livre). Para guitarra ou baixo,
+   escolha `CLEAN`, `CRUNCH`, `LEAD` ou `BASS` no grupo **AMPS** do badge: o
+   painel lateral do amplificador abre com o cabeçote e os controles do canal
+   (veja a seção de simuladores de amplificador acima).
 4. Para overdub: deixe a pista armada e pressione **PLAY** (ou `R` a partir
    da posição desejada). As outras pistas tocam e a pista armada grava ao vivo
    no ponto do playhead. Use o clique na waveform ou REW/FFW para posicionar.
@@ -1273,7 +1327,7 @@ $cmake = "C:\Program Files\Microsoft Visual Studio\18\Community\Common7\IDE\Comm
 ```json
 {
   "format": "SeisProject",
-  "schemaVersion": 3,
+  "schemaVersion": 4,
   "name": "Meu Projeto",
   "sampleRate": 44100.0,
   "bitDepth": 24,
@@ -1302,7 +1356,10 @@ $cmake = "C:\Program Files\Microsoft Visual Studio\18\Community\Common7\IDE\Comm
                       "eqHigh": 0.5, "eqMid": 0.5, "eqLow": 0.5,
                       "compAmount": 0.3, "reverbSend": 0.2, "pan": 0.5,
                       "fader": 0.7, "mute": false, "solo": false,
-                      "inputSource": 0 } }
+                      "inputSource": 0,
+                      "ampGain": 0.45, "ampBass": 0.5, "ampMid": 0.5,
+                      "ampTreble": 0.5, "ampPresence": 0.5, "ampMaster": 0.6,
+                      "ampCab": true, "ampBypass": false, "ampInput": 0 } }
   ]
 }
 ```
@@ -1311,7 +1368,11 @@ Valores são as posições normalizadas dos controles (0..1); o mapeamento para
 ganho/dB/Hz está em `Source/Audio/MixSettings.h`. Em `inputSource`,
 `0`=IN1, `1`=IN2, `2`=IN1+2 (estéreo), `3`=PIANO (piano virtual sintetizado),
 `4`=S.PIANO (piano sampleado), `5`=S.BASS (baixo sampleado), `6`=KICK,
-`7`=SNARE, `8`=HI-HAT, `9`=TOMS e `10`=CYMBAL (instrumentos de bateria GM).
+`7`=SNARE, `8`=HI-HAT, `9`=TOMS e `10`=CYMBAL (instrumentos de bateria GM);
+`11`=CLEAN, `12`=CRUNCH, `13`=LEAD e `14`=BASS (simuladores de amplificador,
+com os campos opcionais por pista `ampGain`, `ampBass`, `ampMid`, `ampTreble`,
+`ampPresence`, `ampMaster`, `ampCab`, `ampBypass` e `ampInput`; ausentes em
+projetos antigos assumem os padroes).
 Em `clips`, `layer` é o índice da camada (0 = base `Pista N.wav`; 1, 2, ... =
 camadas de punch listadas em `layers`, com `offsetSeconds` = posição temporal
 do sample 0 do arquivo da camada). Em cada instante, a maior camada cujo clipe
@@ -1322,7 +1383,7 @@ movidos ou duplicados mantêm/ajustam esse valor para tocar o mesmo áudio no
 novo local sem alterar o WAV da camada. A linha do tempo pode passar da duração
 do WAV da camada quando um clipe duplicado cobre um trecho além dele (o motor
 lê o áudio da origem pelo `sourceStart`). Projetos schema 1 (sem
-`layers`/`layer`) e schema 2 (sem `sourceStart`) carregam com os padrões
+`layers`/`layer`), schema 2 (sem `sourceStart`) e schema 3 (sem os campos do amp) carregam com os padrões
 compatíveis (camada 0 e `sourceStart = start`).
 
 ---
@@ -1369,7 +1430,7 @@ gravador-6-pistas-v3.html            referência visual original
 preview.png                          prévia renderizada do skin Light
 preview-Analog_01.png                prévia renderizada do skin Analog_01
 Source/
-  Main.cpp                           JUCEApplication, janela com proporção travada, --render-preview, --skin light|analog_01, --metronome-selftest, --piano-selftest, --sampled-selftest, --drums-selftest, --clips-selftest
+  Main.cpp                           JUCEApplication, janela com proporção travada, --render-preview, --skin light|analog_01, --metronome-selftest, --piano-selftest, --sampled-selftest, --drums-selftest, --clips-selftest, --amp-selftest
   MainComponent.h/.cpp               Stage 1820x1080, troca de skin (Light/Analog_01), timer 60 Hz, projeto, autosave, histórico undo/redo (até 50 passos, Ctrl+Z/Ctrl+Y; takes de gravação/overdub e punch com snapshot de áudio base/camadas + clipes/parâmetros/letras/nomes/BPM-volume, preservando SOLO/MUTE/GRAVAR/EQ IN/IN-OUT/PUNCH/GRID/fit e metrônomo on/off), biblioteca de projetos (painel lateral, scan de subpastas, criar/trocar/apagar com confirmação e Backups), comandos, atalhos, IN/OUT/PUNCH IN/PUNCH OUT, clipes/Solo (mover, aparar, fatiar, duplicar, deletar)
   AppInfo.h
   Audio/
@@ -1381,15 +1442,16 @@ Source/
     ClipEditing.h/.cpp               edição pura de clipes: grid/snap ao compasso, mover, aparar, fatiar, duplicar, mapeamento timeline→origem e limites entre vizinhos da mesma camada
     TrackAudio.h/.cpp                buffer em chunks (16 384), leitura/escrita RT, resample, WAV load, picos, clearRange, clone profundo para snapshots de undo/redo
     VirtualPiano.h/.cpp              piano sintetizado embutido (juce::Synthesiser + vozes aditivas, 20 vozes, sustain CC64, fonte PIANO)
+    AmpSim.h/.cpp                     simulador de amp por pista (4 modelos CLEAN/CRUNCH/LEAD/BASS, drive/saturacao assimetrica, DC blocker, tone stack de 4 bandas, cab HP+LP, bypass/master; sem alocacao no callback)
     SampledInstrument.h/.cpp         instrumento sample-based leve (packs SEISPK01 em FLAC: Salamander Grand Piano V3 180 zonas/6 velocidades, Finger Bass YR 12 zonas e bateria MuldjordKit 892 zonas/5 packs; amostras em int16; modo melódico com pitch-shift, interpolação cúbica, velocity, sustain CC64 e release; modos drums/hiHat one-shot com round-robin aleatório por camada de velocidade e choke de hi-hat aberto; sem alocação no callback)
-    AudioEngine.h/.cpp               dispositivo (ASIO/WASAPI/DS), callback RT, MIDI In + buffers dos 8 instrumentos (PIANO/S.PIANO/S.BASS/KICK/SNARE/HI-HAT/TOMS/CYMBAL), camadas por pista (base + punch em WAVs próprios), resolução da camada mais alta por clipe (mapeamento sourceStart/duração incluindo fins de clipe em playback, picos e export, com crossfade de 10 ms nas bordas dos clipes de punch em camadas superiores), transporte, range IN/OUT, punch-in pré-roll/punch-out por amostra, MONITOR OUT atenuador (máx. 0 dB) suavizado e com teto −0,1 dBFS só na saída ao vivo, cliques e som de rolo REW/FFW em loop (Som_Rolo.wav externo ou roll.wav embutido), save em thread, snapshots de áudio (clone/substituição de camadas) e gravação/remoção de WAVs com backup em Backups para undo/redo
+    AudioEngine.h/.cpp               dispositivo (ASIO/WASAPI/DS), callback RT, MIDI In + buffers dos 8 instrumentos (PIANO/S.PIANO/S.BASS/KICK/SNARE/HI-HAT/TOMS/CYMBAL) e DSP dos 4 amps (CLEAN/CRUNCH/LEAD/BASS), camadas por pista (base + punch em WAVs próprios), resolução da camada mais alta por clipe (mapeamento sourceStart/duração incluindo fins de clipe em playback, picos e export, com crossfade de 10 ms nas bordas dos clipes de punch em camadas superiores), transporte, range IN/OUT, punch-in pré-roll/punch-out por amostra, MONITOR OUT atenuador (máx. 0 dB) suavizado e com teto −0,1 dBFS só na saída ao vivo, cliques e som de rolo REW/FFW em loop (Som_Rolo.wav externo ou roll.wav embutido), save em thread, snapshots de áudio (clone/substituição de camadas) e gravação/remoção de WAVs com backup em Backups para undo/redo
     Exporter.h/.cpp                  MixdownExporter: render offline pelo mesmo MixProcessor (respeita IN/OUT; não aplica MONITOR OUT)
-    ProjectState.h/.cpp              leitura/escrita do .rec (SeisProject schema 3, trimStart/trimEnd, lyrics como espaço único de letras/anotações e notes legado mesclado ao abrir, clips com layer/sourceStart e layers de punch, parâmetro eqEnabled por pista; compatível com schemas 1 e 2; monitorOut não faz parte do projeto, é preferência global em appData)
+    ProjectState.h/.cpp              leitura/escrita do .rec (SeisProject schema 4, trimStart/trimEnd, lyrics como espaço único de letras/anotações e notes legado mesclado ao abrir, clips com layer/sourceStart e layers de punch, campos do amp (ampGain/ampBass/ampMid/ampTreble/ampPresence/ampMaster/ampCab/ampBypass/ampInput), parâmetro eqEnabled por pista; compatível com schemas 1, 2 e 3; monitorOut não faz parte do projeto, é preferência global em appData)
     Transport.h
   UI/
     Theme.h/.cpp                     paleta escura dos paineis + paleta clara do redesign (metal, tinta, visor laranja) e acentos com contraste em superficie clara; cores mutaveis em runtime e loader de `colors.json` (secoes `colours`/`light`/`dark`, hex `#RGB`/`#RRGGBB`/`#AARRGGBB`) com reset para os padroes e fallback de chaves/arquivo invalido
     Skin3D.h/.cpp                    canvas 1820x1080 (+441 do painel lateral quando aberto), coordenadas dos layouts Light (zigue-zague) e Analog_01 (knobs 3D atuais: `areas_clique.svg` externo ou embutido + pastas de cor lidas de `Cores dos knobs.txt`, incluindo `Knob-azul-grande` 125×125 mapeado de 0003..0101, faders pelo `fader-path-ch1..6`/`fader-path-master`, medidor Bus Comp `bus-comp-screen`/`bus-comp-center`, display `Limiter Gain reduction`, telas/pivôs dos VUs `UV-L`/`UV-R`/`VU-center-L/R`, pivôs reais dos sprites 75×74/125×125), skin ativo/persistido (light/Analog_01), recarga de `colors.json` do skin em `setActiveSkin`/`reloadExternalAssets` (F5), carga das imagens embutidas (2 faceplates, 2 backplates do INFO, SVG do Analog_01, painel lateral Painel-lateral.png de cada skin, caps, botões, tape, knobs/comp-meter) com sprites transparentes e separação dos recursos RCDATA
-    Widgets.h/.cpp                   Knob (Light: traço curto em grafite; Analog_01: quadro da sequência exportada de 100 imagens conforme o valor), Fader com cap 3D (geometria por skin e curso opcional pelo `fader-path-*`), BusCompMeter (agulha do medidor Bus Comp do master Analog_01, recortada por `bus-comp-screen` e pivotada em `bus-comp-center`, 0..20 dB calibrada pelos ticks impressos 0/4/8/12/16/20 dB), LimiterGrMeter (barra vertical de 12 LEDs vermelhos, 0..12 dB, acendendo de cima para baixo no display `GR` do limiter), OutputMeter (medidor de saída estéreo L/R de duas colunas × 12 segmentos verde/amarelo/vermelho na fenda `output meter` do Analog_01), LedMeter (laranja no Light; verde/amarelo/vermelho no Analog_01), GrLeds (4 pontos no Light/master legado; sequência comp-meter de 30 quadros nos canais Analog_01 calibrada em 3/6/10/14/20 dB), MarkerButton (pílula escura sobre laranja, contorno dark ou estilo neutro creme/cinza nos painéis laterais), MiniToggleButton, EqInButton (sprites externos `Eq-in-button` para ligar/desligar o EQ de 3 bandas por pista), InlineName, InputBadge (azul escurecido no Light / verde de display no Analog_01; dropdown de fonte: chevron, menu INPUTS/INSTRUMENTS/DRUMS com dicas de notas GM, item marcado)
+    Widgets.h/.cpp                   Knob (Light: traço curto em grafite; Analog_01: quadro da sequência exportada de 100 imagens conforme o valor), Fader com cap 3D (geometria por skin e curso opcional pelo `fader-path-*`), BusCompMeter (agulha do medidor Bus Comp do master Analog_01, recortada por `bus-comp-screen` e pivotada em `bus-comp-center`, 0..20 dB calibrada pelos ticks impressos 0/4/8/12/16/20 dB), LimiterGrMeter (barra vertical de 12 LEDs vermelhos, 0..12 dB, acendendo de cima para baixo no display `GR` do limiter), OutputMeter (medidor de saída estéreo L/R de duas colunas × 12 segmentos verde/amarelo/vermelho na fenda `output meter` do Analog_01), LedMeter (laranja no Light; verde/amarelo/vermelho no Analog_01), GrLeds (4 pontos no Light/master legado; sequência comp-meter de 30 quadros nos canais Analog_01 calibrada em 3/6/10/14/20 dB), MarkerButton (pílula escura sobre laranja, contorno dark ou estilo neutro creme/cinza nos painéis laterais), MiniToggleButton, EqInButton (sprites externos `Eq-in-button` para ligar/desligar o EQ de 3 bandas por pista), InlineName, InputBadge (azul escurecido no Light / verde de display no Analog_01; dropdown de fonte: chevron, menu INPUTS/INSTRUMENTS/DRUMS/AMPS com dicas de notas GM e modelos de amp, item marcado)
     TrackStrip.h/.cpp                overlay da pista sobre a coluna 3D (8 knobs por skin, fader 698..916 ou `fader-path-chN` do SVG limitando o centro do cap, medidor no recesso claro de 18 px, M/S/rec nos 3 recessos medidos, botão Eq IN no Bounds X=88,Y=324, numero da pista em quadrado arredondado 18x18 com a cor do clipe (`skin3d::clipColourForTrack`), nome/entrada mapeados por `trackNameBounds` do SVG/fundo, medidor de compressor no Analog_01; no Analog_01 usa os sprites novos `ch-rec/mute/solo-button` externos ou embutidos alinhados ao fundo atual, trilhos/botões/medidores próprios do export)
     MasterStrip.h/.cpp               overlay do master 3D (Light: HIGH/MID/LOW/COMP/SAT, 4 LEDs de GR, fader e 2 medidores L/R; Analog_01 atual: COMP/LOW/HIGH/SAT com medidor Bus Comp `BusCompMeter`, GAIN OUT ligado ao `fader`, monitorOut no knob grande `Knob-azul-grande`, medidor de saída estéreo `OutputMeter` na fenda `output meter`, display GR do limiter com `LimiterGrMeter` de cima para baixo, MID/fader/medidores L/R antigos ocultos quando o SVG indica o layout novo)
     ReverbPanel.h/.cpp               overlay do reverb 3D (LEVEL/TIME/PRE-DELAY/TONE)
@@ -1399,6 +1461,7 @@ Source/
     InfoPanel.h/.cpp                 painel INFO de tela cheia (parte traseira do dispositivo + guia de operacao/parametros em 3 colunas; imagem de fundo por skin com override externo, botao CLOSE, fecha com Esc/INFO, puramente visual)
     ProjectsPanel.h/.cpp             painel lateral direito real (441x1080, mesma arte Painel-lateral.png do skin ativo) da biblioteca de projetos com paleta neutra creme/cinza (sem azul): CURRENT PROJECT, caminho da pasta-base, CHANGE FOLDER/REFRESH, lista de projetos clicável com OPEN, RENAME (diálogo com nome atual; renomeia pasta e `.rec` e atualiza o projeto aberto) e DELETE por linha (confirmação move a pasta para Backups; o projeto aberto abre o próximo), campo de nome + NEW PROJECT, status, X (mutuamente exclusivo com LyricsPanel; alterna sem redimensionar a janela)
     LyricsPanel.h/.cpp               painel lateral direito real (441x1080, arte Painel-lateral.png do skin ativo) com um único editor multilinha em creme (sem azul; seleção/foco creme quente) para letras e anotações, contagem de caracteres, X para fechar e salvamento automático no campo `lyrics` do `.rec`
+    AmpPanel.h/.cpp                  painel lateral AMP SIMULATOR (441x1080, arte Painel-lateral, cabecote vetorial, abas CH 1..6, knobs GAIN/BASS/MID/TREBLE/PRESENCE/MASTER, IN1/IN2/CAB/BYPASS, valores por canal no .rec e undo/redo)
     LookAndFeel.h/.cpp               cores dos widgets JUCE + popups/menus compactos no tema escuro (Rubik, cartão arredondado, cabeçalhos de seção com ponto, item selecionado com ponto azul, dica à direita)
     AudioSettingsWindow.h/.cpp       janela SETTINGS com seletor INTERFACE SKIN (`LIGHT`/`ANALOG_01`), AudioDeviceSelectorComponent e seletor/status/REFRESH de entrada MIDI (instrumentos virtuais PIANO/S.PIANO/S.BASS/KICK/SNARE/HI-HAT/TOMS/CYMBAL) em janela própria
 ```
@@ -1419,6 +1482,7 @@ entradas do dispositivo (até 2)
    └─ pistas armadas: fonte IN1/IN2/IN1+2 ou PIANO/S.PIANO/S.BASS/KICK/SNARE/HI-HAT/TOMS/CYMBAL (buffer do instrumento)
                                           → captura crua na camada alvo (base só em pista vazia; nova camada em pista com conteúdo, punch ou overdub)
                                           → channel strip (trim → HP → EQ → comp → pan → fader → envio)
+   -> fontes amp CLEAN/CRUNCH/LEAD/BASS: entrada IN1/IN2 -> AmpSim (drive -> saturacao -> DC blocker -> tone stack -> cab -> master) -> monitor/captura crua da saida do amp
    └─ demais pistas (tocando/gravando): resolve a camada mais alta cujo clipe cobre o playhead → channel strip
 todas as pistas → soma no bus master + retorno do reverb (Freeverb com pré-delay e retorno)
 → EQ master → compressor master → saturação → GAIN OUT (fader master) → limiter −0,1 dBFS
@@ -1911,7 +1975,14 @@ todas as pistas → soma no bus master + retorno do reverb (Freeverb com pré-de
 
 - **Numeros de pista em badge arredondado colorido - Light e Analog_01 ao vivo**: os numeros 1..6 ficaram dentro de um quadrado 18x18 de cantos arredondados preenchido com `skin3d::clipColourForTrack(index)` (a mesma funcao das faixas de clipes do Solo): no Light, quadrados escuros (#1b110c, #14365c, #0d4a3b, #5b1420, #3c2457, #3a322a) com numero creme; no Analog_01, quadrados vivos (displayGreen, azul, verde, coral, displayGreenBright e azul claro) com numero escuro; o nome foi deslocado ~7 px para a direita e continuou cabendo com o badge de entrada nas seis pistas; `--clips-selftest` passou (`OVERALL: OK`).
 
+- **Simuladores de amplificador (`AMPS`) - Light e Analog_01 ao vivo + auto-teste offline**: `--amp-selftest` passou (`OVERALL: OK`): modelos default a 220 Hz com amp 0.25 - CLEAN rms 0.2087/pico 0.311, CRUNCH 0.4429/0.669, LEAD 0.5715/0.890, BASS 0.2196/0.348 (|DC| ~0, L/R idênticos); bypass copiou a entrada com diff 0.00000000; CAB atenuou 8 kHz de rms 0.17125 para 0.02326; GAIN 0.20->0.90 subiu o rms 0.0291->0.3034 (pico 0.453); MASTER 0.20->0.85 subiu 0.1448->0.8833; TREBLE 0->1 em 4 kHz 0.0335->0.2264; BASS 0->1 em 100 Hz 0.0453->0.1805. No projeto temporário, o dropdown mostrou **INPUTS / INSTRUMENTS / DRUMS / AMPS** com `CLEAN`, `CRUNCH`, `LEAD` e `BASS`; escolher `CLEAN` no canal 1 abriu o painel lateral (canvas 2261x1080; largura de cliente 1472->1838 px) nas duas skins, o badge passou a mostrar `CLEAN` e o cabeçote exibiu `CHANNEL 1 / CLEAN`. Arrastar GAIN +30 px salvou `ampGain=0.7136` no `.rec`; os botões CAB, IN2 e BYPASS alternaram `ampCab=false`, `ampInput=1` e `ampBypass=true`, refletidos no painel; os botões UNDO/REDO restauraram `ampGain` 0.45<->0.7136. O `X` fechou o painel e a janela voltou a 1472 px; o menu de contexto no nome da pista (**Amp simulator panel**) reabriu com os valores mantidos; a aba **CH 2** mostrou `NO AMP` e escolher `CRUNCH` no canal 2 abriu `CH 2 / CRUNCH` (`inputSource=12`), enquanto trocar para `IN2` fechou o painel e salvou `inputSource=1`. Um `.rec` schema 3 antigo (sem campos de amp) carregou `CLEAN`/`ampGain=0.7136` com os padrões e, após novo ajuste, foi salvo como schema 4; `--clips-selftest` também passou (`OVERALL: OK`). O autoteste não injeta sinal na entrada física; o roteamento do amp usa o mesmo ponto do callback das fontes virtuais, com o processamento validado offline.
+
 ## Limitações conhecidas / ideias futuras
+- Os simuladores de amplificador (`CLEAN`/`CRUNCH`/`LEAD`/`BASS`) são
+  minimalistas e mono: um modelo por pista escolhido pela fonte do dropdown,
+  entrada IN1/IN2, sem oversampling, IRs, plugins, automação/MIDI ou
+  reamplificação posterior (o WAV grava o sinal processado do amp). Como o
+  amp é a fonte da pista, não há um modo insert que mantenha o WAV cru.
 
 - Metrônomo fixo em **4/4** (acento no 1º tempo), sem subdivisões, contagem de
   entrada (count-in) ou sons alternativos.

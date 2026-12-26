@@ -8,6 +8,17 @@ namespace seis
 
 inline constexpr int numTracks = 6;
 
+/** Recording source IDs. 0..2 hardware inputs, 3..10 virtual instruments,
+    11..14 amp simulators (CLEAN, CRUNCH, LEAD, BASS). */
+inline constexpr int numSourceOptions = 15;
+inline constexpr int firstAmpSource = 11;
+inline constexpr int numAmpModels = 4;
+
+inline bool isAmpSource (int source) noexcept
+{
+    return source >= firstAmpSource && source < firstAmpSource + numAmpModels;
+}
+
 inline float clamp01 (float v) noexcept
 {
     return v < 0.0f ? 0.0f : (v > 1.0f ? 1.0f : v);
@@ -40,7 +51,21 @@ struct TrackSettings
     bool  mute       { false };
     bool  solo       { false };
     bool  armed      { false };
-    int   inputSource { 0 };     // 0=IN1, 1=IN2, 2=IN1+2, 3=PIANO, 4=S.PIANO, 5=S.BASS, 6=KICK, 7=SNARE, 8=HI-HAT, 9=TOMS, 10=CYMBAL
+    int   inputSource { 0 };     // 0=IN1, 1=IN2, 2=IN1+2, 3=PIANO, 4=S.PIANO, 5=S.BASS, 6=KICK, 7=SNARE, 8=HI-HAT, 9=TOMS, 10=CYMBAL, 11..14=AMP CLEAN/CRUNCH/LEAD/BASS
+
+    // Per-channel amp simulator controls (normalised 0..1, stored per track
+    // even while another source is selected so the amp settings are never
+    // lost when switching sources). The amp model itself is given by
+    // inputSource 11..14.
+    float ampGain     { 0.45f };
+    float ampBass     { 0.5f };
+    float ampMid      { 0.5f };
+    float ampTreble   { 0.5f };
+    float ampPresence { 0.5f };
+    float ampMaster   { 0.6f };
+    bool  ampCab      { true };  // cabinet speaker filter (HP + 4th-order LP)
+    bool  ampBypass   { false }; // true = raw selected input, no amp processing
+    int   ampInput    { 0 };     // 0 = IN1, 1 = IN2 (mono input feeding the amp)
 
     void clampToRanges() noexcept
     {
@@ -53,7 +78,14 @@ struct TrackSettings
         reverbSend = clamp01 (reverbSend);
         pan        = clamp01 (pan);
         fader      = clamp01 (fader);
-        inputSource = std::clamp (inputSource, 0, 10);
+        inputSource = std::clamp (inputSource, 0, numSourceOptions - 1);
+        ampGain     = clamp01 (ampGain);
+        ampBass     = clamp01 (ampBass);
+        ampMid      = clamp01 (ampMid);
+        ampTreble   = clamp01 (ampTreble);
+        ampPresence = clamp01 (ampPresence);
+        ampMaster   = clamp01 (ampMaster);
+        ampInput    = std::clamp (ampInput, 0, 1);
     }
 };
 

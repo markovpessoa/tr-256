@@ -119,6 +119,9 @@ TrackStrip::TrackStrip (int trackIndex, Parameters& parameters)
     {
         params.tracks[(size_t) index].inputSource.store (newSource, std::memory_order_relaxed);
         notifyChanged();
+
+        if (onSourceChanged != nullptr)
+            onSourceChanged (index, newSource);
     };
 
     nameLabel.onNameCommitted = [this] (const juce::String& name)

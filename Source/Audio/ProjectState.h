@@ -32,7 +32,9 @@ struct TrackState
 */
 struct ProjectState
 {
-    static constexpr int currentSchemaVersion = 3;
+    // Schema 3 added clips/layers; schema 4 adds the optional per-channel amp
+    // parameters and amp source IDs 11..14. Older schemas load with defaults.
+    static constexpr int currentSchemaVersion = 4;
 
     juce::String projectName;
     double sampleRate { 48000.0 };

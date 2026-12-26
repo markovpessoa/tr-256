@@ -1031,6 +1031,9 @@ void AudioEngine::prepare (double newSampleRate, int newBlockSize)
     drumToms.prepare (sr);
     drumCymbal.prepare (sr);
 
+    for (auto& amp : ampSims)
+        amp.prepare (sr);
+
     mixProcessor.prepare (sr, maxBlockSamples);
     monitorOutGain.reset (sr, 0.02);
     monitorOutGain.setCurrentAndTargetValue (monitorOutGainForValue (
@@ -2170,7 +2173,32 @@ void AudioEngine::audioDeviceIOCallbackWithContext (const float* const* inputCha
                         const int source = s.inputSource;
                         bool hasLiveSignal = false;
 
-                        if (source >= 3)
+                        if (isAmpSource (source))
+                        {
+                            // Amp simulator sources 11..14 (CLEAN/CRUNCH/LEAD/
+                            // BASS). The selected mono hardware input (IN1 by
+                            // default, IN2 optional) feeds the per-track DSP;
+                            // the processed signal is both monitored and
+                            // captured into the target layer, exactly like a
+                            // virtual instrument source.
+                            if (hasInput)
+                            {
+                                const int model = source - firstAmpSource;
+                                const float* ampIn = (s.ampInput == 1 && hasRight)
+                                                         ? inputChannelData[1]
+                                                         : inputChannelData[0];
+
+                                ampSims[(size_t) t].process (
+                                    model, s.ampCab, s.ampBypass,
+                                    s.ampGain, s.ampBass, s.ampMid, s.ampTreble,
+                                    s.ampPresence, s.ampMaster,
+                                    ampIn + liveStart,
+                                    dstL + liveStart, dstR + liveStart, liveCount);
+
+                                hasLiveSignal = true;
+                            }
+                        }
+                        else if (source >= 3)
                         {
                             // Built-in virtual instruments: 3 = synth PIANO,
                             // 4 = sampled S.PIANO, 5 = sampled S.BASS, 6..10 =

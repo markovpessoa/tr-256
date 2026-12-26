@@ -1180,6 +1180,10 @@ namespace
             case 8:  return "Record source: HI-HAT - GM drum notes 42 (closed), 44 (pedal) and 46 (open; closed/pedal choke) (click to choose)";
             case 9:  return "Record source: TOMS - GM drum notes 41/43 (floor), 45, 47, 48/50 (high) (click to choose)";
             case 10: return "Record source: CYMBAL - GM drum notes 49, 51, 52, 53, 55, 57 and 59 (click to choose)";
+            case 11: return "Record source: CLEAN - clean guitar amp simulator fed by IN1/IN2; edit it in the amp panel (click to choose)";
+            case 12: return "Record source: CRUNCH - crunch guitar amp simulator fed by IN1/IN2; edit it in the amp panel (click to choose)";
+            case 13: return "Record source: LEAD - lead guitar amp simulator fed by IN1/IN2; edit it in the amp panel (click to choose)";
+            case 14: return "Record source: BASS - bass amp simulator fed by IN1/IN2; edit it in the amp panel (click to choose)";
             default: return "Record source (click to choose)";
         }
     }
@@ -1196,6 +1200,10 @@ namespace
             case 8:  return "42/44/46";
             case 9:  return "41-50";
             case 10: return "49-59";
+            case 11: return "amp";
+            case 12: return "amp";
+            case 13: return "amp";
+            case 14: return "amp";
             default: return "";
         }
     }
@@ -1211,7 +1219,8 @@ const juce::String& InputBadge::sourceLabel (int source)
 {
     static const juce::String labels[numSources] = { "IN1", "IN2", "IN1+2", "PIANO",
                                                      "S.PIANO", "S.BASS", "KICK", "SNARE",
-                                                     "HI-HAT", "TOMS", "CYMBAL" };
+                                                     "HI-HAT", "TOMS", "CYMBAL",
+                                                     "CLEAN", "CRUNCH", "LEAD", "BASS" };
     static const juce::String empty;
 
     return source >= 0 && source < numSources ? labels[source] : empty;
@@ -1331,6 +1340,12 @@ void InputBadge::showSourceMenu()
     addSource (8);
     addSource (9);
     addSource (10);
+    menu.addSeparator();
+    menu.addSectionHeader ("AMPS");
+    addSource (11);
+    addSource (12);
+    addSource (13);
+    addSource (14);
 
     juce::Component::SafePointer<InputBadge> safe (this);
     const auto options = juce::PopupMenu::Options()

@@ -7,6 +7,7 @@
 
 #include <juce_audio_devices/juce_audio_devices.h>
 
+#include "AmpSim.h"
 #include "Clip.h"
 #include "Metronome.h"
 #include "MixProcessor.h"
@@ -444,6 +445,8 @@ private:
     SampledInstrument drumHiHat;
     SampledInstrument drumToms;
     SampledInstrument drumCymbal;
+    // Per-track amp simulator state (sources 11..14 CLEAN/CRUNCH/LEAD/BASS).
+    std::array<AmpSim, numTracks> ampSims;
     bool sampledInstrumentsLoaded { false };
     juce::String midiInputIdentifier;
     juce::String midiInputName;

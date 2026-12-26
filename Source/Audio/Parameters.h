@@ -32,6 +32,15 @@ struct TrackParameters
     std::atomic<bool>  solo       { false };
     std::atomic<bool>  armed      { false };
     std::atomic<int>   inputSource { 0 };
+    std::atomic<float> ampGain     { 0.45f };
+    std::atomic<float> ampBass     { 0.5f };
+    std::atomic<float> ampMid      { 0.5f };
+    std::atomic<float> ampTreble   { 0.5f };
+    std::atomic<float> ampPresence { 0.5f };
+    std::atomic<float> ampMaster   { 0.6f };
+    std::atomic<bool>  ampCab      { true };
+    std::atomic<bool>  ampBypass   { false };
+    std::atomic<int>   ampInput    { 0 };
 
     TrackSettings snapshot() const noexcept
     {
@@ -50,6 +59,15 @@ struct TrackParameters
         s.solo       = solo.load (std::memory_order_relaxed);
         s.armed      = armed.load (std::memory_order_relaxed);
         s.inputSource = inputSource.load (std::memory_order_relaxed);
+        s.ampGain     = ampGain.load (std::memory_order_relaxed);
+        s.ampBass     = ampBass.load (std::memory_order_relaxed);
+        s.ampMid      = ampMid.load (std::memory_order_relaxed);
+        s.ampTreble   = ampTreble.load (std::memory_order_relaxed);
+        s.ampPresence = ampPresence.load (std::memory_order_relaxed);
+        s.ampMaster   = ampMaster.load (std::memory_order_relaxed);
+        s.ampCab      = ampCab.load (std::memory_order_relaxed);
+        s.ampBypass   = ampBypass.load (std::memory_order_relaxed);
+        s.ampInput    = ampInput.load (std::memory_order_relaxed);
         s.clampToRanges();
         return s;
     }
@@ -72,6 +90,15 @@ struct TrackParameters
         solo.store (s.solo, std::memory_order_relaxed);
         armed.store (s.armed, std::memory_order_relaxed);
         inputSource.store (s.inputSource, std::memory_order_relaxed);
+        ampGain.store (s.ampGain, std::memory_order_relaxed);
+        ampBass.store (s.ampBass, std::memory_order_relaxed);
+        ampMid.store (s.ampMid, std::memory_order_relaxed);
+        ampTreble.store (s.ampTreble, std::memory_order_relaxed);
+        ampPresence.store (s.ampPresence, std::memory_order_relaxed);
+        ampMaster.store (s.ampMaster, std::memory_order_relaxed);
+        ampCab.store (s.ampCab, std::memory_order_relaxed);
+        ampBypass.store (s.ampBypass, std::memory_order_relaxed);
+        ampInput.store (s.ampInput, std::memory_order_relaxed);
     }
 
     void setArmed (bool shouldArm) noexcept { armed.store (shouldArm, std::memory_order_relaxed); }

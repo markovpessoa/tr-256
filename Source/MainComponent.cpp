@@ -4,6 +4,7 @@
 #include <cmath>
 
 #include "Audio/ClipEditing.h"
+#include "UI/AmpPanel.h"
 #include "UI/DeckPanel.h"
 #include "UI/InfoPanel.h"
 #include "UI/LyricsPanel.h"
@@ -95,7 +96,8 @@ public:
           deck (params),
           reverbPanel (params),
           waveform(),
-          lyricsPanel()
+          lyricsPanel(),
+          ampPanel (params)
     {
         for (int i = 0; i < numTracks; ++i)
             strips[(size_t) i] = std::make_unique<TrackStrip> (i, params);
@@ -140,6 +142,12 @@ public:
         lyricsPanel.onCloseRequested = [this] { owner.setLyricsPanelOpen (false); };
         lyricsPanel.onTextChanged = [this] { owner.handleLyricsChanged(); };
 
+        addAndMakeVisible (ampPanel);
+        ampPanel.setVisible (false);
+        ampPanel.onCloseRequested = [this] { owner.setAmpPanelOpen (false); };
+        ampPanel.onTrackSelected = [this] (int index) { owner.selectAmpTrack (index); };
+        ampPanel.onParameterChanged = [this] { owner.parametersChanged(); };
+
         addAndMakeVisible (infoPanel);
         infoPanel.setVisible (false);
         infoPanel.onCloseRequested = [this] { owner.setInfoPanelOpen (false); };
@@ -163,6 +171,10 @@ public:
             strip->onNameChanged = [this] (int index, const juce::String& name) { owner.trackNameChanged (index, name); };
             strip->onEditFinished = [this] { owner.grabKeyboardFocus(); };
             strip->onContextMenu = [this] (int index) { owner.trackContextMenu (index); };
+            strip->onSourceChanged = [this] (int index, int source)
+            {
+                owner.trackSourceChanged (index, source);
+            };
         }
 
         master.onParameterChanged = [this] { owner.parametersChanged(); };
@@ -229,6 +241,7 @@ public:
         waveform.refreshThemeColours();
         projectsPanel.refreshThemeColours();
         lyricsPanel.refreshThemeColours();
+        ampPanel.refreshThemeColours();
         infoPanel.refreshThemeColours();
 
         master.resized();
@@ -299,6 +312,8 @@ public:
                                  ProjectsPanel::preferredWidth, ProjectsPanel::preferredHeight);
         lyricsPanel.setBounds ((int) skin3d::canvasWidth, 0,
                                LyricsPanel::preferredWidth, LyricsPanel::preferredHeight);
+        ampPanel.setBounds ((int) skin3d::canvasWidth, 0,
+                            AmpPanel::preferredWidth, AmpPanel::preferredHeight);
         infoPanel.setBounds (0, 0, (int) skin3d::canvasWidth, (int) skin3d::canvasHeight);
     }
 
@@ -311,6 +326,7 @@ public:
     WaveformPanel waveform;
     ProjectsPanel projectsPanel;
     LyricsPanel lyricsPanel;
+    AmpPanel ampPanel;
     InfoPanel infoPanel;
 };
 
@@ -2078,6 +2094,7 @@ void MainComponent::syncUiFromParameters()
     stage->toolbar.setMetronomeOn (parameters.metronomeEnabled.load (std::memory_order_relaxed));
     stage->toolbar.setBpm (parameters.metronomeBpm.load (std::memory_order_relaxed));
     stage->toolbar.setMetronomeVolume (parameters.metronomeVolume.load (std::memory_order_relaxed));
+    stage->ampPanel.syncFromParameters();
 }
 
 void MainComponent::updateProjectDurationsFromEngine()
@@ -2593,6 +2610,12 @@ void MainComponent::setProjectsPanelOpen (bool shouldOpen)
         stage->toolbar.setLyricsPanelOpen (false);
     }
 
+    if (shouldOpen && ampPanelOpen)
+    {
+        ampPanelOpen = false;
+        stage->ampPanel.setVisible (false);
+    }
+
     projectsPanelOpen = shouldOpen;
     stage->projectsPanel.setVisible (shouldOpen);
     stage->toolbar.setProjectPanelOpen (shouldOpen);
@@ -2638,6 +2661,12 @@ void MainComponent::setLyricsPanelOpen (bool shouldOpen)
         stage->toolbar.setProjectPanelOpen (false);
     }
 
+    if (shouldOpen && ampPanelOpen)
+    {
+        ampPanelOpen = false;
+        stage->ampPanel.setVisible (false);
+    }
+
     lyricsPanelOpen = shouldOpen;
 
     if (shouldOpen)
@@ -2665,6 +2694,92 @@ void MainComponent::setLyricsPanelOpen (bool shouldOpen)
         grabKeyboardFocus();
 }
 
+void MainComponent::setAmpPanelOpen (bool shouldOpen, int track)
+{
+    if (mode != Mode::live || stage == nullptr)
+        return;
+
+    if (track >= 0 && track < numTracks)
+        ampPanelTrack = track;
+
+    if (ampPanelOpen == shouldOpen)
+    {
+        if (shouldOpen)
+        {
+            stage->ampPanel.setTrack (ampPanelTrack);
+            stage->ampPanel.toFront (false);
+        }
+
+        return;
+    }
+
+    const bool sidePanelWasOpen = isSidePanelOpen();
+
+    if (shouldOpen)
+    {
+        if (projectsPanelOpen)
+        {
+            projectsPanelOpen = false;
+            stage->projectsPanel.setVisible (false);
+            stage->toolbar.setProjectPanelOpen (false);
+        }
+
+        if (lyricsPanelOpen)
+        {
+            lyricsPanelOpen = false;
+            stage->lyricsPanel.setVisible (false);
+            stage->toolbar.setLyricsPanelOpen (false);
+        }
+    }
+
+    ampPanelOpen = shouldOpen;
+
+    if (shouldOpen)
+    {
+        stage->ampPanel.setTrack (ampPanelTrack);
+        stage->ampPanel.setVisible (true);
+        stage->ampPanel.syncFromParameters();
+        stage->ampPanel.toFront (false);
+    }
+    else
+    {
+        stage->ampPanel.setVisible (false);
+    }
+
+    resized();
+
+    if (isSidePanelOpen() != sidePanelWasOpen && onContentAspectChanged != nullptr)
+        onContentAspectChanged();
+
+    if (! shouldOpen)
+        grabKeyboardFocus();
+}
+
+void MainComponent::selectAmpTrack (int index)
+{
+    if (mode != Mode::live || stage == nullptr)
+        return;
+
+    ampPanelTrack = juce::jlimit (0, numTracks - 1, index);
+    stage->ampPanel.setTrack (ampPanelTrack);
+}
+
+void MainComponent::trackSourceChanged (int index, int source)
+{
+    if (mode != Mode::live || stage == nullptr)
+        return;
+
+    if (isAmpSource (source))
+    {
+        ampPanelTrack = juce::jlimit (0, numTracks - 1, index);
+        setAmpPanelOpen (true, ampPanelTrack);
+    }
+    else if (ampPanelOpen && ampPanelTrack == index)
+    {
+        setAmpPanelOpen (false);
+    }
+}
+
 void MainComponent::toggleInfoPanel()
 {
     if (mode != Mode::live || stage == nullptr)
@@ -2688,6 +2803,9 @@ void MainComponent::setInfoPanelOpen (bool shouldOpen)
 
         if (lyricsPanelOpen)
             setLyricsPanelOpen (false);
+
+        if (ampPanelOpen)
+            setAmpPanelOpen (false);
 
         releaseAllHeldInputs();
     }
@@ -3500,6 +3618,8 @@ void MainComponent::trackContextMenu (int index)
     juce::PopupMenu menu;
     menu.addItem (1, "Import WAV into this track...");
     menu.addItem (2, "Clear track", engine.getTrackDurationSeconds (index) > 0.0);
+    menu.addSeparator();
+    menu.addItem (3, "Amp simulator panel");
 
     juce::Component::SafePointer<MainComponent> safe (this);
 
@@ -3513,6 +3633,8 @@ void MainComponent::trackContextMenu (int index)
                                 safe->importWavIntoTrack (index);
                             else if (result == 2)
                                 safe->clearTrackRequested (index);
+                            else if (result == 3)
+                                safe->setAmpPanelOpen (true, index);
                         });
 }
 

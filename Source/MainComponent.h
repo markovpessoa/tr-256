@@ -59,7 +59,8 @@ public:
     }
 
     bool isLyricsPanelOpen() const noexcept { return lyricsPanelOpen; }
-    bool isSidePanelOpen() const noexcept { return lyricsPanelOpen || projectsPanelOpen; }
+    bool isAmpPanelOpen() const noexcept { return ampPanelOpen; }
+    bool isSidePanelOpen() const noexcept { return lyricsPanelOpen || projectsPanelOpen || ampPanelOpen; }
 
     std::function<void()> onContentAspectChanged;
     std::function<void()> onSkinChanged;
@@ -178,6 +179,9 @@ private:
     void setProjectsPanelOpen (bool shouldOpen);
     void toggleLyricsPanel();
     void setLyricsPanelOpen (bool shouldOpen);
+    void setAmpPanelOpen (bool shouldOpen, int track = -1);
+    void selectAmpTrack (int index);
+    void trackSourceChanged (int index, int source);
     void toggleInfoPanel();
     void setInfoPanelOpen (bool shouldOpen);
     void handleLyricsChanged();
@@ -230,6 +234,8 @@ private:
     float waveformVerticalZoomPreference { 0.5f };
     bool lyricsPanelOpen { false };
     bool projectsPanelOpen { false };
+    bool ampPanelOpen { false };
+    int ampPanelTrack { 0 };
     bool infoPanelOpen { false };
     static constexpr size_t maxHistoryEntries = 50;
     std::vector<HistoryEntry> undoHistory;

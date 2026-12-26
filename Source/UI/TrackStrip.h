@@ -31,6 +31,7 @@ public:
     std::function<void (int, const juce::String&)> onNameChanged;
     std::function<void()> onEditFinished;
     std::function<void (int)> onContextMenu;
+    std::function<void (int, int)> onSourceChanged;
 
     void paint (juce::Graphics&) override;
     void resized() override;

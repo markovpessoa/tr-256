@@ -61,6 +61,15 @@ namespace
         o->setProperty ("mute", s.mute);
         o->setProperty ("solo", s.solo);
         o->setProperty ("inputSource", s.inputSource);
+        o->setProperty ("ampGain", s.ampGain);
+        o->setProperty ("ampBass", s.ampBass);
+        o->setProperty ("ampMid", s.ampMid);
+        o->setProperty ("ampTreble", s.ampTreble);
+        o->setProperty ("ampPresence", s.ampPresence);
+        o->setProperty ("ampMaster", s.ampMaster);
+        o->setProperty ("ampCab", s.ampCab);
+        o->setProperty ("ampBypass", s.ampBypass);
+        o->setProperty ("ampInput", s.ampInput);
         return result;
     }
 
@@ -79,6 +88,15 @@ namespace
         s.mute        = readBool (o, "mute", s.mute);
         s.solo        = readBool (o, "solo", s.solo);
         s.inputSource = (int) readNumber (o, "inputSource", s.inputSource);
+        s.ampGain     = readFloat (o, "ampGain", s.ampGain);
+        s.ampBass     = readFloat (o, "ampBass", s.ampBass);
+        s.ampMid      = readFloat (o, "ampMid", s.ampMid);
+        s.ampTreble   = readFloat (o, "ampTreble", s.ampTreble);
+        s.ampPresence = readFloat (o, "ampPresence", s.ampPresence);
+        s.ampMaster   = readFloat (o, "ampMaster", s.ampMaster);
+        s.ampCab      = readBool (o, "ampCab", s.ampCab);
+        s.ampBypass   = readBool (o, "ampBypass", s.ampBypass);
+        s.ampInput    = (int) readNumber (o, "ampInput", s.ampInput);
         s.armed = false;
         s.clampToRanges();
         return s;

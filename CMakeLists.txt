@@ -191,6 +191,7 @@ endif()
 set(SEIS_SOURCES
     Source/Main.cpp
     Source/MainComponent.cpp
+    Source/Audio/AmpSim.cpp
     Source/Audio/AudioEngine.cpp
     Source/Audio/ClipEditing.cpp
     Source/Audio/Exporter.cpp
@@ -200,6 +201,7 @@ set(SEIS_SOURCES
     Source/Audio/SampledInstrument.cpp
     Source/Audio/TrackAudio.cpp
     Source/Audio/VirtualPiano.cpp
+    Source/UI/AmpPanel.cpp
     Source/UI/AudioSettingsWindow.cpp
     Source/UI/DeckPanel.cpp
     Source/UI/InfoPanel.cpp

@@ -7,6 +7,7 @@
 #include <SeisData.h>
 
 #include "AppInfo.h"
+#include "Audio/AmpSim.h"
 #include "Audio/ClipEditing.h"
 #include "Audio/Metronome.h"
 #include "Audio/SampledInstrument.h"
@@ -1124,6 +1125,225 @@ juce::String runClipsSelfTest()
     return report;
 }
 
+/** Offline check of the per-channel amp simulator DSP (all four models,
+    bypass, cabinet filter, drive/master response, DC blocking and finite
+    output). No audio device needed. */
+juce::String runAmpSelfTest()
+{
+    constexpr double sr = 48000.0;
+    constexpr int block = 256;
+
+    juce::String report;
+    report << "Seis amp simulator self-test (sr=" << sr << ")\n";
+
+    bool allOk = true;
+
+    auto check = [&] (const juce::String& label, bool ok, const juce::String& detail)
+    {
+        allOk = allOk && ok;
+        report << "  " << label << ": " << detail << " -> " << (ok ? "OK" : "FAIL") << "\n";
+    };
+
+    auto render = [&] (int model, bool cab, bool bypass,
+                       float gain, float bass, float mid, float treble,
+                       float presence, float master,
+                       double frequency, float inputAmplitude, double seconds,
+                       std::vector<float>& outL, std::vector<float>& outR)
+    {
+        const int total = (int) std::llround (seconds * sr);
+        std::vector<float> input ((size_t) total, 0.0f);
+
+        for (int i = 0; i < total; ++i)
+            input[(size_t) i] = inputAmplitude
+                                * (float) std::sin (2.0 * juce::MathConstants<double>::pi
+                                                    * frequency * (double) i / sr);
+
+        outL.assign ((size_t) total, 0.0f);
+        outR.assign ((size_t) total, 0.0f);
+
+        seis::AmpSim amp;
+        amp.prepare (sr);
+
+        for (int pos = 0; pos < total; pos += block)
+        {
+            const int n = std::min (block, total - pos);
+            amp.process (model, cab, bypass, gain, bass, mid, treble, presence, master,
+                         input.data() + pos, outL.data() + pos, outR.data() + pos, n);
+        }
+    };
+
+    auto rms = [] (const std::vector<float>& x, double fromSeconds = 0.1)
+    {
+        const int from = juce::jlimit (0, (int) x.size(), (int) std::llround (fromSeconds * sr));
+        double sum = 0.0;
+        int count = 0;
+
+        for (int i = from; i < (int) x.size(); ++i)
+        {
+            sum += (double) x[(size_t) i] * (double) x[(size_t) i];
+            ++count;
+        }
+
+        return count > 0 ? (float) std::sqrt (sum / (double) count) : 0.0f;
+    };
+
+    auto peakOf = [] (const std::vector<float>& x)
+    {
+        float peak = 0.0f;
+
+        for (float v : x)
+            peak = std::max (peak, std::abs (v));
+
+        return peak;
+    };
+
+    auto allFinite = [] (const std::vector<float>& x)
+    {
+        for (float v : x)
+            if (! std::isfinite (v))
+                return false;
+
+        return true;
+    };
+
+    auto maxDiff = [] (const std::vector<float>& a, const std::vector<float>& b)
+    {
+        float diff = 0.0f;
+
+        for (size_t i = 0; i < std::min (a.size(), b.size()); ++i)
+            diff = std::max (diff, std::abs (a[i] - b[i]));
+
+        return diff;
+    };
+
+    auto meanAbs = [] (const std::vector<float>& x, double fromSeconds = 0.1)
+    {
+        const int from = juce::jlimit (0, (int) x.size(), (int) std::llround (fromSeconds * sr));
+        double sum = 0.0;
+        int count = 0;
+
+        for (int i = from; i < (int) x.size(); ++i)
+        {
+            sum += (double) x[(size_t) i];
+            ++count;
+        }
+
+        return count > 0 ? (float) std::abs (sum / (double) count) : 0.0f;
+    };
+
+    const seis::TrackSettings defaults;
+
+    report << "\n[Models at default controls, 220 Hz sine, amp 0.25]\n";
+
+    for (int model = 0; model < seis::numAmpModels; ++model)
+    {
+        std::vector<float> l, r;
+        render (model, defaults.ampCab, false,
+                defaults.ampGain, defaults.ampBass, defaults.ampMid, defaults.ampTreble,
+                defaults.ampPresence, defaults.ampMaster,
+                220.0, 0.25f, 0.6, l, r);
+
+        const float rmsV = rms (l);
+        const float peak = peakOf (l);
+        const float dc = meanAbs (l);
+        const float lrDiff = maxDiff (l, r);
+        const bool ok = allFinite (l) && allFinite (r) && rmsV > 0.015f
+                        && peak < 3.0f && dc < 0.005f && lrDiff < 1.0e-7f;
+
+        check (juce::String (seis::AmpSim::modelName (model)) + " default",
+               ok,
+               "rms=" + juce::String (rmsV, 4) + ", peak=" + juce::String (peak, 3)
+                   + ", |DC|=" + juce::String (dc, 5)
+                   + ", L/R diff=" + juce::String (lrDiff, 7));
+    }
+
+    report << "\n[Bypass]\n";
+    {
+        std::vector<float> l, r;
+        render (1, true, true, 0.45f, 0.9f, 0.1f, 0.9f, 0.9f, 0.9f,
+                220.0, 0.25f, 0.3, l, r);
+
+        std::vector<float> input (l.size());
+
+        for (size_t i = 0; i < input.size(); ++i)
+            input[i] = 0.25f * (float) std::sin (2.0 * juce::MathConstants<double>::pi
+                                                 * 220.0 * (double) i / sr);
+
+        check ("bypass copies raw input exactly",
+               maxDiff (l, input) < 1.0e-7f && maxDiff (r, input) < 1.0e-7f,
+               "max diff=" + juce::String (maxDiff (l, input), 8));
+    }
+
+    report << "\n[Cabinet filter]\n";
+    {
+        std::vector<float> onL, onR, offL, offR;
+        render (0, true, false, defaults.ampGain, defaults.ampBass, defaults.ampMid,
+                defaults.ampTreble, defaults.ampPresence, defaults.ampMaster,
+                8000.0, 0.20f, 0.6, onL, onR);
+        render (0, false, false, defaults.ampGain, defaults.ampBass, defaults.ampMid,
+                defaults.ampTreble, defaults.ampPresence, defaults.ampMaster,
+                8000.0, 0.20f, 0.6, offL, offR);
+
+        const float onRms = rms (onL);
+        const float offRms = rms (offL);
+
+        check ("cabinet strongly attenuates 8 kHz",
+               allFinite (onL) && offRms > 0.001f && onRms < offRms * 0.30f,
+               "cab on rms=" + juce::String (onRms, 5) + ", off rms=" + juce::String (offRms, 5));
+    }
+
+    report << "\n[Gain / master / tone response]\n";
+    {
+        std::vector<float> lowL, lowR, highL, highR;
+        render (0, true, false, 0.20f, 0.5f, 0.5f, 0.5f, 0.5f, defaults.ampMaster,
+                220.0, 0.08f, 0.6, lowL, lowR);
+        render (0, true, false, 0.90f, 0.5f, 0.5f, 0.5f, 0.5f, defaults.ampMaster,
+                220.0, 0.08f, 0.6, highL, highR);
+
+        check ("more GAIN drives the signal harder",
+               allFinite (highL) && rms (highL) > rms (lowL) * 1.8f && peakOf (highL) < 3.0f,
+               "rms gain 0.20=" + juce::String (rms (lowL), 4)
+                   + ", gain 0.90=" + juce::String (rms (highL), 4)
+                   + ", peak=" + juce::String (peakOf (highL), 3));
+
+        std::vector<float> lowML, lowMR, highML, highMR;
+        render (2, true, false, defaults.ampGain, 0.5f, 0.5f, 0.5f, 0.5f, 0.20f,
+                220.0, 0.25f, 0.6, lowML, lowMR);
+        render (2, true, false, defaults.ampGain, 0.5f, 0.5f, 0.5f, 0.5f, 0.85f,
+                220.0, 0.25f, 0.6, highML, highMR);
+
+        check ("MASTER scales output level",
+               allFinite (highML) && rms (highML) > rms (lowML) * 3.0f,
+               "rms master 0.20=" + juce::String (rms (lowML), 4)
+                   + ", master 0.85=" + juce::String (rms (highML), 4));
+
+        std::vector<float> darkL, darkR, brightL, brightR;
+        render (0, false, false, defaults.ampGain, 0.5f, 0.5f, 0.0f, 0.5f, defaults.ampMaster,
+                4000.0, 0.10f, 0.6, darkL, darkR);
+        render (0, false, false, defaults.ampGain, 0.5f, 0.5f, 1.0f, 0.5f, defaults.ampMaster,
+                4000.0, 0.10f, 0.6, brightL, brightR);
+
+        check ("TREBLE changes 4 kHz brightness",
+               allFinite (brightL) && rms (brightL) > rms (darkL) * 2.0f,
+               "rms treble 0=" + juce::String (rms (darkL), 4)
+                   + ", treble 1=" + juce::String (rms (brightL), 4));
+
+        std::vector<float> bassLowL, bassLowR, bassHighL, bassHighR;
+        render (3, false, false, defaults.ampGain, 0.0f, 0.5f, 0.5f, 0.5f, defaults.ampMaster,
+                100.0, 0.10f, 0.6, bassLowL, bassLowR);
+        render (3, false, false, defaults.ampGain, 1.0f, 0.5f, 0.5f, 0.5f, defaults.ampMaster,
+                100.0, 0.10f, 0.6, bassHighL, bassHighR);
+
+        check ("BASS changes 100 Hz weight",
+               allFinite (bassHighL) && rms (bassHighL) > rms (bassLowL) * 1.5f,
+               "rms bass 0=" + juce::String (rms (bassLowL), 4)
+                   + ", bass 1=" + juce::String (rms (bassHighL), 4));
+    }
+
+    report << "\nOVERALL: " << (allOk ? "OK" : "FAIL") << "\n";
+    return report;
+}
+
 #if JUCE_WINDOWS
  #ifndef NOMINMAX
   #define NOMINMAX
@@ -1358,7 +1578,12 @@ class SeisApplication final : public juce::JUCEApplication
 public:
     const juce::String getApplicationName() override { return seis::app::name; }
     const juce::String getApplicationVersion() override { return seis::app::version; }
-    bool moreThanOneInstanceAllowed() override { return false; }
+    // Single-instance by default; --allow-multiple lets automated tests and
+    // offline selftests run beside a user instance without stealing its lock.
+    bool moreThanOneInstanceAllowed() override
+    {
+        return getCommandLineParameterArray().contains ("--allow-multiple");
+    }
 
     void initialise (const juce::String&) override
     {
@@ -1401,6 +1626,14 @@ public:
         {
             const auto file = juce::File::getCurrentWorkingDirectory().getChildFile ("clips-selftest.txt");
             file.replaceWithText (runClipsSelfTest());
+            quit();
+            return;
+        }
+
+        if (arguments.contains ("--amp-selftest"))
+        {
+            const auto file = juce::File::getCurrentWorkingDirectory().getChildFile ("amp-selftest.txt");
+            file.replaceWithText (runAmpSelfTest());
             quit();
             return;
         }
