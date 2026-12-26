@@ -37,6 +37,8 @@ struct ProjectState
     // monitor/playback/export) with the model in ampModel and optional
     // post-amp chorus/delay settings (ampChorus/ampDelay are the mixes;
     // On/Rate/Depth/Time/Feedback/Tone default to the original fixed values).
+    // Optional per-track channelColour (0..11, 12 predefined colours) uses the
+    // track index (0..5) when absent, preserving the old default colours.
     // Older schemas and legacy amp sources 12..14 load with compatible defaults.
     static constexpr int currentSchemaVersion = 5;
 

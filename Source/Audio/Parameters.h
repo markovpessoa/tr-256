@@ -32,6 +32,7 @@ struct TrackParameters
     std::atomic<bool>  solo       { false };
     std::atomic<bool>  armed      { false };
     std::atomic<int>   inputSource { 0 };
+    std::atomic<int>   channelColour { 0 };
     std::atomic<float> ampGain     { 0.45f };
     std::atomic<float> ampBass     { 0.5f };
     std::atomic<float> ampMid      { 0.5f };
@@ -69,6 +70,7 @@ struct TrackParameters
         s.solo       = solo.load (std::memory_order_relaxed);
         s.armed      = armed.load (std::memory_order_relaxed);
         s.inputSource = inputSource.load (std::memory_order_relaxed);
+        s.channelColour = channelColour.load (std::memory_order_relaxed);
         s.ampGain     = ampGain.load (std::memory_order_relaxed);
         s.ampBass     = ampBass.load (std::memory_order_relaxed);
         s.ampMid      = ampMid.load (std::memory_order_relaxed);
@@ -110,6 +112,7 @@ struct TrackParameters
         solo.store (s.solo, std::memory_order_relaxed);
         armed.store (s.armed, std::memory_order_relaxed);
         inputSource.store (s.inputSource, std::memory_order_relaxed);
+        channelColour.store (s.channelColour, std::memory_order_relaxed);
         ampGain.store (s.ampGain, std::memory_order_relaxed);
         ampBass.store (s.ampBass, std::memory_order_relaxed);
         ampMid.store (s.ampMid, std::memory_order_relaxed);

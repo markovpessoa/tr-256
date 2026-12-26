@@ -1817,7 +1817,8 @@ void MainComponent::syncClipOverlay (TransportState state)
         WaveformPanel::ClipLane lane;
         lane.trackIndex = t;
         lane.name = project.tracks[(size_t) t].name;
-        lane.colour = skin3d::clipColourForTrack (t);
+        lane.colour = skin3d::channelColourForIndex (
+            parameters.tracks[(size_t) t].channelColour.load (std::memory_order_relaxed));
         lane.clips = clips;
         lanes.push_back (std::move (lane));
     }

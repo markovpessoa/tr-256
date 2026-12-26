@@ -111,6 +111,29 @@ void SeisLookAndFeel::drawPopupMenuBackground (juce::Graphics& g, int width, int
     g.drawRoundedRectangle (area, 6.0f, 1.0f);
 }
 
+void SeisLookAndFeel::drawCallOutBoxBackground (juce::CallOutBox& box,
+                                                juce::Graphics& g,
+                                                const juce::Path& path,
+                                                juce::Image& cachedImage)
+{
+    if (cachedImage.isNull())
+    {
+        cachedImage = juce::Image (juce::Image::ARGB, box.getWidth(), box.getHeight(), true);
+
+        juce::Graphics shadowGraphics (cachedImage);
+        juce::DropShadow (juce::Colours::black.withAlpha (0.55f), 10, { 0, 3 })
+            .drawForPath (shadowGraphics, path);
+    }
+
+    g.setColour (juce::Colours::black);
+    g.drawImageAt (cachedImage, 0, 0);
+    g.setColour (theme::colours::bg);
+    g.fillPath (path);
+    g.setColour (theme::colours::stroke);
+    g.strokePath (path, juce::PathStrokeType (1.4f, juce::PathStrokeType::curved,
+                                              juce::PathStrokeType::rounded));
+}
+
 void SeisLookAndFeel::drawPopupMenuItem (juce::Graphics& g,
                                          const juce::Rectangle<int>& area,
                                          bool isSeparator,

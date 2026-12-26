@@ -23,6 +23,12 @@ public:
 
     void drawPopupMenuBackground (juce::Graphics&, int width, int height) override;
 
+    // Same dark card/stroke for the channel colour palette call-out.
+    void drawCallOutBoxBackground (juce::CallOutBox&,
+                                   juce::Graphics&,
+                                   const juce::Path&,
+                                   juce::Image&) override;
+
     void drawPopupMenuItem (juce::Graphics&,
                             const juce::Rectangle<int>& area,
                             bool isSeparator,

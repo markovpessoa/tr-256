@@ -1,6 +1,7 @@
 #pragma once
 
 #include <initializer_list>
+#include <memory>
 
 #include <juce_gui_basics/juce_gui_basics.h>
 
@@ -10,6 +11,8 @@
 namespace seis
 {
 
+class ChannelColourBadge;
+
 /** One channel strip of the mixer: name, input source, trim, high-pass,
     3-band EQ, compressor + GR LEDs, reverb send, pan, REC/MUTE/SOLO,
     fader and LED meter. Mirrors the <template id="strip"> of the design. */
@@ -17,6 +20,7 @@ class TrackStrip final : public juce::Component
 {
 public:
     TrackStrip (int trackIndex, Parameters& parameters);
+    ~TrackStrip() override;
 
     /** Copies the current Parameters atomics into the widgets. */
     void syncFromParameters();
@@ -46,6 +50,7 @@ private:
 
     InlineName nameLabel;
     InputBadge inputBadge;
+    std::unique_ptr<ChannelColourBadge> colourBadge;
 
     Knob inputKnob;
     Knob hpKnob;

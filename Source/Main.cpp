@@ -12,6 +12,7 @@
 #include "Audio/AmpSim.h"
 #include "Audio/ClipEditing.h"
 #include "Audio/Metronome.h"
+#include "Audio/ProjectState.h"
 #include "Audio/SampledInstrument.h"
 #include "Audio/Tuner.h"
 #include "Audio/VirtualPiano.h"
@@ -1255,6 +1256,73 @@ juce::String runClipsSelfTest()
         check ("trim left clamped to previous clip end (2 s)",
                leftExpanded && near (leftStart, 2.0) && near (clips[1].endSeconds, 6.0),
                "start=" + juce::String (leftStart, 2));
+    }
+
+    report << "\n[Channel colours]\n";
+    {
+        std::array<juce::Colour, (size_t) seis::numChannelColours> palette;
+        bool distinct = true;
+        bool namesOk = true;
+
+        for (int i = 0; i < seis::numChannelColours; ++i)
+        {
+            palette[(size_t) i] = seis::skin3d::channelColourForIndex (i);
+            namesOk = namesOk && juce::String (seis::skin3d::channelColourNameForIndex (i)).isNotEmpty();
+
+            for (int j = 0; j < i; ++j)
+                if (palette[(size_t) i] == palette[(size_t) j])
+                    distinct = false;
+        }
+
+        check ("12 predefined channel colours are distinct and named",
+               distinct && namesOk && (int) palette.size() == 12,
+               "count=" + juce::String ((int) palette.size()));
+
+        bool legacyDefaults = true;
+
+        for (int t = 0; t < seis::numTracks; ++t)
+            legacyDefaults = legacyDefaults
+                              && seis::skin3d::clipColourForTrack (t)
+                                     == seis::skin3d::channelColourForIndex (t);
+
+        check ("legacy track 1..6 defaults map to palette 0..5",
+               legacyDefaults
+                   && seis::skin3d::channelColourForIndex (-5) == palette[0]
+                   && seis::skin3d::channelColourForIndex (99) == palette[11],
+               "clamped out-of-range indices");
+
+        auto state = seis::ProjectState::defaultForFolder (juce::File ("SeisColourTest"));
+        bool defaultsOk = true;
+
+        for (int t = 0; t < seis::numTracks; ++t)
+            defaultsOk = defaultsOk && state.tracks[(size_t) t].settings.channelColour == t;
+
+        state.tracks[0].settings.channelColour = 11;
+        state.tracks[4].settings.channelColour = 9;
+
+        seis::ProjectState loaded;
+        const bool parsed = loaded.fromJson (state.toJson());
+        const bool roundTrip = parsed
+                               && loaded.tracks[0].settings.channelColour == 11
+                               && loaded.tracks[4].settings.channelColour == 9
+                               && loaded.tracks[2].settings.channelColour == 2;
+
+        const juce::String legacyJson =
+            R"({"format":"SeisProject","schemaVersion":4,"name":"Legacy","tracks":[{},{},{"name":"T3","parameters":{"inputSource":1}}]})";
+        seis::ProjectState legacy;
+        bool legacyOk = legacy.fromJson (legacyJson);
+
+        for (int t = 0; t < seis::numTracks; ++t)
+            legacyOk = legacyOk && legacy.tracks[(size_t) t].settings.channelColour == t;
+
+        check ("channelColour defaults per track, round-trips and clamps",
+               defaultsOk && roundTrip && legacyOk
+                   && loaded.fromJson (state.toJson().replace ("\"channelColour\": 11",
+                                                               "\"channelColour\": 99"))
+                       && loaded.tracks[0].settings.channelColour == 11,
+               "defaults=" + juce::String ((int) defaultsOk)
+                   + ", roundTrip=" + juce::String ((int) roundTrip)
+                   + ", legacy=" + juce::String ((int) legacyOk));
     }
 
     report << "\nOVERALL: " << (allOk ? "OK" : "FAIL") << "\n";

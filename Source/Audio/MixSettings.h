@@ -9,6 +9,7 @@ namespace seis
 {
 
 inline constexpr int numTracks = 6;
+inline constexpr int numChannelColours = 12; // predefined channel badge / clip colours
 
 /** Recording source IDs. 0..2 hardware inputs, 3..10 virtual instruments,
     11 = AMP (amp simulator insert: raw input capture, amp applied on
@@ -55,6 +56,9 @@ struct TrackSettings
     bool  solo       { false };
     bool  armed      { false };
     int   inputSource { 0 };     // 0=IN1, 1=IN2, 2=IN1+2, 3=PIANO, 4=S.PIANO, 5=S.BASS, 6=KICK, 7=SNARE, 8=HI-HAT, 9=TOMS, 10=CYMBAL, 11=AMP insert
+    // Index into the 12 predefined channel colours (0..11). Used by the
+    // number badge on the channel strip and by the Solo clip lanes.
+    int   channelColour { 0 };
 
     // Per-channel amp simulator controls (normalised 0..1, stored per track
     // even while another source is selected so the amp settings are never
@@ -103,6 +107,7 @@ struct TrackSettings
         pan        = clamp01 (pan);
         fader      = clamp01 (fader);
         inputSource = std::clamp (inputSource, 0, numSourceOptions - 1);
+        channelColour = std::clamp (channelColour, 0, numChannelColours - 1);
         ampGain     = clamp01 (ampGain);
         ampBass     = clamp01 (ampBass);
         ampMid      = clamp01 (ampMid);

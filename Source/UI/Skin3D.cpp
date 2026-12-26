@@ -1086,27 +1086,41 @@ const char* skinDisplayName (Skin skin) noexcept
     return skin == Skin::analog01 ? "Analog_01" : "Light";
 }
 
-juce::Colour clipColourForTrack (int track)
+juce::Colour channelColourForIndex (int colourIndex)
 {
-    const juce::Colour lightPalette[] = {
-        juce::Colour (0xff1b110c),
-        juce::Colour (0xff14365c),
-        juce::Colour (0xff0d4a3b),
-        juce::Colour (0xff5b1420),
-        juce::Colour (0xff3c2457),
-        juce::Colour (0xff3a322a)
-    };
-    const juce::Colour darkPalette[] = {
-        theme::dark::displayGreen,
-        theme::colours::blue,
-        theme::colours::green,
-        theme::colours::coral,
-        theme::dark::displayGreenBright,
-        theme::colours::blue.interpolatedWith (juce::Colours::white, 0.30f)
+    const auto i = juce::jlimit (0, numChannelColours - 1, colourIndex);
+
+    switch (i)
+    {
+        case 0:  return theme::dark::displayGreen;                                    // Green
+        case 1:  return theme::colours::blue;                                         // Blue
+        case 2:  return theme::colours::green;                                        // Aqua
+        case 3:  return theme::colours::coral;                                        // Coral
+        case 4:  return theme::dark::displayGreenBright;                              // Mint
+        case 5:  return theme::colours::blue.interpolatedWith (juce::Colours::white, 0.30f); // Sky
+        case 6:  return theme::colours::orange;                                       // Orange
+        case 7:  return theme::dark::meterYellow;                                     // Yellow
+        case 8:  return juce::Colour (0xffb07cff);                                    // Violet
+        case 9:  return juce::Colour (0xffff6bcb);                                    // Pink
+        case 10: return juce::Colour (0xff45d7f0);                                    // Cyan
+        default: return theme::light::cream;                                          // Cream
+    }
+}
+
+const char* channelColourNameForIndex (int colourIndex)
+{
+    static const char* names[numChannelColours] = {
+        "Green", "Blue", "Aqua", "Coral", "Mint", "Sky",
+        "Orange", "Yellow", "Violet", "Pink", "Cyan", "Cream"
     };
 
-    const auto i = juce::jlimit (0, 5, track);
-    return isDark() ? darkPalette[i] : lightPalette[i];
+    const auto i = juce::jlimit (0, numChannelColours - 1, colourIndex);
+    return names[i];
+}
+
+juce::Colour clipColourForTrack (int track)
+{
+    return channelColourForIndex (track);
 }
 
 juce::File skinPreferenceFile()

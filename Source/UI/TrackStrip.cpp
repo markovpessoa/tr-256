@@ -1,6 +1,8 @@
 #include "TrackStrip.h"
 
+#include <array>
 #include <cmath>
+#include <functional>
 #include <utility>
 
 #include "Skin3D.h"
@@ -18,7 +20,246 @@ namespace
         return juce::Rectangle<int> ((int) std::lround (x), (int) std::lround (y),
                                      (int) std::lround (w), (int) std::lround (h));
     }
-}
+
+    /** One predefined colour swatch inside the channel colour palette. */
+    class ChannelColourSwatch final : public juce::Component,
+                                      public juce::SettableTooltipClient
+    {
+    public:
+        ChannelColourSwatch (int colourIndexToUse, bool isSelected)
+            : colourIndex (colourIndexToUse), selected (isSelected)
+        {
+            setMouseCursor (juce::MouseCursor::PointingHandCursor);
+            setTooltip (juce::String (skin3d::channelColourNameForIndex (colourIndex)));
+        }
+
+        std::function<void()> onClick;
+
+        void paint (juce::Graphics& g) override
+        {
+            const auto bounds = getLocalBounds().toFloat().reduced (1.5f);
+            const auto colour = skin3d::channelColourForIndex (colourIndex);
+            const auto cream = theme::light::cream;
+
+            g.setColour (juce::Colours::black.withAlpha (0.35f));
+            g.fillRoundedRectangle (bounds.translated (0.0f, 1.0f), 6.0f);
+            g.setColour (colour);
+            g.fillRoundedRectangle (bounds, 6.0f);
+
+            if (selected)
+            {
+                g.setColour (cream);
+                g.drawRoundedRectangle (bounds.reduced (0.75f), 5.5f, 2.0f);
+
+                juce::Path tick;
+                tick.startNewSubPath (bounds.getX() + 5.5f, bounds.getCentreY());
+                tick.lineTo (bounds.getX() + 9.0f, bounds.getBottom() - 6.0f);
+                tick.lineTo (bounds.getRight() - 5.5f, bounds.getY() + 6.0f);
+                g.setColour (colour.getPerceivedBrightness() > 0.34f
+                                 ? juce::Colour (0xff15171b) : cream);
+                g.strokePath (tick, juce::PathStrokeType (2.2f, juce::PathStrokeType::curved,
+                                                          juce::PathStrokeType::rounded));
+            }
+            else if (hover)
+            {
+                g.setColour (cream.withAlpha (0.80f));
+                g.drawRoundedRectangle (bounds.reduced (0.5f), 5.5f, 1.5f);
+            }
+            else
+            {
+                g.setColour (juce::Colours::black.withAlpha (0.30f));
+                g.drawRoundedRectangle (bounds, 6.0f, 1.0f);
+            }
+        }
+
+        void mouseEnter (const juce::MouseEvent&) override { hover = true; repaint(); }
+        void mouseExit (const juce::MouseEvent&) override { hover = false; repaint(); }
+
+        void mouseUp (const juce::MouseEvent& e) override
+        {
+            if (e.mouseWasClicked() && getLocalBounds().contains (e.getPosition())
+                && onClick != nullptr)
+                onClick();
+        }
+
+    private:
+        int colourIndex;
+        bool selected;
+        bool hover { false };
+    };
+
+    /** Six-column popup grid with the 12 predefined channel colours. */
+    class ChannelColourPalette final : public juce::Component
+    {
+    public:
+        ChannelColourPalette (int channelIndex, int currentColour,
+                              std::function<void (int)> onPick,
+                              std::function<void()> onDismissedCallback)
+            : onDismissed (std::move (onDismissedCallback))
+        {
+            setOpaque (false);
+
+            constexpr int columns = 6;
+            constexpr int swatchSize = 28;
+            constexpr int gap = 6;
+            constexpr int padding = 12;
+            constexpr int titleHeight = 16;
+            constexpr int titleGap = 8;
+            const int gridTop = padding + titleHeight + titleGap;
+            const int width = padding * 2 + columns * swatchSize + (columns - 1) * gap;
+            const int rows = (numChannelColours + columns - 1) / columns;
+            const int height = gridTop + rows * swatchSize + (rows - 1) * gap + padding;
+
+            setSize (width, height);
+            titleArea = { (float) padding, (float) padding,
+                          (float) (width - padding * 2), (float) titleHeight };
+            title = "CHANNEL " + juce::String (channelIndex + 1) + " COLOUR";
+
+            for (int i = 0; i < numChannelColours; ++i)
+            {
+                auto swatch = std::make_unique<ChannelColourSwatch> (i, i == currentColour);
+                swatch->onClick = [this, i, onPick]
+                {
+                    if (onPick != nullptr)
+                        onPick (i);
+
+                    if (auto* box = findParentComponentOfClass<juce::CallOutBox>())
+                        box->dismiss();
+                };
+
+                addAndMakeVisible (*swatch);
+                const int col = i % columns;
+                const int row = i / columns;
+                swatch->setBounds (padding + col * (swatchSize + gap),
+                                   gridTop + row * (swatchSize + gap),
+                                   swatchSize, swatchSize);
+                swatches[(size_t) i] = std::move (swatch);
+            }
+        }
+
+        ~ChannelColourPalette() override
+        {
+            // The call-out owns this content component and deletes it once the
+            // modal palette closes (pick, click outside or Esc). Restore the
+            // main window keyboard focus so shortcuts keep working.
+            if (onDismissed != nullptr)
+                onDismissed();
+        }
+
+        void paint (juce::Graphics& g) override
+        {
+            theme::drawText (g, title, titleArea,
+                             juce::Justification::centredLeft,
+                             theme::font (theme::Weight::semibold, 9.5f, 0.12f),
+                             theme::light::cream.withAlpha (0.74f));
+        }
+
+    private:
+        std::array<std::unique_ptr<ChannelColourSwatch>,
+                   (size_t) numChannelColours> swatches;
+        juce::Rectangle<float> titleArea;
+        juce::String title;
+        std::function<void()> onDismissed;
+    };
+} // namespace
+
+/** Small clickable coloured square with the channel number (the TrackStrip
+    number badge). Clicking opens the 12-colour predefined palette. */
+class ChannelColourBadge final : public juce::Component,
+                                 public juce::SettableTooltipClient
+{
+public:
+    explicit ChannelColourBadge (int channelIndex)
+        : channel (channelIndex)
+    {
+        setMouseCursor (juce::MouseCursor::PointingHandCursor);
+        updateTooltip();
+    }
+
+    void setColourIndex (int newIndex)
+    {
+        newIndex = juce::jlimit (0, numChannelColours - 1, newIndex);
+
+        if (colourIndex != newIndex)
+        {
+            colourIndex = newIndex;
+            updateTooltip();
+            repaint();
+        }
+    }
+
+    int getColourIndex() const noexcept { return colourIndex; }
+
+    std::function<void (int)> onColourSelected;
+    std::function<void()> onPaletteDismissed;
+
+    void paint (juce::Graphics& g) override
+    {
+        const auto area = getLocalBounds().toFloat().reduced (0.5f);
+        const auto colour = skin3d::channelColourForIndex (colourIndex);
+        const auto cream = theme::light::cream;
+
+        g.setColour (colour);
+        g.fillRoundedRectangle (area, 4.5f);
+
+        if (hover)
+        {
+            g.setColour (cream.withAlpha (0.85f));
+            g.drawRoundedRectangle (area, 4.5f, 1.2f);
+        }
+
+        const auto numberColour = colour.getPerceivedBrightness() > 0.34f
+                                      ? juce::Colour (0xff15171b)
+                                      : cream;
+        theme::drawText (g, juce::String (channel + 1), area,
+                         juce::Justification::centred,
+                         theme::font (theme::Weight::semibold, 10.8f, 0.0f),
+                         numberColour);
+    }
+
+    void mouseEnter (const juce::MouseEvent&) override { hover = true; repaint(); }
+    void mouseExit (const juce::MouseEvent&) override { hover = false; repaint(); }
+
+    void mouseUp (const juce::MouseEvent& e) override
+    {
+        if (! e.mouseWasClicked() || e.mouseWasDraggedSinceMouseDown())
+            return;
+
+        if (getLocalBounds().contains (e.getPosition()))
+            openPalette();
+    }
+
+private:
+    void updateTooltip()
+    {
+        setTooltip ("Channel colour: "
+                    + juce::String (skin3d::channelColourNameForIndex (colourIndex))
+                    + " - click to choose from 12 colours");
+    }
+
+    void openPalette()
+    {
+        juce::Component::SafePointer<ChannelColourBadge> safe (this);
+        auto palette = std::make_unique<ChannelColourPalette> (
+            channel, colourIndex,
+            [safe] (int newColour)
+            {
+                if (safe != nullptr && safe->onColourSelected != nullptr)
+                    safe->onColourSelected (newColour);
+            },
+            [safe]
+            {
+                if (safe != nullptr && safe->onPaletteDismissed != nullptr)
+                    safe->onPaletteDismissed();
+            });
+
+        juce::CallOutBox::launchAsynchronously (std::move (palette), *this, nullptr);
+    }
+
+    int channel;
+    int colourIndex { 0 };
+    bool hover { false };
+};
 
 TrackStrip::TrackStrip (int trackIndex, Parameters& parameters)
     : index (trackIndex),
@@ -142,10 +383,32 @@ TrackStrip::TrackStrip (int trackIndex, Parameters& parameters)
             onContextMenu (index);
     };
 
+    colourBadge = std::make_unique<ChannelColourBadge> (index);
+    colourBadge->onColourSelected = [this] (int colourIndex)
+    {
+        auto& colour = params.tracks[(size_t) index].channelColour;
+
+        if (colour.load (std::memory_order_relaxed) == colourIndex)
+            return;
+
+        colour.store (colourIndex, std::memory_order_relaxed);
+        colourBadge->setColourIndex (colourIndex);
+        repaint();
+        notifyChanged();
+    };
+    colourBadge->onPaletteDismissed = [this]
+    {
+        if (onEditFinished != nullptr)
+            onEditFinished();
+    };
+    addAndMakeVisible (*colourBadge);
+
     juce::ignoreUnused (tp);
     applySkin();
     syncFromParameters();
 }
+
+TrackStrip::~TrackStrip() = default;
 
 void TrackStrip::applySkin()
 {
@@ -201,6 +464,9 @@ void TrackStrip::syncFromParameters()
     soloButton.setToggled (s.solo);
     eqInButton.setToggled (s.eqEnabled);
     inputBadge.setSource (s.inputSource);
+
+    if (colourBadge != nullptr)
+        colourBadge->setColourIndex (s.channelColour);
 }
 
 void TrackStrip::setName (const juce::String& name)
@@ -392,37 +658,23 @@ void TrackStrip::resized()
     nameLabel.setBounds (toRect (labelX, winY, juce::jmax (20.0f, badgeX - 4.0f - labelX), winH));
     inputBadge.setBounds (toRect (badgeX, winY + (winH - badgeH) * 0.5f, badgeW, badgeH));
 
-    badgeArea = { winX + numberBadgeInset,
-                  winY + (winH - numberBadgeSize) * 0.5f,
-                  numberBadgeSize, numberBadgeSize };
+    const juce::Rectangle<float> badgeLocal (winX + numberBadgeInset,
+                                             winY + (winH - numberBadgeSize) * 0.5f,
+                                             numberBadgeSize, numberBadgeSize);
+    badgeArea = badgeLocal;
+
+    if (colourBadge != nullptr)
+        colourBadge->setBounds (toRect (badgeLocal.getX(), badgeLocal.getY(),
+                                        badgeLocal.getWidth(), badgeLocal.getHeight()));
+
     headLineY = 0.0f;
 }
 
 void TrackStrip::paint (juce::Graphics& g)
 {
-    // Channel number inside a rounded square filled with the same colour used
-    // for this track's clip lanes in Solo mode.
-    const auto nameBox = skin3d::trackNameBounds (juce::jlimit (0, 5, index));
-    constexpr float numberBadgeSize = 18.0f;
-    constexpr float numberBadgeInset = 5.0f;
-    const float winX = (float) nameBox.getX() - (float) getX();
-    const float winY = (float) nameBox.getY() - (float) getY();
-    const float winH = (float) nameBox.getHeight();
-    const auto clipColour = skin3d::clipColourForTrack (index);
-    const juce::Rectangle<float> numberBox (winX + numberBadgeInset,
-                                            winY + (winH - numberBadgeSize) * 0.5f,
-                                            numberBadgeSize, numberBadgeSize);
-
-    g.setColour (clipColour);
-    g.fillRoundedRectangle (numberBox, 4.5f);
-
-    const auto numberColour = clipColour.getPerceivedBrightness() > 0.34f
-                                  ? juce::Colour (0xff15171b)
-                                  : theme::light::cream;
-    theme::drawText (g, juce::String (index + 1), numberBox,
-                     juce::Justification::centred,
-                     theme::font (theme::Weight::semibold, 10.8f, 0.0f),
-                     numberColour);
+    // The channel number/colour badge is now a live child component
+    // (ChannelColourBadge), so it can be clicked to open the 12-colour palette.
+    juce::ignoreUnused (g);
 }
 
 } // namespace seis

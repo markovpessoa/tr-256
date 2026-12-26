@@ -61,6 +61,7 @@ namespace
         o->setProperty ("mute", s.mute);
         o->setProperty ("solo", s.solo);
         o->setProperty ("inputSource", s.inputSource);
+        o->setProperty ("channelColour", s.channelColour);
         o->setProperty ("ampGain", s.ampGain);
         o->setProperty ("ampBass", s.ampBass);
         o->setProperty ("ampMid", s.ampMid);
@@ -98,6 +99,7 @@ namespace
         s.mute        = readBool (o, "mute", s.mute);
         s.solo        = readBool (o, "solo", s.solo);
         s.inputSource = (int) readNumber (o, "inputSource", s.inputSource);
+        s.channelColour = (int) readNumber (o, "channelColour", s.channelColour);
         const bool hadAmpModel = o.hasProperty ("ampModel");
         s.ampModel    = (int) readNumber (o, "ampModel", s.ampModel);
 
@@ -186,6 +188,7 @@ ProjectState ProjectState::defaultForFolder (const juce::File& folder)
     {
         state.tracks[(size_t) t].name = defaultTrackName (t);
         state.tracks[(size_t) t].settings = TrackSettings {};
+        state.tracks[(size_t) t].settings.channelColour = t;
 
         // Alternate the input source a little so stereo interfaces can record
         // two mono sources at once right away (1, 2, 1, 2, 1, 2).
@@ -330,6 +333,7 @@ bool ProjectState::fromJson (const juce::String& json)
     {
         tracks[(size_t) t] = TrackState {};
         tracks[(size_t) t].name = defaultTrackName (t);
+        tracks[(size_t) t].settings.channelColour = t;
         tracks[(size_t) t].settings.inputSource = t % 2;
     }
 
