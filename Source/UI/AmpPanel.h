@@ -63,6 +63,8 @@ private:
     Knob trebleKnob;
     Knob presenceKnob;
     Knob masterKnob;
+    Knob chorusKnob;
+    Knob delayKnob;
 
     MarkerButton in1Button;
     MarkerButton in2Button;

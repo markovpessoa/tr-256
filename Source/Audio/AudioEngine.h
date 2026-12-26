@@ -7,6 +7,7 @@
 
 #include <juce_audio_devices/juce_audio_devices.h>
 
+#include "AmpPostFx.h"
 #include "AmpSim.h"
 #include "Clip.h"
 #include "Metronome.h"
@@ -454,6 +455,7 @@ private:
     SampledInstrument drumCymbal;
     // Per-track amp insert state (source 11 AMP; model in TrackSettings::ampModel).
     std::array<AmpSim, numTracks> ampSims;
+    std::array<AmpPostFx, numTracks> ampPostFx; // chorus + delay after the amp (insert)
     bool sampledInstrumentsLoaded { false };
     juce::String midiInputIdentifier;
     juce::String midiInputName;

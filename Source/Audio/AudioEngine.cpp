@@ -1036,6 +1036,9 @@ void AudioEngine::prepare (double newSampleRate, int newBlockSize)
     for (auto& amp : ampSims)
         amp.prepare (sr);
 
+    for (auto& fx : ampPostFx)
+        fx.prepare (sr);
+
     mixProcessor.prepare (sr, maxBlockSamples);
     monitorOutGain.reset (sr, 0.02);
     monitorOutGain.setCurrentAndTargetValue (monitorOutGainForValue (
@@ -2067,6 +2070,9 @@ void AudioEngine::audioDeviceIOCallbackWithContext (const float* const* inputCha
                 // insert processing never carries audio across the seek.
                 for (auto& amp : ampSims)
                     amp.reset();
+
+                for (auto& fx : ampPostFx)
+                    fx.reset();
             }
 
             current = juce::jmax (0.0, current);
@@ -2344,6 +2350,7 @@ void AudioEngine::audioDeviceIOCallbackWithContext (const float* const* inputCha
                     if (s.ampBypass)
                     {
                         ampSims[(size_t) t].reset();
+                        ampPostFx[(size_t) t].reset();
                     }
                     else
                     {
@@ -2353,6 +2360,11 @@ void AudioEngine::audioDeviceIOCallbackWithContext (const float* const* inputCha
                             s.ampPresence, s.ampMaster,
                             dstL, dstR, dstL, dstR,
                             ampMonoBuffer.getWritePointer (0), n);
+
+                        // Small chorus + delay after the amp (monitor/playback
+                        // only; the raw capture above was written dry).
+                        ampPostFx[(size_t) t].process (s.ampChorus, s.ampDelay,
+                                                       dstL, dstR, n);
                     }
                 }
                 else
@@ -2360,6 +2372,7 @@ void AudioEngine::audioDeviceIOCallbackWithContext (const float* const* inputCha
                     // Idle tracks restart the amp filters next time so no
                     // processed tail leaks after STOP/PAUSE.
                     ampSims[(size_t) t].reset();
+                    ampPostFx[(size_t) t].reset();
                 }
 
                 srcL[t] = dstL;

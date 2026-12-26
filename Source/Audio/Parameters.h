@@ -42,6 +42,8 @@ struct TrackParameters
     std::atomic<bool>  ampBypass   { false };
     std::atomic<int>   ampModel    { 0 };
     std::atomic<int>   ampInput    { 0 };
+    std::atomic<float> ampChorus   { 0.30f };
+    std::atomic<float> ampDelay    { 0.20f };
 
     TrackSettings snapshot() const noexcept
     {
@@ -70,6 +72,8 @@ struct TrackParameters
         s.ampBypass   = ampBypass.load (std::memory_order_relaxed);
         s.ampModel    = ampModel.load (std::memory_order_relaxed);
         s.ampInput    = ampInput.load (std::memory_order_relaxed);
+        s.ampChorus   = ampChorus.load (std::memory_order_relaxed);
+        s.ampDelay    = ampDelay.load (std::memory_order_relaxed);
         s.clampToRanges();
         return s;
     }
@@ -102,6 +106,8 @@ struct TrackParameters
         ampBypass.store (s.ampBypass, std::memory_order_relaxed);
         ampModel.store (s.ampModel, std::memory_order_relaxed);
         ampInput.store (s.ampInput, std::memory_order_relaxed);
+        ampChorus.store (s.ampChorus, std::memory_order_relaxed);
+        ampDelay.store (s.ampDelay, std::memory_order_relaxed);
     }
 
     void setArmed (bool shouldArm) noexcept { armed.store (shouldArm, std::memory_order_relaxed); }

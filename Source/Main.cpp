@@ -7,6 +7,7 @@
 #include <SeisData.h>
 
 #include "AppInfo.h"
+#include "Audio/AmpPostFx.h"
 #include "Audio/AmpSim.h"
 #include "Audio/ClipEditing.h"
 #include "Audio/Metronome.h"
@@ -1512,6 +1513,116 @@ juce::String runAmpSelfTest()
         check ("insert stereo-sum matches direct mono amp",
                allFinite (outL) && allFinite (outR) && diffL < 1.0e-7f && diffR < 1.0e-7f,
                "max diff L=" + juce::String (diffL, 8) + ", R=" + juce::String (diffR, 8));
+    }
+
+    report << "\n[Post-amp chorus + delay]\n";
+    {
+        const int total = (int) std::llround (0.7 * sr);
+
+        auto renderFx = [&] (seis::AmpPostFx& fx, float chorus, float delay,
+                             const std::vector<float>& inL, const std::vector<float>& inR,
+                             std::vector<float>& outL, std::vector<float>& outR)
+        {
+            outL = inL;
+            outR = inR;
+
+            for (int pos = 0; pos < total; pos += block)
+            {
+                const int n = std::min (block, total - pos);
+                fx.process (chorus, delay, outL.data() + pos, outR.data() + pos, n);
+            }
+        };
+
+        std::vector<float> inL ((size_t) total), inR ((size_t) total);
+
+        for (int i = 0; i < total; ++i)
+        {
+            const float v = 0.25f * (float) std::sin (2.0 * juce::MathConstants<double>::pi
+                                                      * 220.0 * (double) i / sr);
+            inL[(size_t) i] = v;
+            inR[(size_t) i] = v;
+        }
+
+        {
+            std::vector<float> zeroL, zeroR;
+            seis::AmpPostFx fx;
+            fx.prepare (sr);
+            renderFx (fx, 0.0f, 0.0f, inL, inR, zeroL, zeroR);
+            check ("zero mixes leave signal untouched",
+                   maxDiff (zeroL, inL) < 1.0e-7f && maxDiff (zeroR, inR) < 1.0e-7f,
+                   "max diff=" + juce::String (std::max (maxDiff (zeroL, inL), maxDiff (zeroR, inR)), 8));
+        }
+
+        {
+            std::vector<float> wetL, wetR;
+            seis::AmpPostFx fx;
+            fx.prepare (sr);
+            renderFx (fx, 0.80f, 0.0f, inL, inR, wetL, wetR);
+            const float diff = maxDiff (wetL, inL);
+            const float stereo = maxDiff (wetL, wetR);
+            check ("chorus modulates and widens the signal",
+                   allFinite (wetL) && allFinite (wetR) && diff > 0.01f && stereo > 0.005f,
+                   "max diff vs dry=" + juce::String (diff, 4)
+                       + ", L/R diff=" + juce::String (stereo, 5));
+        }
+
+        {
+            std::vector<float> impL ((size_t) total, 0.0f), impR ((size_t) total, 0.0f);
+            impL[0] = 0.5f;
+            impR[0] = 0.5f;
+            std::vector<float> echoL, echoR;
+            seis::AmpPostFx fx;
+            fx.prepare (sr);
+            renderFx (fx, 0.0f, 0.80f, impL, impR, echoL, echoR);
+
+            const int leftIndex = (int) std::llround (0.26 * sr);
+            const int rightIndex = (int) std::llround (0.32 * sr);
+            float leftPeak = 0.0f;
+            float rightPeak = 0.0f;
+
+            for (int d = -3; d <= 3; ++d)
+            {
+                if (leftIndex + d >= 0 && leftIndex + d < total)
+                    leftPeak = std::max (leftPeak, std::abs (echoL[(size_t) (leftIndex + d)]));
+
+                if (rightIndex + d >= 0 && rightIndex + d < total)
+                    rightPeak = std::max (rightPeak, std::abs (echoR[(size_t) (rightIndex + d)]));
+            }
+
+            const float dryAtZero = std::abs (echoL[0] - 0.5f) + std::abs (echoR[0] - 0.5f);
+            const float crossLeft = std::abs (echoL[(size_t) rightIndex]);
+            const float crossRight = std::abs (echoR[(size_t) leftIndex]);
+            check ("delay echoes at 260 ms left / 320 ms right",
+                   allFinite (echoL) && allFinite (echoR) && dryAtZero < 1.0e-6f
+                       && leftPeak > 0.20f && rightPeak > 0.20f
+                       && crossLeft < 0.01f && crossRight < 0.01f,
+                   "dry diff=" + juce::String (dryAtZero, 6)
+                       + ", L echo=" + juce::String (leftPeak, 3)
+                       + ", R echo=" + juce::String (rightPeak, 3));
+
+            fx.reset();
+            std::vector<float> zero ((size_t) block, 0.0f), outL ((size_t) block), outR ((size_t) block);
+            fx.process (0.80f, 0.80f, zero.data(), zero.data(), block);
+            outL = zero;
+            outR = zero;
+            fx.process (0.80f, 0.80f, outL.data(), outR.data(), block);
+            check ("reset drops chorus/delay tails",
+                   maxDiff (outL, zero) < 1.0e-6f && maxDiff (outR, zero) < 1.0e-6f,
+                   "max residual=" + juce::String (std::max (maxDiff (outL, zero), maxDiff (outR, zero)), 6));
+        }
+
+        {
+            std::vector<float> bothL, bothR;
+            seis::AmpPostFx fx;
+            fx.prepare (sr);
+            renderFx (fx, seis::AmpPostFx::defaultChorusMix, seis::AmpPostFx::defaultDelayMix,
+                      inL, inR, bothL, bothR);
+            check ("default chorus+delay mixes are finite and stereo",
+                   allFinite (bothL) && allFinite (bothR) && maxDiff (bothL, bothR) > 0.005f
+                       && peakOf (bothL) < 2.0f,
+                   "L/R diff=" + juce::String (maxDiff (bothL, bothR), 5)
+                       + ", peak=" + juce::String (peakOf (bothL), 3));
+        }
     }
 
     report << "\nOVERALL: " << (allOk ? "OK" : "FAIL") << "\n";

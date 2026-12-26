@@ -70,6 +70,10 @@ struct TrackSettings
     bool  ampBypass   { false }; // true = no amp processing (raw everywhere)
     int   ampModel    { 0 };     // 0=CLEAN, 1=CRUNCH, 2=LEAD, 3=BASS
     int   ampInput    { 0 };     // 0 = IN1, 1 = IN2 (mono input feeding the amp)
+    // Post-amp FX after the amp model (0 = off, 1 = full; raw capture stays
+    // dry and these are applied on monitor, playback and export only).
+    float ampChorus   { 0.30f }; // = AmpPostFx::defaultChorusMix
+    float ampDelay    { 0.20f }; // = AmpPostFx::defaultDelayMix
 
     void clampToRanges() noexcept
     {
@@ -91,6 +95,8 @@ struct TrackSettings
         ampMaster   = clamp01 (ampMaster);
         ampModel    = std::clamp (ampModel, 0, numAmpModels - 1);
         ampInput    = std::clamp (ampInput, 0, 1);
+        ampChorus   = clamp01 (ampChorus);
+        ampDelay    = clamp01 (ampDelay);
     }
 };
 

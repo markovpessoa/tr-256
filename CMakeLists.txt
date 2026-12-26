@@ -189,6 +189,7 @@ endif()
 set(SEIS_SOURCES
     Source/Main.cpp
     Source/MainComponent.cpp
+    Source/Audio/AmpPostFx.cpp
     Source/Audio/AmpSim.cpp
     Source/Audio/AudioEngine.cpp
     Source/Audio/ClipEditing.cpp

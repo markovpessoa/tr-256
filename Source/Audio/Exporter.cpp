@@ -1,9 +1,11 @@
 #include "Exporter.h"
 
 #include <cmath>
+#include <memory>
 
 #include <juce_events/juce_events.h>
 
+#include "AmpPostFx.h"
 #include "AmpSim.h"
 #include "AudioEngine.h"
 
@@ -127,6 +129,12 @@ void MixdownExporter::run()
     for (auto& amp : ampSims)
         amp.prepare (sampleRate);
 
+    // Post-amp chorus + delay instances (heap: the delay lines are ~0.6 MB
+    // per track) applied after each amp model on the rendered copy.
+    auto ampPostFx = std::make_unique<std::array<AmpPostFx, numTracks>>();
+    for (auto& fx : *ampPostFx)
+        fx.prepare (sampleRate);
+
     juce::AudioBuffer<float> ampMonoBuffer (1, blockSize);
     ampMonoBuffer.clear();
     auto* ampMono = ampMonoBuffer.getWritePointer (0);
@@ -173,6 +181,9 @@ void MixdownExporter::run()
                     s.ampGain, s.ampBass, s.ampMid, s.ampTreble,
                     s.ampPresence, s.ampMaster,
                     srcL[t], srcR[t], srcL[t], srcR[t], ampMono, count);
+
+                (*ampPostFx)[(size_t) t].process (s.ampChorus, s.ampDelay,
+                                                   srcL[t], srcR[t], count);
             }
         }
 

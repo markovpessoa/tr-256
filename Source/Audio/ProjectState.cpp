@@ -71,6 +71,8 @@ namespace
         o->setProperty ("ampBypass", s.ampBypass);
         o->setProperty ("ampModel", s.ampModel);
         o->setProperty ("ampInput", s.ampInput);
+        o->setProperty ("ampChorus", s.ampChorus);
+        o->setProperty ("ampDelay", s.ampDelay);
         return result;
     }
 
@@ -110,6 +112,8 @@ namespace
         s.ampCab      = readBool (o, "ampCab", s.ampCab);
         s.ampBypass   = readBool (o, "ampBypass", s.ampBypass);
         s.ampInput    = (int) readNumber (o, "ampInput", s.ampInput);
+        s.ampChorus   = readFloat (o, "ampChorus", s.ampChorus);
+        s.ampDelay    = readFloat (o, "ampDelay", s.ampDelay);
         s.armed = false;
         s.clampToRanges();
         return s;

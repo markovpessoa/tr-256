@@ -290,6 +290,9 @@ void MixProcessor::processBlock (const MixSnapshot& snapshot,
         const float angle = clamp01 (s.pan) * pi * 0.5f;
         // Amp models are mono sources (dual-mono output), same pan law as IN1/IN2.
         const bool stereo = s.inputSource >= 2 && ! isAmpSource (s.inputSource);
+        // Amp tracks keep the mono-source pan law (dual-mono amp output),
+        // but still pass L/R separately so post-amp chorus/delay can widen.
+        const bool processStereo = stereo || isAmpSource (s.inputSource);
         float targetL, targetR;
 
         if (stereo)
@@ -386,7 +389,7 @@ void MixProcessor::processBlock (const MixSnapshot& snapshot,
 
             float yl, yr;
 
-            if (stereo)
+            if (processStereo)
             {
                 yl = xl * gl;
                 yr = xr * gr;
