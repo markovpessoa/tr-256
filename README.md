@@ -1969,6 +1969,8 @@ todas as pistas → soma no bus master + retorno do reverb (Freeverb com pré-de
 
 - **Painel INFO removido - verificação ao vivo**: o botão **INFO** sumiu da barra superior (a direita ficou `UNDO/REDO`, `MONITOR`, `LYRICS`, `PROJECT`, `EXPORT`, `SETTINGS`); o console abriu normal no Analog_01 em projeto temporário, sem painel traseiro/guia e sem atalho `Esc` para INFO. `InfoPanel.h/.cpp`, `MainComponent::toggleInfoPanel/setInfoPanelOpen/infoPanelOpen`, `Toolbar::infoButton/onInfoToggled/setInfoPanelOpen` e `skin3d::infoBackplate` foram removidos; os assets `assets/ui3d/backplate.png` e `assets/ui3d-Analog_01/backplate.png` saíram do repositório e do BinaryData. Build Release OK; `--amp-selftest` e `--clips-selftest` passaram (`OVERALL: OK`).
 
+- **Menu de contexto da pista na posição do clique**: `MainComponent::trackContextMenu` deixou de ancorar o popup na faixa inteira da pista (`withTargetComponent(stage->strips[index])`, que abria o menu no canto inferior esquerdo) e passou a usar `withTargetScreenArea` na posição atual do mouse (`Desktop::getMousePosition()`) com direção preferida para baixo e altura padrão de 21 px. No build Release, clicar com o botão direito no nome da pista 1 em projeto temporário abriu o menu (`Import WAV into this track...`, `Clear track`, `Amp simulator panel`) imediatamente abaixo do cursor, junto ao nome da pista, em vez do rodapé do console; o restante do layout e os itens do menu não mudaram. `--amp-selftest` e `--clips-selftest` passaram (`OVERALL: OK`).
+
 ## Limitações conhecidas / ideias futuras
 - O simulador de amplificador (`AMP`) é um **insert por canal** minimalista e
   mono: um modelo CLEAN/CRUNCH/LEAD/BASS escolhido no painel lateral,

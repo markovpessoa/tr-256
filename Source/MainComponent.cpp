@@ -3513,8 +3513,12 @@ void MainComponent::trackContextMenu (int index)
     menu.addItem (3, "Amp simulator panel");
 
     juce::Component::SafePointer<MainComponent> safe (this);
+    const auto mousePos = juce::Desktop::getMousePosition();
 
-    menu.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (stage->strips[(size_t) index].get()),
+    menu.showMenuAsync (juce::PopupMenu::Options()
+                            .withTargetScreenArea (juce::Rectangle<int> (mousePos.x, mousePos.y, 1, 1))
+                            .withPreferredPopupDirection (juce::PopupMenu::Options::PopupDirection::downwards)
+                            .withStandardItemHeight (21),
                         [safe, index] (int result)
                         {
                             if (safe == nullptr || result == 0)
