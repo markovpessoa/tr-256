@@ -9,6 +9,7 @@
 #include "Audio/ClipEditing.h"
 #include "UI/AmpPanel.h"
 #include "UI/DeckPanel.h"
+#include "UI/ExportPanel.h"
 #include "UI/LyricsPanel.h"
 #include "UI/MasterStrip.h"
 #include "UI/ProjectsPanel.h"
@@ -308,7 +309,8 @@ public:
           waveform(),
           lyricsPanel(),
           ampPanel (params, engine),
-          settingsPanel (engine)
+          settingsPanel (engine),
+          exportPanel()
     {
         for (int i = 0; i < numTracks; ++i)
             strips[(size_t) i] = std::make_unique<TrackStrip> (i, params);
@@ -363,9 +365,17 @@ public:
         settingsPanel.setVisible (false);
         settingsPanel.onCloseRequested = [this] { owner.setSettingsPanelOpen (false); };
 
+        addAndMakeVisible (exportPanel);
+        exportPanel.setVisible (false);
+        exportPanel.onCloseRequested = [this] { owner.setExportPanelOpen (false); };
+        exportPanel.onExportRequested = [this] (bool stems, const juce::File& folder)
+        {
+            owner.requestExport (stems, folder);
+        };
+
         toolbar.onChooseProject = [this] { owner.toggleProjectsPanel(); };
         toolbar.onLyricsToggled = [this] { owner.toggleLyricsPanel(); };
-        toolbar.onExport = [this] { owner.exportMix(); };
+        toolbar.onExport = [this] { owner.toggleExportPanel(); };
         toolbar.onSettings = [this] { owner.toggleSettingsPanel(); };
         toolbar.onMonitorToggled = [this] { owner.monitorToggled(); };
         toolbar.onMetronomeToggled = [this] { owner.metronomeToggled(); };
@@ -453,6 +463,7 @@ public:
         lyricsPanel.refreshThemeColours();
         ampPanel.refreshThemeColours();
         settingsPanel.refreshThemeColours();
+        exportPanel.refreshThemeColours();
 
         master.resized();
         master.repaint();
@@ -509,6 +520,8 @@ public:
                             AmpPanel::preferredWidth, AmpPanel::preferredHeight);
         settingsPanel.setBounds ((int) skin3d::canvasWidth, 0,
                                  SettingsPanel::preferredWidth, SettingsPanel::preferredHeight);
+        exportPanel.setBounds ((int) skin3d::canvasWidth, 0,
+                               ExportPanel::preferredWidth, ExportPanel::preferredHeight);
     }
 
     MainComponent& owner;
@@ -522,6 +535,7 @@ public:
     LyricsPanel lyricsPanel;
     AmpPanel ampPanel;
     SettingsPanel settingsPanel;
+    ExportPanel exportPanel;
 };
 
 // ===========================================================================
@@ -3152,6 +3166,7 @@ void MainComponent::loadProject (const juce::File& requested, bool isInitial)
     updateProjectDurationsFromEngine();
 
     syncUiFromParameters();
+    stage->exportPanel.setProjectFolder (projectFolder);
     stage->lyricsPanel.setContent (project.songLyrics);
     stage->toolbar.setProjectName (project.projectName);
     stage->waveform.clearLiveCapture();
@@ -3336,6 +3351,13 @@ void MainComponent::setProjectsPanelOpen (bool shouldOpen)
         stage->toolbar.setSettingsPanelOpen (false);
     }
 
+    if (shouldOpen && exportPanelOpen)
+    {
+        exportPanelOpen = false;
+        stage->exportPanel.setVisible (false);
+        stage->toolbar.setExportPanelOpen (false);
+    }
+
     projectsPanelOpen = shouldOpen;
     stage->projectsPanel.setVisible (shouldOpen);
     stage->toolbar.setProjectPanelOpen (shouldOpen);
@@ -3392,6 +3414,13 @@ void MainComponent::setLyricsPanelOpen (bool shouldOpen)
         settingsPanelOpen = false;
         stage->settingsPanel.setVisible (false);
         stage->toolbar.setSettingsPanelOpen (false);
+    }
+
+    if (shouldOpen && exportPanelOpen)
+    {
+        exportPanelOpen = false;
+        stage->exportPanel.setVisible (false);
+        stage->toolbar.setExportPanelOpen (false);
     }
 
     lyricsPanelOpen = shouldOpen;
@@ -3463,6 +3492,13 @@ void MainComponent::setAmpPanelOpen (bool shouldOpen, int track)
             settingsPanelOpen = false;
             stage->settingsPanel.setVisible (false);
             stage->toolbar.setSettingsPanelOpen (false);
+        }
+
+        if (exportPanelOpen)
+        {
+            exportPanelOpen = false;
+            stage->exportPanel.setVisible (false);
+            stage->toolbar.setExportPanelOpen (false);
         }
     }
 
@@ -3560,6 +3596,13 @@ void MainComponent::setSettingsPanelOpen (bool shouldOpen)
         {
             ampPanelOpen = false;
             stage->ampPanel.setVisible (false);
+        }
+
+        if (exportPanelOpen)
+        {
+            exportPanelOpen = false;
+            stage->exportPanel.setVisible (false);
+            stage->toolbar.setExportPanelOpen (false);
         }
     }
 
@@ -4252,33 +4295,204 @@ void MainComponent::reloadSkinAssets()
     stage->toolbar.setStatus ("Skin reloaded: " + label, theme::colours::mute);
 }
 
-void MainComponent::exportMix()
+void MainComponent::toggleExportPanel()
 {
-    if (mode != Mode::live || exporting)
+    if (mode != Mode::live || stage == nullptr)
         return;
+
+    setExportPanelOpen (! exportPanelOpen);
+}
+
+void MainComponent::setExportPanelOpen (bool shouldOpen)
+{
+    if (mode != Mode::live || stage == nullptr)
+        return;
+
+    if (exportPanelOpen == shouldOpen)
+    {
+        if (shouldOpen)
+        {
+            stage->exportPanel.setProjectFolder (projectFolder);
+            stage->exportPanel.toFront (false);
+        }
+
+        return;
+    }
+
+    const bool sidePanelWasOpen = isSidePanelOpen();
+
+    if (shouldOpen)
+    {
+        if (projectsPanelOpen)
+        {
+            projectsPanelOpen = false;
+            stage->projectsPanel.setVisible (false);
+            stage->toolbar.setProjectPanelOpen (false);
+        }
+
+        if (lyricsPanelOpen)
+        {
+            lyricsPanelOpen = false;
+            stage->lyricsPanel.setVisible (false);
+            stage->toolbar.setLyricsPanelOpen (false);
+        }
+
+        if (ampPanelOpen)
+        {
+            ampPanelOpen = false;
+            stage->ampPanel.setVisible (false);
+        }
+
+        if (settingsPanelOpen)
+        {
+            settingsPanelOpen = false;
+            stage->settingsPanel.setVisible (false);
+            stage->toolbar.setSettingsPanelOpen (false);
+        }
+    }
+
+    exportPanelOpen = shouldOpen;
+
+    if (shouldOpen)
+    {
+        stage->exportPanel.setProjectFolder (projectFolder);
+        stage->exportPanel.setVisible (true);
+        stage->exportPanel.toFront (false);
+    }
+    else
+    {
+        stage->exportPanel.setVisible (false);
+    }
+
+    stage->toolbar.setExportPanelOpen (shouldOpen);
+    resized();
+
+    if (isSidePanelOpen() != sidePanelWasOpen && onContentAspectChanged != nullptr)
+        onContentAspectChanged();
+
+    if (! shouldOpen)
+        grabKeyboardFocus();
+}
+
+void MainComponent::handleExportFinished (bool stems, bool success, const juce::String& message,
+                                          const juce::File& outputFile, const juce::File& folder)
+{
+    exporting = false;
+    exportingStems = false;
+    stage->toolbar.setExportState (false, 0.0f);
+    stage->toolbar.setCommandEnabled (true, true);
+    stage->exportPanel.setBusy (false);
+
+    if (success)
+    {
+        const auto summary = stems ? juce::String ("Stems exported: 6 WAVs")
+                                   : ("Mix exported: " + outputFile.getFileName());
+        stage->exportPanel.setStatus (summary + " -> " + folder.getFullPathName(),
+                                      theme::colours::green);
+        stage->toolbar.setStatus (summary, theme::colours::green);
+        stage->deck.flashStatus ("Exported", theme::colours::green);
+    }
+    else
+    {
+        const auto failure = "Export failed: " + message;
+        stage->exportPanel.setStatus (failure, theme::colours::coral);
+        stage->toolbar.setStatus (failure, theme::colours::coral);
+    }
+}
+
+void MainComponent::requestExport (bool stems, const juce::File& destinationFolder)
+{
+    if (mode != Mode::live || stage == nullptr)
+        return;
+
+    auto fail = [this] (const juce::String& message)
+    {
+        stage->exportPanel.setStatus (message, theme::colours::coral);
+        stage->toolbar.setStatus (message, theme::colours::coral);
+    };
+
+    if (exporting)
+    {
+        fail ("Wait for the export to finish");
+        return;
+    }
 
     if (engine.getTransportState() == TransportState::recording)
     {
-        stage->toolbar.setStatus ("Stop recording before exporting", theme::colours::coral);
+        fail ("Stop recording before exporting");
         return;
     }
 
     if (engine.isSavingTracks())
     {
-        stage->toolbar.setStatus ("Wait for the tracks to finish saving", theme::colours::coral);
+        fail ("Wait for the tracks to finish saving");
         return;
     }
 
     const double timeline = engine.getTimelineLengthSeconds();
 
-    if (timeline <= 0.0 || effectiveTrimEnd (timeline) - effectiveTrimStart (timeline) <= 0.001)
+    if (timeline <= 0.0
+        || (! stems && effectiveTrimEnd (timeline) - effectiveTrimStart (timeline) <= 0.001))
     {
-        stage->toolbar.setStatus ("Nothing to export", theme::colours::coral);
+        fail ("Nothing to export");
         return;
     }
 
-    const auto mixFolder = projectFolder.getChildFile ("Mix");
-    mixFolder.createDirectory();
+    auto folder = destinationFolder;
+
+    if (folder == juce::File() || folder.getFullPathName().isEmpty())
+        folder = projectFolder.getChildFile (stems ? "stem" : "mix");
+
+    if (folder.createDirectory().failed())
+    {
+        fail ("Could not create the export folder");
+        return;
+    }
+
+    juce::Component::SafePointer<MainComponent> safe (this);
+
+    if (stems)
+    {
+        std::array<juce::File, numTracks> destinations;
+
+        for (int t = 0; t < numTracks; ++t)
+        {
+            const auto fallback = "Pista " + juce::String (t + 1);
+            const auto safeTrack = sanitizeProjectFolderName (project.tracks[(size_t) t].name, fallback);
+            destinations[(size_t) t] = folder.getChildFile (fallback + " - " + safeTrack + ".wav");
+        }
+
+        if (stemExporter == nullptr)
+            stemExporter = std::make_unique<StemExporter>();
+
+        stemExporter->onFinished = [safe, folder] (StemExporter::Result result)
+        {
+            if (safe == nullptr)
+                return;
+
+            const auto firstFile = result.outputFiles.empty() ? juce::File()
+                                                              : result.outputFiles.front();
+            safe->handleExportFinished (true, result.success, result.message, firstFile, folder);
+        };
+
+        if (stemExporter->begin (engine, destinations))
+        {
+            exporting = true;
+            exportingStems = true;
+            stage->exportPanel.setBusy (true);
+            stage->exportPanel.setProgress (0.0f);
+            stage->exportPanel.setStatus ("Exporting stems...", theme::colours::mute);
+            stage->toolbar.setExportState (true, 0.0f);
+            stage->toolbar.setCommandEnabled (true, false);
+            stage->toolbar.setStatus ("Exporting stems...", theme::colours::mute);
+        }
+        else
+        {
+            fail ("Could not start the export");
+        }
+
+        return;
+    }
 
     const auto baseName = project.projectName + " (mix)";
     juce::File destination;
@@ -4286,7 +4500,7 @@ void MainComponent::exportMix()
     for (int index = 1; index < 1000; ++index)
     {
         const auto suffix = index == 1 ? juce::String() : " " + juce::String (index);
-        const auto candidate = mixFolder.getChildFile (baseName + suffix + ".wav");
+        const auto candidate = folder.getChildFile (baseName + suffix + ".wav");
 
         if (! candidate.existsAsFile())
         {
@@ -4296,45 +4510,33 @@ void MainComponent::exportMix()
     }
 
     if (destination == juce::File())
-        destination = mixFolder.getChildFile (baseName + " final.wav");
+        destination = folder.getChildFile (baseName + " final.wav");
 
     if (exporter == nullptr)
         exporter = std::make_unique<MixdownExporter>();
 
-    juce::Component::SafePointer<MainComponent> safe (this);
-
-    exporter->onFinished = [safe] (MixdownExporter::Result result)
+    exporter->onFinished = [safe, folder] (MixdownExporter::Result result)
     {
-        if (safe == nullptr)
-            return;
-
-        safe->exporting = false;
-        safe->stage->toolbar.setExportState (false, 0.0f);
-        safe->stage->toolbar.setCommandEnabled (true, true);
-
-        if (result.success)
-        {
-            safe->stage->toolbar.setStatus ("Mix exported: Mix/" + result.outputFile.getFileName(),
-                                            theme::colours::green);
-            safe->stage->deck.flashStatus ("Exported", theme::colours::green);
-        }
-        else
-        {
-            safe->stage->toolbar.setStatus ("Export failed: " + result.message, theme::colours::coral);
-        }
+        if (safe != nullptr)
+            safe->handleExportFinished (false, result.success, result.message,
+                                        result.outputFile, folder);
     };
 
     if (exporter->begin (engine, parameters.snapshot(), destination,
                          project.trimStartSeconds, project.trimEndSeconds))
     {
         exporting = true;
+        exportingStems = false;
+        stage->exportPanel.setBusy (true);
+        stage->exportPanel.setProgress (0.0f);
+        stage->exportPanel.setStatus ("Exporting mix...", theme::colours::mute);
         stage->toolbar.setExportState (true, 0.0f);
         stage->toolbar.setCommandEnabled (true, false);
         stage->toolbar.setStatus ("Exporting mix...", theme::colours::mute);
     }
     else
     {
-        stage->toolbar.setStatus ("Could not start the export", theme::colours::coral);
+        fail ("Could not start the export");
     }
 }
 
@@ -4888,8 +5090,18 @@ void MainComponent::timerCallback()
     syncClipOverlay (state);
 
     // ---- Export progress ------------------------------------------------------
-    if (exporting && exporter != nullptr)
-        stage->toolbar.setExportState (true, exporter->getProgress());
+    if (exporting)
+    {
+        float exportProgress = 0.0f;
+
+        if (exportingStems && stemExporter != nullptr)
+            exportProgress = stemExporter->getProgress();
+        else if (! exportingStems && exporter != nullptr)
+            exportProgress = exporter->getProgress();
+
+        stage->toolbar.setExportState (true, exportProgress);
+        stage->exportPanel.setProgress (exportProgress);
+    }
 
     // ---- Device summary (periodic) ----------------------------------------------
     if (nowMs - lastDeviceCheckMs > 500.0)

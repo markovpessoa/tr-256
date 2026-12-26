@@ -1,7 +1,9 @@
 #pragma once
 
+#include <array>
 #include <atomic>
 #include <functional>
+#include <vector>
 
 #include <juce_audio_formats/juce_audio_formats.h>
 
@@ -55,6 +57,50 @@ private:
     std::atomic<float> progress { 0.0f };
 
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (MixdownExporter)
+};
+
+/**
+    Offline raw stem export: renders each of the six tracks exactly as stored
+    in the timeline (clips/layers resolved, no EQ, compressor, amp/post-FX,
+    fader, pan, reverb or master processing) to a 24-bit stereo WAV. Every
+    stem uses the same full timeline length, zero-padded with silence when a
+    track is shorter or empty. Runs on its own thread; destination files are
+    written to temporary siblings first and moved into place only after all
+    six stems are complete. Raw project WAVs are never modified.
+*/
+class StemExporter final : public juce::Thread
+{
+public:
+    struct Result
+    {
+        bool success { false };
+        juce::String message;
+        std::vector<juce::File> outputFiles;
+    };
+
+    StemExporter();
+    ~StemExporter() override;
+
+    /** destinations[t] is the output WAV for track t (0..numTracks-1). */
+    bool begin (AudioEngine& engine, const std::array<juce::File, numTracks>& destinations);
+
+    bool isExporting() const noexcept { return exporting.load (std::memory_order_relaxed); }
+    float getProgress() const noexcept { return progress.load (std::memory_order_relaxed); }
+
+    std::function<void (Result)> onFinished;
+
+private:
+    void run() override;
+    void finish (Result result);
+
+    AudioEngine* engine { nullptr };
+    std::array<juce::File, numTracks> destinationFiles;
+    double timelineSeconds { 0.0 };
+    double sampleRate { 48000.0 };
+    std::atomic<bool> exporting { false };
+    std::atomic<float> progress { 0.0f };
+
+    JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (StemExporter)
 };
 
 } // namespace seis

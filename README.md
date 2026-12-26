@@ -918,7 +918,8 @@ a 1 brilhante; damping do Freeverb), no painel **em cima do master**.
     e `audio/<hash>.wav` (PCM estéreo 24 bits dos áudios de takes referenciados
     pelo histórico); recriada/atualizada ao gravar o histórico e apagada por
     importar WAV ou **Limpar pista**;
-  - `Mix/<projeto> (mix).wav` — exportações;
+  - `mix/<projeto> (mix).wav` (pasta `Mix/` em projetos antigos; mesmo nome no Windows) - exporta??es de mix;
+  - `stem/Pista N - <pista>.wav` - exporta??es de stems crus (6 WAVs 24-bit est?reo, mesmo comprimento);
   - `Backups/` — cópias de segurança automáticas:
     - `Pista N anterior <data-hora>.wav` — versão anterior da camada base,
       copiada antes de o undo/redo regravar a base ou remover uma base que
@@ -1010,16 +1011,44 @@ a 1 brilhante; damping do Freeverb), no painel **em cima do master**.
     camadas de punch da pista para `Backups/` (recuperáveis manualmente) e
     esvazia a pista no projeto.
 
-### Exportação (mixdown)
+### Exporta??o (mixdown e stems)
 
-- **EXPORT** renderiza a linha do tempo (ou somente o intervalo **IN..OUT**,
-  quando o trim está marcado) com todas as pistas audíveis, mute/solo, cadeias
-  de pista, reverb, EQ/compressor/saturação/fader/limiter do master) em
-  `Mix/<projeto> (mix).wav`, **24-bit estéreo**, na taxa do dispositivo, em
-  thread própria, com progresso no botão e fades de 5 ms nas pontas. Os WAVs
-  crus nunca são alterados. Nomes existentes recebem sufixo numérico
-  (`(mix) 2.wav` etc.). O **MONITOR OUT** não é aplicado ao mix exportado
-  (ele atua somente na saída ao vivo).
+- **EXPORT** na barra superior agora **abre o painel lateral EXPORT** (441 x 1080,
+  mesmo slot e arte `Painel-lateral.png` de PROJECT/LYRICS/AMP/SETTINGS; a janela
+  alarga para 2261 x 1080 e volta ao fechar; exclusivo com os outros pain?is).
+  O bot?o fica aceso enquanto o painel est? aberto e o `X` fecha. O painel tem
+  duas op??es de formato, **MIX** e **STEMS**, um cart?o de descri??o do formato
+  selecionado, a pasta de destino (pr?-configurada em `<projeto>/mix` para MIX e
+  `<projeto>/stem` para STEMS), os bot?es **CHOOSE FOLDER** (seletor nativo de
+  diret?rios) e **USE DEFAULT** (volta ? pasta padr?o do projeto) e o bot?o
+  **EXPORT MIX** / **EXPORT STEMS**. A escolha de pasta personalizada ? lembrada
+  por formato enquanto o projeto estiver aberto e ? resetada ao trocar de projeto
+  (voltando aos padr?es `/mix` e `/stem`). Barra de progresso e status aparecem no
+  painel e o bot?o da barra mostra `Exporting N%` durante o processamento.
+- **MIX**: renderiza a linha do tempo (ou somente o intervalo **IN..OUT**, quando
+  o trim est? marcado) com todas as pistas aud?veis, mute/solo, cadeias de pista,
+  amp/FX p?s-amp, reverb, EQ/compressor/satura??o/fader/limiter do master em
+  `<destino>/<projeto> (mix).wav`, **24-bit est?reo**, na taxa do dispositivo, em
+  thread pr?pria, com progresso e fades de 5 ms nas pontas. Os WAVs crus nunca
+  s?o alterados. Nomes existentes recebem sufixo num?rico (`(mix) 2.wav` etc.).
+  O **MONITOR OUT** n?o ? aplicado ao mix exportado (ele atua somente na sa?da ao
+  vivo).
+- **STEMS**: `StemExporter` renderiza **6 WAVs crus** (um por pista, **24-bit**
+  est?reo na taxa do dispositivo), **sem processamento**: sem EQ, compressor,
+  amp/chorus/delay, fader, pan, reverb, mute/solo nem processamento do master
+  (o ganho/trim da pista tamb?m n?o ? aplicado; os clipes/camadas do timeline,
+  incluindo cortes, movimentos, punches e crossfades de 10 ms das bordas de
+  camadas superiores, s?o resolvidos como no playback cru). Todos os stems t?m
+  **exatamente o mesmo comprimento**: o tempo total da linha do tempo do projeto
+  (do zero ao fim, sem respeitar IN/OUT), com sil?ncio preenchido nas pistas
+  vazias ou mais curtas; sem fades nas pontas. Nomes: `Pista 1 - <pista>.wav` ..
+  `Pista 6 - <pista>.wav` (nome da pista sanitizado; cai para `Pista N` se
+  vazio). Os arquivos s?o gravados primeiro como `.part` na pasta de destino e
+  s? s?o movidos para os nomes finais depois que os 6 terminam; em erro ou
+  cancelamento os `.part` s?o apagados e os stems anteriores ficam intactos.
+  Stems existentes com os mesmos nomes s?o substitu?dos ao concluir. O progresso
+  ? compartilhado pelos 6 arquivos; `MONITOR OUT` e o estado do transporte n?o
+  afetam o resultado.
 
 ### Áudio, dispositivo e monitoração
 
@@ -1034,7 +1063,7 @@ a 1 brilhante; damping do Freeverb), no painel **em cima do master**.
   de MIDI) salva em `%APPDATA%\Seis\audio-device.xml`. O botão de
   **engrenagem** (SETTINGS) na barra fica aceso enquanto o painel está aberto;
   o `X` fecha, e abrir
-  PROJECT, LYRICS ou o painel do AMP fecha o SETTINGS (são mutuamente
+  PROJECT, LYRICS, EXPORT ou o painel do AMP fecha o SETTINGS (são mutuamente
   exclusivos no mesmo slot). O tema Light foi retirado temporariamente, então
   não há mais a seção INTERFACE SKIN e o skin ativo é sempre Analog_01.
 - Até 2 entradas e 2 saídas; com apenas 1 entrada o sinal é duplicado. Ao mudar
@@ -1099,7 +1128,7 @@ a 1 brilhante; damping do Freeverb), no painel **em cima do master**.
   existentes mantêm os nomes de pista salvos no `.rec`; os nomes `Ch N` valem
   para projetos novos (e pistas sem nome em `.rec` legado). Nomes
   de arquivos/pastas do projeto continuam os mesmos para compatibilidade
-  (`Pista N.wav`, `Backups/`, `History/`, `Mix/`, `.rec`).
+  (`Pista N.wav`, `Backups/`, `History/`, `mix/`, `stem/`, `.rec`; `Mix/` antigo continua abrindo como `mix/` no Windows).
 - Canvas lógico de **1820 × 1080** para o console (mais os **441 × 1080** do
   painel lateral quando PROJECT ou LYRICS está aberto): a imagem de fundo 3D
   completa do Blender (`export_ui-def/background_completo.png`, embutida sem
@@ -1561,7 +1590,7 @@ Source/
     AmpPostFx.h/.cpp                  dois racks pos-amp em serie e in-place: chorus (enable, rate 0,1..5 Hz, depth 0..6 ms, mix 0..1; delay modulado 12 ms, LFO em 90° L/R) + delay estereo (enable, tempo 60..900 ms com +60 ms no R, feedback 0..0,9, tone 0,8..8 kHz no caminho de feedback, mix 0..1); parametros e enables suavizados por bloco, buffers fixos 8192/131072 por canal, reset O(1), sem alocacao no callback
     SampledInstrument.h/.cpp         instrumento sample-based leve (packs SEISPK01 em FLAC: Salamander Grand Piano V3 180 zonas/6 velocidades, Finger Bass YR 12 zonas e bateria Drums 46 amostras/64 zonas/5 packs; amostras em int16; modo melódico com pitch-shift, interpolação cúbica, velocity, sustain CC64 e release; modos drums/hiHat one-shot com round-robin aleatório por camada de velocidade e choke de hi-hat aberto; sem alocação no callback)
     AudioEngine.h/.cpp               dispositivo (ASIO/WASAPI/DS), callback RT, MIDI In + buffers dos 8 instrumentos (PIANO/S.PIANO/S.BASS/KICK/SNARE/HI-HAT/TOMS/CYMBAL), insert AMP por pista (captura crua + AmpSim + AmpPostFx na monitoracao/playback; modelos CLEAN/CRUNCH/LEAD/BASS), tap de entrada crua para o afinador (`copyLatestTunerInput`, anel de 65.536 amostras/canal, try-lock), camadas por pista (base + punch em WAVs pr?prios), resolu??o da camada mais alta por clipe (mapeamento sourceStart/dura??o incluindo fins de clipe em playback, picos e export, com crossfade de 10 ms nas bordas dos clipes de punch em camadas superiores), transporte, range IN/OUT, punch-in pr?-roll/punch-out por amostra, MONITOR OUT atenuador (m?x. 0 dB) suavizado e com teto -0,1 dBFS s? na sa?da ao vivo, cliques e som de rolo REW/FFW em loop (Som_Rolo.wav externo ou roll.wav embutido), save em thread, snapshots de ?udio (clone/substitui??o de camadas) e grava??o/remo??o de WAVs com backup em Backups para undo/redo
-    Exporter.h/.cpp                  MixdownExporter: render offline pelo mesmo MixProcessor (respeita IN/OUT; nao aplica MONITOR OUT; aplica por pista o insert AmpSim + AmpPostFx numa copia antes do MixProcessor, com o WAV cru preservado)
+    Exporter.h/.cpp                  MixdownExporter: render offline pelo mesmo MixProcessor (respeita IN/OUT; nao aplica MONITOR OUT; aplica por pista o insert AmpSim + AmpPostFx numa copia antes do MixProcessor, com o WAV cru preservado; fades de 5 ms); StemExporter: 6 stems crus por pista (sem processamento, 24-bit estereo, mesmo comprimento = timeline completa com silencio, escrita em .part e troca atomica no fim)
     ProjectState.h/.cpp              leitura/escrita do .rec (SeisProject schema 5, trimStart/trimEnd, lyrics como espaço único de letras/anotações e notes legado mesclado ao abrir, clips com layer/sourceStart e layers de punch, channelColour por pista (0..11, padrão = índice da pista), campos do amp (ampModel/ampGain/ampBass/ampMid/ampTreble/ampPresence/ampMaster/ampCab/ampBypass/ampInput/ampChorusOn/ampChorus/ampChorusRate/ampChorusDepth/ampDelayOn/ampDelay/ampDelayTime/ampDelayFeedback/ampDelayTone), parâmetro eqEnabled por pista; compatível com schemas 1, 2, 3 e 4; nomes padrão de pista `Ch 1`..`Ch 6` para projetos novos e pistas sem nome; monitorOut não faz parte do projeto, é preferência global em appData)
     Transport.h
   UI/
@@ -1578,6 +1607,7 @@ Source/
     LyricsPanel.h/.cpp               painel lateral direito real (441x1080, arte Painel-lateral.png do skin ativo) com um único editor multilinha em creme (sem azul; seleção/foco creme quente) para letras e anotações, contagem de caracteres, X para fechar e salvamento automático no campo `lyrics` do `.rec`
     AmpPanel.h/.cpp                  painel lateral AMP SIMULATOR (441x1080, arte Painel-lateral, abas CH 1..6 em y=94, bloco INPUT/CABINET-BYPASS acima do seletor de tipo com rotulos em y=132 e IN1/IN2/CAB/BYPASS em y=148, linha CHANNEL/AMP em y=200, seletor de modelo CLEAN/CRUNCH/LEAD/BASS em y=222, afinador cromatico `AmpTunerDisplay` com nota/cents/agulha e IN1/IN2 em y=268..376, cabecote vetorial em y=390..644 com knobs GAIN/BASS/MID/TREBLE/PRESENCE/MASTER em y=409, sem textos de aviso abaixo do cabecote, dois racks POS-AMP FX: CHORUS em y=736..868 com 3 knobs RATE/DEPTH/MIX e DELAY em y=880..1012 com 4 knobs TIME/FDBK/TONE/MIX de 42 px, cada rack com botao ON/OFF 58x22 no cabecalho; sem cartao de descricao do modelo; valores por canal no .rec e undo/redo)
     LookAndFeel.h/.cpp               cores dos widgets JUCE + popups/menus compactos no tema escuro (Rubik, cartão arredondado, cabeçalhos de seção com ponto, item selecionado com ponto azul, dica à direita)
+    ExportPanel.h/.cpp                painel lateral EXPORT (441x1080, arte Painel-lateral): botoes MIX/STEMS, cartao de descricao do formato, pasta de destino pre-configurada em <projeto>/mix ou <projeto>/stem, CHOOSE FOLDER (FileChooser nativo de diretorios) e USE DEFAULT, botao EXPORT MIX/EXPORT STEMS, barra de progresso e status; exclusivo com PROJECT/LYRICS/SETTINGS/AMP
     SettingsPanel.h/.cpp              painel lateral SETTINGS (441x1080, arte Painel-lateral, sem seletor de skin): AudioDeviceSelectorComponent (driver/dispositivo/canais/sample rate/buffer) e seletor/status/REFRESH de entrada MIDI (PIANO/S.PIANO/S.BASS/KICK/SNARE/HI-HAT/TOMS/CYMBAL); exclusivo com PROJECT/LYRICS/AMP
 ```
 
@@ -2122,6 +2152,8 @@ todas as pistas → soma no bus master + retorno do reverb (Freeverb com pré-de
 - **Atalhos Home/End para inicio/fim da gravacao - ao vivo**: `MainComponent::keyPressed` passou a tratar `juce::KeyPress::homeKey` e `endKey`: **Home** leva o playhead para `0` e **End** para `engine.getTimelineLengthSeconds()` (fim da gravacao/linha do tempo); parado ou pausado usam a linha do tempo inteira, durante o PLAY o alvo e limitado ao trecho IN/OUT ativo (`getEffectiveRangeStart/End`), e durante a gravacao sao ignorados (retornam tratado sem buscar). O salto so chama `engine.seekTo` quando o alvo difere do playhead e nao altera o undo/redo. No build Release ao vivo em projeto temporario (`PostFxDefaultTest`, 2,0 s de audio): o contador comecou em `00:00:00`, **End** levou a `00:02:00` e **Home** voltou a `00:00:00`, com o playhead da waveform acompanhando. `--amp-selftest`, `--tuner-selftest`, `--clips-selftest`, `--drums-selftest` e `--sampled-selftest` passaram (`OVERALL: OK`). README (secao de atalhos) atualizado.
 
 - **Racks pos-amp separados, INPUT/CABINET-BYPASS acima do tipo e descricao removida - autotestes e ao vivo**: o painel **AMP SIMULATOR** foi reorganizado em 441x1080: abas CH 1..6 em y=94, rotulos **INPUT** / **CABINET / BYPASS** em y=132 e botoes **IN 1**/**IN 2**/**CAB**/**BYPASS** em y=148 (acima do seletor de tipo), linha `CHANNEL n` / `AMP: modelo` em y=200, botoes **CLEAN/CRUNCH/LEAD/BASS** em y=222, cartao **TUNER** em y=268..376 (com o cabecote descido para y=390..644 e knobs GAIN/BASS/MID/TREBLE/PRESENCE/MASTER em y=409), textos em y=658/676, cabecalho **POST-AMP FX** em y=714 e dois racks separados: **CHORUS** (y=736..868) com 3 knobs de 42 px **RATE**/**DEPTH**/**MIX** mais botao **ON/OFF** 58x22 no cabecalho e **DELAY** (y=880..1012) com 4 knobs **TIME**/**FDBK**/**TONE**/**MIX** mais botao **ON/OFF**; o cartao de descricao do modelo e o texto `MODEL:` foram removidos (ficam so as duas linhas de aviso e o rodape). O `AmpPostFx` passou a expor os parametros principais e enable por rack (`ampChorusOn` true, `ampChorus` 0.30, `ampChorusRate` 0.0714 -> 0,1..5 Hz, `ampChorusDepth` 0.75 -> 0..6 ms; `ampDelayOn` true, `ampDelay` 0.20, `ampDelayTime` 0.2381 -> 60..900 ms com +60 ms no R, `ampDelayFeedback` 0.40 -> 0..0,9, `ampDelayTone` 0.5441 -> 0,8..8 kHz), todos suavizados por bloco, com anel de delay ampliado para 131.072 amostras/canal e `readDelayed` em double (evita perder o primeiro eco em atrasos fracionarios como 260 ms); `TrackSettings`/`Parameters`/`.rec` (schema 5, campos opcionais) e o `MixdownExporter`/`AudioEngine` foram atualizados. `--amp-selftest` passou (`OVERALL: OK`) com a secao `[Post-amp chorus and delay racks]`: mix zero intacto (0.00000000), toggles ON/OFF com mixes 0.30/0.20 deixam o sinal intacto (0.00000000), chorus (mix 0.80) diff vs seco 0.2000/L/R 0.25998, DEPTH 0 fica mono (L/R 0.0000000) e DEPTH 1 abre 0.25998, RATE slow/fast difere 0.25998, delay padrao com impulso 0.5 mantem o seco no sample 0 e gera ecos em 260 ms L e 320 ms R com pico 0.288 cada (cross-talk <0.01), `reset()` zera residuos (0.000000), TIME 0 = 60 ms L/120 ms R e TIME 1 = 900 ms L/960 ms R com pico 0.288 em cada, FDBK 0 vs max muda o 2o eco (0.0000 vs 0.079), TONE em seno de 6 kHz (delay 144 ms, fb 0.80) da rms 0.1698 no escuro (0.8 kHz) vs 0.2311 no brilhante (8 kHz), e os defaults ficam finitos/estereo (L/R 0.11091, pico 0.273); `--tuner-selftest`, `--clips-selftest`, `--drums-selftest` e `--sampled-selftest` tambem passaram (`OVERALL: OK`). No build Release ao vivo em projeto temporario (`PostFxTest`): o painel abriu com o bloco INPUT/CABINET/BYPASS acima do seletor, sem cartao de descricao e com os racks CHORUS/DELAY sem sobreposicoes ou cortes; clicar nos toggles gravou `ampChorusOn=false`/`ampDelayOn=false` e a UI mostrou `OFF`, titulo escurecido e dica `BYPASSED - AFTER AMP WHEN ENABLED`; religar e arrastar os 7 knobs atualizou o `.rec` por autosave para `ampChorusRate=0.2656`, `ampChorusDepth=0.8736`, `ampChorus=0.4412`, `ampDelayTime=0.3970`, `ampDelayFeedback=0.5236`, `ampDelayTone=0.6500`, `ampDelay=0.3236` com os dois enables `true`. No export ao vivo com o amp CRUNCH: com os dois racks em OFF o mix `PostFxTest (mix) 9.wav` saiu identico ao amp sem FX (pico 0.910052, rms 0.527852, L/R diff 0, SHA-256 `7F1F00A37BBC144B...`), e com os dois ON nos valores arrastados o mix `10.wav` saiu finito/estereo e diferente (pico 0.903358, rms 0.418074, L/R diff 0.714602, SHA-256 `2E94514BC84635D9...`). Em copia temporaria de projeto schema 5 sem os campos novos (`PostFxDefaultTest`, so `ampChorus=0.30`/`ampDelay=0.20`), o app carregou os defaults (`On=true`, rate 0.0714, depth 0.75, time 0.2381, fb 0.40, tone 0.5441) e o export saiu com pico/rms equivalentes ao padrao anterior (hash `99347D5E738C8043...`; diferenca maxima de 1023 LSB em 24 bits / ~0,000122 em relacao a referencia `1CCA96050E2EE086...`, inaudivel, devida ao interpolador double e mapeamento normalizado). O WAV cru da pista nao foi alterado pelas acoes de painel/knob/export.
+
+- **Painel de exportacao com Mix e Stems crus do mesmo comprimento - ao vivo**: o botao **EXPORT** da barra passou a abrir o painel lateral `ExportPanel` (441x1080 no mesmo slot de PROJECT/LYRICS/AMP/SETTINGS, exclusivo com eles, botao da barra aceso) com as abas **MIX**/**STEMS**, cartao de descricao do formato, pasta de destino pre-configurada em `<projeto>/mix` ou `<projeto>/stem`, **CHOOSE FOLDER** (dialogo nativo de pastas) e **USE DEFAULT**, botao **EXPORT MIX**/**EXPORT STEMS**, barra de progresso e status; a pasta personalizada e lembrada por formato no projeto atual e resetada ao trocar de projeto. No `Audio/Exporter` foi adicionado `StemExporter` (thread propria): le `AudioEngine::readTracksBlock` cru na timeline inteira (0..fim, sem IN/OUT, sem EQ/compressor/amp/chorus/delay/fader/pan/reverb/master/mute/solo e sem fades), escreve 6 WAVs 24-bit estereo na taxa do engine (`Pista N - <nome da pista>.wav`) com o mesmo total de amostras (silencio nas pistas vazias/curtas), usando arquivos `.part` e movendo para os nomes finais so no fim (erro/cancelamento apaga os `.part` e preserva stems anteriores). No build Release ao vivo em projeto temporario (`StemExportTest`, copia de `PostFxDefaultTest` com `Pista 1.wav` seno 16-bit 0,25 em 2 s/88.200 frames, `ampModel=CRUNCH` + chorus/delay/amp ativos, pistas 2..6 vazias): clicar em **EXPORT** abriu o painel em MIX com a pasta `...\StemExportTest\mix` e status inicial; **EXPORT MIX** gerou `mix/StemExportTest (mix).wav` e o painel mostrou o status verde do mix exportado; **STEMS** trocou a pasta para `...\StemExportTest\stem` e **EXPORT STEMS** gerou 6 arquivos `Pista 1 - Guitar.wav` .. `Pista 6 - Extra.wav`, todos 24-bit estereo 44,1 kHz com **88.200 frames** (mesmo comprimento), `Pista 1 - Guitar.wav` com pico 0,25/rms 0,176771 identico amostra a amostra ao `Pista 1.wav` cru (diferen?a maxima 0,0; sem amp/FX/fader), e as 5 pistas vazias com pico 0,0; o painel mostrou `Stems exported: 6 WAVs`. **CHOOSE FOLDER** abriu o dialogo nativo de diretorios na pasta de destino atual e `Esc` cancelou mantendo a pasta padrao. Os arquivos `.part` nao ficaram na pasta `stem/`. `--amp-selftest`, `--tuner-selftest`, `--clips-selftest`, `--drums-selftest` e `--sampled-selftest` passaram (`OVERALL: OK`). README (exportacao, projeto/arquivos, interface e tabela de arquivos) atualizado.
 
 ## Limitações conhecidas / ideias futuras
 - O simulador de amplificador (`AMP`) é um **insert por canal** minimalista e

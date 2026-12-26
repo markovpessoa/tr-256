@@ -242,4 +242,235 @@ void MixdownExporter::run()
     finish ({ true, {}, destinationFile });
 }
 
+// ---------------------------------------------------------------------------
+// StemExporter
+// ---------------------------------------------------------------------------
+
+StemExporter::StemExporter()
+    : juce::Thread ("Seis stem export")
+{
+}
+
+StemExporter::~StemExporter()
+{
+    signalThreadShouldExit();
+    stopThread (8000);
+    exporting.store (false, std::memory_order_relaxed);
+}
+
+bool StemExporter::begin (AudioEngine& engineToUse,
+                          const std::array<juce::File, numTracks>& destinations)
+{
+    if (isThreadRunning() || exporting.load (std::memory_order_relaxed))
+        return false;
+
+    engine = &engineToUse;
+    destinationFiles = destinations;
+    const double projectTimeline = engineToUse.getTimelineLengthSeconds();
+    sampleRate = engineToUse.getSampleRate();
+
+    if (projectTimeline <= 0.0 || sampleRate <= 1000.0)
+        return false;
+
+    for (const auto& file : destinationFiles)
+        if (file == juce::File() || file.getFullPathName().isEmpty())
+            return false;
+
+    timelineSeconds = projectTimeline;
+    progress.store (0.0f, std::memory_order_relaxed);
+    exporting.store (true, std::memory_order_relaxed);
+
+    if (! startThread())
+    {
+        exporting.store (false, std::memory_order_relaxed);
+        return false;
+    }
+
+    return true;
+}
+
+void StemExporter::finish (Result result)
+{
+    exporting.store (false, std::memory_order_relaxed);
+
+    if (auto callback = onFinished)
+        juce::MessageManager::callAsync ([callback, result] { callback (result); });
+}
+
+void StemExporter::run()
+{
+    const juce::ScopedNoDenormals noDenormals;
+
+    if (engine == nullptr)
+    {
+        finish ({ false, "Audio engine unavailable.", {} });
+        return;
+    }
+
+    constexpr int blockSize = 1024;
+    const auto totalSamples = juce::jmax ((juce::int64) 1,
+                                          (juce::int64) std::llround (timelineSeconds * sampleRate));
+
+    std::array<juce::File, numTracks> tempFiles;
+    std::array<std::unique_ptr<juce::FileOutputStream>, numTracks> fileStreams;
+    std::array<std::unique_ptr<juce::AudioFormatWriter>, numTracks> writers;
+
+    auto cleanupTempFiles = [&tempFiles]
+    {
+        for (auto& file : tempFiles)
+            if (file != juce::File())
+            {
+                file.deleteFile();
+                file = juce::File();
+            }
+    };
+
+    juce::WavAudioFormat wav;
+    const auto options = juce::AudioFormatWriterOptions{}
+                             .withSampleRate (sampleRate)
+                             .withNumChannels (2)
+                             .withBitsPerSample (24);
+
+    for (int t = 0; t < numTracks; ++t)
+    {
+        const auto& destination = destinationFiles[(size_t) t];
+        const auto parent = destination.getParentDirectory();
+        const auto directoryResult = parent.createDirectory();
+
+        if (directoryResult.failed())
+        {
+            cleanupTempFiles();
+            finish ({ false, "Could not create the export folder.", {} });
+            return;
+        }
+
+        // Write to temporary siblings first so a failure/cancel never leaves
+        // truncated stems (and keeps any previous export untouched).
+        tempFiles[(size_t) t] = destination.getSiblingFile (destination.getFileName() + ".part");
+        fileStreams[(size_t) t] = std::make_unique<juce::FileOutputStream> (tempFiles[(size_t) t]);
+
+        if (! fileStreams[(size_t) t]->openedOk())
+        {
+            cleanupTempFiles();
+            finish ({ false, "Could not create the stem file for Pista " + juce::String (t + 1) + ".", {} });
+            return;
+        }
+
+        std::unique_ptr<juce::OutputStream> stream = std::move (fileStreams[(size_t) t]);
+        writers[(size_t) t] = wav.createWriterFor (stream, options);
+
+        if (writers[(size_t) t] == nullptr)
+        {
+            cleanupTempFiles();
+            finish ({ false, "Could not create the stem WAV for Pista " + juce::String (t + 1) + ".", {} });
+            return;
+        }
+    }
+
+    std::array<juce::AudioBuffer<float>, numTracks> trackBuffers;
+
+    for (auto& buffer : trackBuffers)
+        buffer.setSize (2, blockSize, false, true, false);
+
+    float* srcL[numTracks];
+    float* srcR[numTracks];
+
+    for (int t = 0; t < numTracks; ++t)
+    {
+        srcL[t] = trackBuffers[(size_t) t].getWritePointer (0);
+        srcR[t] = trackBuffers[(size_t) t].getWritePointer (1);
+    }
+
+    bool writeOk = true;
+    juce::int64 position = 0;
+
+    while (position < totalSamples && ! threadShouldExit())
+    {
+        const int count = (int) juce::jmin ((juce::int64) blockSize, totalSamples - position);
+
+        for (auto& buffer : trackBuffers)
+            buffer.clear();
+
+        // Raw timeline read: clips/layers resolved at unity gain, no channel
+        // strip, amp/post-FX, reverb or master processing and no fades.
+        engine->readTracksBlock (position, srcL, srcR, count);
+
+        for (int t = 0; t < numTracks; ++t)
+        {
+            if (! writers[(size_t) t]->writeFromAudioSampleBuffer (trackBuffers[(size_t) t], 0, count))
+            {
+                writeOk = false;
+                break;
+            }
+        }
+
+        if (! writeOk)
+            break;
+
+        position += count;
+        progress.store ((float) ((double) position / (double) totalSamples), std::memory_order_relaxed);
+    }
+
+    if (threadShouldExit())
+    {
+        for (auto& writer : writers)
+            writer.reset();
+        for (auto& stream : fileStreams)
+            stream.reset();
+        cleanupTempFiles();
+        finish ({ false, "Export cancelled.", {} });
+        return;
+    }
+
+    if (! writeOk || position < totalSamples)
+    {
+        for (auto& writer : writers)
+            writer.reset();
+        for (auto& stream : fileStreams)
+            stream.reset();
+        cleanupTempFiles();
+        finish ({ false, "Failed to write the stem files.", {} });
+        return;
+    }
+
+    for (auto& writer : writers)
+        if (writer != nullptr)
+            writer->flush();
+
+    // Close every writer before moving the temporary files into place.
+    for (auto& writer : writers)
+        writer.reset();
+
+    for (auto& stream : fileStreams)
+        stream.reset();
+
+    std::vector<juce::File> outputs;
+
+    for (int t = 0; t < numTracks; ++t)
+    {
+        auto& temp = tempFiles[(size_t) t];
+        auto& destination = destinationFiles[(size_t) t];
+
+        if (destination.existsAsFile() && ! destination.deleteFile())
+        {
+            cleanupTempFiles();
+            finish ({ false, "Could not replace the stem file for Pista " + juce::String (t + 1) + ".", outputs });
+            return;
+        }
+
+        if (! temp.moveFileTo (destination))
+        {
+            cleanupTempFiles();
+            finish ({ false, "Could not finalize the stem file for Pista " + juce::String (t + 1) + ".", outputs });
+            return;
+        }
+
+        temp = juce::File();
+        outputs.push_back (destination);
+    }
+
+    progress.store (1.0f, std::memory_order_relaxed);
+    finish ({ true, {}, outputs });
+}
+
 } // namespace seis

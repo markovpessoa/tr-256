@@ -56,9 +56,11 @@ public:
 
     bool isLyricsPanelOpen() const noexcept { return lyricsPanelOpen; }
     bool isAmpPanelOpen() const noexcept { return ampPanelOpen; }
+    bool isExportPanelOpen() const noexcept { return exportPanelOpen; }
     bool isSidePanelOpen() const noexcept
     {
-        return lyricsPanelOpen || projectsPanelOpen || ampPanelOpen || settingsPanelOpen;
+        return lyricsPanelOpen || projectsPanelOpen || ampPanelOpen
+               || settingsPanelOpen || exportPanelOpen;
     }
 
     std::function<void()> onContentAspectChanged;
@@ -195,6 +197,8 @@ private:
     void trackSourceChanged (int index, int source);
     void toggleSettingsPanel();
     void setSettingsPanelOpen (bool shouldOpen);
+    void toggleExportPanel();
+    void setExportPanelOpen (bool shouldOpen);
     void handleLyricsChanged();
     void refreshProjectsPanel();
     void chooseLibraryFolder();
@@ -206,7 +210,9 @@ private:
 
     // ---- Commands -----------------------------------------------------------
     void reloadSkinAssets();
-    void exportMix();
+    void requestExport (bool stems, const juce::File& destinationFolder);
+    void handleExportFinished (bool stems, bool success, const juce::String& message,
+                               const juce::File& outputFile, const juce::File& folder);
     void onSettingsPanelClosed();
     void importWavIntoTrack (int track);
     void clearTrackRequested (int track);
@@ -247,6 +253,7 @@ private:
     bool ampPanelOpen { false };
     int ampPanelTrack { 0 };
     bool settingsPanelOpen { false };
+    bool exportPanelOpen { false };
     static constexpr size_t maxHistoryEntries = 50;
     std::vector<HistoryEntry> undoHistory;
     std::vector<HistoryEntry> redoHistory;
@@ -289,7 +296,9 @@ private:
 
     // ---- Export / dialogs ------------------------------------------------------
     std::unique_ptr<MixdownExporter> exporter;
+    std::unique_ptr<StemExporter> stemExporter;
     bool exporting { false };
+    bool exportingStems { false };
     std::unique_ptr<juce::FileChooser> fileChooser;
 
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (MainComponent)

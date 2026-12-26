@@ -115,6 +115,7 @@ public:
     void setCommandEnabled (bool projectEnabled, bool exportEnabled);
     void setLyricsPanelOpen (bool open);
     void setSettingsPanelOpen (bool open);
+    void setExportPanelOpen (bool open);
     void setUndoRedoEnabled (bool canUndo, bool canRedo);
 
     std::function<void()> onChooseProject;

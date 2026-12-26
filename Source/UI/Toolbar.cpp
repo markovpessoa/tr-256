@@ -457,6 +457,7 @@ Toolbar::Toolbar()
 
     settingsButton.setTooltip ("Open the audio device and MIDI settings panel");
     lyricsButton.setTooltip ("Open the lyrics and notes side panel");
+    exportButton.setTooltip ("Open the export panel (Mix / Stems)");
     undoButton.setTooltip ("Undo last edit (Ctrl+Z)");
     redoButton.setTooltip ("Redo undone edit (Ctrl+Shift+Z / Ctrl+Y)");
     undoButton.setEnabled (false);
@@ -499,6 +500,11 @@ void Toolbar::setLyricsPanelOpen (bool open)
 void Toolbar::setSettingsPanelOpen (bool open)
 {
     settingsButton.setToggled (open);
+}
+
+void Toolbar::setExportPanelOpen (bool open)
+{
+    exportButton.setToggled (open);
 }
 
 void Toolbar::setUndoRedoEnabled (bool canUndo, bool canRedo)

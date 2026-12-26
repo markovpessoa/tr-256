@@ -203,6 +203,7 @@ set(SEIS_SOURCES
     Source/Audio/VirtualPiano.cpp
     Source/UI/AmpPanel.cpp
     Source/UI/DeckPanel.cpp
+    Source/UI/ExportPanel.cpp
     Source/UI/LookAndFeel.cpp
     Source/UI/LyricsPanel.cpp
     Source/UI/MasterStrip.cpp
