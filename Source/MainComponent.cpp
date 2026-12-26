@@ -1408,6 +1408,19 @@ void MainComponent::setTrimInAtPlayhead()
         return;
     }
 
+    // IN is a toggle: the first press marks IN at the playhead; pressing it
+    // again while IN is active clears the IN marker (OUT is kept).
+    if (project.trimStartSeconds > 1.0e-6)
+    {
+        project.trimStartSeconds = 0.0;
+        applyTrimRangeToEngine();
+        syncWaveformMarkers();
+        updateMarkerUi();
+        markProjectDirty();
+        stage->toolbar.setStatus ("IN cleared", theme::colours::mute);
+        return;
+    }
+
     const double position = engine.getPlayheadSeconds();
     const double currentEnd = project.trimEndSeconds > 0.0
                                   ? juce::jlimit (0.0, timeline, project.trimEndSeconds)
@@ -1445,6 +1458,19 @@ void MainComponent::setTrimOutAtPlayhead()
     if (timeline <= minGap)
     {
         stage->toolbar.setStatus ("No audio to trim", theme::colours::coral);
+        return;
+    }
+
+    // OUT is a toggle: the first press marks OUT at the playhead; pressing it
+    // again while OUT is active clears the OUT marker (IN is kept).
+    if (project.trimEndSeconds > 1.0e-6)
+    {
+        project.trimEndSeconds = 0.0;
+        applyTrimRangeToEngine();
+        syncWaveformMarkers();
+        updateMarkerUi();
+        markProjectDirty();
+        stage->toolbar.setStatus ("OUT cleared", theme::colours::mute);
         return;
     }
 

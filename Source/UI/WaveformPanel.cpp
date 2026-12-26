@@ -213,8 +213,8 @@ WaveformPanel::WaveformPanel()
     gridButton.setTooltip ("Show minimalist bar grid and enable snap to it (4/4 at the metronome BPM); hold Alt while dragging to bypass snap");
     trimOnlyButton.setTooltip ("Zoom waveform to IN/OUT and limit playback/playhead to that range when on; when off the playhead can go before IN and playback runs the full timeline (requires IN and/or OUT marked)");
     trimOnlyButton.setMarkerEnabled (false);
-    markInButton.setTooltip ("Set IN (trim start) at the playhead");
-    markOutButton.setTooltip ("Set OUT (trim end) at the playhead");
+    markInButton.setTooltip ("Set IN (trim start) at the playhead; click again to clear IN");
+    markOutButton.setTooltip ("Set OUT (trim end) at the playhead; click again to clear OUT");
     punchButton.setTooltip ("Arm punch-in at the playhead: REC pre-rolls, then records from the punch-in point");
     punchOutButton.setTooltip ("Arm punch-out at the playhead: recording leaves REC automatically here and keeps playing");
     setTooltip ("Waveform: mouse wheel zooms horizontally, middle-button drag pans, double-click fits the whole timeline");
@@ -1107,6 +1107,10 @@ void WaveformPanel::setTrim (double startNormalised, double endNormalised)
 {
     startNormalised = juce::jlimit (0.0, 1.0, startNormalised);
     endNormalised = juce::jlimit (startNormalised, 1.0, endNormalised);
+
+    // IN / OUT buttons are toggles lit while their marker is active.
+    markInButton.setActive (startNormalised > 1.0e-6);
+    markOutButton.setActive (endNormalised < 1.0 - 1.0e-6);
 
     if (std::abs (startNormalised - trimStart) < 1.0e-6
         && std::abs (endNormalised - trimEnd) < 1.0e-6)
