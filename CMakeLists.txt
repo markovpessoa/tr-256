@@ -198,6 +198,7 @@ set(SEIS_SOURCES
     Source/Audio/ProjectState.cpp
     Source/Audio/SampledInstrument.cpp
     Source/Audio/TrackAudio.cpp
+    Source/Audio/Tuner.cpp
     Source/Audio/VirtualPiano.cpp
     Source/UI/AmpPanel.cpp
     Source/UI/DeckPanel.cpp

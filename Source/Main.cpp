@@ -11,6 +11,7 @@
 #include "Audio/ClipEditing.h"
 #include "Audio/Metronome.h"
 #include "Audio/SampledInstrument.h"
+#include "Audio/Tuner.h"
 #include "Audio/VirtualPiano.h"
 #include "MainComponent.h"
 #include "UI/Skin3D.h"
@@ -50,6 +51,143 @@ juce::Image loadAppIcon()
                                     (size_t) seis::assets::seisicon_pngSize, false);
     juce::PNGImageFormat png;
     return png.decodeImage (stream);
+}
+
+/** Offline check of the chromatic tuner pitch detector using synthetic tones
+    at different sample rates, dynamics, harmonics and detuning. */
+juce::String runTunerSelfTest()
+{
+    juce::String report;
+    report << "Seis tuner self-test\n";
+    bool allOk = true;
+
+    auto check = [&] (const juce::String& label, bool ok, const juce::String& detail)
+    {
+        allOk = allOk && ok;
+        report << "  " << label << ": " << detail << " -> " << (ok ? "OK" : "FAIL") << "\n";
+    };
+
+    constexpr int bufferSize = 16384;
+
+    auto makeTone = [] (double sampleRate, double frequency, double detuneCents,
+                        float amplitude, bool harmonics)
+    {
+        std::vector<float> samples ((size_t) bufferSize, 0.0f);
+        const double f = frequency * std::pow (2.0, detuneCents / 1200.0);
+        const double w = juce::MathConstants<double>::twoPi * f;
+        const int fadeSamples = (int) std::lround (0.01 * sampleRate);
+
+        for (int i = 0; i < bufferSize; ++i)
+        {
+            const double env = fadeSamples > 0 && i < fadeSamples
+                                   ? (double) i / (double) fadeSamples
+                                   : 1.0;
+            double v = std::sin (w * (double) i / sampleRate);
+
+            if (harmonics)
+            {
+                v += 0.45 * std::sin (2.0 * w * (double) i / sampleRate);
+                v += 0.20 * std::sin (3.0 * w * (double) i / sampleRate);
+            }
+
+            samples[(size_t) i] = (float) (v * env * (double) amplitude);
+        }
+
+        return samples;
+    };
+
+    auto analyse = [] (const std::vector<float>& samples, double sampleRate)
+    {
+        return seis::TunerAnalyzer::analyse (samples.data(), (int) samples.size(), sampleRate);
+    };
+
+    {
+        std::vector<float> silence ((size_t) bufferSize, 0.0f);
+        const auto r = analyse (silence, 48000.0);
+        check ("silence has no signal/pitch",
+               ! r.hasSignal && ! r.hasPitch && r.midiNote < 0,
+               "hasSignal=" + juce::String (r.hasSignal ? 1 : 0)
+                   + " rms=" + juce::String (r.rms, 6));
+    }
+
+    {
+        const auto samples = makeTone (48000.0, 440.0, 0.0, 0.30f, false);
+        const auto r = analyse (samples, 48000.0);
+        check ("A4 440 Hz at 48 kHz",
+               r.hasSignal && r.hasPitch && r.midiNote == 69
+                   && seis::TunerAnalyzer::noteName (r.midiNote) == "A4"
+                   && std::abs (r.cents) < 1.5f && std::abs (r.frequencyHz - 440.0f) < 0.6f,
+               "note=" + seis::TunerAnalyzer::noteName (r.midiNote)
+                   + " freq=" + juce::String (r.frequencyHz, 3)
+                   + " cents=" + juce::String (r.cents, 2)
+                   + " conf=" + juce::String (r.confidence, 2));
+    }
+
+    {
+        const auto samples = makeTone (44100.0, 82.4069, 0.0, 0.30f, false);
+        const auto r = analyse (samples, 44100.0);
+        check ("E2 82.41 Hz at 44.1 kHz",
+               r.hasSignal && r.hasPitch && r.midiNote == 40
+                   && seis::TunerAnalyzer::noteName (r.midiNote) == "E2"
+                   && std::abs (r.cents) < 2.0f && std::abs (r.frequencyHz - 82.4069f) < 0.25f,
+               "note=" + seis::TunerAnalyzer::noteName (r.midiNote)
+                   + " freq=" + juce::String (r.frequencyHz, 3)
+                   + " cents=" + juce::String (r.cents, 2));
+    }
+
+    {
+        const auto samples = makeTone (48000.0, 82.4069, 17.0, 0.25f, true);
+        const auto r = analyse (samples, 48000.0);
+        check ("E2 +17 cents with harmonics at 48 kHz",
+               r.hasSignal && r.hasPitch && r.midiNote == 40
+                   && std::abs (r.cents - 17.0f) < 3.0f,
+               "note=" + seis::TunerAnalyzer::noteName (r.midiNote)
+                   + " freq=" + juce::String (r.frequencyHz, 3)
+                   + " cents=" + juce::String (r.cents, 2));
+    }
+
+    {
+        const auto samples = makeTone (48000.0, 246.9417, 0.0, 0.20f, true);
+        const auto r = analyse (samples, 48000.0);
+        check ("B3 246.94 Hz with harmonics at 48 kHz",
+               r.hasSignal && r.hasPitch && r.midiNote == 59
+                   && seis::TunerAnalyzer::noteName (r.midiNote) == "B3"
+                   && std::abs (r.cents) < 2.5f,
+               "note=" + seis::TunerAnalyzer::noteName (r.midiNote)
+                   + " freq=" + juce::String (r.frequencyHz, 3)
+                   + " cents=" + juce::String (r.cents, 2));
+    }
+
+    {
+        const auto samples = makeTone (48000.0, 110.0, 0.0, 0.25f, true);
+        const auto r = analyse (samples, 48000.0);
+        check ("A2 110 Hz with harmonics at 48 kHz",
+               r.hasSignal && r.hasPitch && r.midiNote == 45
+                   && seis::TunerAnalyzer::noteName (r.midiNote) == "A2"
+                   && std::abs (r.cents) < 2.0f,
+               "note=" + seis::TunerAnalyzer::noteName (r.midiNote)
+                   + " freq=" + juce::String (r.frequencyHz, 3)
+                   + " cents=" + juce::String (r.cents, 2));
+    }
+
+    {
+        const auto samples = makeTone (48000.0, 440.0, 0.0, 0.0005f, false);
+        const auto r = analyse (samples, 48000.0);
+        check ("very quiet input is treated as silence",
+               ! r.hasSignal && ! r.hasPitch,
+               "rms=" + juce::String (r.rms, 6));
+    }
+
+    check ("scientific note names",
+           seis::TunerAnalyzer::noteName (60) == "C4"
+               && seis::TunerAnalyzer::noteName (61) == "C#4"
+               && seis::TunerAnalyzer::noteName (69) == "A4"
+               && seis::TunerAnalyzer::noteName (70) == "A#4"
+               && seis::TunerAnalyzer::noteName (-1) == "--",
+           "60=C4 61=C#4 69=A4 70=A#4 invalid=--");
+
+    report << "\nOVERALL: " << (allOk ? "OK" : "FAIL") << "\n";
+    return report;
 }
 
 /** Offline check of the metronome scheduler/synth (no audio device needed).
@@ -1669,6 +1807,14 @@ public:
         {
             const auto file = juce::File::getCurrentWorkingDirectory().getChildFile ("amp-selftest.txt");
             file.replaceWithText (runAmpSelfTest());
+            quit();
+            return;
+        }
+
+        if (arguments.contains ("--tuner-selftest"))
+        {
+            const auto file = juce::File::getCurrentWorkingDirectory().getChildFile ("tuner-selftest.txt");
+            file.replaceWithText (runTunerSelfTest());
             quit();
             return;
         }

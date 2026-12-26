@@ -269,6 +269,12 @@ public:
     float getMasterPeakRight() const noexcept { return masterPeakRight.load (std::memory_order_relaxed); }
     float getInputPeak() const noexcept { return inputPeak.load (std::memory_order_relaxed); }
 
+    /** Copies the latest raw hardware input samples for the amp-panel tuner
+        (inputIndex 0 = IN1, 1 = IN2). Message thread only; returns the number
+        of samples copied and the capture sequence for staleness checks. */
+    int copyLatestTunerInput (int inputIndex, float* destination, int maxSamples,
+                              juce::int64& sequence) const noexcept;
+
     /** Gates live-input monitoring only (playback, recording and export are
         not affected). */
     std::atomic<bool> outputMonitoringEnabled { true };
@@ -501,6 +507,14 @@ private:
     std::atomic<float> masterPeakLeft { 0.0f };
     std::atomic<float> masterPeakRight { 0.0f };
     std::atomic<float> inputPeak { 0.0f };
+
+    // Raw input tap for the amp-panel tuner (SPSC ring guarded by a spin lock:
+    // the audio callback uses try-lock and skips a block if the UI is copying).
+    static constexpr int tunerRingSize = 65536;
+    std::array<std::array<float, (size_t) tunerRingSize>, 2> tunerInput {};
+    mutable juce::SpinLock tunerLock;
+    int tunerWriteIndex { 0 };
+    juce::int64 tunerSamplesWritten { 0 };
     juce::SmoothedValue<float> monitorOutGain;
 
     bool suppressDeviceSave { false };

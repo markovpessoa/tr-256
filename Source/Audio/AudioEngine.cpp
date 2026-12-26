@@ -2028,6 +2028,30 @@ void AudioEngine::audioDeviceIOCallbackWithContext (const float* const* inputCha
                     if (in1 != nullptr)
                         rawPeak = juce::jmax (rawPeak, std::abs (in1[i]));
                 }
+
+                // Raw input tap for the tuner (both hardware inputs; IN2
+                // falls back to IN1 when the device only exposes one channel).
+                const juce::SpinLock::ScopedTryLockType tunerScope (tunerLock);
+
+                if (tunerScope.isLocked())
+                {
+                    const float* in1Or0 = in1 != nullptr ? in1 : in0;
+                    auto& ring0 = tunerInput[0];
+                    auto& ring1 = tunerInput[1];
+                    int write = tunerWriteIndex;
+
+                    for (int i = 0; i < n; ++i)
+                    {
+                        ring0[(size_t) write] = in0[i];
+                        ring1[(size_t) write] = in1Or0[i];
+
+                        if (++write >= tunerRingSize)
+                            write = 0;
+                    }
+
+                    tunerWriteIndex = write;
+                    tunerSamplesWritten += n;
+                }
             }
 
             inputPeak.store (rawPeak, std::memory_order_relaxed);
@@ -3050,6 +3074,41 @@ bool AudioEngine::consumeSaveFinished (juce::String& message, std::vector<int>& 
     saveTrackList.clear();
     saveDone.store (false, std::memory_order_relaxed);
     return true;
+}
+
+int AudioEngine::copyLatestTunerInput (int inputIndex, float* destination, int maxSamples,
+                                       juce::int64& sequence) const noexcept
+{
+    sequence = 0;
+
+    if (destination == nullptr || maxSamples <= 0)
+        return 0;
+
+    const int channel = juce::jlimit (0, 1, inputIndex);
+    const juce::SpinLock::ScopedLockType lock (tunerLock);
+    sequence = tunerSamplesWritten;
+
+    if (tunerSamplesWritten <= 0)
+        return 0;
+
+    const int available = (int) juce::jmin ((juce::int64) tunerRingSize,
+                                             juce::jmin ((juce::int64) maxSamples,
+                                                         tunerSamplesWritten));
+    const auto& ring = tunerInput[(size_t) channel];
+    int read = tunerWriteIndex - available;
+
+    if (read < 0)
+        read += tunerRingSize;
+
+    for (int i = 0; i < available; ++i)
+    {
+        destination[i] = ring[(size_t) read];
+
+        if (++read >= tunerRingSize)
+            read = 0;
+    }
+
+    return available;
 }
 
 } // namespace seis

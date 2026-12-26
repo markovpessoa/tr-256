@@ -13,20 +13,25 @@
 namespace seis
 {
 
+class AudioEngine;
+class AmpTunerDisplay;
+
 /** Right-side minimalist amp-head editor attached beside the 1820x1080
     console, using the skin's Painel-lateral.png artwork (441x1080) as its
     background. The channel source dropdown has a single AMP insert option;
     this panel chooses the amp type (CLEAN/CRUNCH/LEAD/BASS), six knobs
     (GAIN, BASS, MID, TREBLE, PRESENCE, MASTER) and compact input / cabinet /
-    bypass switches. All values are per-channel parameters stored in the .rec
-    and included in undo/redo. */
+    bypass switches. A chromatic tuner above the amp head monitors the raw
+    IN1/IN2 input selected for the channel. All values are per-channel
+    parameters stored in the .rec and included in undo/redo. */
 class AmpPanel final : public juce::Component
 {
 public:
     static constexpr int preferredWidth = 441;
     static constexpr int preferredHeight = 1080;
 
-    explicit AmpPanel (Parameters& parameters);
+    AmpPanel (Parameters& parameters, AudioEngine& engine);
+    ~AmpPanel() override;
 
     void refreshThemeColours();
     void setTrack (int index);
@@ -44,6 +49,7 @@ private:
     void notifyChanged();
 
     Parameters& params;
+    std::unique_ptr<AmpTunerDisplay> tunerDisplay;
     int trackIndex { 0 };
     bool updating { false };
 

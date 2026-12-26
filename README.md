@@ -818,6 +818,23 @@ a 1 brilhante; damping do Freeverb), no painel **em cima do master**.
   superior nem o ponto vermelho/LED no canto superior direito; a area de
   gabinete e mais baixa (132 px), deixando o conjunto
   mais compacto.
+- Acima do cabecote do amp ha um **afinador cromatico (TUNER)** em um cartao
+  proprio (373 x 108 px logicos, y=188..296; o cabecote e os controles abaixo
+  desceram 110 px, com o cabecote em y=310): ele analisa o sinal **cru** da
+  entrada fisica escolhida no canal (**IN 1**/**IN 2** pelo `ampInput`; com
+  uma unica entrada o IN2 usa o mesmo sinal) e mostra a nota cientifica
+  (ex.: `E2`, `A4`), o desvio em cents (`+12 CENTS`, `IN TUNE` dentro de
+  ±5 cents com a cor verde de display no tema escuro), uma agulha no medidor
+  -50..+50 cents com faixa central e o rotulo `IN 1`/`IN 2`; sem sinal mostra
+  `--` e `NO SIGNAL` (ou `LISTENING` quando ha sinal mas ainda sem pitch
+  estavel), segurando a ultima nota por ~0,75 s depois de a corda parar. O
+  detector (`Tuner.h/.cpp`) decima a entrada para ~12 kHz e aplica YIN
+  (diferenca normalizada acumulada) sobre os ~170 ms mais recentes, cobrindo
+  ~30..1500 Hz (fundamentais de guitarra e baixo); roda no thread de mensagem
+  a 25 Hz sobre uma copia sem bloqueio do tap de entrada cru do `AudioEngine`
+  (`copyLatestTunerInput`, anel de 65.536 amostras por canal preenchido no
+  callback com try-lock, sem alocacao no audio). O afinador e so monitoracao
+  visual: nao altera o audio, nao e salvo no `.rec` e nao entra no undo/redo.
 - Os ajustes do amp sao **por canal** (nao por take) e ficam guardados no
   `.rec` mesmo quando outra fonte esta selecionada na pista: `ampModel`
   (padrao 0), `ampGain` (padrao 0.45), `ampBass`/`ampMid`/`ampTreble`/
@@ -1287,6 +1304,10 @@ $cmake = "C:\Program Files\Microsoft Visual Studio\18\Community\Common7\IDE\Comm
   quatro modelos, bypass, filtro de gabinete, ganho/master/treble/bass, DC, helper de soma mono do insert
   blocker e valores finitos, sem dispositivo de audio):
   `& ".\build\windows-vs2026\bin\Seis.exe" --amp-selftest`
+- Autoteste do afinador (gera `tuner-selftest.txt` com silencio, tons sinteticos
+  em 48 e 44,1 kHz, harmonicos, desvio de +17 cents, entrada muito baixa e
+  nomes cientificos, sem dispositivo de audio):
+  `& ".\build\windows-vs2026\bin\Seis.exe" --tuner-selftest`
 - Para rodar um autoteste ou uma instância de teste ao lado de um Seis já
   aberto, acrescente `--allow-multiple` (sem essa opção o app continua com
   instância única).
@@ -1453,7 +1474,7 @@ gravador-6-pistas-v3.html            referência visual original
 preview.png                          prévia renderizada do skin Light
 preview-Analog_01.png                prévia renderizada do skin Analog_01
 Source/
-  Main.cpp                           JUCEApplication, janela com proporção travada, --render-preview, --skin (compat; sempre Analog_01), --metronome-selftest, --piano-selftest, --sampled-selftest, --drums-selftest, --clips-selftest, --amp-selftest
+  Main.cpp                           JUCEApplication, janela com proporção travada, --render-preview, --skin (compat; sempre Analog_01), --metronome-selftest, --piano-selftest, --sampled-selftest, --drums-selftest, --clips-selftest, --amp-selftest, --tuner-selftest
   MainComponent.h/.cpp               Stage 1820x1080, skin fixo Analog_01 (Light dormente), timer 60 Hz, projeto, autosave, histórico undo/redo (até 50 passos, Ctrl+Z/Ctrl+Y; takes de gravação/overdub e punch com snapshot de áudio base/camadas + clipes/parâmetros/letras/nomes/BPM-volume, preservando SOLO/MUTE/GRAVAR/EQ IN/IN-OUT/PUNCH/GRID/fit e metrônomo on/off; persistido por projeto em `History/undo-history.json` + `History/audio/<hash>.wav`, recarregado ao abrir, gravado no autosave/undo/redo/fim de take/fechamento e podado por hash), biblioteca de projetos (painel lateral, scan de subpastas, criar/trocar/apagar com confirmação e Backups), comandos, atalhos, IN/OUT/PUNCH IN/PUNCH OUT, clipes/Solo (mover, aparar, fatiar, duplicar, deletar)
   AppInfo.h
   Audio/
@@ -1464,10 +1485,11 @@ Source/
     Clip.h                           TrackClip (região + camada em segundos, full bounds e sourceStart) e TrackLayerInfo (camada de punch: índice, arquivo, offset)
     ClipEditing.h/.cpp               edição pura de clipes: grid/snap ao compasso, mover, aparar, fatiar, duplicar, mapeamento timeline→origem e limites entre vizinhos da mesma camada
     TrackAudio.h/.cpp                buffer em chunks (16 384), leitura/escrita RT, resample, WAV load, picos, clearRange, clone profundo para snapshots de undo/redo
+    Tuner.h/.cpp                     detector cromatico do afinador do painel AMP: decimacao boxcar para ~12 kHz + YIN (CMNDF) sobre ~170 ms, faixa ~30..1500 Hz, nota MIDI/cientifica + cents + confianca + RMS; sem estado e sem alocacao no audio
     VirtualPiano.h/.cpp              piano sintetizado embutido (juce::Synthesiser + vozes aditivas, 20 vozes, sustain CC64, fonte PIANO)
     AmpSim.h/.cpp                     simulador de amp insert por pista (4 modelos CLEAN/CRUNCH/LEAD/BASS, drive/saturacao assimetrica, DC blocker, tone stack de 4 bandas, cab HP+LP, bypass/master, processStereoSum L+R->mono; sem alocacao no callback)
     SampledInstrument.h/.cpp         instrumento sample-based leve (packs SEISPK01 em FLAC: Salamander Grand Piano V3 180 zonas/6 velocidades, Finger Bass YR 12 zonas e bateria Drums 46 amostras/64 zonas/5 packs; amostras em int16; modo melódico com pitch-shift, interpolação cúbica, velocity, sustain CC64 e release; modos drums/hiHat one-shot com round-robin aleatório por camada de velocidade e choke de hi-hat aberto; sem alocação no callback)
-    AudioEngine.h/.cpp               dispositivo (ASIO/WASAPI/DS), callback RT, MIDI In + buffers dos 8 instrumentos (PIANO/S.PIANO/S.BASS/KICK/SNARE/HI-HAT/TOMS/CYMBAL), insert AMP por pista (captura crua + AmpSim na monitoracao/playback; modelos CLEAN/CRUNCH/LEAD/BASS), camadas por pista (base + punch em WAVs próprios), resolução da camada mais alta por clipe (mapeamento sourceStart/duração incluindo fins de clipe em playback, picos e export, com crossfade de 10 ms nas bordas dos clipes de punch em camadas superiores), transporte, range IN/OUT, punch-in pré-roll/punch-out por amostra, MONITOR OUT atenuador (máx. 0 dB) suavizado e com teto −0,1 dBFS só na saída ao vivo, cliques e som de rolo REW/FFW em loop (Som_Rolo.wav externo ou roll.wav embutido), save em thread, snapshots de áudio (clone/substituição de camadas) e gravação/remoção de WAVs com backup em Backups para undo/redo
+    AudioEngine.h/.cpp               dispositivo (ASIO/WASAPI/DS), callback RT, MIDI In + buffers dos 8 instrumentos (PIANO/S.PIANO/S.BASS/KICK/SNARE/HI-HAT/TOMS/CYMBAL), insert AMP por pista (captura crua + AmpSim na monitoracao/playback; modelos CLEAN/CRUNCH/LEAD/BASS), tap de entrada crua para o afinador (`copyLatestTunerInput`, anel de 65.536 amostras/canal, try-lock), camadas por pista (base + punch em WAVs pr?prios), resolu??o da camada mais alta por clipe (mapeamento sourceStart/dura??o incluindo fins de clipe em playback, picos e export, com crossfade de 10 ms nas bordas dos clipes de punch em camadas superiores), transporte, range IN/OUT, punch-in pr?-roll/punch-out por amostra, MONITOR OUT atenuador (m?x. 0 dB) suavizado e com teto -0,1 dBFS s? na sa?da ao vivo, cliques e som de rolo REW/FFW em loop (Som_Rolo.wav externo ou roll.wav embutido), save em thread, snapshots de ?udio (clone/substitui??o de camadas) e grava??o/remo??o de WAVs com backup em Backups para undo/redo
     Exporter.h/.cpp                  MixdownExporter: render offline pelo mesmo MixProcessor (respeita IN/OUT; nao aplica MONITOR OUT; aplica o insert AmpSim por pista antes do MixProcessor, com o WAV cru preservado)
     ProjectState.h/.cpp              leitura/escrita do .rec (SeisProject schema 5, trimStart/trimEnd, lyrics como espaço único de letras/anotações e notes legado mesclado ao abrir, clips com layer/sourceStart e layers de punch, campos do amp (ampModel/ampGain/ampBass/ampMid/ampTreble/ampPresence/ampMaster/ampCab/ampBypass/ampInput), parâmetro eqEnabled por pista; compatível com schemas 1, 2, 3 e 4; nomes padrão de pista `Ch 1`..`Ch 6` para projetos novos e pistas sem nome; monitorOut não faz parte do projeto, é preferência global em appData)
     Transport.h
@@ -1483,7 +1505,7 @@ Source/
     Toolbar.h/.cpp                   barra de comandos sobreposta à top-bar do render (projeto, status, METRÔNOMO + volume + LEDs de tempo + BPM, UNDO/REDO, MONITOR/LYRICS/PROJECT/EXPORT/SETTINGS): botões e pílula de BPM (largura 128 px lógicos) preenchidos em cinza claro com texto cinza escuro e destaque/estado ativo apenas em tons de cinza (contorno escuro espesso, sem cores accent; volume e pontos de batida neutros); SETTINGS é um botão-ícone de engrenagem vetorial e UNDO/REDO são botões-ícone de setas curvas espelhadas (ícones 18x18 em botões de 32 px, sem texto); textos diretos da barra em cinza muito claro no Analog_01 e em grafite no Light
     ProjectsPanel.h/.cpp             painel lateral direito real (441x1080, mesma arte Painel-lateral.png do skin ativo) da biblioteca de projetos com paleta neutra creme/cinza (sem azul): CURRENT PROJECT, caminho da pasta-base, CHANGE FOLDER/REFRESH, lista de projetos clicável com OPEN, RENAME (diálogo com nome atual; renomeia pasta e `.rec` e atualiza o projeto aberto) e DELETE por linha (confirmação move a pasta para Backups; o projeto aberto abre o próximo), campo de nome + NEW PROJECT, status, X (mutuamente exclusivo com LyricsPanel; alterna sem redimensionar a janela)
     LyricsPanel.h/.cpp               painel lateral direito real (441x1080, arte Painel-lateral.png do skin ativo) com um único editor multilinha em creme (sem azul; seleção/foco creme quente) para letras e anotações, contagem de caracteres, X para fechar e salvamento automático no campo `lyrics` do `.rec`
-    AmpPanel.h/.cpp                  painel lateral AMP SIMULATOR (441x1080, arte Painel-lateral, cabecote vetorial, abas CH 1..6, seletor de modelo CLEAN/CRUNCH/LEAD/BASS, knobs GAIN/BASS/MID/TREBLE/PRESENCE/MASTER, IN1/IN2/CAB/BYPASS, valores por canal no .rec e undo/redo)
+    AmpPanel.h/.cpp                  painel lateral AMP SIMULATOR (441x1080, arte Painel-lateral, afinador cromatico acima do amp `AmpTunerDisplay` com nota/cents/agulha e seletor IN1/IN2, cabecote vetorial em y=310, abas CH 1..6, seletor de modelo CLEAN/CRUNCH/LEAD/BASS, knobs GAIN/BASS/MID/TREBLE/PRESENCE/MASTER em y=329, IN1/IN2/CAB/BYPASS em y=616, valores por canal no .rec e undo/redo)
     LookAndFeel.h/.cpp               cores dos widgets JUCE + popups/menus compactos no tema escuro (Rubik, cartão arredondado, cabeçalhos de seção com ponto, item selecionado com ponto azul, dica à direita)
     SettingsPanel.h/.cpp              painel lateral SETTINGS (441x1080, arte Painel-lateral, sem seletor de skin): AudioDeviceSelectorComponent (driver/dispositivo/canais/sample rate/buffer) e seletor/status/REFRESH de entrada MIDI (PIANO/S.PIANO/S.BASS/KICK/SNARE/HI-HAT/TOMS/CYMBAL); exclusivo com PROJECT/LYRICS/AMP
 ```
@@ -2018,6 +2040,8 @@ todas as pistas → soma no bus master + retorno do reverb (Freeverb com pré-de
 
 - **Packs de bateria trocados pelos samples da pasta `Drums` - autoteste e ao vivo**: os 46 WAVs 24-bit estéreo 44,1 kHz de `Arquivos Multitrack/Samples/Drums` foram mixados para mono, normalizados por peça (pico-alvo 0,45–0,90), convertidos para FLAC mono 16-bit 44,1 kHz e embutidos em cinco novos `SEISPK01` em `assets/samples/`: `kick.pack` (5 amostras/10 zonas, ~326 KB; 35/36 = `Kick_v1..v5`), `snare.pack` (14/14, ~784 KB; 37 = `CrossStick_v1..2`; 38 = `SnareChost_v1..2` em velocidades baixas + `Snare_v1..5`; 40 = `SnareOpen_v1..5`), `hihat.pack` (8/8, ~899 KB; 42 = `HHC_v1..3`; 44 = `HHF_v1..2`; 46 = `HHO_v1..3`), `toms.pack` (9/18, ~768 KB; 41/43 = `Tom3_v1..3`; 45/47 = `Tom2_v1..3`; 48/50 = `Tom1_v1..3`) e `cymbals.pack` (10/14, ~1.964 KB; 49 = `Crash1`; 57 = `Crash2`; 52/55 = `Crash3`; 51/59 = `RideEdge`; 53 = `RideBell`), com camadas de velocidade sobrepostas para variação natural. `--drums-selftest` passou (`OVERALL: OK`): pacotes decodificados com 46 amostras/64 zonas; notas GM mapeadas soaram (KICK 35=0,76/36=0,83; SNARE 37=0,72/38=0,60/40=0,46; HI-HAT 42=0,62/44=0,18/46=0,70; TOMS 41=0,81/43=0,45/45=0,85/47=0,85/48=0,80/50=0,80; CYMBAL 49=0,70/51=0,55/52=0,76/53=0,45/55=0,76/57=0,68/59=0,57) e as não mapeadas ficaram em silêncio; caudas one-shot após Note Off (kick 0,6216; snare 0,1368; hi-hat aberto 0,4657; tom 0,2140; crash 0,5771); velocidade kick 0,25=0,4819 vs 0,95=0,8895 e snare 0,2861 vs 0,7890; round-robin do kick com 3 picos distintos em 8 hits; choke do hi-hat aberto por 42 e 44 (1 voz restante após 0,10 s); padrão de bateria completa KICK=0,889, SNARE=0,789, HI-HAT=0,695, TOMS=0,833, CYMBAL=0,788. `--sampled-selftest`, `--amp-selftest` e `--clips-selftest` também passaram (`OVERALL: OK`); `Main.cpp` (contagens esperadas do autoteste) e `assets/samples/CREDITS.txt`/README atualizados.
 
+- **Afinador cromático acima do amp - autoteste e ao vivo**: o painel **AMP SIMULATOR** ganhou o cartão **TUNER** (373 x 108 px lógicos em y=188..296) acima do cabeçote, que desceu com os controles/knobs/botões/info do painel em 110 px (cabeçote em y=310, knobs em y=329, botões IN1/IN2/CAB/BYPASS em y=616, cartão de modelo em y=674). `--tuner-selftest` passou (`OVERALL: OK`): silêncio = sem sinal/pitch (`rms=0,000000`); A4 440 Hz em 48 kHz = A4/440,250 Hz/+0,98 cents/conf 1,00; E2 82,41 Hz em 44,1 kHz = E2/82,409 Hz/+0,04 cents; E2 +17 cents com harmônicos = E2/83,222 Hz/+17,04 cents; B3 246,94 Hz com harmônicos = B3/246,963 Hz/+0,15 cents; A2 110 Hz com harmônicos = A2/110,005 Hz/+0,07 cents; seno muito baixo (0,0005) = sem sinal (`rms=0,000353`); nomes científicos 60=C4/61=C#4/69=A4/70=A#4/inválido=--. No build Release ao vivo em projeto temporário, escolher **AMP** no canal 1 abriu o painel com o cartão **TUNER** acima do cabeçote mostrando `IN 1`, `--`, `NO SIGNAL` e o medidor `-50 -25 0 +25 +50` com a faixa central verde e a agulha apagada no centro; clicar em **IN 2** deixou o botão IN 2 ativo e o cabeçalho do afinador mudou para `IN 2`; clicar em **IN 1** restaurou `IN 1`; o layout do cabeçote, knobs, botões, cartão de modelo e rodapé ficou sem sobreposições ou cortes, e a pasta/arquivos do projeto temporário não tiveram áudio alterado. A captura do tap de entrada cru (`copyLatestTunerInput` no callback) e a análise em tempo real pelo timer de 25 Hz não foram exercitadas com sinal físico de guitarra (mesma limitação dos testes de amp); o detector foi validado com tons sintéticos no autoteste e o cartão/estado/roteamento IN1/IN2 ao vivo. `--amp-selftest`, `--clips-selftest` e `--drums-selftest` também passaram (`OVERALL: OK`).
+
 ## Limitações conhecidas / ideias futuras
 - O simulador de amplificador (`AMP`) é um **insert por canal** minimalista e
   mono: um modelo CLEAN/CRUNCH/LEAD/BASS escolhido no painel lateral,
@@ -2026,6 +2050,12 @@ todas as pistas → soma no bus master + retorno do reverb (Freeverb com pré-de
   playback e na exportação. Não há amostras de IR nem processamento estéreo
   independente L/R (pistas estéreo são somadas para mono antes do amp).
 
+- O afinador do painel **AMP** é cromático e mostra a nota mais próxima em uma
+  faixa ~30..1500 Hz (cobre as fundamentais de guitarra e baixo): não gera tom
+  de referência, não tem presets de afinação por corda nem silencia a saída
+  durante a afinação; ele analisa apenas a entrada física **IN1**/**IN2**
+  selecionada no canal (não o áudio já gravado/em playback) e não distingue
+  qual corda foi tocada quando duas notas compartilham o mesmo pitch.
 - Metrônomo fixo em **4/4** (acento no 1º tempo), sem subdivisões, contagem de
   entrada (count-in) ou sons alternativos.
 - Os oito instrumentos virtuais (`PIANO`, `S.PIANO`, `S.BASS`, `KICK`, `SNARE`,

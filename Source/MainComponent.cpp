@@ -307,7 +307,7 @@ public:
           reverbPanel (params),
           waveform(),
           lyricsPanel(),
-          ampPanel (params),
+          ampPanel (params, engine),
           settingsPanel (engine)
     {
         for (int i = 0; i < numTracks; ++i)

@@ -3,6 +3,8 @@
 #include <cmath>
 
 #include "Audio/AmpSim.h"
+#include "Audio/AudioEngine.h"
+#include "Audio/Tuner.h"
 #include "Skin3D.h"
 
 namespace seis
@@ -31,8 +33,254 @@ namespace
     }
 }
 
-AmpPanel::AmpPanel (Parameters& parameters)
+/** Chromatic tuner card shown above the amp head: analyses the raw live input
+    selected for the channel (IN1/IN2) and shows the detected note, cents offset
+    and a moving needle around the centre mark. */
+class AmpTunerDisplay final : public juce::Component,
+                              private juce::Timer
+{
+public:
+    AmpTunerDisplay (Parameters& parameters, AudioEngine& engineToUse)
+        : params (parameters),
+          engine (engineToUse),
+          inputBuffer ((size_t) inputSamples)
+    {
+        setInterceptsMouseClicks (false, false);
+        startTimerHz (25);
+    }
+
+    ~AmpTunerDisplay() override
+    {
+        stopTimer();
+    }
+
+    void setTrackIndex (int index)
+    {
+        if (trackIndex != index)
+        {
+            trackIndex = index;
+            resetReading();
+        }
+    }
+
+    void refreshThemeColours()
+    {
+        repaint();
+    }
+
+    void paint (juce::Graphics& g) override
+    {
+        const auto cream = theme::light::cream;
+        const auto accent = ampAccentColour();
+        const auto bounds = getLocalBounds().toFloat();
+
+        g.setColour (juce::Colours::black.withAlpha (0.30f));
+        g.fillRoundedRectangle (bounds, 8.0f);
+        g.setColour (cream.withAlpha (0.15f));
+        g.drawRoundedRectangle (bounds.reduced (0.5f), 8.0f, 1.0f);
+
+        theme::drawText (g, "TUNER",
+                         { 14.0f, 8.0f, 150.0f, 16.0f },
+                         juce::Justification::centredLeft,
+                         theme::font (theme::Weight::semibold, 10.5f, 0.12f),
+                         cream.withAlpha (0.72f));
+
+        const int inputIndex = params.tracks[(size_t) trackIndex].ampInput.load (std::memory_order_relaxed) == 1 ? 1 : 0;
+        const auto inputText = inputIndex == 1 ? "IN 2" : "IN 1";
+        theme::drawText (g, inputText,
+                         { bounds.getRight() - 90.0f, 8.0f, 76.0f, 16.0f },
+                         juce::Justification::centredRight,
+                         theme::font (theme::Weight::medium, 9.5f, 0.10f),
+                         cream.withAlpha (0.55f));
+
+        g.setColour (cream.withAlpha (0.10f));
+        g.fillRect (14.0f, 27.0f, bounds.getWidth() - 28.0f, 1.0f);
+
+        const double now = juce::Time::getMillisecondCounterHiRes();
+        const bool active = heldMidiNote >= 0 && now <= holdUntilMs;
+        const bool inTune = active && std::abs (heldCents) <= 5.0f;
+        const auto noteColour = active ? (inTune ? accent : cream) : cream.withAlpha (0.45f);
+        const auto noteText = active ? TunerAnalyzer::noteName (heldMidiNote) : juce::String ("--");
+
+        theme::drawText (g, noteText,
+                         { 10.0f, 33.0f, 112.0f, 42.0f },
+                         juce::Justification::centred,
+                         theme::font (theme::Weight::semibold, 30.0f, 0.06f),
+                         noteColour);
+
+        juce::String statusText;
+
+        if (active)
+        {
+            if (inTune)
+            {
+                statusText = "IN TUNE";
+            }
+            else
+            {
+                const int cents = (int) std::lround (heldCents);
+                statusText = (cents > 0 ? "+" : "") + juce::String (cents) + " CENTS";
+            }
+        }
+        else
+        {
+            statusText = now < listeningUntilMs ? "LISTENING" : "NO SIGNAL";
+        }
+
+        theme::drawText (g, statusText,
+                         { 8.0f, 77.0f, 116.0f, 16.0f },
+                         juce::Justification::centred,
+                         theme::font (theme::Weight::medium, 9.5f, 0.10f),
+                         active ? (inTune ? accent : cream.withAlpha (0.90f))
+                                : cream.withAlpha (0.50f));
+
+        // Tuning meter: -50..+50 cents with the in-tune window around centre.
+        const float meterX = 132.0f;
+        const float meterRight = bounds.getWidth() - 18.0f;
+        const float meterWidth = meterRight - meterX;
+        const float meterCentre = meterX + meterWidth * 0.5f;
+        const float barY = 58.0f;
+
+        auto centsToX = [meterCentre, meterWidth] (float cents)
+        {
+            return meterCentre + (juce::jlimit (-50.0f, 50.0f, cents) / 50.0f) * (meterWidth * 0.5f);
+        };
+
+        g.setColour (juce::Colours::black.withAlpha (0.45f));
+        g.fillRoundedRectangle ({ meterX, barY - 2.0f, meterWidth, 4.0f }, 2.0f);
+        g.setColour (cream.withAlpha (0.12f));
+        g.drawRoundedRectangle ({ meterX, barY - 2.0f, meterWidth, 4.0f }, 2.0f, 1.0f);
+
+        const float zoneHalfWidth = meterWidth * 0.5f * (5.0f / 50.0f);
+        g.setColour (accent.withAlpha (0.20f));
+        g.fillRoundedRectangle ({ meterCentre - zoneHalfWidth, barY - 4.5f,
+                                  zoneHalfWidth * 2.0f, 9.0f }, 3.0f);
+        g.setColour (accent.withAlpha (0.55f));
+        g.drawRoundedRectangle ({ meterCentre - zoneHalfWidth, barY - 4.5f,
+                                  zoneHalfWidth * 2.0f, 9.0f }, 3.0f, 1.0f);
+
+        static constexpr float marks[] = { -50.0f, -25.0f, 0.0f, 25.0f, 50.0f };
+
+        for (float mark : marks)
+        {
+            const float x = centsToX (mark);
+            const bool isCentre = std::abs (mark) < 0.01f;
+            g.setColour (cream.withAlpha (isCentre ? 0.58f : 0.30f));
+            g.fillRect (x - 0.5f, barY - (isCentre ? 10.0f : 8.0f), 1.0f,
+                        isCentre ? 6.0f : 4.0f);
+
+            const auto label = mark > 0.0f ? "+" + juce::String ((int) mark)
+                                           : (mark < 0.0f ? "-" + juce::String ((int) -mark)
+                                                          : juce::String ("0"));
+            theme::drawText (g, label,
+                             { x - 21.0f, 76.0f, 42.0f, 16.0f },
+                             juce::Justification::centred,
+                             theme::font (theme::Weight::medium, 8.5f, 0.02f),
+                             cream.withAlpha (isCentre ? 0.58f : 0.34f));
+        }
+
+        const float needleX = centsToX (active ? animatedCents : 0.0f);
+        const auto needleColour = active ? (inTune ? accent : cream)
+                                         : cream.withAlpha (0.20f);
+        g.setColour (needleColour.withAlpha (active ? 1.0f : 0.55f));
+        g.fillRoundedRectangle (needleX - 1.1f, 42.0f, 2.2f, 30.0f, 1.1f);
+    }
+
+private:
+    static constexpr int inputSamples = 16384;
+
+    void resetReading()
+    {
+        heldMidiNote = -1;
+        heldCents = 0.0f;
+        animatedCents = 0.0f;
+        holdUntilMs = 0.0;
+        listeningUntilMs = 0.0;
+        lastSequence = -1;
+        lastInputIndex = -1;
+        wasActive = false;
+        repaint();
+    }
+
+    void timerCallback() override
+    {
+        if (! isShowing())
+            return;
+
+        const int inputIndex = params.tracks[(size_t) trackIndex].ampInput.load (std::memory_order_relaxed) == 1 ? 1 : 0;
+
+        if (inputIndex != lastInputIndex)
+        {
+            lastInputIndex = inputIndex;
+            lastSequence = -1;
+            heldMidiNote = -1;
+            heldCents = 0.0f;
+            animatedCents = 0.0f;
+            holdUntilMs = 0.0;
+            listeningUntilMs = 0.0;
+        }
+
+        juce::int64 sequence = 0;
+        const int copied = engine.copyLatestTunerInput (inputIndex, inputBuffer.data(),
+                                                        inputSamples, sequence);
+        const double now = juce::Time::getMillisecondCounterHiRes();
+
+        if (copied > 0 && sequence != lastSequence)
+        {
+            lastSequence = sequence;
+            const auto reading = TunerAnalyzer::analyse (inputBuffer.data(), copied,
+                                                         engine.getSampleRate());
+
+            if (reading.hasPitch)
+            {
+                heldMidiNote = reading.midiNote;
+                heldCents = reading.cents;
+                holdUntilMs = now + 750.0;
+                listeningUntilMs = 0.0;
+            }
+            else if (reading.hasSignal)
+            {
+                listeningUntilMs = now + 300.0;
+            }
+        }
+
+        if (heldMidiNote >= 0 && now > holdUntilMs)
+        {
+            heldMidiNote = -1;
+            heldCents = 0.0f;
+        }
+
+        const bool active = heldMidiNote >= 0;
+        const float targetCents = active ? juce::jlimit (-50.0f, 50.0f, heldCents) : 0.0f;
+        const float newAnimated = animatedCents + (targetCents - animatedCents) * 0.35f;
+        const bool needleMoved = std::abs (newAnimated - animatedCents) > 0.02f;
+        animatedCents = newAnimated;
+
+        if (active || wasActive || needleMoved || (now < listeningUntilMs))
+            repaint();
+
+        wasActive = active;
+    }
+
+    Parameters& params;
+    AudioEngine& engine;
+    std::vector<float> inputBuffer;
+    int trackIndex { 0 };
+    int heldMidiNote { -1 };
+    float heldCents { 0.0f };
+    float animatedCents { 0.0f };
+    double holdUntilMs { 0.0 };
+    double listeningUntilMs { 0.0 };
+    juce::int64 lastSequence { -1 };
+    int lastInputIndex { -1 };
+    bool wasActive { false };
+
+    JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (AmpTunerDisplay)
+};
+
+AmpPanel::AmpPanel (Parameters& parameters, AudioEngine& engine)
     : params (parameters),
+      tunerDisplay (std::make_unique<AmpTunerDisplay> (parameters, engine)),
       closeButton ("X", theme::light::cream),
       gainKnob ("Gain", theme::light::cream, 0.45f, false, true, 42.0f),
       bassKnob ("Bass", theme::light::cream, 0.5f, false, true, 42.0f),
@@ -46,6 +294,8 @@ AmpPanel::AmpPanel (Parameters& parameters)
       bypassButton ("BYPASS", theme::colours::coral)
 {
     setMouseCursor (juce::MouseCursor::NormalCursor);
+
+    addAndMakeVisible (*tunerDisplay);
 
     addAndMakeVisible (closeButton);
     closeButton.setWarmNeutralStyle (true);
@@ -171,10 +421,15 @@ AmpPanel::AmpPanel (Parameters& parameters)
     syncFromParameters();
 }
 
+AmpPanel::~AmpPanel() = default;
+
 void AmpPanel::refreshThemeColours()
 {
     const auto cream = theme::light::cream;
     const auto accent = ampAccentColour();
+
+    if (tunerDisplay != nullptr)
+        tunerDisplay->refreshThemeColours();
 
     closeButton.setAccentColour (cream);
     closeButton.setWarmNeutralStyle (true);
@@ -210,6 +465,10 @@ void AmpPanel::refreshThemeColours()
 void AmpPanel::setTrack (int index)
 {
     trackIndex = juce::jlimit (0, numTracks - 1, index);
+
+    if (tunerDisplay != nullptr)
+        tunerDisplay->setTrackIndex (trackIndex);
+
     syncFromParameters();
 }
 
@@ -252,6 +511,7 @@ void AmpPanel::syncFromParameters()
 void AmpPanel::resized()
 {
     closeButton.setBounds ((int) closeMinX, 24, 30, 28);
+    tunerDisplay->setBounds (sidePadding, 188, preferredWidth - sidePadding * 2, 108);
 
     const float channelY = 94.0f;
     const float channelW = 58.0f;
@@ -275,17 +535,17 @@ void AmpPanel::resized()
     const float knobW = 60.0f;
     const float knobH = 58.0f;
     const float knobStartX = (441.0f - 6.0f * knobW) * 0.5f;
-    const float knobY = 219.0f;
+    const float knobY = 329.0f;
     Knob* knobs[] = { &gainKnob, &bassKnob, &midKnob, &trebleKnob, &presenceKnob, &masterKnob };
 
     for (int i = 0; i < 6; ++i)
         knobs[i]->setBounds (juce::roundToInt (knobStartX + (float) i * knobW), (int) knobY,
                              (int) knobW, (int) knobH);
 
-    in1Button.setBounds (34, 506, 90, 30);
-    in2Button.setBounds (130, 506, 90, 30);
-    cabButton.setBounds (240, 506, 78, 30);
-    bypassButton.setBounds (324, 506, 86, 30);
+    in1Button.setBounds (34, 616, 90, 30);
+    in2Button.setBounds (130, 616, 90, 30);
+    cabButton.setBounds (240, 616, 78, 30);
+    bypassButton.setBounds (324, 616, 86, 30);
 }
 
 void AmpPanel::paint (juce::Graphics& g)
@@ -342,7 +602,7 @@ void AmpPanel::paint (juce::Graphics& g)
                      ampSelected ? accent : cream.withAlpha (0.58f));
 
     // ---- Amp head illustration (vector, no top handle) ---------------------
-    const juce::Rectangle<float> head (24.0f, 200.0f, 393.0f, 254.0f);
+    const juce::Rectangle<float> head (24.0f, 310.0f, 393.0f, 254.0f);
     const auto gold = juce::Colour (0xffc9a86a);
     const auto tolex = juce::Colour (0xff171514);
     const auto grilleDark = juce::Colour (0xff211c17);
@@ -361,7 +621,7 @@ void AmpPanel::paint (juce::Graphics& g)
 
     // Control panel face (dark brushed metal behind the six knobs), compact
     // below the captions so the controls sit visually centred.
-    const juce::Rectangle<float> controlFace (36.0f, 210.0f, 369.0f, 78.0f);
+    const juce::Rectangle<float> controlFace (36.0f, 320.0f, 369.0f, 78.0f);
     juce::ColourGradient faceGrad (juce::Colour (0xff302c28), controlFace.getX(), controlFace.getY(),
                                    juce::Colour (0xff1c1a18), controlFace.getX(), controlFace.getBottom(), false);
     g.setGradientFill (faceGrad);
@@ -369,12 +629,12 @@ void AmpPanel::paint (juce::Graphics& g)
     g.setColour (gold.withAlpha (0.40f));
     g.drawRoundedRectangle (controlFace, 6.0f, 1.0f);
     g.setColour (gold.withAlpha (0.28f));
-    g.fillRect (controlFace.getX() + 10.0f, 215.0f, controlFace.getWidth() - 20.0f, 1.0f);
+    g.fillRect (controlFace.getX() + 10.0f, 325.0f, controlFace.getWidth() - 20.0f, 1.0f);
     g.fillRect (controlFace.getX() + 10.0f, controlFace.getBottom() - 6.0f,
                 controlFace.getWidth() - 20.0f, 1.0f);
 
     // Speaker grille cloth with woven cross-hatch (shorter cabinet).
-    const juce::Rectangle<float> grille (42.0f, 304.0f, 357.0f, 132.0f);
+    const juce::Rectangle<float> grille (42.0f, 414.0f, 357.0f, 132.0f);
     g.setColour (grilleDark);
     g.fillRoundedRectangle (grille, 5.0f);
 
@@ -426,22 +686,22 @@ void AmpPanel::paint (juce::Graphics& g)
 
     // Divider between the amp head and the switches.
     g.setColour (cream.withAlpha (0.14f));
-    g.fillRect (left, 484.0f, contentWidth, 1.0f);
+    g.fillRect (left, 594.0f, contentWidth, 1.0f);
 
     theme::drawText (g, "INPUT",
-                     { left, 468.0f, 120.0f, 14.0f },
+                     { left, 578.0f, 120.0f, 14.0f },
                      juce::Justification::centredLeft,
                      theme::font (theme::Weight::medium, 9.5f, 0.12f),
                      cream.withAlpha (0.52f));
 
     theme::drawText (g, "CABINET / BYPASS",
-                     { 240.0f, 468.0f, 170.0f, 14.0f },
+                     { 240.0f, 578.0f, 170.0f, 14.0f },
                      juce::Justification::centredLeft,
                      theme::font (theme::Weight::medium, 9.5f, 0.12f),
                      cream.withAlpha (0.52f));
 
     // Model description card.
-    const juce::Rectangle<float> info (left, 564.0f, contentWidth, 128.0f);
+    const juce::Rectangle<float> info (left, 674.0f, contentWidth, 128.0f);
     g.setColour (juce::Colours::black.withAlpha (0.26f));
     g.fillRoundedRectangle (info, 8.0f);
     g.setColour (cream.withAlpha (0.12f));
@@ -461,13 +721,13 @@ void AmpPanel::paint (juce::Graphics& g)
                       juce::Justification::topLeft, 4, 0.92f);
 
     theme::drawText (g, "Raw input is recorded; AMP is applied on monitor, playback and export.",
-                     { left, 708.0f, contentWidth, 16.0f },
+                     { left, 818.0f, contentWidth, 16.0f },
                      juce::Justification::centredLeft,
                      theme::font (theme::Weight::regular, 10.5f, 0.02f),
                      cream.withAlpha (0.55f));
 
     theme::drawText (g, "Select AMP in the source menu, then choose the type above.",
-                     { left, 727.0f, contentWidth, 16.0f },
+                     { left, 837.0f, contentWidth, 16.0f },
                      juce::Justification::centredLeft,
                      theme::font (theme::Weight::regular, 10.5f, 0.02f),
                      cream.withAlpha (0.55f));
