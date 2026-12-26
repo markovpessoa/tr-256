@@ -49,9 +49,6 @@ public:
     /** Puts the panel in its resting pose for --render-preview. */
     void preparePreviewSnapshot();
 
-    /** Switches the interface skin at runtime (Light / Analog_01). */
-    void setSkin (skin3d::Skin skin);
-
     double getPreferredAspectRatio() const noexcept
     {
         const int logicalWidth = canvasWidth + (isSidePanelOpen() ? sidePanelWidth : 0);
@@ -63,7 +60,6 @@ public:
     bool isSidePanelOpen() const noexcept { return lyricsPanelOpen || projectsPanelOpen || ampPanelOpen; }
 
     std::function<void()> onContentAspectChanged;
-    std::function<void()> onSkinChanged;
 
     void paint (juce::Graphics&) override;
     void resized() override;

@@ -12,7 +12,6 @@ namespace seis
 namespace
 {
     constexpr int midiSectionHeight = 76;
-    constexpr int skinSectionHeight = 54;
 }
 
 class AudioSettingsWindow::Content final : public juce::Component,
@@ -21,36 +20,14 @@ class AudioSettingsWindow::Content final : public juce::Component,
 public:
     Content (AudioEngine& engineToUse,
              juce::LookAndFeel& lookAndFeel,
-             std::function<void()> closeCallback,
-             std::function<skin3d::Skin()> currentSkin,
-             std::function<void (skin3d::Skin)> skinSelected)
+             std::function<void()> closeCallback)
         : engine (engineToUse),
           selector (engineToUse.getDeviceManager(), 0, 2, 1, 2, false, false, false, false),
-          onClose (std::move (closeCallback)),
-          getCurrentSkin (std::move (currentSkin)),
-          onSkinSelected (std::move (skinSelected))
+          onClose (std::move (closeCallback))
     {
         setLookAndFeel (&lookAndFeel);
 
         addAndMakeVisible (selector);
-
-        lightSkinButton.setButtonText ("LIGHT");
-        lightSkinButton.setTooltip ("Use the Light interface skin");
-        analogSkinButton.setButtonText ("ANALOG_01");
-        analogSkinButton.setTooltip ("Use the Analog_01 interface skin");
-
-        for (auto* button : { &lightSkinButton, &analogSkinButton })
-        {
-            button->setColour (juce::TextButton::buttonColourId, theme::colours::bg);
-            button->setColour (juce::TextButton::buttonOnColourId, theme::colours::stroke);
-            button->setColour (juce::TextButton::textColourOffId, theme::colours::mute);
-            button->setColour (juce::TextButton::textColourOnId, theme::colours::text);
-            addAndMakeVisible (*button);
-        }
-
-        lightSkinButton.onClick = [this] { chooseSkin (skin3d::Skin::light); };
-        analogSkinButton.onClick = [this] { chooseSkin (skin3d::Skin::analog01); };
-        syncSkinSelection();
 
         midiCombo.setTooltip ("MIDI input used by the built-in virtual instruments (PIANO, S.PIANO, S.BASS)");
         midiCombo.onChange = [this]
@@ -94,13 +71,6 @@ public:
         lastDeviceSignature = currentDeviceSignature();
     }
 
-    void syncSkinSelection()
-    {
-        const auto current = getCurrentSkin != nullptr ? getCurrentSkin() : skin3d::activeSkin();
-        lightSkinButton.setToggleState (current == skin3d::Skin::light, juce::dontSendNotification);
-        analogSkinButton.setToggleState (current == skin3d::Skin::analog01, juce::dontSendNotification);
-    }
-
     void paint (juce::Graphics& g) override
     {
         g.fillAll (theme::colours::bg);
@@ -120,7 +90,7 @@ public:
                          theme::font (theme::Weight::medium, 9.0f, 0.08f),
                          theme::colours::mute);
 
-        theme::drawText (g, "SKIN   -   DRIVER   -   DEVICE   -   SAMPLE RATE   -   BUFFER",
+        theme::drawText (g, "DRIVER   -   DEVICE   -   SAMPLE RATE   -   BUFFER",
                          { 20.0f, 38.0f, (float) getWidth() - 40.0f, 14.0f },
                          juce::Justification::centredLeft,
                          theme::font (theme::Weight::medium, 8.5f, 0.12f),
@@ -128,19 +98,6 @@ public:
 
         g.setColour (theme::colours::stroke2);
         g.fillRect (20.0f, 58.0f, (float) getWidth() - 40.0f, 1.0f);
-
-        // Interface skin section.
-        const auto skinArea = getSkinArea();
-
-        theme::drawText (g, "INTERFACE SKIN",
-                         skinArea.withHeight (14).toFloat(),
-                         juce::Justification::centredLeft,
-                         theme::font (theme::Weight::medium, 8.5f, 0.12f),
-                         theme::colours::mute);
-
-        g.setColour (theme::colours::stroke2);
-        g.fillRect (20.0f, (float) skinArea.getBottom() + 2.0f,
-                    (float) getWidth() - 40.0f, 1.0f);
 
         // MIDI input section (built-in virtual instruments).
         const auto midi = getMidiArea();
@@ -173,13 +130,6 @@ public:
         auto area = getLocalBounds().reduced (20, 14);
         area.removeFromTop (52);
 
-        auto skin = area.removeFromTop (skinSectionHeight);
-        auto skinRow = skin.withY (skin.getY() + 18).withHeight (28);
-        lightSkinButton.setBounds (skinRow.removeFromLeft (112));
-        skinRow.removeFromLeft (8);
-        analogSkinButton.setBounds (skinRow.removeFromLeft (132));
-        area.removeFromTop (10);
-
         auto footer = area.removeFromBottom (38);
         closeButton.setBounds (footer.removeFromRight (100).withSizeKeepingCentre (100, 28));
         area.removeFromBottom (8);
@@ -195,13 +145,6 @@ public:
     }
 
 private:
-    juce::Rectangle<int> getSkinArea() const
-    {
-        auto area = getLocalBounds().reduced (20, 14);
-        area.removeFromTop (52);
-        return area.removeFromTop (skinSectionHeight);
-    }
-
     juce::Rectangle<int> getMidiArea() const
     {
         auto area = getLocalBounds().reduced (20, 14);
@@ -209,17 +152,6 @@ private:
         area.removeFromBottom (38);
         area.removeFromBottom (8);
         return area.removeFromBottom (midiSectionHeight);
-    }
-
-    void chooseSkin (skin3d::Skin skin)
-    {
-        const auto current = getCurrentSkin != nullptr ? getCurrentSkin() : skin3d::activeSkin();
-
-        if (current != skin && onSkinSelected != nullptr)
-            onSkinSelected (skin);
-
-        syncSkinSelection();
-        repaint();
     }
 
     void refreshMidiList()
@@ -311,8 +243,6 @@ private:
 
     AudioEngine& engine;
     juce::AudioDeviceSelectorComponent selector;
-    juce::TextButton lightSkinButton;
-    juce::TextButton analogSkinButton;
     juce::ComboBox midiCombo;
     juce::TextButton midiRefreshButton;
     juce::TextButton closeButton;
@@ -324,17 +254,13 @@ private:
     double lastDeviceSignatureMs { 0.0 };
     bool activityShown { false };
     std::function<void()> onClose;
-    std::function<skin3d::Skin()> getCurrentSkin;
-    std::function<void (skin3d::Skin)> onSkinSelected;
 
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (Content)
 };
 
 AudioSettingsWindow::AudioSettingsWindow (AudioEngine& engine,
                                           juce::LookAndFeel& lookAndFeel,
-                                          std::function<void()> onClosed,
-                                          std::function<skin3d::Skin()> currentSkin,
-                                          std::function<void (skin3d::Skin)> onSkinSelected)
+                                          std::function<void()> onClosed)
     : juce::DocumentWindow (utf8 ("Settings - ") + app::name,
                             theme::colours::windowBackground,
                             juce::DocumentWindow::allButtons),
@@ -342,9 +268,7 @@ AudioSettingsWindow::AudioSettingsWindow (AudioEngine& engine,
 {
     setUsingNativeTitleBar (true);
     setContentOwned (new Content (engine, lookAndFeel,
-                                  [this] { closeButtonPressed(); },
-                                  std::move (currentSkin),
-                                  std::move (onSkinSelected)), true);
+                                  [this] { closeButtonPressed(); }), true);
     setResizable (true, false);
     setResizeLimits (560, 660, 960, 960);
     centreWithSize (640, 760);
@@ -360,12 +284,6 @@ void AudioSettingsWindow::refreshMidiInputs()
 {
     if (auto* content = dynamic_cast<Content*> (getContentComponent()))
         content->refreshMidiInputs();
-}
-
-void AudioSettingsWindow::refreshSkinSelection()
-{
-    if (auto* content = dynamic_cast<Content*> (getContentComponent()))
-        content->syncSkinSelection();
 }
 
 void AudioSettingsWindow::closeButtonPressed()

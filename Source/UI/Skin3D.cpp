@@ -29,7 +29,8 @@ namespace seis::skin3d
 
 namespace
 {
-    Skin currentSkin = Skin::light;
+    // The Light theme is temporarily retired; only Analog_01 is active.
+    Skin currentSkin = Skin::analog01;
     int assetGeneration = 0;
 
     int skinIndex (Skin skin) noexcept
@@ -1092,8 +1093,10 @@ Skin activeSkin() noexcept
 
 void setActiveSkin (Skin skin) noexcept
 {
-    currentSkin = skin;
-    theme::loadSkinColorsFile (externalSkinColorsFile (skin));
+    // Light theme retired (to be rebuilt later): Analog_01 is always active.
+    juce::ignoreUnused (skin);
+    currentSkin = Skin::analog01;
+    theme::loadSkinColorsFile (externalSkinColorsFile (currentSkin));
 }
 
 const char* skinDisplayName (Skin skin) noexcept
@@ -1131,29 +1134,17 @@ juce::File skinPreferenceFile()
 
 Skin readPersistedSkin()
 {
-    const auto file = skinPreferenceFile();
-
-    if (file.existsAsFile())
-    {
-        const auto text = file.loadFileAsString().trim();
-
-        if (text.equalsIgnoreCase ("analog_01") || text.equalsIgnoreCase ("analog01")
-            || text.equalsIgnoreCase ("analog") || text.equalsIgnoreCase ("teste")
-            || text.equalsIgnoreCase ("test"))
-            return Skin::analog01;
-
-        if (text.equalsIgnoreCase ("light"))
-            return Skin::light;
-    }
-
-    return Skin::light;
+    // Light theme retired: old skin.txt values (including "light") are ignored
+    // and Analog_01 is the only active skin until Light is rebuilt.
+    return Skin::analog01;
 }
 
 void persistSkin (Skin skin)
 {
+    juce::ignoreUnused (skin);
     const auto file = skinPreferenceFile();
     file.getParentDirectory().createDirectory();
-    file.replaceWithText (skin == Skin::analog01 ? "Analog_01" : "light");
+    file.replaceWithText ("Analog_01");
 }
 
 void reloadExternalAssets() noexcept

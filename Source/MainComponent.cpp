@@ -461,40 +461,6 @@ void MainComponent::preparePreviewSnapshot()
     stage->master.setMeters (0.0f, 0.0f, 0.0f, 0.0f, 0.016f);
 }
 
-void MainComponent::setSkin (skin3d::Skin skin)
-{
-    if (stage == nullptr)
-        return;
-
-    if (mode == Mode::live)
-        skin3d::persistSkin (skin);
-
-    skin3d::setActiveSkin (skin);
-    skin3d::reloadExternalAssets();
-    lookAndFeel.refreshThemeColours();
-    stage->applySkin (skin);
-
-    if (mode == Mode::live)
-    {
-        syncUiFromParameters();
-        syncWaveformMarkers();
-        syncClipOverlay (engine.getTransportState());
-        juce::String label = skin3d::skinDisplayName (skin);
-
-        if (skin3d::hasExternalSkinFolder (skin))
-            label << " (external)";
-
-        stage->toolbar.setStatus ("Skin: " + label, theme::colours::mute);
-    }
-    else
-    {
-        preparePreviewSnapshot();
-    }
-
-    if (onSkinChanged != nullptr)
-        onSkinChanged();
-}
-
 void MainComponent::paint (juce::Graphics& g)
 {
     g.fillAll (theme::colours::windowBackground);
@@ -3575,14 +3541,11 @@ void MainComponent::openAudioSettings()
     {
         settingsWindow = std::make_unique<AudioSettingsWindow> (
             engine, lookAndFeel,
-            [this] { onAudioSettingsClosed(); },
-            [] { return skin3d::activeSkin(); },
-            [this] (skin3d::Skin skin) { setSkin (skin); });
+            [this] { onAudioSettingsClosed(); });
     }
     else
     {
         settingsWindow->refreshMidiInputs();
-        settingsWindow->refreshSkinSelection();
     }
 
     settingsWindow->setVisible (true);

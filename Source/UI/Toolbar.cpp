@@ -351,7 +351,7 @@ Toolbar::Toolbar()
                      &settingsButton, &infoButton, &undoButton, &redoButton, &metronomeButton })
         addAndMakeVisible (*b);
 
-    settingsButton.setTooltip ("Audio device, MIDI input and interface skin settings");
+    settingsButton.setTooltip ("Audio device and MIDI input settings");
     infoButton.setTooltip ("Show the rear-panel guide and effect parameter reference");
     lyricsButton.setTooltip ("Open the lyrics and notes side panel");
     undoButton.setTooltip ("Undo last edit (Ctrl+Z)");

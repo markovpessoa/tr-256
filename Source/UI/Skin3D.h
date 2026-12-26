@@ -5,8 +5,9 @@
 namespace seis::skin3d
 {
 
-/** Selectable faceplate skins. The default light skin uses assets/ui3d
-    (export_ui-def); Analog_01 uses assets/ui3d-Analog_01. */
+/** Faceplate skins. Analog_01 is the only active skin while the Light theme
+    is temporarily retired (the Light enum/assets/code stay dormant for its
+    future rebuild; setActiveSkin always resolves to Analog_01). */
 enum class Skin { light, analog01 };
 
 Skin activeSkin() noexcept;
@@ -36,7 +37,9 @@ juce::Image knobFrame (KnobSeries series, float normalizedValue);
     legacy Bounds mapping. */
 juce::Rectangle<int> analog01KnobSpriteBounds (KnobSeries series, int channel);
 
-/** Persisted skin preference (app data folder / Seis / skin.txt). */
+/** Skin preference file (app data folder / Seis / skin.txt). While Light is
+    retired, readPersistedSkin always returns Analog_01 and persistSkin writes
+    "Analog_01". */
 juce::File skinPreferenceFile();
 Skin readPersistedSkin();
 void persistSkin (Skin skin);

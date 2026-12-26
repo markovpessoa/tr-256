@@ -34,13 +34,9 @@ bool applySkinArgument (const juce::StringArray& arguments)
 
         if (value.isNotEmpty())
         {
-            if (value.equalsIgnoreCase ("analog_01") || value.equalsIgnoreCase ("analog01")
-                || value.equalsIgnoreCase ("analog") || value.equalsIgnoreCase ("teste")
-                || value.equalsIgnoreCase ("test"))
-                seis::skin3d::setActiveSkin (seis::skin3d::Skin::analog01);
-            else
-                seis::skin3d::setActiveSkin (seis::skin3d::Skin::light);
-
+            // Light theme retired: --skin (including --skin light) is kept as
+            // an accepted alias and always selects Analog_01.
+            seis::skin3d::setActiveSkin (seis::skin3d::Skin::analog01);
             applied = true;
         }
     }
@@ -1449,7 +1445,6 @@ public:
         auto* content = new seis::MainComponent (seis::MainComponent::Mode::live, startupProjectFolder);
         setContentOwned (content, true);
         content->onContentAspectChanged = [this] { updateWindowForContentAspect(); };
-        content->onSkinChanged = [this] { updateTitleBarTheme(); };
 
         if (const auto icon = loadAppIcon(); icon.isValid())
             setIcon (icon);

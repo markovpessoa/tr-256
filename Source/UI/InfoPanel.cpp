@@ -226,8 +226,8 @@ void InfoPanel::paint (juce::Graphics& g)
         Column col;
         col.heading = "MASTER & REVERB";
         col.entries.push_back ({ false, "MASTER EQ",
-            "HIGH / MID / LOW shape the whole mix from -15 to +15 dB (0.5 = flat). MID remains "
-            "active in Light and is hidden by the Analog_01 master layout." });
+            "HIGH / LOW shape the whole mix from -15 to +15 dB (0.5 = flat) in the Analog_01 "
+            "master layout (MID stays in the DSP and project data)." });
         col.entries.push_back ({ false, "MASTER COMP",
             "Threshold / amount and make-up for the bus compressor. Watch the GR dots or the "
             "Bus Comp needle (0-20 dB reduction) to judge how hard the mix is being controlled." });
@@ -235,8 +235,8 @@ void InfoPanel::paint (juce::Graphics& g)
             "Saturation adds harmonic colour and density before the limiter. Small amounts glue "
             "the bus; high values add audible distortion." });
         col.entries.push_back ({ false, "GAIN OUT / FADER",
-            "Master output gain: 0.707 = 0 dB and up to +12 dB at 1.0. It is the master fader on "
-            "Light and the GAIN OUT knob on Analog_01." });
+            "Master output gain: 0.707 = 0 dB and up to +12 dB at 1.0 (GAIN OUT knob on "
+            "Analog_01)." });
         col.entries.push_back ({ false, "LIMITER",
             "Fixed ceiling at -0.1 dBFS with instant attack and 80 ms release. The LIM / GR "
             "display shows 0-12 dB of limiter gain reduction." });
