@@ -34,11 +34,11 @@ namespace
 AmpPanel::AmpPanel (Parameters& parameters)
     : params (parameters),
       closeButton ("X", theme::light::cream),
-      gainKnob ("Gain", theme::colours::orange, 0.45f, false, true, 42.0f),
-      bassKnob ("Bass", theme::colours::blue, 0.5f, false, true, 42.0f),
-      midKnob ("Mid", theme::colours::green, 0.5f, false, true, 42.0f),
-      trebleKnob ("Treble", theme::colours::coral, 0.5f, false, true, 42.0f),
-      presenceKnob ("Presence", theme::colours::orange, 0.5f, false, true, 42.0f),
+      gainKnob ("Gain", theme::light::cream, 0.45f, false, true, 42.0f),
+      bassKnob ("Bass", theme::light::cream, 0.5f, false, true, 42.0f),
+      midKnob ("Mid", theme::light::cream, 0.5f, false, true, 42.0f),
+      trebleKnob ("Treble", theme::light::cream, 0.5f, false, true, 42.0f),
+      presenceKnob ("Presence", theme::light::cream, 0.5f, false, true, 42.0f),
       masterKnob ("Master", theme::light::cream, 0.6f, false, true, 42.0f),
       in1Button ("IN 1", theme::colours::green),
       in2Button ("IN 2", theme::colours::green),
@@ -191,11 +191,12 @@ void AmpPanel::refreshThemeColours()
         button->setWarmNeutralStyle (true);
     }
 
-    gainKnob.setAccentColour (theme::colours::orange);
-    bassKnob.setAccentColour (theme::colours::blue);
-    midKnob.setAccentColour (theme::colours::green);
-    trebleKnob.setAccentColour (theme::colours::coral);
-    presenceKnob.setAccentColour (theme::colours::orange);
+    // The amp knobs use neutral cream pointers (no per-knob accent colours).
+    gainKnob.setAccentColour (cream);
+    bassKnob.setAccentColour (cream);
+    midKnob.setAccentColour (cream);
+    trebleKnob.setAccentColour (cream);
+    presenceKnob.setAccentColour (cream);
     masterKnob.setAccentColour (cream);
 
     in1Button.setAccentColour (theme::colours::green);
@@ -270,21 +271,21 @@ void AmpPanel::resized()
             juce::roundToInt (channelStart + (float) model * (modelW + modelGap)),
             148, (int) modelW, 28);
 
-    // Six knobs on the amp head control panel (one row of six).
+    // Six knobs on the amp head control panel, centred horizontally.
     const float knobW = 60.0f;
     const float knobH = 58.0f;
-    const float knobStartX = 32.0f;
+    const float knobStartX = (441.0f - 6.0f * knobW) * 0.5f;
     const float knobY = 233.0f;
     Knob* knobs[] = { &gainKnob, &bassKnob, &midKnob, &trebleKnob, &presenceKnob, &masterKnob };
 
     for (int i = 0; i < 6; ++i)
-        knobs[i]->setBounds ((int) (knobStartX + (float) i * knobW), (int) knobY,
+        knobs[i]->setBounds (juce::roundToInt (knobStartX + (float) i * knobW), (int) knobY,
                              (int) knobW, (int) knobH);
 
-    in1Button.setBounds (34, 638, 90, 30);
-    in2Button.setBounds (130, 638, 90, 30);
-    cabButton.setBounds (240, 638, 78, 30);
-    bypassButton.setBounds (324, 638, 86, 30);
+    in1Button.setBounds (34, 548, 90, 30);
+    in2Button.setBounds (130, 548, 90, 30);
+    cabButton.setBounds (240, 548, 78, 30);
+    bypassButton.setBounds (324, 548, 86, 30);
 }
 
 void AmpPanel::paint (juce::Graphics& g)
@@ -341,7 +342,7 @@ void AmpPanel::paint (juce::Graphics& g)
                      ampSelected ? accent : cream.withAlpha (0.58f));
 
     // ---- Amp head illustration (vector) ------------------------------------
-    const juce::Rectangle<float> head (24.0f, 214.0f, 393.0f, 372.0f);
+    const juce::Rectangle<float> head (24.0f, 214.0f, 393.0f, 282.0f);
     const auto gold = juce::Colour (0xffc9a86a);
     const auto tolex = juce::Colour (0xff171514);
     const auto grilleDark = juce::Colour (0xff211c17);
@@ -366,8 +367,9 @@ void AmpPanel::paint (juce::Graphics& g)
     g.setColour (gold.withAlpha (0.20f));
     g.drawRoundedRectangle (head.reduced (7.0f), 8.0f, 1.0f);
 
-    // Control panel face (dark brushed metal behind the six knobs).
-    const juce::Rectangle<float> controlFace (36.0f, 224.0f, 369.0f, 138.0f);
+    // Control panel face (dark brushed metal behind the six knobs), compact
+    // below the captions so the controls sit visually centred.
+    const juce::Rectangle<float> controlFace (36.0f, 224.0f, 369.0f, 78.0f);
     juce::ColourGradient faceGrad (juce::Colour (0xff302c28), controlFace.getX(), controlFace.getY(),
                                    juce::Colour (0xff1c1a18), controlFace.getX(), controlFace.getBottom(), false);
     g.setGradientFill (faceGrad);
@@ -385,8 +387,8 @@ void AmpPanel::paint (juce::Graphics& g)
     g.setColour (juce::Colours::white.withAlpha (ampSelected ? 0.45f : 0.12f));
     g.fillEllipse (head.getRight() - 26.0f, head.getY() + 14.0f, 2.5f, 2.5f);
 
-    // Speaker grille cloth with woven cross-hatch.
-    const juce::Rectangle<float> grille (42.0f, 378.0f, 357.0f, 190.0f);
+    // Speaker grille cloth with woven cross-hatch (slightly shorter cabinet).
+    const juce::Rectangle<float> grille (42.0f, 318.0f, 357.0f, 160.0f);
     g.setColour (grilleDark);
     g.fillRoundedRectangle (grille, 5.0f);
 
@@ -438,22 +440,22 @@ void AmpPanel::paint (juce::Graphics& g)
 
     // Divider between the amp head and the switches.
     g.setColour (cream.withAlpha (0.14f));
-    g.fillRect (left, 616.0f, contentWidth, 1.0f);
+    g.fillRect (left, 526.0f, contentWidth, 1.0f);
 
     theme::drawText (g, "INPUT",
-                     { left, 600.0f, 120.0f, 14.0f },
+                     { left, 510.0f, 120.0f, 14.0f },
                      juce::Justification::centredLeft,
                      theme::font (theme::Weight::medium, 9.5f, 0.12f),
                      cream.withAlpha (0.52f));
 
     theme::drawText (g, "CABINET / BYPASS",
-                     { 240.0f, 600.0f, 170.0f, 14.0f },
+                     { 240.0f, 510.0f, 170.0f, 14.0f },
                      juce::Justification::centredLeft,
                      theme::font (theme::Weight::medium, 9.5f, 0.12f),
                      cream.withAlpha (0.52f));
 
     // Model description card.
-    const juce::Rectangle<float> info (left, 696.0f, contentWidth, 128.0f);
+    const juce::Rectangle<float> info (left, 606.0f, contentWidth, 128.0f);
     g.setColour (juce::Colours::black.withAlpha (0.26f));
     g.fillRoundedRectangle (info, 8.0f);
     g.setColour (cream.withAlpha (0.12f));
@@ -473,13 +475,13 @@ void AmpPanel::paint (juce::Graphics& g)
                       juce::Justification::topLeft, 4, 0.92f);
 
     theme::drawText (g, "Raw input is recorded; AMP is applied on monitor, playback and export.",
-                     { left, 840.0f, contentWidth, 16.0f },
+                     { left, 750.0f, contentWidth, 16.0f },
                      juce::Justification::centredLeft,
                      theme::font (theme::Weight::regular, 10.5f, 0.02f),
                      cream.withAlpha (0.55f));
 
     theme::drawText (g, "Select AMP in the source menu, then choose the type above.",
-                     { left, 859.0f, contentWidth, 16.0f },
+                     { left, 769.0f, contentWidth, 16.0f },
                      juce::Justification::centredLeft,
                      theme::font (theme::Weight::regular, 10.5f, 0.02f),
                      cream.withAlpha (0.55f));
