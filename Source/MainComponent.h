@@ -149,6 +149,8 @@ private:
         juce::int64 offsetSamples { 0 };
         juce::String fileName;
         std::shared_ptr<TrackAudio> audio;
+        /** WAV file name inside <project>/History/audio for persisted snapshots. */
+        juce::String storedAudioFile;
     };
 
     struct HistoryEntry
@@ -166,11 +168,22 @@ private:
     ProjectState captureHistoryState();
     void appendRecordingTrackAudioSnapshot (HistoryEntry& entry, int track);
     void resetHistory();
+    void loadHistoryFromProjectStore();
     void recordHistoryStep (const juce::String& tag, bool coalesce = false);
     void applyHistoryState (const HistoryEntry& entry);
     bool undo();
     bool redo();
     void updateUndoRedoButtons();
+
+    // ---- Undo / Redo persistence (<project>/History) -------------------------
+    juce::File historyStoreFolder() const;
+    juce::File historyAudioFolder() const;
+    juce::File historyStoreFile() const;
+    juce::File historyAudioFile (const juce::String& storedFile) const;
+    bool materializeHistoryAudio (HistoryEntry& entry, juce::String& error) const;
+    bool writePersistedHistory (juce::String& error);
+    void flushPersistedHistory();
+    void clearPersistedHistory();
 
     // ---- Projects side panel ------------------------------------------------
     void toggleProjectsPanel();
@@ -238,6 +251,7 @@ private:
     std::vector<HistoryEntry> undoHistory;
     std::vector<HistoryEntry> redoHistory;
     HistoryEntry historyCurrentState;
+    bool historyStoreDirty { false };
     PendingRecording pendingRecording;
     juce::String lastHistoryTag;
     double lastHistoryTimeMs { -1.0e9 };

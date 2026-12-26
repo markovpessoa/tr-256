@@ -2,6 +2,9 @@
 
 #include <algorithm>
 #include <cmath>
+#include <cstring>
+#include <unordered_map>
+#include <unordered_set>
 
 #include "Audio/ClipEditing.h"
 #include "UI/AmpPanel.h"
@@ -78,6 +81,213 @@ namespace
             safeName = safeName.substring (0, 60).trimEnd();
 
         return safeName;
+    }
+
+    // ---- Undo/redo persistence helpers -------------------------------------
+
+    constexpr int historyStoreSchemaVersion = 1;
+
+    double readJsonNumber (const juce::DynamicObject& object, const char* name, double fallback)
+    {
+        const auto value = object.getProperty (name);
+        return (value.isDouble() || value.isInt() || value.isInt64()) ? (double) value : fallback;
+    }
+
+    juce::int64 readJsonInt64 (const juce::DynamicObject& object, const char* name,
+                               juce::int64 fallback)
+    {
+        const auto value = object.getProperty (name);
+
+        if (value.isInt64())
+            return (juce::int64) value;
+
+        if (value.isInt() || value.isDouble())
+            return (juce::int64) (double) value;
+
+        return fallback;
+    }
+
+    bool readJsonBool (const juce::DynamicObject& object, const char* name, bool fallback)
+    {
+        const auto value = object.getProperty (name);
+
+        if (value.isBool())
+            return (bool) value;
+
+        if (value.isInt() || value.isInt64() || value.isDouble())
+            return ((double) value) != 0.0;
+
+        return fallback;
+    }
+
+    bool isSafeHistoryAudioFileName (const juce::String& name)
+    {
+        if (name.length() < 6 || name.length() > 96 || ! name.endsWithIgnoreCase (".wav"))
+            return false;
+
+        const auto stem = name.dropLastCharacters (4);
+
+        for (auto ch : stem)
+            if (! ((ch >= '0' && ch <= '9')
+                   || (ch >= 'a' && ch <= 'f') || (ch >= 'A' && ch <= 'F')))
+                return false;
+
+        return stem.isNotEmpty();
+    }
+
+    // Content key of a TrackAudio snapshot (length, sample rate and all float
+    // samples in both channels). Identical snapshots share one stored WAV.
+    juce::String historyAudioHash (const TrackAudio& audio)
+    {
+        juce::uint64 h1 = 1469598103934665603ULL;
+        juce::uint64 h2 = 0x9e3779b97f4a7c15ULL;
+
+        auto mixBits = [&h1, &h2] (juce::uint32 bits)
+        {
+            h1 ^= (juce::uint64) bits;
+            h1 *= 1099511628211ULL;
+            h2 ^= (juce::uint64) bits + 0x9e3779b97f4a7c15ULL + (h2 << 6) + (h2 >> 2);
+            h2 *= 0xbf58476d1ce4e5b9ULL;
+        };
+
+        const auto length = audio.getLengthSamples();
+        mixBits ((juce::uint32) ((juce::uint64) length & 0xffffffffULL));
+        mixBits ((juce::uint32) (((juce::uint64) length) >> 32));
+
+        const double sampleRate = audio.getSampleRate();
+        juce::uint64 rateBits = 0;
+        std::memcpy (&rateBits, &sampleRate, sizeof (rateBits));
+        mixBits ((juce::uint32) (rateBits & 0xffffffffULL));
+        mixBits ((juce::uint32) (rateBits >> 32));
+
+        constexpr int blockSize = 8192;
+        juce::AudioBuffer<float> buffer (2, blockSize);
+
+        for (juce::int64 position = 0; position < length; position += blockSize)
+        {
+            const int count = (int) juce::jmin ((juce::int64) blockSize, length - position);
+            audio.readBlock (position, buffer.getWritePointer (0), buffer.getWritePointer (1), count);
+
+            for (int ch = 0; ch < 2; ++ch)
+            {
+                const float* samples = buffer.getReadPointer (ch);
+
+                for (int i = 0; i < count; ++i)
+                {
+                    juce::uint32 bits = 0;
+                    std::memcpy (&bits, samples + i, sizeof (bits));
+                    mixBits (bits);
+                }
+            }
+        }
+
+        auto hex = [] (juce::uint64 value)
+        {
+            return juce::String::toHexString ((juce::int64) value)
+                       .paddedLeft ('0', 16).toLowerCase();
+        };
+
+        return hex (h1) + hex (h2);
+    }
+
+    bool writeHistoryAudioFile (const TrackAudio& audio, const juce::File& destination,
+                                juce::String& error)
+    {
+        const auto length = audio.getLengthSamples();
+
+        if (length <= 0)
+        {
+            error = "No audio samples to store";
+            return false;
+        }
+
+        const double sampleRate = audio.getSampleRate() > 1000.0 ? audio.getSampleRate() : 48000.0;
+        destination.getParentDirectory().createDirectory();
+
+        auto temp = destination.getSiblingFile (destination.getFileName() + ".tmp");
+        temp.deleteFile();
+
+        std::unique_ptr<juce::FileOutputStream> fileStream (new juce::FileOutputStream (temp));
+
+        if (! fileStream->openedOk())
+        {
+            error = "Could not create " + destination.getFileName();
+            temp.deleteFile();
+            return false;
+        }
+
+        std::unique_ptr<juce::OutputStream> stream (std::move (fileStream));
+        juce::WavAudioFormat wav;
+        const auto options = juce::AudioFormatWriterOptions{}
+                                 .withSampleRate (sampleRate)
+                                 .withNumChannels (2)
+                                 .withBitsPerSample (24);
+        auto writer = wav.createWriterFor (stream, options);
+
+        if (writer == nullptr)
+        {
+            error = "Could not create WAV " + destination.getFileName();
+            temp.deleteFile();
+            return false;
+        }
+
+        constexpr int blockSize = 8192;
+        juce::AudioBuffer<float> buffer (2, blockSize);
+        bool ok = true;
+
+        for (juce::int64 position = 0; position < length; position += blockSize)
+        {
+            const int count = (int) juce::jmin ((juce::int64) blockSize, length - position);
+            audio.readBlock (position, buffer.getWritePointer (0), buffer.getWritePointer (1), count);
+
+            if (! writer->writeFromAudioSampleBuffer (buffer, 0, count))
+            {
+                ok = false;
+                error = "Failed to write " + destination.getFileName();
+                break;
+            }
+        }
+
+        if (ok)
+            writer->flush();
+
+        writer.reset();
+
+        if (! ok)
+        {
+            temp.deleteFile();
+            return false;
+        }
+
+        if (destination.existsAsFile())
+            destination.deleteFile();
+
+        if (! temp.moveFileTo (destination))
+        {
+            error = "Could not finalize " + destination.getFileName();
+            temp.deleteFile();
+            return false;
+        }
+
+        return true;
+    }
+
+    std::shared_ptr<TrackAudio> readHistoryAudioFile (const juce::File& file,
+                                                      double targetSampleRate,
+                                                      juce::String& error)
+    {
+        if (! file.existsAsFile() || file.getSize() <= 0)
+        {
+            error = "Missing " + file.getFileName();
+            return nullptr;
+        }
+
+        auto audio = std::make_shared<TrackAudio>();
+
+        if (! audio->loadWav (file, targetSampleRate, error))
+            return nullptr;
+
+        return audio;
     }
 }
 
@@ -1402,6 +1612,7 @@ void MainComponent::handleRecordingFinished()
             lastHistoryTag = "recording";
             lastHistoryTimeMs = juce::Time::getMillisecondCounterHiRes();
             historyCurrentState = std::move (post);
+            historyStoreDirty = true;
             updateUndoRedoButtons();
         }
 
@@ -1701,6 +1912,450 @@ void MainComponent::appendRecordingTrackAudioSnapshot (HistoryEntry& entry, int 
     }
 }
 
+juce::File MainComponent::historyStoreFolder() const
+{
+    return projectFolder.getChildFile ("History");
+}
+
+juce::File MainComponent::historyAudioFolder() const
+{
+    return historyStoreFolder().getChildFile ("audio");
+}
+
+juce::File MainComponent::historyStoreFile() const
+{
+    return historyStoreFolder().getChildFile ("undo-history.json");
+}
+
+juce::File MainComponent::historyAudioFile (const juce::String& storedFile) const
+{
+    if (! isSafeHistoryAudioFileName (storedFile))
+        return {};
+
+    return historyAudioFolder().getChildFile (storedFile);
+}
+
+bool MainComponent::materializeHistoryAudio (HistoryEntry& entry, juce::String& error) const
+{
+    for (auto& snapshot : entry.audio)
+    {
+        if (! snapshot.present || snapshot.audio != nullptr)
+            continue;
+
+        if (snapshot.storedAudioFile.isEmpty())
+        {
+            // Present but empty snapshot (base layer of an empty track before
+            // its first take): restore an empty buffer so undoing removes the
+            // base WAV as expected.
+            snapshot.audio = std::make_shared<TrackAudio>();
+            continue;
+        }
+
+        const double targetRate = engine.getSampleRate() > 1000.0
+                                      ? engine.getSampleRate()
+                                      : (entry.state.sampleRate > 1000.0 ? entry.state.sampleRate : 48000.0);
+        juce::String loadError;
+        auto loaded = readHistoryAudioFile (historyAudioFile (snapshot.storedAudioFile),
+                                            targetRate, loadError);
+
+        if (loaded == nullptr)
+        {
+            error = loadError.isNotEmpty()
+                        ? loadError
+                        : ("Missing History/audio/" + snapshot.storedAudioFile);
+            return false;
+        }
+
+        snapshot.audio = std::move (loaded);
+    }
+
+    return true;
+}
+
+void MainComponent::clearPersistedHistory()
+{
+    if (projectFolder.getFullPathName().isEmpty())
+        return;
+
+    const auto folder = historyStoreFolder();
+
+    if (folder.exists())
+        folder.deleteRecursively();
+
+    historyStoreDirty = false;
+}
+
+bool MainComponent::writePersistedHistory (juce::String& error)
+{
+    error.clear();
+
+    if (mode != Mode::live || projectFolder.getFullPathName().isEmpty())
+    {
+        error = "No project folder";
+        return false;
+    }
+
+    const auto historyFolder = historyStoreFolder();
+    const auto audioFolder = historyAudioFolder();
+
+    if (! historyFolder.createDirectory())
+    {
+        error = "Could not create History folder";
+        return false;
+    }
+
+    std::unordered_map<const TrackAudio*, juce::String> hashCache;
+
+    auto prepareAudio = [this, &error, &audioFolder, &hashCache] (HistoryEntry& entry) -> bool
+    {
+        for (auto& snapshot : entry.audio)
+        {
+            if (snapshot.track < 0 || snapshot.track >= numTracks || snapshot.layer < 0)
+                continue;
+
+            if (! snapshot.present)
+            {
+                snapshot.storedAudioFile.clear();
+                continue;
+            }
+
+            if (snapshot.audio == nullptr)
+            {
+                if (snapshot.storedAudioFile.isNotEmpty())
+                {
+                    const auto existing = historyAudioFile (snapshot.storedAudioFile);
+
+                    if (! existing.existsAsFile() || existing.getSize() <= 0)
+                    {
+                        error = "Missing History/audio/" + snapshot.storedAudioFile;
+                        return false;
+                    }
+                }
+
+                // Present with no audio file = empty base snapshot.
+                continue;
+            }
+
+            if (snapshot.audio->getLengthSamples() <= 0)
+            {
+                snapshot.storedAudioFile.clear();
+                continue;
+            }
+
+            if (snapshot.storedAudioFile.isNotEmpty())
+            {
+                const auto existing = historyAudioFile (snapshot.storedAudioFile);
+
+                if (existing.existsAsFile() && existing.getSize() > 0)
+                    continue;
+            }
+
+            const auto cacheKey = snapshot.audio.get();
+            juce::String storedName;
+
+            if (const auto it = hashCache.find (cacheKey); it != hashCache.end())
+            {
+                storedName = it->second;
+            }
+            else
+            {
+                storedName = historyAudioHash (*snapshot.audio) + ".wav";
+                hashCache[cacheKey] = storedName;
+            }
+
+            const auto destination = audioFolder.getChildFile (storedName);
+
+            if (! destination.existsAsFile() || destination.getSize() <= 0)
+            {
+                if (! writeHistoryAudioFile (*snapshot.audio, destination, error))
+                    return false;
+            }
+
+            snapshot.storedAudioFile = storedName;
+        }
+
+        return true;
+    };
+
+    for (auto& entry : undoHistory)
+        if (! prepareAudio (entry))
+            return false;
+
+    for (auto& entry : redoHistory)
+        if (! prepareAudio (entry))
+            return false;
+
+    if (! prepareAudio (historyCurrentState))
+        return false;
+
+    auto entryToVar = [] (const HistoryEntry& entry)
+    {
+        juce::var entryVar (new juce::DynamicObject());
+        auto* o = entryVar.getDynamicObject();
+        o->setProperty ("state", juce::JSON::parse (entry.state.toJson()));
+
+        juce::Array<juce::var> audioArray;
+
+        for (const auto& snapshot : entry.audio)
+        {
+            if (snapshot.track < 0 || snapshot.track >= numTracks || snapshot.layer < 0)
+                continue;
+
+            juce::var audioVar (new juce::DynamicObject());
+            auto* ao = audioVar.getDynamicObject();
+            ao->setProperty ("track", snapshot.track);
+            ao->setProperty ("layer", snapshot.layer);
+            ao->setProperty ("present", snapshot.present);
+            ao->setProperty ("offsetSamples", snapshot.offsetSamples);
+            ao->setProperty ("fileName", snapshot.fileName);
+
+            if (snapshot.present && snapshot.storedAudioFile.isNotEmpty())
+                ao->setProperty ("audioFile", snapshot.storedAudioFile);
+
+            audioArray.add (std::move (audioVar));
+        }
+
+        o->setProperty ("audio", audioArray);
+        return entryVar;
+    };
+
+    juce::var rootVar (new juce::DynamicObject());
+    auto* root = rootVar.getDynamicObject();
+    root->setProperty ("format", "SeisUndoHistory");
+    root->setProperty ("schemaVersion", historyStoreSchemaVersion);
+    root->setProperty ("current", entryToVar (historyCurrentState));
+
+    juce::Array<juce::var> undoArray;
+
+    for (const auto& entry : undoHistory)
+        undoArray.add (entryToVar (entry));
+
+    juce::Array<juce::var> redoArray;
+
+    for (const auto& entry : redoHistory)
+        redoArray.add (entryToVar (entry));
+
+    root->setProperty ("undo", undoArray);
+    root->setProperty ("redo", redoArray);
+
+    const auto storeFile = historyStoreFile();
+
+    if (! storeFile.replaceWithText (juce::JSON::toString (rootVar, false)))
+    {
+        error = "Could not write " + storeFile.getFileName();
+        return false;
+    }
+
+    // Remove audio snapshots no longer referenced by current/undo/redo so the
+    // History folder stays proportional to the 50-step history window.
+    std::unordered_set<juce::String> keepNames;
+
+    auto collectAudioNames = [&keepNames] (const HistoryEntry& entry)
+    {
+        for (const auto& snapshot : entry.audio)
+            if (snapshot.present && snapshot.storedAudioFile.isNotEmpty())
+                keepNames.insert (snapshot.storedAudioFile);
+    };
+
+    collectAudioNames (historyCurrentState);
+
+    for (const auto& entry : undoHistory)
+        collectAudioNames (entry);
+
+    for (const auto& entry : redoHistory)
+        collectAudioNames (entry);
+
+    collectAudioNames (pendingRecording.preEntry);
+
+    if (audioFolder.isDirectory())
+    {
+        for (const auto& item : juce::RangedDirectoryIterator (audioFolder, false, "*",
+                                                               juce::File::findFiles))
+        {
+            const auto file = item.getFile();
+
+            if (keepNames.find (file.getFileName()) == keepNames.end())
+                file.deleteFile();
+        }
+    }
+
+    historyStoreDirty = false;
+    return true;
+}
+
+void MainComponent::flushPersistedHistory()
+{
+    if (! historyStoreDirty)
+        return;
+
+    if (mode != Mode::live || projectFolder.getFullPathName().isEmpty())
+        return;
+
+    juce::String error;
+
+    if (! writePersistedHistory (error))
+    {
+        historyStoreDirty = true;
+
+        if (stage != nullptr)
+            stage->toolbar.setStatus ("Undo history not saved: " + error, theme::colours::coral);
+    }
+}
+
+void MainComponent::loadHistoryFromProjectStore()
+{
+    undoHistory.clear();
+    redoHistory.clear();
+    pendingRecording = PendingRecording{};
+    lastHistoryTag.clear();
+    lastHistoryTimeMs = -1.0e9;
+    historyStoreDirty = false;
+    historyCurrentState = HistoryEntry{};
+
+    if (mode == Mode::live && stage != nullptr)
+        historyCurrentState.state = captureHistoryState();
+
+    const auto storeFile = historyStoreFile();
+
+    if (storeFile.existsAsFile() && storeFile.getSize() > 0)
+    {
+        bool valid = false;
+        std::vector<HistoryEntry> loadedUndo;
+        std::vector<HistoryEntry> loadedRedo;
+        HistoryEntry loadedCurrent;
+
+        const auto parsed = juce::JSON::parse (storeFile.loadFileAsString());
+        const auto* root = parsed.getDynamicObject();
+
+        if (root != nullptr
+            && root->getProperty ("format").toString() == "SeisUndoHistory"
+            && (int) readJsonNumber (*root, "schemaVersion", 0) == historyStoreSchemaVersion)
+        {
+            auto parseEntry = [this] (const juce::var& value, HistoryEntry& out) -> bool
+            {
+                const auto* entryObject = value.getDynamicObject();
+
+                if (entryObject == nullptr)
+                    return false;
+
+                const auto stateValue = entryObject->getProperty ("state");
+
+                if (! stateValue.isObject())
+                    return false;
+
+                if (! out.state.fromJson (juce::JSON::toString (stateValue, false)))
+                    return false;
+
+                out.audio.clear();
+                const auto* audioArray = entryObject->getProperty ("audio").getArray();
+
+                if (audioArray == nullptr)
+                    return false;
+
+                for (const auto& audioValue : *audioArray)
+                {
+                    const auto* ao = audioValue.getDynamicObject();
+
+                    if (ao == nullptr)
+                        return false;
+
+                    HistoryLayerAudio snapshot;
+                    snapshot.track = (int) readJsonNumber (*ao, "track", -1);
+                    snapshot.layer = (int) readJsonNumber (*ao, "layer", -1);
+                    snapshot.present = readJsonBool (*ao, "present", true);
+                    snapshot.offsetSamples = juce::jmax ((juce::int64) 0,
+                                                         readJsonInt64 (*ao, "offsetSamples", 0));
+                    snapshot.fileName = ao->getProperty ("fileName").toString();
+                    snapshot.storedAudioFile = ao->getProperty ("audioFile").toString();
+
+                    if (snapshot.track < 0 || snapshot.track >= numTracks || snapshot.layer < 0)
+                        return false;
+
+                    if (! snapshot.present)
+                    {
+                        snapshot.storedAudioFile.clear();
+                    }
+                    else if (snapshot.storedAudioFile.isNotEmpty())
+                    {
+                        if (! isSafeHistoryAudioFileName (snapshot.storedAudioFile))
+                            return false;
+
+                        const auto audioFile = historyAudioFile (snapshot.storedAudioFile);
+
+                        if (! audioFile.existsAsFile() || audioFile.getSize() <= 0)
+                            return false;
+                    }
+
+                    out.audio.push_back (std::move (snapshot));
+                }
+
+                return true;
+            };
+
+            const auto* undoArray = root->getProperty ("undo").getArray();
+            const auto* redoArray = root->getProperty ("redo").getArray();
+
+            if (undoArray != nullptr && redoArray != nullptr
+                && parseEntry (root->getProperty ("current"), loadedCurrent))
+            {
+                valid = true;
+
+                for (const auto& item : *undoArray)
+                {
+                    HistoryEntry entry;
+
+                    if (! parseEntry (item, entry))
+                    {
+                        valid = false;
+                        break;
+                    }
+
+                    loadedUndo.push_back (std::move (entry));
+                }
+
+                if (valid)
+                {
+                    for (const auto& item : *redoArray)
+                    {
+                        HistoryEntry entry;
+
+                        if (! parseEntry (item, entry))
+                        {
+                            valid = false;
+                            break;
+                        }
+
+                        loadedRedo.push_back (std::move (entry));
+                    }
+                }
+            }
+        }
+
+        if (valid)
+        {
+            if (loadedUndo.size() > maxHistoryEntries)
+                loadedUndo.erase (loadedUndo.begin(),
+                                  loadedUndo.begin()
+                                      + (std::ptrdiff_t) (loadedUndo.size() - maxHistoryEntries));
+
+            if (loadedRedo.size() > maxHistoryEntries)
+                loadedRedo.erase (loadedRedo.begin(),
+                                  loadedRedo.begin()
+                                      + (std::ptrdiff_t) (loadedRedo.size() - maxHistoryEntries));
+
+            undoHistory = std::move (loadedUndo);
+            redoHistory = std::move (loadedRedo);
+
+            // Keep the freshly loaded project/engine state as the current
+            // snapshot, plus the persisted audio transitions (e.g. an empty base
+            // or a "remove layer N" marker) needed by the next undo/redo.
+            historyCurrentState.audio = std::move (loadedCurrent.audio);
+        }
+    }
+
+    updateUndoRedoButtons();
+}
+
 void MainComponent::resetHistory()
 {
     undoHistory.clear();
@@ -1708,13 +2363,13 @@ void MainComponent::resetHistory()
     pendingRecording = PendingRecording{};
     lastHistoryTag.clear();
     lastHistoryTimeMs = -1.0e9;
+    historyCurrentState = HistoryEntry{};
 
     if (mode == Mode::live && stage != nullptr)
-    {
-        historyCurrentState = HistoryEntry{};
         historyCurrentState.state = captureHistoryState();
-    }
 
+    clearPersistedHistory();
+    historyStoreDirty = false;
     updateUndoRedoButtons();
 }
 
@@ -1742,6 +2397,7 @@ void MainComponent::recordHistoryStep (const juce::String& tag, bool coalesce)
     lastHistoryTimeMs = now;
     historyCurrentState = HistoryEntry{};
     historyCurrentState.state = captureHistoryState();
+    historyStoreDirty = true;
     updateUndoRedoButtons();
 }
 
@@ -1825,16 +2481,33 @@ void MainComponent::applyHistoryState (const HistoryEntry& entry)
         save.layer = snapshot.layer;
         save.fileName = snapshot.fileName;
 
-        const bool hasAudio = snapshot.present && snapshot.audio != nullptr;
+        auto snapshotAudio = snapshot.audio;
+
+        if (snapshot.present && snapshotAudio == nullptr && snapshot.storedAudioFile.isNotEmpty())
+        {
+            // Safety fallback: undo/redo already materialized history audio
+            // before calling applyHistoryState.
+            const double targetRate = engine.getSampleRate() > 1000.0
+                                          ? engine.getSampleRate()
+                                          : (state.sampleRate > 1000.0 ? state.sampleRate : 48000.0);
+            juce::String loadError;
+            snapshotAudio = readHistoryAudioFile (historyAudioFile (snapshot.storedAudioFile),
+                                                  targetRate, loadError);
+
+            if (snapshotAudio == nullptr)
+                continue;
+        }
+
+        const bool hasAudio = snapshot.present && snapshotAudio != nullptr;
 
         if (snapshot.layer <= 0)
         {
             if (hasAudio)
             {
                 // Only restore/save the base WAV if it actually differs.
-                if (! engine.trackLayerMatches (snapshot.track, 0, *snapshot.audio, 0, {}))
+                if (! engine.trackLayerMatches (snapshot.track, 0, *snapshotAudio, 0, {}))
                 {
-                    engine.replaceTrackAudio (snapshot.track, 0, snapshot.audio->clone());
+                    engine.replaceTrackAudio (snapshot.track, 0, snapshotAudio->clone());
                     save.remove = false;
                     audioSaves.push_back (std::move (save));
                 }
@@ -1849,11 +2522,11 @@ void MainComponent::applyHistoryState (const HistoryEntry& entry)
         else if (hasAudio)
         {
             if (! engine.trackLayerMatches (snapshot.track, snapshot.layer,
-                                            *snapshot.audio, snapshot.offsetSamples,
+                                            *snapshotAudio, snapshot.offsetSamples,
                                             snapshot.fileName))
             {
                 engine.replaceTrackAudio (snapshot.track, snapshot.layer,
-                                          snapshot.audio->clone(),
+                                          snapshotAudio->clone(),
                                           snapshot.offsetSamples, snapshot.fileName);
                 save.remove = false;
                 audioSaves.push_back (std::move (save));
@@ -1936,11 +2609,21 @@ bool MainComponent::undo()
     if (undoHistory.empty())
         return false;
 
-    redoHistory.push_back (historyCurrentState);
-    historyCurrentState = undoHistory.back();
+    HistoryEntry restored = undoHistory.back();
+    juce::String audioError;
+
+    if (! materializeHistoryAudio (restored, audioError))
+    {
+        stage->toolbar.setStatus ("Could not load undo audio: " + audioError, theme::colours::coral);
+        return false;
+    }
+
+    redoHistory.push_back (std::move (historyCurrentState));
+    historyCurrentState = std::move (restored);
     undoHistory.pop_back();
     lastHistoryTag.clear();
     lastHistoryTimeMs = -1.0e9;
+    historyStoreDirty = true;
 
     applyHistoryState (historyCurrentState);
     stage->toolbar.setStatus ("Edit undone", theme::colours::mute);
@@ -1979,11 +2662,21 @@ bool MainComponent::redo()
     if (redoHistory.empty())
         return false;
 
-    undoHistory.push_back (historyCurrentState);
-    historyCurrentState = redoHistory.back();
+    HistoryEntry restored = redoHistory.back();
+    juce::String audioError;
+
+    if (! materializeHistoryAudio (restored, audioError))
+    {
+        stage->toolbar.setStatus ("Could not load redo audio: " + audioError, theme::colours::coral);
+        return false;
+    }
+
+    undoHistory.push_back (std::move (historyCurrentState));
+    historyCurrentState = std::move (restored);
     redoHistory.pop_back();
     lastHistoryTag.clear();
     lastHistoryTimeMs = -1.0e9;
+    historyStoreDirty = true;
 
     applyHistoryState (historyCurrentState);
     stage->toolbar.setStatus ("Edit redone", theme::colours::mute);
@@ -2292,6 +2985,17 @@ void MainComponent::loadProject (const juce::File& requested, bool isInitial)
         engine.consumeSaveFinished (ignored, saved);
     }
 
+    // Persist the project being left (including its undo/redo store) before
+    // switching to another folder so its history stays consistent with the .rec.
+    if (mode == Mode::live && stage != nullptr && projectFolder.isDirectory()
+        && projectFolder.getFullPathName() != folder.getFullPathName())
+    {
+        if (projectDirty)
+            saveProjectNow();
+        else
+            flushPersistedHistory();
+    }
+
     projectFolder = folder;
     projectFile = ProjectState::projectFileForFolder (folder);
     engine.setProjectFolder (folder);
@@ -2460,7 +3164,7 @@ void MainComponent::loadProject (const juce::File& requested, bool isInitial)
     stage->waveform.resetView();
     stage->waveform.setTrimOnlyEnabled (waveformTrimOnlyPreference);
     stage->waveform.setVerticalZoom (waveformVerticalZoomPreference);
-    resetHistory();
+    loadHistoryFromProjectStore();
 }
 
 void MainComponent::saveProjectNow()
@@ -2511,6 +3215,7 @@ void MainComponent::saveProjectNow()
     projectFile = ProjectState::projectFileForFolder (projectFolder);
     project.saveToFile (projectFile);
     projectDirty = false;
+    flushPersistedHistory();
 }
 
 // ---------------------------------------------------------------------------

@@ -308,9 +308,24 @@ a 1 brilhante; damping do Freeverb), no painel **em cima do master**.
   IN/OUT e PUNCH IN/PUNCH OUT, MONITOR e views da waveform ficam como estão no
   momento do desfazer/refazer (e continuam sendo salvos no projeto quando
   aplicável). Os botões só ficam ativos quando há o que desfazer/refazer;
-  trocar de projeto, importar ou limpar pista recomeça o histórico. Atalhos
-  equivalentes: **Ctrl+Z** e **Ctrl+Shift+Z** / **Ctrl+Y** (desativados enquanto
-  um editor de texto está em foco).
+  importar WAV ou **Limpar pista** recomeça o histórico (e apaga a pasta
+  `History/` do projeto). Atalhos equivalentes: **Ctrl+Z** e
+  **Ctrl+Shift+Z** / **Ctrl+Y** (desativados enquanto um editor de texto está
+  em foco).
+  **Histórico persistente por projeto**: pilhas `undo`/`redo`, estado atual e
+  snapshots de áudio das takes são gravados em
+  `<projeto>/History/undo-history.json` e
+  `<projeto>/History/audio/<hash>.wav` (WAV 24 bits; snapshots de conteúdo
+  idêntico compartilham o mesmo arquivo pelo hash) e recarregados ao reabrir o
+  projeto/programa. Fechar e reabrir mantém os botões UNDO/REDO e seus passos,
+  inclusive com a edição já desfeita (para refazer depois); o histórico é
+  gravado no autosave, ao desfazer/refazer, ao finalizar uma take e no
+  fechamento normal (mesmo antes do autosave), e ao trocar de projeto o
+  histórico do projeto anterior é gravado antes de abrir o próximo. A pasta
+  `History/` acompanha o projeto em renomear/mover/apagar; snapshots de áudio
+  não mais referenciados são podados de `History/audio/` a cada gravação (o
+  limite continua sendo 50 passos, também ao recarregar). Se o arquivo de
+  histórico estiver ausente ou inválido, o projeto abre com o histórico vazio.
 - **Transporte**: seis teclas na base do deck — REW, STOP (parar/rewind),
   PLAY (play/pause), **PAUSE** (pausa/retoma), FFW e REC. Cada estado
   (inactive/pressed/active) usa diretamente o bitmap correspondente exportado
@@ -836,6 +851,13 @@ a 1 brilhante; damping do Freeverb), no painel **em cima do master**.
     Autosave ~0,8 s após cada alteração e ao sair; projetos schema 1, 2, 3 e 4
     continuam compatíveis (sem `layer` = camada 0; sem `sourceStart` =
     `sourceStart = start`);
+  - `History/` — persistência do undo/redo do projeto:
+    `undo-history.json` (formato `SeisUndoHistory`, schema 1, com `current`,
+    `undo` e `redo` — cada passo guarda o `ProjectState` e a lista de snapshots
+    de áudio `track`/`layer`/`present`/`offsetSamples`/`fileName`/`audioFile`)
+    e `audio/<hash>.wav` (PCM estéreo 24 bits dos áudios de takes referenciados
+    pelo histórico); recriada/atualizada ao gravar o histórico e apagada por
+    importar WAV ou **Limpar pista**;
   - `Mix/<projeto> (mix).wav` — exportações;
   - `Backups/` — cópias de segurança automáticas:
     - `Pista N anterior <data-hora>.wav` — versão anterior da camada base,
@@ -881,7 +903,7 @@ a 1 brilhante; damping do Freeverb), no painel **em cima do master**.
     substituídos, vazio recusado); nomes iguais ou já existentes e o nome
     reservado `Backups` são recusados sem tocar em nada. A pasta do projeto e o
     `.rec` são renomeados juntos (`<nome>/<nome>.rec`), sem alterar os WAVs,
-    camadas, `Mix/` ou `Backups/` internos. Se o projeto renomeado for o
+    camadas, `History/`, `Mix/` ou `Backups/` internos. Se o projeto renomeado for o
     **aberto**, o app atualiza na hora o `projectName`/barra superior, o
     `projectName` gravado no `.rec`, o caminho usado pelo motor de áudio e o
     `last-project.txt` (quando a sessão não é `--project-folder`), mantendo
@@ -891,7 +913,7 @@ a 1 brilhante; damping do Freeverb), no painel **em cima do master**.
     `Project renamed: <antigo> -> <novo>` no painel e na barra de status.
   - **DELETE** (botão vermelho à direita de cada projeto na lista) apaga o
     projeto com confirmação: a pasta inteira (`.rec`, WAVs das pistas, camadas
-    de punch, `Mix/` e `Backups/`) é movida para
+    de punch, `History/`, `Mix/` e `Backups/`) é movida para
     `<pasta-base>/Backups/<nome> apagado <AAAA-MM-DD HH-MM-SS>/`, podendo ser
     restaurada manualmente pelo Explorer; a pasta `Backups` não entra na lista.
     Se o projeto apagado for o **aberto**, o app abre automaticamente o próximo
@@ -1009,7 +1031,7 @@ a 1 brilhante; damping do Freeverb), no painel **em cima do master**.
   texto visível; os nomes ficam nos tooltips). Os nomes padrão de projeto e pistas também são em inglês
   (`My Project`; `Guitar`, `Vocals`, `Bass`, `Drums`, `Keys`, `Extra`). Nomes
   de arquivos/pastas do projeto continuam os mesmos para compatibilidade
-  (`Pista N.wav`, `Backups/`, `Mix/`, `.rec`).
+  (`Pista N.wav`, `Backups/`, `History/`, `Mix/`, `.rec`).
 - Canvas lógico de **1820 × 1080** para o console (mais os **441 × 1080** do
   painel lateral quando PROJECT ou LYRICS está aberto): a imagem de fundo 3D
   completa do Blender (`export_ui-def/background_completo.png`, embutida sem
@@ -1435,7 +1457,7 @@ preview.png                          prévia renderizada do skin Light
 preview-Analog_01.png                prévia renderizada do skin Analog_01
 Source/
   Main.cpp                           JUCEApplication, janela com proporção travada, --render-preview, --skin (compat; sempre Analog_01), --metronome-selftest, --piano-selftest, --sampled-selftest, --drums-selftest, --clips-selftest, --amp-selftest
-  MainComponent.h/.cpp               Stage 1820x1080, skin fixo Analog_01 (Light dormente), timer 60 Hz, projeto, autosave, histórico undo/redo (até 50 passos, Ctrl+Z/Ctrl+Y; takes de gravação/overdub e punch com snapshot de áudio base/camadas + clipes/parâmetros/letras/nomes/BPM-volume, preservando SOLO/MUTE/GRAVAR/EQ IN/IN-OUT/PUNCH/GRID/fit e metrônomo on/off), biblioteca de projetos (painel lateral, scan de subpastas, criar/trocar/apagar com confirmação e Backups), comandos, atalhos, IN/OUT/PUNCH IN/PUNCH OUT, clipes/Solo (mover, aparar, fatiar, duplicar, deletar)
+  MainComponent.h/.cpp               Stage 1820x1080, skin fixo Analog_01 (Light dormente), timer 60 Hz, projeto, autosave, histórico undo/redo (até 50 passos, Ctrl+Z/Ctrl+Y; takes de gravação/overdub e punch com snapshot de áudio base/camadas + clipes/parâmetros/letras/nomes/BPM-volume, preservando SOLO/MUTE/GRAVAR/EQ IN/IN-OUT/PUNCH/GRID/fit e metrônomo on/off; persistido por projeto em `History/undo-history.json` + `History/audio/<hash>.wav`, recarregado ao abrir, gravado no autosave/undo/redo/fim de take/fechamento e podado por hash), biblioteca de projetos (painel lateral, scan de subpastas, criar/trocar/apagar com confirmação e Backups), comandos, atalhos, IN/OUT/PUNCH IN/PUNCH OUT, clipes/Solo (mover, aparar, fatiar, duplicar, deletar)
   AppInfo.h
   Audio/
     MixSettings.h                    structs normalizados + mapeamentos (trim, fader, dB, Hz...)
@@ -1993,6 +2015,8 @@ todas as pistas → soma no bus master + retorno do reverb (Freeverb com pré-de
 
 - **Ícones na barra superior (SETTINGS em engrenagem e UNDO/REDO em setas curvas) - ao vivo**: no build Release em projeto temporário, o botão **SETTINGS** deixou de exibir o texto e virou um botão-ícone compacto (32x26 lógicos) com **engrenagem vetorial de 8 dentes** (ícone 18x18, furo central); **UNDO** e **REDO** também viraram botões-ícone compactos com **setas curvas espelhadas** (a de UNDO curva para a esquerda e a de REDO para a direita, com ponta no topo), mantendo o mesmo preenchimento cinza claro/contorno dos demais botões e o estado desabilitado mais claro. O grupo direito da barra ficou `UNDO REDO MONITOR LYRICS PROJECT EXPORT [engrenagem]`, sem qualquer texto nos três botões (nomes nos tooltips). Com o histórico vazio, UNDO/REDO apareceram apagados; ao arrastar o knob HIGH da pista 1, o UNDO acendeu (ícone escuro) e o REDO continuou apagado; clicar no UNDO desfez a edição (UNDO apagou, REDO acendeu) e clicar no REDO refez (UNDO voltou a acender). Clicar na engrenagem abriu o painel lateral SETTINGS com o botão aceso (contorno escuro espesso) e clicar de novo na engrenagem fechou o painel, voltando o botão ao estado normal. Os demais botões de texto e a pílula de BPM não mudaram. Em `Toolbar.h/.cpp`, `ToolbarButton` ganhou `Icon { none, gear, undo, redo }` e os desenhos vetoriais `paintGearIcon` e `paintCurvedArrowIcon` (ângulos de `Path::addCentredArc` medidos a partir das 12h). Build Release OK; `--amp-selftest` e `--clips-selftest` passaram (`OVERALL: OK`).
 
+- **Undo/redo persistente entre sessões (parâmetros e takes com áudio/camadas) - ao vivo**: no build Release em projetos temporários, (1) parâmetro: arrastar o knob HIGH da pista 1 (eqHigh 0,623641 -> 0,720788), aguardar o autosave e fechar pelo caminho normal (`WM_CLOSE`) gravou `History/undo-history.json` (schema 1, `undo=1`, `redo=0`, `undo[0].state` com 0,623641 e `current` com 0,720788) e o `.rec`; ao reabrir, o UNDO apareceu aceso, clicar no UNDO restaurou o `.rec` para 0,623641 e deixou REDO aceso (`undo=0, redo=1`); fechar já desfeito e reabrir manteve o REDO aceso; clicar no REDO voltou o `.rec` para 0,720788 (`undo=1, redo=0`). Num fechamento rápido (120 ms após outro arrasto, antes do autosave de 0,8 s), o destrutor gravou tanto o `.rec` (eqHigh 0,817935) quanto o histórico (`undo=2`, `current` 0,817935, `undo[1]` 0,720788), confirmando o flush no fechamento. (2) Take nova em pista vazia: gravar 63,92 s na pista 1 gerou `Pista 1.wav` (16.914.536 bytes) e `History/undo-history.json` com `undo[0]` = base vazia (`present=true` sem `audioFile`) e `current` = base com `audioFile` `dbb7ba47b69b23b3328333f3deb29add.wav` (16.914.536 bytes em `History/audio/`); fechar e reabrir manteve o UNDO aceso, o UNDO removeu clipe/duração 0/`Pista 1.wav` (copiada para `Backups/Pista 1 anterior 2026-12-26 09-03-09.wav`), manteve `redo=1` com o WAV no `History/audio/`; fechar desfeito e reabrir manteve o REDO aceso, o REDO recriou `Pista 1.wav` (16.914.536 bytes, clipe layer 0, dur 63,924535 s) e um segundo UNDO na mesma sessão removeu a base de novo (marcador de base vazia do `current` persistido). (3) Take em camada (overdub): com a base restaurada, gravar 2,37 s na pista 1 gerou `Pista 1 camada 1.wav` (626.792 bytes) e `clips=2/layers=1`; o histórico ficou com `undo=2`, `current` com base (`dbb7ba47...wav`) + camada 1 (`233a466eb48c17b3985226c223b5ccb5.wav`, `fileName="Pista 1 camada 1.wav"`) e `undo[1]` com a base + marcador `present=false` da camada 1; fechar/reabrir e clicar no UNDO removeu a camada 1 (`Pista 1 camada 1.wav` apagada do projeto, `clips=1/layers=0`, base preservada, `redo[0]` com a camada 1 em `present=true`); fechar desfeito e reabrir manteve o REDO, que recriou `Pista 1 camada 1.wav` (626.792 bytes, `layers=1`, offset 0, `clips=2`, `undo=2, redo=0`). A pasta `History/audio/` manteve só os dois WAVs únicos (base e camada) graças ao dedupe por hash. `--amp-selftest` e `--clips-selftest` passaram (`OVERALL: OK`). Correção durante a verificação: `isSafeHistoryAudioFileName` validava a extensão `.wav` junto com o radical hexadecimal e rejeitava os próprios arquivos (`w`/`v`), fazendo o histórico com áudio ser descartado ao abrir; passou a validar só o radical hexadecimal antes de `.wav`.
+
 ## Limitações conhecidas / ideias futuras
 - O simulador de amplificador (`AMP`) é um **insert por canal** minimalista e
   mono: um modelo CLEAN/CRUNCH/LEAD/BASS escolhido no painel lateral,
@@ -2050,11 +2074,15 @@ todas as pistas → soma no bus master + retorno do reverb (Freeverb com pré-de
   samples para o WAV); o snap é por **compasso** (4/4 no BPM do metrônomo), sem
   subdivisões (`1/2`, `1/4` etc.), e o GRID (que também controla o snap) não é
   persistido no `.rec`.
-- O undo/redo usa snapshots em RAM (até 50 passos): takes de gravação/overdub
-  e punch guardam cópias do áudio das pistas armadas (base e todas as camadas
-  existentes), então muitas takes longas no histórico aumentam o uso de
-  memória; o histórico é zerado ao trocar de projeto, importar ou limpar pista
-  (não há undo/redo de take enquanto o transporte está gravando). **Todas as
+- O undo/redo usa snapshots em RAM e persistidos em `<projeto>/History/` (até
+  50 passos): takes de gravação/overdub e punch guardam cópias do áudio das
+  pistas armadas (base e todas as camadas existentes) em RAM e, após a
+  gravação do histórico, em WAVs `History/audio/<hash>.wav` (conteúdo idêntico
+  compartilha o mesmo WAV), então muitas takes longas no histórico aumentam o
+  uso de memória e o espaço em disco da pasta `History/`. Importar WAV ou
+  **Limpar pista** zera o histórico e apaga `History/`; trocar de projeto salva
+  o histórico do projeto anterior e carrega o do próximo (não há undo/redo de
+  take enquanto o transporte está gravando). **Todas as
   takes são não destrutivas**: REC normal e punch em pista com conteúdo gravam
   numa nova camada/arquivo `Pista N camada K.wav`; a base `Pista N.wav` só é
   usada quando a pista está totalmente vazia. Cada camada adicional fica na RAM
