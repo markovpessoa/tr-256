@@ -288,8 +288,9 @@ a 1 brilhante; damping do Freeverb), no painel **em cima do master**.
     (`on`/`off`) ao clicar no botão e restaurada ao reabrir o programa/projeto
     (se o projeto tiver IN/OUT marcados, o botão já reabre aceso e com o zoom
     enquadrado; sem IN/OUT o botão fica desabilitado até marcar).
-- **UNDO / REDO (barra superior)**: os botões **UNDO** e **REDO**, no início
-  do grupo direito da barra, desfazem e refazem até 50 passos de edição do
+- **UNDO / REDO (barra superior)**: os dois botões-ícone de **setas curvas**
+  (seta curva para a esquerda = desfazer; espelhada para a direita = refazer),
+  no início do grupo direito da barra, desfazem e refazem até 50 passos de edição do
   projeto: takes de gravação/overdub (REC normal e punch em camadas), clipes
   (mover, aparar, fatiar, duplicar e deletar), knobs e faders das pistas,
   master e reverb, fonte de entrada, nomes de pista, BPM/volume do metrônomo e
@@ -948,8 +949,9 @@ a 1 brilhante; damping do Freeverb), no painel **em cima do master**.
   `PIANO`, `S.PIANO`, `S.BASS`, `KICK`, `SNARE`, `HI-HAT`, `TOMS` e `CYMBAL`.
   Drivers compilados: **ASIO** (`JUCE_ASIO=1`), WASAPI e DirectSound; **ASIO é
   o preferido** quando há driver instalado. Configuração (inclusive a escolha
-  de MIDI) salva em `%APPDATA%\Seis\audio-device.xml`. O botão **SETTINGS** na
-  barra fica aceso enquanto o painel está aberto; o `X` fecha, e abrir
+  de MIDI) salva em `%APPDATA%\Seis\audio-device.xml`. O botão de
+  **engrenagem** (SETTINGS) na barra fica aceso enquanto o painel está aberto;
+  o `X` fecha, e abrir
   PROJECT, LYRICS ou o painel do AMP fecha o SETTINGS (são mutuamente
   exclusivos no mesmo slot). O tema Light foi retirado temporariamente, então
   não há mais a seção INTERFACE SKIN e o skin ativo é sempre Analog_01.
@@ -999,10 +1001,12 @@ a 1 brilhante; damping do Freeverb), no painel **em cima do master**.
 ### Interface
 
 - **Todos os textos visíveis da interface estão em inglês** (barra superior:
-  `PROJECT`, `EXPORT`, `SETTINGS`, `METRONOME`, `MONITOR`, `READY`, `PLAYING`,
+  `PROJECT`, `EXPORT`, `METRONOME`, `MONITOR`, `READY`, `PLAYING`,
   `RECORDING`, `PAUSED`, `STOPPED`, status e diálogos; título da janela
-  `Seis - 6-track tape recorder`; seção `REVERB RETURN`; tooltips; janela
-  `SETTINGS`). Os nomes padrão de projeto e pistas também são em inglês
+  `Seis - 6-track tape recorder`; seção `REVERB RETURN`; tooltips; painel
+  `SETTINGS`). Na barra superior, **SETTINGS** é um botão-ícone de engrenagem
+  e **UNDO/REDO** são botões-ícone de setas curvas (32 px de largura, sem
+  texto visível; os nomes ficam nos tooltips). Os nomes padrão de projeto e pistas também são em inglês
   (`My Project`; `Guitar`, `Vocals`, `Bass`, `Drums`, `Keys`, `Extra`). Nomes
   de arquivos/pastas do projeto continuam os mesmos para compatibilidade
   (`Pista N.wav`, `Backups/`, `Mix/`, `.rec`).
@@ -1146,7 +1150,9 @@ a 1 brilhante; damping do Freeverb), no painel **em cima do master**.
     das teclas continuam em `assets/` (fora de `export_ui-def/`).
   - Barra superior: todos os botões e a pílula de BPM são preenchidos em
     **cinza claro** (`#dedede`, hover `#f4f4f4`, pressionado `#c6c6c6`) com
-    **texto cinza escuro** (`#333333`) e contorno cinza; botões ligados
+    **texto cinza escuro** (`#333333`) e contorno cinza; os botões-ícone
+    (**engrenagem** de SETTINGS e **setas curvas** de UNDO/REDO) usam o mesmo
+    cinza escuro dos textos; botões ligados
     (`MONITOR`, `PROJECT`, `LYRICS`, `METRONOME` etc.) usam **destaque apenas
     em tons de cinza** (preenchimento `#ededed` e contorno cinza escuro
     `#3f3f3f` mais espesso, sem cores accent); hover/pressionado e o arrasto do
@@ -1455,7 +1461,7 @@ Source/
     ReverbPanel.h/.cpp               overlay do reverb 3D (LEVEL/TIME/PRE-DELAY/TONE)
     DeckPanel.h/.cpp                 ReelPanel (quadros Tape_XXXX.png; PLAY/REC ~200°/s, REW/FFW segurados aceleram para 720°/s inclusive no PLAY e param no limite), VuPanel (agulha recortada pela caixa `UV-L`/`UV-R` e pivotada em `VU-center-L/R`), CounterPanel (dígitos), TransportButton 3D (REW/STOP/PLAY/PAUSE/FFW/REC em X/Y do export_ui, STOP 103 px)
     WaveformPanel.h/.cpp             visor full-width (1702x86): waveform em tinta escura no Light e marrom claro (`#c4a484`) no Analog_01, zoom horizontal pela roda do mouse e pan arrastando com o botão do meio (duplo clique restaura a visão completa), knob de zoom vertical (0,25x..4x, puramente visual) ao lado do GRID habilitado somente em Solo (valor persistido globalmente em `%APPDATA%\Seis\waveform-zoom.txt` pelo MainComponent), botão GRID que mostra o grid de compassos e liga/desliga o snap junto, botão `[--]` entre IN e OUT que dá zoom para encaixar o intervalo IN..OUT no display com zoom/pan limitados ao trecho (restaura a visão anterior ao desligar; preferência persistida em `%APPDATA%\Seis\waveform-view.txt` pelo MainComponent), faixas de clipes no Solo (linhas empilhadas por camada; arrastar corpo para mover, laterais para aparar, fatiar no playhead, duplicar, deletar; snap ao grid quando GRID ativo), marcadores e botões GRID/IN/[--]/OUT/PUNCH IN/PUNCH OUT com cores por skin
-    Toolbar.h/.cpp                   barra de comandos sobreposta à top-bar do render (projeto, status, METRÔNOMO + volume + LEDs de tempo + BPM, UNDO/REDO, MONITOR/LYRICS/PROJECT/EXPORT/SETTINGS): botões e pílula de BPM preenchidos em cinza claro com texto cinza escuro e destaque/estado ativo apenas em tons de cinza (contorno escuro espesso, sem cores accent; volume e pontos de batida neutros); textos diretos da barra em cinza muito claro no Analog_01 e em grafite no Light
+    Toolbar.h/.cpp                   barra de comandos sobreposta à top-bar do render (projeto, status, METRÔNOMO + volume + LEDs de tempo + BPM, UNDO/REDO, MONITOR/LYRICS/PROJECT/EXPORT/SETTINGS): botões e pílula de BPM preenchidos em cinza claro com texto cinza escuro e destaque/estado ativo apenas em tons de cinza (contorno escuro espesso, sem cores accent; volume e pontos de batida neutros); SETTINGS é um botão-ícone de engrenagem vetorial e UNDO/REDO são botões-ícone de setas curvas espelhadas (ícones 18x18 em botões de 32 px, sem texto); textos diretos da barra em cinza muito claro no Analog_01 e em grafite no Light
     ProjectsPanel.h/.cpp             painel lateral direito real (441x1080, mesma arte Painel-lateral.png do skin ativo) da biblioteca de projetos com paleta neutra creme/cinza (sem azul): CURRENT PROJECT, caminho da pasta-base, CHANGE FOLDER/REFRESH, lista de projetos clicável com OPEN, RENAME (diálogo com nome atual; renomeia pasta e `.rec` e atualiza o projeto aberto) e DELETE por linha (confirmação move a pasta para Backups; o projeto aberto abre o próximo), campo de nome + NEW PROJECT, status, X (mutuamente exclusivo com LyricsPanel; alterna sem redimensionar a janela)
     LyricsPanel.h/.cpp               painel lateral direito real (441x1080, arte Painel-lateral.png do skin ativo) com um único editor multilinha em creme (sem azul; seleção/foco creme quente) para letras e anotações, contagem de caracteres, X para fechar e salvamento automático no campo `lyrics` do `.rec`
     AmpPanel.h/.cpp                  painel lateral AMP SIMULATOR (441x1080, arte Painel-lateral, cabecote vetorial, abas CH 1..6, seletor de modelo CLEAN/CRUNCH/LEAD/BASS, knobs GAIN/BASS/MID/TREBLE/PRESENCE/MASTER, IN1/IN2/CAB/BYPASS, valores por canal no .rec e undo/redo)
@@ -1984,6 +1990,8 @@ todas as pistas → soma no bus master + retorno do reverb (Freeverb com pré-de
 - **Atalhos de teclado `Esc` (STOP) e `1`..`6` (armar canais) - ao vivo**: no build Release em projeto temporário, pressionar `1` deixou o botão GRAVAR da pista 1 aceso (armada); pressionar `1` de novo desarmou; pressionar `2`, `3`, `4`, `5` e `6` armou cada pista correspondente (pistas 2-6 acesas, pista 1 apagada). Com a pista 1 armada, `Espaço` iniciou o PLAY e o contador avançou; pressionar `Esc` parou o transporte e voltou o contador para `00:00:00` (mesmo caminho do botão STOP, incluindo finalização de take em gravação). As teclas de armamento usam debounce por tecla segurada (não alternam em auto-repeat), não geram passo de undo/redo e são ignoradas durante a gravação. `--amp-selftest` e `--clips-selftest` passaram (`OVERALL: OK`).
 
 - **SETTINGS movido para o painel lateral - ao vivo**: no build Release em projeto temporário, clicar em **SETTINGS** na barra superior abriu o painel lateral direito (441x1080, arte `Painel-lateral.png`, canvas 2261x1080) com o seletor de áudio do JUCE completo e legível (Audio device type ASIO, Universal Audio Volt, Monitor L/R, Input 1/2, 44100 Hz, 512 samples, Control Panel e Reset Device), a seção **MIDI INPUT** (combo `Q Mini`, `REFRESH`, status `MIDI: Q Mini`) e os cartões informativos; o botão SETTINGS ficou aceso e não abriu mais janela separada. O `X` no topo do painel fechou o drawer e a janela voltou à largura do console; clicar novamente em SETTINGS reabriu o mesmo painel com os dispositivos e o MIDI preservados. `AudioSettingsWindow.h/.cpp` foram removidos e substituídos por `SettingsPanel.h/.cpp`; `MainComponent` ganhou `settingsPanelOpen`/`toggleSettingsPanel`/`setSettingsPanelOpen` (mutuamente exclusivo com PROJECT/LYRICS/AMP) e `Toolbar::setSettingsPanelOpen` acende o botão. Build Release OK; `--amp-selftest` e `--clips-selftest` passaram (`OVERALL: OK`).Ajuste posterior: os rótulos do AudioDeviceSelectorComponent passaram a usar Rubik 12,6 px (reaplicado em `refreshMidiInputs`, `refreshThemeColours`, `resized` e no timer), mantendo os combos com a mesma largura e afastando "Active output channels:" / "Active input channels:" da margem esquerda (início do texto ~13 px de tela mais à direita, sem cortes).
+
+- **Ícones na barra superior (SETTINGS em engrenagem e UNDO/REDO em setas curvas) - ao vivo**: no build Release em projeto temporário, o botão **SETTINGS** deixou de exibir o texto e virou um botão-ícone compacto (32x26 lógicos) com **engrenagem vetorial de 8 dentes** (ícone 18x18, furo central); **UNDO** e **REDO** também viraram botões-ícone compactos com **setas curvas espelhadas** (a de UNDO curva para a esquerda e a de REDO para a direita, com ponta no topo), mantendo o mesmo preenchimento cinza claro/contorno dos demais botões e o estado desabilitado mais claro. O grupo direito da barra ficou `UNDO REDO MONITOR LYRICS PROJECT EXPORT [engrenagem]`, sem qualquer texto nos três botões (nomes nos tooltips). Com o histórico vazio, UNDO/REDO apareceram apagados; ao arrastar o knob HIGH da pista 1, o UNDO acendeu (ícone escuro) e o REDO continuou apagado; clicar no UNDO desfez a edição (UNDO apagou, REDO acendeu) e clicar no REDO refez (UNDO voltou a acender). Clicar na engrenagem abriu o painel lateral SETTINGS com o botão aceso (contorno escuro espesso) e clicar de novo na engrenagem fechou o painel, voltando o botão ao estado normal. Os demais botões de texto e a pílula de BPM não mudaram. Em `Toolbar.h/.cpp`, `ToolbarButton` ganhou `Icon { none, gear, undo, redo }` e os desenhos vetoriais `paintGearIcon` e `paintCurvedArrowIcon` (ângulos de `Path::addCentredArc` medidos a partir das 12h). Build Release OK; `--amp-selftest` e `--clips-selftest` passaram (`OVERALL: OK`).
 
 ## Limitações conhecidas / ideias futuras
 - O simulador de amplificador (`AMP`) é um **insert por canal** minimalista e

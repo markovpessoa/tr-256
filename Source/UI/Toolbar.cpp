@@ -26,6 +26,91 @@ namespace
         const juce::Colour buttonTextHover   { 0xff1f1f1f };
         const juce::Colour barTextLight      { 0xffededed };
         const juce::Colour controlAccent     { 0xffa8a8a8 };
+
+        constexpr int iconButtonWidth = 32;
+    }
+
+    // Eight-toothed cog with a hollow centre, drawn inside an 18x18 logical box.
+    void paintGearIcon (juce::Graphics& g, juce::Rectangle<float> box, juce::Colour colour)
+    {
+        constexpr int teeth = 8;
+        const auto centre = box.getCentre();
+        const float outer = juce::jmin (box.getWidth(), box.getHeight()) * 0.47f;
+        const float root = outer * 0.76f;
+        const float hole = outer * 0.36f;
+        const float step = juce::MathConstants<float>::twoPi / (float) teeth;
+        const float baseHalf = step * 0.24f;
+        const float tipHalf = step * 0.135f;
+        const float startAngle = -juce::MathConstants<float>::halfPi;
+
+        auto pointAt = [centre] (float angle, float radius)
+        {
+            return juce::Point<float> (centre.x + std::cos (angle) * radius,
+                                       centre.y + std::sin (angle) * radius);
+        };
+
+        juce::Path path;
+        path.startNewSubPath (pointAt (startAngle - baseHalf, root));
+
+        for (int i = 0; i < teeth; ++i)
+        {
+            const float a = startAngle + (float) i * step;
+
+            path.lineTo (pointAt (a - tipHalf, outer));
+            path.lineTo (pointAt (a, outer));
+            path.lineTo (pointAt (a + tipHalf, outer));
+            path.lineTo (pointAt (a + baseHalf, root));
+
+            if (i + 1 < teeth)
+            {
+                path.lineTo (pointAt (a + step * 0.5f, root));
+                path.lineTo (pointAt (a + step - baseHalf, root));
+            }
+        }
+
+        path.closeSubPath();
+        path.addEllipse (juce::Rectangle<float> (hole * 2.0f, hole * 2.0f).withCentre (centre));
+        path.setUsingNonZeroWinding (false);
+
+        g.setColour (colour);
+        g.fillPath (path);
+    }
+
+    // Curved arrow (oval arc opening downward) with the head at the top,
+    // pointing left for undo and right for redo (mirrored pair, 18x18 box).
+    void paintCurvedArrowIcon (juce::Graphics& g, juce::Rectangle<float> box,
+                               juce::Colour colour, bool pointLeft)
+    {
+        const float scale = juce::jmin (box.getWidth(), box.getHeight()) / 18.0f;
+        const auto origin = box.getTopLeft();
+        // juce::Path angles start at 12 o'clock and grow clockwise:
+        // undo runs from the lower right up to 0 (top), head pointing left;
+        // redo is the mirror, from the lower left up to 360 (top).
+        const float centreX = origin.x + (pointLeft ? 7.5f : 10.5f) * scale;
+        const float centreY = origin.y + 11.25f * scale;
+        const float radius = 5.6f * scale;
+        const float startAngle = juce::degreesToRadians (pointLeft ? 120.0f : 240.0f);
+        const float endAngle = juce::degreesToRadians (pointLeft ? 0.0f : 360.0f);
+
+        juce::Path arc;
+        arc.addCentredArc (centreX, centreY, radius, radius, 0.0f,
+                           startAngle, endAngle, true);
+
+        g.setColour (colour);
+        g.strokePath (arc, juce::PathStrokeType (2.05f * scale,
+                                                 juce::PathStrokeType::curved,
+                                                 juce::PathStrokeType::rounded));
+
+        const float headTopY = centreY - radius;
+        const float headBaseX = centreX + (pointLeft ? 0.15f : -0.15f) * scale;
+        const float headTipX = centreX + (pointLeft ? -3.6f : 3.6f) * scale;
+        const float halfHeight = 2.7f * scale;
+
+        juce::Path head;
+        head.addTriangle (headTipX, headTopY,
+                          headBaseX, headTopY - halfHeight,
+                          headBaseX, headTopY + halfHeight);
+        g.fillPath (head);
     }
 }
 
@@ -33,8 +118,9 @@ namespace
 // ToolbarButton
 // ---------------------------------------------------------------------------
 
-ToolbarButton::ToolbarButton (const juce::String& textIn)
-    : text (textIn.toUpperCase())
+ToolbarButton::ToolbarButton (const juce::String& textIn, Icon iconToUse)
+    : text (textIn.toUpperCase()),
+      icon (iconToUse)
 {
     setMouseCursor (juce::MouseCursor::PointingHandCursor);
 }
@@ -62,6 +148,9 @@ void ToolbarButton::setToggled (bool on)
 
 int ToolbarButton::getPreferredWidth() const
 {
+    if (icon != Icon::none)
+        return toolbarStyle::iconButtonWidth;
+
     const auto f = theme::font (theme::Weight::medium, 10.5f, 0.07f);
     return (int) std::ceil (theme::textWidth (f, text)) + 26;
 }
@@ -91,6 +180,22 @@ void ToolbarButton::paint (juce::Graphics& g)
 
     g.setColour (border.withMultipliedAlpha (fillAlpha));
     g.drawRoundedRectangle (area, 8.0f, toggled ? 1.8f : 1.2f);
+
+    if (icon != Icon::none)
+    {
+        constexpr float iconSize = 18.0f;
+        const juce::Rectangle<float> iconArea ((getWidth() - iconSize) * 0.5f,
+                                               (getHeight() - iconSize) * 0.5f,
+                                               iconSize, iconSize);
+        const auto iconColour = textColour.withMultipliedAlpha (textAlpha);
+
+        if (icon == Icon::gear)
+            paintGearIcon (g, iconArea, iconColour);
+        else
+            paintCurvedArrowIcon (g, iconArea, iconColour, icon == Icon::undo);
+
+        return;
+    }
 
     theme::drawText (g, text, { 0.0f, 0.0f, (float) getWidth(), (float) getHeight() },
                      juce::Justification::centred,
@@ -340,9 +445,9 @@ Toolbar::Toolbar()
       projectButton ("Project"),
       lyricsButton ("Lyrics"),
       exportButton ("Export"),
-      settingsButton ("Settings"),
-      undoButton ("Undo"),
-      redoButton ("Redo"),
+      settingsButton ("Settings", ToolbarButton::Icon::gear),
+      undoButton ("Undo", ToolbarButton::Icon::undo),
+      redoButton ("Redo", ToolbarButton::Icon::redo),
       metronomeButton ("Metronome"),
       metronomeVolumeKnob (juce::String(), toolbarStyle::controlAccent, 0.8f, false, false, 26.0f)
 {

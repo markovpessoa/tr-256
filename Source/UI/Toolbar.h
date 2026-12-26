@@ -10,12 +10,15 @@
 namespace seis
 {
 
-/** Small pill button used in the top toolbar. */
+/** Small pill button used in the top toolbar. Text buttons show an uppercase
+    label; icon buttons (gear, curved undo/redo arrows) are compact squares. */
 class ToolbarButton final : public juce::Component,
                             public juce::SettableTooltipClient
 {
 public:
-    ToolbarButton (const juce::String& text);
+    enum class Icon { none, gear, undo, redo };
+
+    explicit ToolbarButton (const juce::String& text, Icon iconToUse = Icon::none);
 
     void setText (const juce::String& newText);
     void setToggled (bool on);
@@ -32,6 +35,7 @@ public:
 
 private:
     juce::String text;
+    Icon icon { Icon::none };
     bool toggled { false };
     bool pressed { false };
     bool hover { false };
