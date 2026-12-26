@@ -703,6 +703,32 @@ bool MainComponent::keyPressed (const juce::KeyPress& key)
         return true;
     }
 
+    // Home / End jump the playhead to the start / end of the recording
+    // timeline (full timeline while stopped or paused; clamped to the active
+    // IN/OUT range while rolling, like waveform seeks and REW/FFW).
+    if (code == juce::KeyPress::homeKey || code == juce::KeyPress::endKey)
+    {
+        const auto state = engine.getTransportState();
+
+        if (state != TransportState::recording)
+        {
+            const double timeline = engine.getTimelineLengthSeconds();
+            double target = code == juce::KeyPress::endKey ? timeline : 0.0;
+
+            if (state == TransportState::playing)
+            {
+                const double rangeStart = engine.getEffectiveRangeStart (timeline);
+                const double rangeEnd = engine.getEffectiveRangeEnd (timeline);
+                target = juce::jlimit (rangeStart, rangeEnd, target);
+            }
+
+            if (std::abs (engine.getPlayheadSeconds() - target) > 1.0e-9)
+                engine.seekTo (target);
+        }
+
+        return true;
+    }
+
     if (code == juce::KeyPress::deleteKey || code == juce::KeyPress::backspaceKey)
     {
         if (stage != nullptr && stage->waveform.deleteSelectedClip())
