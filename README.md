@@ -723,7 +723,7 @@ a 1 brilhante; damping do Freeverb), no painel **em cima do master**.
   bateria GM). As mensagens entram por `MidiMessageCollector` e são drenadas por
   bloco no callback de áudio, sem locks/alocações de disco ou rede no caminho de
   tempo real.
-- **SETTINGS** reúne o driver/dispositivo/sample rate/buffer e a seção
+- **SETTINGS** (painel lateral) reúne o driver/dispositivo/sample rate/buffer e a seção
   **MIDI INPUT**: seletor `Off` + dispositivos de
   entrada MIDI disponíveis, botão **REFRESH** (re-escaneia portas e tenta
   reabrir a selecionada), linha de status (`MIDI: <nome>`, `MIDI: off`,
@@ -940,15 +940,19 @@ a 1 brilhante; damping do Freeverb), no painel **em cima do master**.
 
 ### Áudio, dispositivo e monitoração
 
-- **SETTINGS** abre a janela de configurações: driver, dispositivo, canais
-  de entrada/saída, sample rate, buffer e, na seção inferior **MIDI INPUT**, o
+- **SETTINGS** abre o **painel lateral de configurações** (mesmo slot 441 x 1080
+  e arte `Painel-lateral.png` de PROJECT/LYRICS/AMP; a janela alarga e volta à
+  proporção 1820:1080 ao fechar, sem janela separada): driver, dispositivo,
+  canais de entrada/saída, sample rate, buffer e, na seção **MIDI INPUT**, o
   seletor/status/REFRESH do controlador MIDI usado pelos instrumentos virtuais
   `PIANO`, `S.PIANO`, `S.BASS`, `KICK`, `SNARE`, `HI-HAT`, `TOMS` e `CYMBAL`.
   Drivers compilados: **ASIO** (`JUCE_ASIO=1`), WASAPI e DirectSound; **ASIO é
   o preferido** quando há driver instalado. Configuração (inclusive a escolha
-  de MIDI) salva em `%APPDATA%\Seis\audio-device.xml`. O tema Light foi
-  retirado temporariamente, então o SETTINGS não tem mais a seção INTERFACE
-  SKIN e o skin ativo é sempre Analog_01.
+  de MIDI) salva em `%APPDATA%\Seis\audio-device.xml`. O botão **SETTINGS** na
+  barra fica aceso enquanto o painel está aberto; o `X` fecha, e abrir
+  PROJECT, LYRICS ou o painel do AMP fecha o SETTINGS (são mutuamente
+  exclusivos no mesmo slot). O tema Light foi retirado temporariamente, então
+  não há mais a seção INTERFACE SKIN e o skin ativo é sempre Analog_01.
 - Até 2 entradas e 2 saídas; com apenas 1 entrada o sinal é duplicado. Ao mudar
   o sample rate do dispositivo, as pistas carregadas são reamostradas para a
   nova taxa.
@@ -1456,7 +1460,7 @@ Source/
     LyricsPanel.h/.cpp               painel lateral direito real (441x1080, arte Painel-lateral.png do skin ativo) com um único editor multilinha em creme (sem azul; seleção/foco creme quente) para letras e anotações, contagem de caracteres, X para fechar e salvamento automático no campo `lyrics` do `.rec`
     AmpPanel.h/.cpp                  painel lateral AMP SIMULATOR (441x1080, arte Painel-lateral, cabecote vetorial, abas CH 1..6, seletor de modelo CLEAN/CRUNCH/LEAD/BASS, knobs GAIN/BASS/MID/TREBLE/PRESENCE/MASTER, IN1/IN2/CAB/BYPASS, valores por canal no .rec e undo/redo)
     LookAndFeel.h/.cpp               cores dos widgets JUCE + popups/menus compactos no tema escuro (Rubik, cartão arredondado, cabeçalhos de seção com ponto, item selecionado com ponto azul, dica à direita)
-    AudioSettingsWindow.h/.cpp       janela SETTINGS sem seletor de skin (Analog_01 fixo): AudioDeviceSelectorComponent e seletor/status/REFRESH de entrada MIDI (instrumentos virtuais PIANO/S.PIANO/S.BASS/KICK/SNARE/HI-HAT/TOMS/CYMBAL) em janela própria
+    SettingsPanel.h/.cpp              painel lateral SETTINGS (441x1080, arte Painel-lateral, sem seletor de skin): AudioDeviceSelectorComponent (driver/dispositivo/canais/sample rate/buffer) e seletor/status/REFRESH de entrada MIDI (PIANO/S.PIANO/S.BASS/KICK/SNARE/HI-HAT/TOMS/CYMBAL); exclusivo com PROJECT/LYRICS/AMP
 ```
 
 ### Caminho de áudio em tempo real
@@ -1978,6 +1982,8 @@ todas as pistas → soma no bus master + retorno do reverb (Freeverb com pré-de
 - **Menu de contexto da pista na posição do clique**: `MainComponent::trackContextMenu` deixou de ancorar o popup na faixa inteira da pista (`withTargetComponent(stage->strips[index])`, que abria o menu no canto inferior esquerdo) e passou a usar `withTargetScreenArea` na posição atual do mouse (`Desktop::getMousePosition()`) com direção preferida para baixo e altura padrão de 21 px. No build Release, clicar com o botão direito no nome da pista 1 em projeto temporário abriu o menu (`Import WAV into this track...`, `Clear track`, `Amp simulator panel`) imediatamente abaixo do cursor, junto ao nome da pista, em vez do rodapé do console; o restante do layout e os itens do menu não mudaram. `--amp-selftest` e `--clips-selftest` passaram (`OVERALL: OK`).
 
 - **Atalhos de teclado `Esc` (STOP) e `1`..`6` (armar canais) - ao vivo**: no build Release em projeto temporário, pressionar `1` deixou o botão GRAVAR da pista 1 aceso (armada); pressionar `1` de novo desarmou; pressionar `2`, `3`, `4`, `5` e `6` armou cada pista correspondente (pistas 2-6 acesas, pista 1 apagada). Com a pista 1 armada, `Espaço` iniciou o PLAY e o contador avançou; pressionar `Esc` parou o transporte e voltou o contador para `00:00:00` (mesmo caminho do botão STOP, incluindo finalização de take em gravação). As teclas de armamento usam debounce por tecla segurada (não alternam em auto-repeat), não geram passo de undo/redo e são ignoradas durante a gravação. `--amp-selftest` e `--clips-selftest` passaram (`OVERALL: OK`).
+
+- **SETTINGS movido para o painel lateral - ao vivo**: no build Release em projeto temporário, clicar em **SETTINGS** na barra superior abriu o painel lateral direito (441x1080, arte `Painel-lateral.png`, canvas 2261x1080) com o seletor de áudio do JUCE completo e legível (Audio device type ASIO, Universal Audio Volt, Monitor L/R, Input 1/2, 44100 Hz, 512 samples, Control Panel e Reset Device), a seção **MIDI INPUT** (combo `Q Mini`, `REFRESH`, status `MIDI: Q Mini`) e os cartões informativos; o botão SETTINGS ficou aceso e não abriu mais janela separada. O `X` no topo do painel fechou o drawer e a janela voltou à largura do console; clicar novamente em SETTINGS reabriu o mesmo painel com os dispositivos e o MIDI preservados. `AudioSettingsWindow.h/.cpp` foram removidos e substituídos por `SettingsPanel.h/.cpp`; `MainComponent` ganhou `settingsPanelOpen`/`toggleSettingsPanel`/`setSettingsPanelOpen` (mutuamente exclusivo com PROJECT/LYRICS/AMP) e `Toolbar::setSettingsPanelOpen` acende o botão. Build Release OK; `--amp-selftest` e `--clips-selftest` passaram (`OVERALL: OK`).
 
 ## Limitações conhecidas / ideias futuras
 - O simulador de amplificador (`AMP`) é um **insert por canal** minimalista e

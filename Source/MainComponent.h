@@ -10,7 +10,6 @@
 #include "Audio/Exporter.h"
 #include "Audio/Parameters.h"
 #include "Audio/ProjectState.h"
-#include "UI/AudioSettingsWindow.h"
 #include "UI/DeckPanel.h"
 #include "UI/LookAndFeel.h"
 #include "UI/ReverbPanel.h"
@@ -57,7 +56,10 @@ public:
 
     bool isLyricsPanelOpen() const noexcept { return lyricsPanelOpen; }
     bool isAmpPanelOpen() const noexcept { return ampPanelOpen; }
-    bool isSidePanelOpen() const noexcept { return lyricsPanelOpen || projectsPanelOpen || ampPanelOpen; }
+    bool isSidePanelOpen() const noexcept
+    {
+        return lyricsPanelOpen || projectsPanelOpen || ampPanelOpen || settingsPanelOpen;
+    }
 
     std::function<void()> onContentAspectChanged;
 
@@ -178,6 +180,8 @@ private:
     void setAmpPanelOpen (bool shouldOpen, int track = -1);
     void selectAmpTrack (int index);
     void trackSourceChanged (int index, int source);
+    void toggleSettingsPanel();
+    void setSettingsPanelOpen (bool shouldOpen);
     void handleLyricsChanged();
     void refreshProjectsPanel();
     void chooseLibraryFolder();
@@ -190,8 +194,7 @@ private:
     // ---- Commands -----------------------------------------------------------
     void reloadSkinAssets();
     void exportMix();
-    void openAudioSettings();
-    void onAudioSettingsClosed();
+    void onSettingsPanelClosed();
     void importWavIntoTrack (int track);
     void clearTrackRequested (int track);
     void handleSaveFinishedIfAny();
@@ -230,6 +233,7 @@ private:
     bool projectsPanelOpen { false };
     bool ampPanelOpen { false };
     int ampPanelTrack { 0 };
+    bool settingsPanelOpen { false };
     static constexpr size_t maxHistoryEntries = 50;
     std::vector<HistoryEntry> undoHistory;
     std::vector<HistoryEntry> redoHistory;
@@ -272,7 +276,6 @@ private:
     // ---- Export / dialogs ------------------------------------------------------
     std::unique_ptr<MixdownExporter> exporter;
     bool exporting { false };
-    std::unique_ptr<AudioSettingsWindow> settingsWindow;
     std::unique_ptr<juce::FileChooser> fileChooser;
 
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (MainComponent)

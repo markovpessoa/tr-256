@@ -110,6 +110,7 @@ public:
     void setExportState (bool active, float progress);
     void setCommandEnabled (bool projectEnabled, bool exportEnabled);
     void setLyricsPanelOpen (bool open);
+    void setSettingsPanelOpen (bool open);
     void setUndoRedoEnabled (bool canUndo, bool canRedo);
 
     std::function<void()> onChooseProject;

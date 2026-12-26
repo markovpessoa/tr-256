@@ -200,13 +200,13 @@ set(SEIS_SOURCES
     Source/Audio/TrackAudio.cpp
     Source/Audio/VirtualPiano.cpp
     Source/UI/AmpPanel.cpp
-    Source/UI/AudioSettingsWindow.cpp
     Source/UI/DeckPanel.cpp
     Source/UI/LookAndFeel.cpp
     Source/UI/LyricsPanel.cpp
     Source/UI/MasterStrip.cpp
     Source/UI/ProjectsPanel.cpp
     Source/UI/ReverbPanel.cpp
+    Source/UI/SettingsPanel.cpp
     Source/UI/Skin3D.cpp
     Source/UI/Theme.cpp
     Source/UI/Toolbar.cpp

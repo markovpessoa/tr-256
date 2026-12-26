@@ -350,7 +350,7 @@ Toolbar::Toolbar()
                      &settingsButton, &undoButton, &redoButton, &metronomeButton })
         addAndMakeVisible (*b);
 
-    settingsButton.setTooltip ("Audio device and MIDI input settings");
+    settingsButton.setTooltip ("Open the audio device and MIDI settings panel");
     lyricsButton.setTooltip ("Open the lyrics and notes side panel");
     undoButton.setTooltip ("Undo last edit (Ctrl+Z)");
     redoButton.setTooltip ("Redo undone edit (Ctrl+Shift+Z / Ctrl+Y)");
@@ -389,6 +389,11 @@ Toolbar::Toolbar()
 void Toolbar::setLyricsPanelOpen (bool open)
 {
     lyricsButton.setToggled (open);
+}
+
+void Toolbar::setSettingsPanelOpen (bool open)
+{
+    settingsButton.setToggled (open);
 }
 
 void Toolbar::setUndoRedoEnabled (bool canUndo, bool canRedo)

@@ -9,6 +9,7 @@
 #include "UI/LyricsPanel.h"
 #include "UI/MasterStrip.h"
 #include "UI/ProjectsPanel.h"
+#include "UI/SettingsPanel.h"
 #include "UI/Skin3D.h"
 #include "UI/Theme.h"
 #include "UI/Toolbar.h"
@@ -88,7 +89,7 @@ namespace
 class Stage final : public juce::Component
 {
 public:
-    Stage (MainComponent& ownerIn, Parameters& params)
+    Stage (MainComponent& ownerIn, Parameters& params, AudioEngine& engine)
         : owner (ownerIn),
           toolbar(),
           master (params),
@@ -96,7 +97,8 @@ public:
           reverbPanel (params),
           waveform(),
           lyricsPanel(),
-          ampPanel (params)
+          ampPanel (params),
+          settingsPanel (engine)
     {
         for (int i = 0; i < numTracks; ++i)
             strips[(size_t) i] = std::make_unique<TrackStrip> (i, params);
@@ -147,10 +149,14 @@ public:
         ampPanel.onTrackSelected = [this] (int index) { owner.selectAmpTrack (index); };
         ampPanel.onParameterChanged = [this] { owner.parametersChanged(); };
 
+        addAndMakeVisible (settingsPanel);
+        settingsPanel.setVisible (false);
+        settingsPanel.onCloseRequested = [this] { owner.setSettingsPanelOpen (false); };
+
         toolbar.onChooseProject = [this] { owner.toggleProjectsPanel(); };
         toolbar.onLyricsToggled = [this] { owner.toggleLyricsPanel(); };
         toolbar.onExport = [this] { owner.exportMix(); };
-        toolbar.onSettings = [this] { owner.openAudioSettings(); };
+        toolbar.onSettings = [this] { owner.toggleSettingsPanel(); };
         toolbar.onMonitorToggled = [this] { owner.monitorToggled(); };
         toolbar.onMetronomeToggled = [this] { owner.metronomeToggled(); };
         toolbar.onBpmChanged = [this] (float bpm) { owner.metronomeBpmChanged (bpm); };
@@ -236,6 +242,7 @@ public:
         projectsPanel.refreshThemeColours();
         lyricsPanel.refreshThemeColours();
         ampPanel.refreshThemeColours();
+        settingsPanel.refreshThemeColours();
 
         master.resized();
         master.repaint();
@@ -290,6 +297,8 @@ public:
                                LyricsPanel::preferredWidth, LyricsPanel::preferredHeight);
         ampPanel.setBounds ((int) skin3d::canvasWidth, 0,
                             AmpPanel::preferredWidth, AmpPanel::preferredHeight);
+        settingsPanel.setBounds ((int) skin3d::canvasWidth, 0,
+                                 SettingsPanel::preferredWidth, SettingsPanel::preferredHeight);
     }
 
     MainComponent& owner;
@@ -302,6 +311,7 @@ public:
     ProjectsPanel projectsPanel;
     LyricsPanel lyricsPanel;
     AmpPanel ampPanel;
+    SettingsPanel settingsPanel;
 };
 
 // ===========================================================================
@@ -320,7 +330,7 @@ MainComponent::MainComponent (Mode componentMode, const juce::File& startupProje
     if (mode == Mode::live)
         parameters.masterMonitorOut.store (readMonitorOutPreference(), std::memory_order_relaxed);
 
-    stage = std::make_unique<Stage> (*this, parameters);
+    stage = std::make_unique<Stage> (*this, parameters, engine);
     addAndMakeVisible (*stage);
     tooltipWindow = std::make_unique<juce::TooltipWindow> (this, 700);
 
@@ -412,7 +422,6 @@ MainComponent::~MainComponent()
         engine.consumeSaveFinished (ignored, saved);
     }
 
-    settingsWindow.reset();
     exporter.reset();
     fileChooser.reset();
     tooltipWindow.reset();
@@ -2588,6 +2597,13 @@ void MainComponent::setProjectsPanelOpen (bool shouldOpen)
         stage->ampPanel.setVisible (false);
     }
 
+    if (shouldOpen && settingsPanelOpen)
+    {
+        settingsPanelOpen = false;
+        stage->settingsPanel.setVisible (false);
+        stage->toolbar.setSettingsPanelOpen (false);
+    }
+
     projectsPanelOpen = shouldOpen;
     stage->projectsPanel.setVisible (shouldOpen);
     stage->toolbar.setProjectPanelOpen (shouldOpen);
@@ -2637,6 +2653,13 @@ void MainComponent::setLyricsPanelOpen (bool shouldOpen)
     {
         ampPanelOpen = false;
         stage->ampPanel.setVisible (false);
+    }
+
+    if (shouldOpen && settingsPanelOpen)
+    {
+        settingsPanelOpen = false;
+        stage->settingsPanel.setVisible (false);
+        stage->toolbar.setSettingsPanelOpen (false);
     }
 
     lyricsPanelOpen = shouldOpen;
@@ -2702,6 +2725,13 @@ void MainComponent::setAmpPanelOpen (bool shouldOpen, int track)
             stage->lyricsPanel.setVisible (false);
             stage->toolbar.setLyricsPanelOpen (false);
         }
+
+        if (settingsPanelOpen)
+        {
+            settingsPanelOpen = false;
+            stage->settingsPanel.setVisible (false);
+            stage->toolbar.setSettingsPanelOpen (false);
+        }
     }
 
     ampPanelOpen = shouldOpen;
@@ -2750,6 +2780,79 @@ void MainComponent::trackSourceChanged (int index, int source)
     {
         setAmpPanelOpen (false);
     }
+}
+
+void MainComponent::toggleSettingsPanel()
+{
+    if (mode != Mode::live || stage == nullptr)
+        return;
+
+    setSettingsPanelOpen (! settingsPanelOpen);
+}
+
+void MainComponent::setSettingsPanelOpen (bool shouldOpen)
+{
+    if (mode != Mode::live || stage == nullptr)
+        return;
+
+    if (settingsPanelOpen == shouldOpen)
+    {
+        if (shouldOpen)
+        {
+            stage->settingsPanel.refreshMidiInputs();
+            stage->settingsPanel.toFront (false);
+        }
+
+        return;
+    }
+
+    const bool sidePanelWasOpen = isSidePanelOpen();
+
+    if (shouldOpen)
+    {
+        if (projectsPanelOpen)
+        {
+            projectsPanelOpen = false;
+            stage->projectsPanel.setVisible (false);
+            stage->toolbar.setProjectPanelOpen (false);
+        }
+
+        if (lyricsPanelOpen)
+        {
+            lyricsPanelOpen = false;
+            stage->lyricsPanel.setVisible (false);
+            stage->toolbar.setLyricsPanelOpen (false);
+        }
+
+        if (ampPanelOpen)
+        {
+            ampPanelOpen = false;
+            stage->ampPanel.setVisible (false);
+        }
+    }
+
+    settingsPanelOpen = shouldOpen;
+
+    if (shouldOpen)
+    {
+        stage->settingsPanel.refreshMidiInputs();
+        stage->settingsPanel.refreshThemeColours();
+        stage->settingsPanel.setVisible (true);
+        stage->settingsPanel.toFront (false);
+    }
+    else
+    {
+        stage->settingsPanel.setVisible (false);
+    }
+
+    stage->toolbar.setSettingsPanelOpen (shouldOpen);
+    resized();
+
+    if (isSidePanelOpen() != sidePanelWasOpen && onContentAspectChanged != nullptr)
+        onContentAspectChanged();
+
+    if (! shouldOpen)
+        onSettingsPanelClosed();
 }
 
 void MainComponent::handleLyricsChanged()
@@ -3503,27 +3606,7 @@ void MainComponent::exportMix()
     }
 }
 
-void MainComponent::openAudioSettings()
-{
-    if (mode != Mode::live)
-        return;
-
-    if (settingsWindow == nullptr)
-    {
-        settingsWindow = std::make_unique<AudioSettingsWindow> (
-            engine, lookAndFeel,
-            [this] { onAudioSettingsClosed(); });
-    }
-    else
-    {
-        settingsWindow->refreshMidiInputs();
-    }
-
-    settingsWindow->setVisible (true);
-    settingsWindow->toFront (true);
-}
-
-void MainComponent::onAudioSettingsClosed()
+void MainComponent::onSettingsPanelClosed()
 {
     const auto summary = engine.getDeviceSummary();
     lastDeviceSummary = summary;
