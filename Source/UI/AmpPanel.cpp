@@ -373,12 +373,6 @@ void AmpPanel::paint (juce::Graphics& g)
     g.fillRect (controlFace.getX() + 10.0f, controlFace.getBottom() - 6.0f,
                 controlFace.getWidth() - 20.0f, 1.0f);
 
-    // Small indicator jewel above the control panel.
-    g.setColour (ampSelected ? juce::Colour (0xffff4a3d) : juce::Colour (0xff5a2c28));
-    g.fillEllipse (head.getRight() - 28.0f, head.getY() + 12.0f, 8.0f, 8.0f);
-    g.setColour (juce::Colours::white.withAlpha (ampSelected ? 0.45f : 0.12f));
-    g.fillEllipse (head.getRight() - 26.0f, head.getY() + 14.0f, 2.5f, 2.5f);
-
     // Speaker grille cloth with woven cross-hatch (shorter cabinet).
     const juce::Rectangle<float> grille (42.0f, 304.0f, 357.0f, 132.0f);
     g.setColour (grilleDark);
