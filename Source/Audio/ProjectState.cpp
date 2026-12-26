@@ -118,8 +118,8 @@ namespace
 
 juce::String ProjectState::defaultTrackName (int index)
 {
-    static const char* names[numTracks] = { "Guitar", "Vocals", "Bass", "Drums", "Keys", "Extra" };
-    return juce::String::fromUTF8 (index >= 0 && index < numTracks ? names[index] : "Extra");
+    static const char* names[numTracks] = { "Ch 1", "Ch 2", "Ch 3", "Ch 4", "Ch 5", "Ch 6" };
+    return juce::String::fromUTF8 (index >= 0 && index < numTracks ? names[index] : "Ch 1");
 }
 
 juce::File ProjectState::appDataFolder()

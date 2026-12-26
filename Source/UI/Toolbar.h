@@ -60,7 +60,7 @@ public:
     void setBpm (float newBpm);
     float getBpm() const noexcept { return bpm; }
 
-    static constexpr float preferredWidth = 156.0f;
+    static constexpr float preferredWidth = 128.0f;
 
     std::function<void (float)> onBpmChanged;
 
