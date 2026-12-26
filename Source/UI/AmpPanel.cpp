@@ -818,18 +818,6 @@ void AmpPanel::paint (juce::Graphics& g)
                      gold.withAlpha (0.80f));
     } // headState
 
-    theme::drawText (g, "Raw input is recorded; AMP is applied on monitor, playback and export.",
-                     { left, 658.0f, contentWidth, 16.0f },
-                     juce::Justification::centredLeft,
-                     theme::font (theme::Weight::regular, 10.5f, 0.02f),
-                     cream.withAlpha (0.55f));
-
-    theme::drawText (g, "Select AMP in the source menu, then choose the type above.",
-                     { left, 676.0f, contentWidth, 16.0f },
-                     juce::Justification::centredLeft,
-                     theme::font (theme::Weight::regular, 10.5f, 0.02f),
-                     cream.withAlpha (0.55f));
-
     // ---- Post-amp FX: two separate minimal racks ----------------------------
     g.setColour (cream.withAlpha (0.14f));
     g.fillRect (left, 704.0f, contentWidth, 1.0f);
