@@ -12,6 +12,22 @@ namespace
     constexpr int sidePadding = 28;
     constexpr int selectorHeight = 380;
     constexpr int midiTop = 500;
+
+    // The JUCE selector right-aligns its labels against the combo column; a
+    // slightly smaller Rubik label font keeps a comfortable left margin on
+    // the 441 px drawer without narrowing the combo boxes.
+    void applyCompactSelectorFonts (juce::Component& component)
+    {
+        for (int i = 0; i < component.getNumChildComponents(); ++i)
+        {
+            auto* child = component.getChildComponent (i);
+
+            if (auto* label = dynamic_cast<juce::Label*> (child))
+                label->setFont (theme::font (theme::Weight::regular, 12.6f, 0.005f));
+
+            applyCompactSelectorFonts (*child);
+        }
+    }
 }
 
 SettingsPanel::SettingsPanel (AudioEngine& engineToUse)
@@ -23,6 +39,7 @@ SettingsPanel::SettingsPanel (AudioEngine& engineToUse)
     setMouseCursor (juce::MouseCursor::NormalCursor);
 
     addAndMakeVisible (selector);
+    applyCompactSelectorFonts (selector);
 
     midiCombo.setTooltip ("MIDI input used by the built-in virtual instruments (PIANO, S.PIANO, S.BASS)");
     midiCombo.onChange = [this]
@@ -66,6 +83,7 @@ SettingsPanel::~SettingsPanel()
 
 void SettingsPanel::refreshThemeColours()
 {
+    applyCompactSelectorFonts (selector);
     const auto cream = theme::light::cream;
     closeButton.setAccentColour (cream);
     closeButton.setWarmNeutralStyle (true);
@@ -76,6 +94,7 @@ void SettingsPanel::refreshThemeColours()
 
 void SettingsPanel::refreshMidiInputs()
 {
+    applyCompactSelectorFonts (selector);
     engine.refreshMidiInput();
     refreshMidiList();
     updateMidiStatus (true);
@@ -157,6 +176,9 @@ void SettingsPanel::timerCallback()
     if (now - lastDeviceSignatureMs >= 1000.0)
     {
         lastDeviceSignatureMs = now;
+        // The JUCE selector can rebuild its labels when the device type
+        // changes; keep the compact label font applied.
+        applyCompactSelectorFonts (selector);
         const auto signature = currentDeviceSignature();
 
         if (signature != lastDeviceSignature)
@@ -183,6 +205,7 @@ void SettingsPanel::resized()
                          contentWidth - refreshWidth - gap, 28);
     midiRefreshButton.setBounds (contentLeft + contentWidth - refreshWidth,
                                  midiTop + 42, refreshWidth, 28);
+    applyCompactSelectorFonts (selector);
 }
 
 void SettingsPanel::paint (juce::Graphics& g)
