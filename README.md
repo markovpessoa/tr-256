@@ -2172,6 +2172,8 @@ todas as pistas → soma no bus master + retorno do reverb (Freeverb com pré-de
 
 - **Setas de mover canal ajustadas - ao vivo**: em `TrackStrip::resized` as setinhas ficaram 2 px l?gicas mais baixas (topo em y=102, base em y=115, ainda acima dos knobs INPUT/HPF) e o espa?o entre elas aumentou de 4 para 10 px l?gicos (cada seta continua com 22x13 px, centralizadas sob o display de nome/entrada). No build Release o painel abriu com as setas mais pr?ximas da linha dos knobs e mais separadas entre si, sem sobreposi??o com o display de nome nem com os knobs; `--clips-selftest` passou (`OVERALL: OK`).
 
+- **Setas de mover canal mais baixas e na largura dos knobs - ao vivo**: em `TrackStrip::resized` o par de setas (22x13 px cada) desceu para o topo em y=105 (base y=118, 7 px abaixo do display de nome/entrada) e o vao entre elas passou para 64 px logicos, ficando com largura total de 108 px (da largura da fileira INPUT/HPF: as setas ficam sobre as laterais externas dos dois knobs, com a esquerda terminando no centro do INPUT e a direita comecando no centro do HPF), sem sobreposicao com os knobs. No build Release as setas apareceram mais baixas e bem afastadas sob o display em todos os canais, mantendo a seta apagada nas pontas; `--clips-selftest` passou (`OVERALL: OK`).
+
 ## Limitações conhecidas / ideias futuras
 - O simulador de amplificador (`AMP`) é um **insert por canal** minimalista e
   mono (duas saidas L/R iguais antes dos FX pos-amp), com dois racks pos-amp
