@@ -178,8 +178,6 @@ private:
     void setAmpPanelOpen (bool shouldOpen, int track = -1);
     void selectAmpTrack (int index);
     void trackSourceChanged (int index, int source);
-    void toggleInfoPanel();
-    void setInfoPanelOpen (bool shouldOpen);
     void handleLyricsChanged();
     void refreshProjectsPanel();
     void chooseLibraryFolder();
@@ -232,7 +230,6 @@ private:
     bool projectsPanelOpen { false };
     bool ampPanelOpen { false };
     int ampPanelTrack { 0 };
-    bool infoPanelOpen { false };
     static constexpr size_t maxHistoryEntries = 50;
     std::vector<HistoryEntry> undoHistory;
     std::vector<HistoryEntry> redoHistory;

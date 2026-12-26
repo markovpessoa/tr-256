@@ -164,24 +164,6 @@ namespace
         return {};
     }
 
-    juce::File externalBackplateFile (Skin skin)
-    {
-        const auto dir = externalSkinDirectory (skin);
-
-        if (dir == juce::File())
-            return {};
-
-        for (const auto* name : { "backplate.png", "traseira.png" })
-        {
-            const auto file = dir.getChildFile (name);
-
-            if (file.existsAsFile())
-                return file;
-        }
-
-        return {};
-    }
-
     juce::File externalButtonFile (Skin skin, int iconIndex, int stateIndex)
     {
         const auto dir = externalSkinDirectory (skin);
@@ -1305,37 +1287,6 @@ const juce::Image& lyricsPanelImage()
                 image = decodePng (assets_analog01::lyrics_panel_png, (size_t) assets_analog01::lyrics_panel_pngSize);
             else
                 image = decodePng (assets::lyrics_panel_png, (size_t) assets::lyrics_panel_pngSize);
-        }
-    }
-
-    return image;
-}
-
-const juce::Image& infoBackplate()
-{
-    static std::array<juce::Image, 2> images;
-    static int loadedGeneration = -1;
-
-    if (loadedGeneration != assetGeneration)
-    {
-        images.fill ({});
-        loadedGeneration = assetGeneration;
-    }
-
-    const auto skin = activeSkin();
-    auto& image = images[(size_t) skinIndex (skin)];
-
-    if (image.isNull())
-    {
-        if (auto external = externalBackplateFile (skin); external != juce::File())
-            image = decodeImageFile (external);
-
-        if (image.isNull())
-        {
-            if (skin == Skin::analog01)
-                image = decodePng (assets_analog01::backplate_png, (size_t) assets_analog01::backplate_pngSize);
-            else
-                image = decodePng (assets::backplate_png, (size_t) assets::backplate_pngSize);
         }
     }
 

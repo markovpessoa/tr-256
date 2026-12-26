@@ -341,18 +341,16 @@ Toolbar::Toolbar()
       lyricsButton ("Lyrics"),
       exportButton ("Export"),
       settingsButton ("Settings"),
-      infoButton ("Info"),
       undoButton ("Undo"),
       redoButton ("Redo"),
       metronomeButton ("Metronome"),
       metronomeVolumeKnob (juce::String(), toolbarStyle::controlAccent, 0.8f, false, false, 26.0f)
 {
     for (auto* b : { &monitorButton, &projectButton, &lyricsButton, &exportButton,
-                     &settingsButton, &infoButton, &undoButton, &redoButton, &metronomeButton })
+                     &settingsButton, &undoButton, &redoButton, &metronomeButton })
         addAndMakeVisible (*b);
 
     settingsButton.setTooltip ("Audio device and MIDI input settings");
-    infoButton.setTooltip ("Show the rear-panel guide and effect parameter reference");
     lyricsButton.setTooltip ("Open the lyrics and notes side panel");
     undoButton.setTooltip ("Undo last edit (Ctrl+Z)");
     redoButton.setTooltip ("Redo undone edit (Ctrl+Shift+Z / Ctrl+Y)");
@@ -382,7 +380,6 @@ Toolbar::Toolbar()
     lyricsButton.onClick = [this] { if (onLyricsToggled != nullptr) onLyricsToggled(); };
     exportButton.onClick = [this] { if (onExport != nullptr) onExport(); };
     settingsButton.onClick = [this] { if (onSettings != nullptr) onSettings(); };
-    infoButton.onClick = [this] { if (onInfoToggled != nullptr) onInfoToggled(); };
     undoButton.onClick = [this] { if (onUndo != nullptr) onUndo(); };
     redoButton.onClick = [this] { if (onRedo != nullptr) onRedo(); };
     metronomeButton.onClick = [this] { if (onMetronomeToggled != nullptr) onMetronomeToggled(); };
@@ -392,11 +389,6 @@ Toolbar::Toolbar()
 void Toolbar::setLyricsPanelOpen (bool open)
 {
     lyricsButton.setToggled (open);
-}
-
-void Toolbar::setInfoPanelOpen (bool open)
-{
-    infoButton.setToggled (open);
 }
 
 void Toolbar::setUndoRedoEnabled (bool canUndo, bool canRedo)
@@ -500,9 +492,9 @@ void Toolbar::resized()
     const int y = (getHeight() - h) / 2;
     int x = getWidth() - sideMargin;
 
-    // Right group: SETTINGS, INFO, EXPORT, PROJECT, LYRICS, MONITOR, REDO, UNDO
+    // Right group: SETTINGS, EXPORT, PROJECT, LYRICS, MONITOR, REDO, UNDO
     // (right to left).
-    ToolbarButton* order[8] = { &settingsButton, &infoButton, &exportButton, &projectButton,
+    ToolbarButton* order[7] = { &settingsButton, &exportButton, &projectButton,
                                 &lyricsButton, &monitorButton,
                                 &redoButton, &undoButton };
 
@@ -567,7 +559,6 @@ void Toolbar::paint (juce::Graphics& g)
     for (auto* comp : { (juce::Component*) &monitorButton, (juce::Component*) &projectButton,
                         (juce::Component*) &lyricsButton,
                         (juce::Component*) &exportButton, (juce::Component*) &settingsButton,
-                        (juce::Component*) &infoButton,
                         (juce::Component*) &undoButton, (juce::Component*) &redoButton,
                         (juce::Component*) &metronomeButton,
                         (juce::Component*) &bpmControl, (juce::Component*) &metronomeVolumeKnob })

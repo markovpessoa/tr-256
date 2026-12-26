@@ -49,7 +49,6 @@ juce_add_binary_data(SeisData
         assets/transport-sounds/roll.wav
         assets/icon/seisicon.png
         assets/ui3d/faceplate.png
-        assets/ui3d/backplate.png
         assets/ui3d/lyrics_panel.png
         assets/ui3d/fader.png
         assets/ui3d/rew_inactive.png
@@ -83,7 +82,6 @@ juce_add_binary_data(SeisDataAnalog01
     NAMESPACE seis::assets_analog01
     SOURCES
         assets/ui3d-Analog_01/faceplate.png
-        assets/ui3d-Analog_01/backplate.png
         assets/ui3d-Analog_01/areas_clique.svg
         assets/ui3d-Analog_01/lyrics_panel.png
         assets/ui3d-Analog_01/fader.png
@@ -204,7 +202,6 @@ set(SEIS_SOURCES
     Source/UI/AmpPanel.cpp
     Source/UI/AudioSettingsWindow.cpp
     Source/UI/DeckPanel.cpp
-    Source/UI/InfoPanel.cpp
     Source/UI/LookAndFeel.cpp
     Source/UI/LyricsPanel.cpp
     Source/UI/MasterStrip.cpp

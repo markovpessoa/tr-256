@@ -11,7 +11,7 @@ VUs, contador, waveform, transporte e retorno de reverb.
 
 A interface usa o tema **Analog_01** (`assets/ui3d-Analog_01` como fallback embutido, pasta externa `skins/Analog_01`): console escuro em carvão com knobs 3D coloridos (pastas de cor x 100 quadros, 75x74 px, posicionados pelo `areas_clique.svg`), faders dos canais pelo `fader-path-ch1..6` do mesmo SVG, medidor **Bus Comp** estilo SSL com agulha no compressor do master, master com **GAIN OUT** (knob azul), medidores **OUT** (saída estéreo) e **GR** (limiter gain reduction) e **MONITOR OUT** (knob grande azul de 125x125 px, `Knob-azul-grande`), janelas e medidores em recessos escuros, displays de nome de pista em **verde de display antigo**, waveform em **marrom claro** (`#c4a484`), contador de tempo em **vermelho**, medidores de LED no esquema clássico **verde / amarelo / vermelho**, cap de fader próprio e botões de transporte/comp-meter próprios; a barra de título Windows fica **cinza escuro**.
 
-O tema **Light** foi temporariamente retirado da aplicação para ser refeito depois: não existe mais a opção `LIGHT` no SETTINGS, o seletor de skin foi removido, `--skin` (inclusive `--skin light`) sempre abre no Analog_01 e `skin.txt` é ignorado. Os assets antigos (`assets/ui3d`, `export_ui-def`) e o código dormente continuam no repositório apenas como referência até o Light ser refeito.
+O tema **Light** foi temporariamente retirado da aplicação para ser refeito depois: não existe mais a opção `LIGHT` no SETTINGS, o seletor de skin foi removido, `--skin` (inclusive `--skin light`) sempre abre no Analog_01 e `skin.txt` é ignorado. Os assets antigos (`assets/ui3d`, `export_ui-def`) e o código dormente continuam no repositório apenas como referência até o Light ser refeito. O painel **INFO** (botão na barra superior, traseira ilustrada/guia e atalho `Esc`) também foi removido, junto com os assets `backplate.png`.
 
 ![Interface do Seis - tema Analog_01](preview-Analog_01.png)
 
@@ -982,7 +982,6 @@ a 1 brilhante; damping do Freeverb), no painel **em cima do master**.
 - **Ctrl+Shift+Z** / **Ctrl+Y** — refaz a edição desfeita.
 - **F5** — recarrega os assets do skin ativo das pastas externas
   `skins/Analog_01` (Light desativado) sem reiniciar o app.
-- **Esc** — fecha o painel **INFO** (parte traseira/guia) quando aberto.
 - **Alt** (durante o arraste de um clipe) — desliga temporariamente o snap do
   GRID para posicionar/aparar livremente.
 - Atalhos são ignorados enquanto o nome de uma pista está sendo editado.
@@ -1164,26 +1163,6 @@ a 1 brilhante; damping do Freeverb), no painel **em cima do master**.
 - `Seis.exe --project-folder "D:\pasta\do\projeto"` abre uma pasta de projeto
   específica apenas nesta sessão, sem alterar o último projeto lembrado (útil
   para testes isolados ou uso portátil).
-
-### Painel INFO (parte traseira e guia)
-
-O pequeno botão **INFO** na barra superior (entre `EXPORT` e `SETTINGS`) vira o
-console e mostra a **parte traseira ilustrada do SEIS S-6** (imagem 1820×1080
-por skin, `assets/ui3d/backplate.png` e `assets/ui3d-Analog_01/backplate.png`,
-com versão externa opcional `skins/<skin>/backplate.png` ou `traseira.png`):
-painel metálico com parafusos, grade de ventilação, entrada IEC de força,
-fusível, chave power, placa de série e conectores **INPUT 1/2** (combo),
-**MASTER OUT L/R** (XLR), **MONITOR OUT L/R** (TRS), **USB MIDI** e **MIDI IN**.
-
-No centro da traseira, sobre a placa de serviço, o app desenha um **guia de
-referência** em três colunas (texto em inglês, cores acompanham o skin e o
-`colors.json`): parâmetros do canal (INPUT, HI-PASS, HIGH/MID/LOW, COMP,
-REVERB, PAN/FADER), master e reverb (MASTER EQ/COMP, SAT, GAIN OUT/FADER,
-LIMITER, MONITOR OUT, LEVEL/TIME/PRE-DELAY/TONE) e gravação/waveform
-(TRANSPORT, takes não destrutivas, punch, WAVEFORM/TRIM, CLIPS e arquivos).
-O botão **CLOSE** ou **Esc** fecha e volta ao console; clicar **INFO** de novo
-também fecha. O painel é só visual (não altera áudio, transporte, projeto nem
-`.rec`), e abri-lo fecha os painéis laterais abertos.
 
 ### Arquivo de cores do skin (`colors.json`)
 
@@ -1421,12 +1400,10 @@ assets/
   icon/seisicon-1024.png              fonte rasterizada do ícone (1024x1024, carretel laranja sobre tile escuro)
   icon/Seis.rc                        recurso Windows IDI_SEIS_ICON do executável/Explorer
   ui3d/faceplate.png                 fundo 3D completo do Blender (1820x1080, sem recorte)
-  ui3d/backplate.png                 parte traseira ilustrada do skin Light (1820x1080, fundo do painel INFO)
   ui3d/fader.png                     cap 3D do fader (63x89, de export_ui-def/Fader/Fader_0162.png com alfa)
   ui3d/tape/Tape_0001..0139.png      139 quadros da animação dos carretéis (628x391, embutidos como RCDATA)
   ui3d/{rew,stop,play,pause,ffw,rec}_{inactive,pressed,active}.png  estados das teclas 3D do skin Light
   ui3d-Analog_01/faceplate.png       fundo 3D atual do skin Analog_01 (1820x1080, cópia do background_completo.png externo)
-  ui3d-Analog_01/backplate.png       parte traseira ilustrada do skin Analog_01 (1820x1080, fundo do painel INFO)
   ui3d-Analog_01/areas_clique.svg    mapeamento SVG atual do Analog_01 embutido como fallback
   ui3d-Analog_01/fader.png           cap 3D do fader Analog_01 (56x80, de Fader/Fader_0162.png com alfa)
   ui3d-Analog_01/tape/Tape_0001..0139.png  139 quadros legados da animação dos carretéis (RCDATA IDs 7000+)
@@ -1461,15 +1438,14 @@ Source/
     Transport.h
   UI/
     Theme.h/.cpp                     paleta escura dos paineis + paleta clara do redesign (metal, tinta, visor laranja) e acentos com contraste em superficie clara; cores mutaveis em runtime e loader de `colors.json` (secoes `colours`/`light`/`dark`, hex `#RGB`/`#RRGGBB`/`#AARRGGBB`) com reset para os padroes e fallback de chaves/arquivo invalido
-    Skin3D.h/.cpp                    canvas 1820x1080 (+441 do painel lateral quando aberto), coordenadas dos layouts Light (zigue-zague) e Analog_01 (knobs 3D atuais: `areas_clique.svg` externo ou embutido + pastas de cor lidas de `Cores dos knobs.txt`, incluindo `Knob-azul-grande` 125×125 mapeado de 0003..0101, faders pelo `fader-path-ch1..6`/`fader-path-master`, medidor Bus Comp `bus-comp-screen`/`bus-comp-center`, display `Limiter Gain reduction`, telas/pivôs dos VUs `UV-L`/`UV-R`/`VU-center-L/R`, pivôs reais dos sprites 75×74/125×125), skin fixo Analog_01 (Light dormente; setActiveSkin forca Analog_01), recarga de `colors.json` do skin em `setActiveSkin`/`reloadExternalAssets` (F5), carga das imagens embutidas (2 faceplates, 2 backplates do INFO, SVG do Analog_01, painel lateral Painel-lateral.png de cada skin, caps, botões, tape, knobs/comp-meter) com sprites transparentes e separação dos recursos RCDATA
+    Skin3D.h/.cpp                    canvas 1820x1080 (+441 do painel lateral quando aberto), coordenadas dos layouts Light (zigue-zague) e Analog_01 (knobs 3D atuais: `areas_clique.svg` externo ou embutido + pastas de cor lidas de `Cores dos knobs.txt`, incluindo `Knob-azul-grande` 125×125 mapeado de 0003..0101, faders pelo `fader-path-ch1..6`/`fader-path-master`, medidor Bus Comp `bus-comp-screen`/`bus-comp-center`, display `Limiter Gain reduction`, telas/pivôs dos VUs `UV-L`/`UV-R`/`VU-center-L/R`, pivôs reais dos sprites 75×74/125×125), skin fixo Analog_01 (Light dormente; setActiveSkin forca Analog_01), recarga de `colors.json` do skin em `setActiveSkin`/`reloadExternalAssets` (F5), carga das imagens embutidas (2 faceplates, SVG do Analog_01, painel lateral Painel-lateral.png de cada skin, caps, botões, tape, knobs/comp-meter) com sprites transparentes e separação dos recursos RCDATA
     Widgets.h/.cpp                   Knob (Light: traço curto em grafite; Analog_01: quadro da sequência exportada de 100 imagens conforme o valor), Fader com cap 3D (geometria por skin e curso opcional pelo `fader-path-*`), BusCompMeter (agulha do medidor Bus Comp do master Analog_01, recortada por `bus-comp-screen` e pivotada em `bus-comp-center`, 0..20 dB calibrada pelos ticks impressos 0/4/8/12/16/20 dB), LimiterGrMeter (barra vertical de 12 LEDs vermelhos, 0..12 dB, acendendo de cima para baixo no display `GR` do limiter), OutputMeter (medidor de saída estéreo L/R de duas colunas × 12 segmentos verde/amarelo/vermelho na fenda `output meter` do Analog_01), LedMeter (laranja no Light; verde/amarelo/vermelho no Analog_01), GrLeds (4 pontos no Light/master legado; sequência comp-meter de 30 quadros nos canais Analog_01 calibrada em 3/6/10/14/20 dB), MarkerButton (pílula escura sobre laranja, contorno dark ou estilo neutro creme/cinza nos painéis laterais), MiniToggleButton, EqInButton (sprites externos `Eq-in-button` para ligar/desligar o EQ de 3 bandas por pista), InlineName, InputBadge (azul escurecido no Light / verde de display no Analog_01; dropdown de fonte: chevron, menu INPUTS/INSTRUMENTS/DRUMS/AMPS com dicas de notas GM e unica opcao AMP insert (tipo no AmpPanel), item marcado)
     TrackStrip.h/.cpp                overlay da pista sobre a coluna 3D (8 knobs por skin, fader 698..916 ou `fader-path-chN` do SVG limitando o centro do cap, medidor no recesso claro de 18 px, M/S/rec nos 3 recessos medidos, botão Eq IN no Bounds X=88,Y=324, numero da pista em quadrado arredondado 18x18 com a cor do clipe (`skin3d::clipColourForTrack`), nome/entrada mapeados por `trackNameBounds` do SVG/fundo, medidor de compressor no Analog_01; no Analog_01 usa os sprites novos `ch-rec/mute/solo-button` externos ou embutidos alinhados ao fundo atual, trilhos/botões/medidores próprios do export)
     MasterStrip.h/.cpp               overlay do master 3D (Light: HIGH/MID/LOW/COMP/SAT, 4 LEDs de GR, fader e 2 medidores L/R; Analog_01 atual: COMP/LOW/HIGH/SAT com medidor Bus Comp `BusCompMeter`, GAIN OUT ligado ao `fader`, monitorOut no knob grande `Knob-azul-grande`, medidor de saída estéreo `OutputMeter` na fenda `output meter`, display GR do limiter com `LimiterGrMeter` de cima para baixo, MID/fader/medidores L/R antigos ocultos quando o SVG indica o layout novo)
     ReverbPanel.h/.cpp               overlay do reverb 3D (LEVEL/TIME/PRE-DELAY/TONE)
     DeckPanel.h/.cpp                 ReelPanel (quadros Tape_XXXX.png; PLAY/REC ~200°/s, REW/FFW segurados aceleram para 720°/s inclusive no PLAY e param no limite), VuPanel (agulha recortada pela caixa `UV-L`/`UV-R` e pivotada em `VU-center-L/R`), CounterPanel (dígitos), TransportButton 3D (REW/STOP/PLAY/PAUSE/FFW/REC em X/Y do export_ui, STOP 103 px)
     WaveformPanel.h/.cpp             visor full-width (1702x86): waveform em tinta escura no Light e marrom claro (`#c4a484`) no Analog_01, zoom horizontal pela roda do mouse e pan arrastando com o botão do meio (duplo clique restaura a visão completa), knob de zoom vertical (0,25x..4x, puramente visual) ao lado do GRID habilitado somente em Solo (valor persistido globalmente em `%APPDATA%\Seis\waveform-zoom.txt` pelo MainComponent), botão GRID que mostra o grid de compassos e liga/desliga o snap junto, botão `[--]` entre IN e OUT que dá zoom para encaixar o intervalo IN..OUT no display com zoom/pan limitados ao trecho (restaura a visão anterior ao desligar; preferência persistida em `%APPDATA%\Seis\waveform-view.txt` pelo MainComponent), faixas de clipes no Solo (linhas empilhadas por camada; arrastar corpo para mover, laterais para aparar, fatiar no playhead, duplicar, deletar; snap ao grid quando GRID ativo), marcadores e botões GRID/IN/[--]/OUT/PUNCH IN/PUNCH OUT com cores por skin
-    Toolbar.h/.cpp                   barra de comandos sobreposta à top-bar do render (projeto, status, METRÔNOMO + volume + LEDs de tempo + BPM, UNDO/REDO, MONITOR/LYRICS/PROJECT/EXPORT/INFO/SETTINGS): botões e pílula de BPM preenchidos em cinza claro com texto cinza escuro e destaque/estado ativo apenas em tons de cinza (contorno escuro espesso, sem cores accent; volume e pontos de batida neutros); textos diretos da barra em cinza muito claro no Analog_01 e em grafite no Light
-    InfoPanel.h/.cpp                 painel INFO de tela cheia (parte traseira do dispositivo + guia de operacao/parametros em 3 colunas; imagem de fundo por skin com override externo, botao CLOSE, fecha com Esc/INFO, puramente visual)
+    Toolbar.h/.cpp                   barra de comandos sobreposta à top-bar do render (projeto, status, METRÔNOMO + volume + LEDs de tempo + BPM, UNDO/REDO, MONITOR/LYRICS/PROJECT/EXPORT/SETTINGS): botões e pílula de BPM preenchidos em cinza claro com texto cinza escuro e destaque/estado ativo apenas em tons de cinza (contorno escuro espesso, sem cores accent; volume e pontos de batida neutros); textos diretos da barra em cinza muito claro no Analog_01 e em grafite no Light
     ProjectsPanel.h/.cpp             painel lateral direito real (441x1080, mesma arte Painel-lateral.png do skin ativo) da biblioteca de projetos com paleta neutra creme/cinza (sem azul): CURRENT PROJECT, caminho da pasta-base, CHANGE FOLDER/REFRESH, lista de projetos clicável com OPEN, RENAME (diálogo com nome atual; renomeia pasta e `.rec` e atualiza o projeto aberto) e DELETE por linha (confirmação move a pasta para Backups; o projeto aberto abre o próximo), campo de nome + NEW PROJECT, status, X (mutuamente exclusivo com LyricsPanel; alterna sem redimensionar a janela)
     LyricsPanel.h/.cpp               painel lateral direito real (441x1080, arte Painel-lateral.png do skin ativo) com um único editor multilinha em creme (sem azul; seleção/foco creme quente) para letras e anotações, contagem de caracteres, X para fechar e salvamento automático no campo `lyrics` do `.rec`
     AmpPanel.h/.cpp                  painel lateral AMP SIMULATOR (441x1080, arte Painel-lateral, cabecote vetorial, abas CH 1..6, seletor de modelo CLEAN/CRUNCH/LEAD/BASS, knobs GAIN/BASS/MID/TREBLE/PRESENCE/MASTER, IN1/IN2/CAB/BYPASS, valores por canal no .rec e undo/redo)
@@ -1990,6 +1966,8 @@ todas as pistas → soma no bus master + retorno do reverb (Freeverb com pré-de
 
 
 - **Tema Light retirado temporariamente (Analog_01 fixo) - verificação ao vivo**: no build Release, `Seis.exe --allow-multiple --skin light --project-folder <temp>` abriu direto no tema **Analog_01** (fundo escuro, knob/faders/badges escuros e waveform marrom), ou seja, `--skin light` foi aceito mas ignorado. O botão **SETTINGS** abriu a janela sem a seção **INTERFACE SKIN** (sem botões `LIGHT`/`ANALOG_01`): ficaram apenas `SETTINGS`, driver/dispositivo/canais/sample rate/buffer, a seção **MIDI INPUT** e `CLOSE`, com o layout preenchido corretamente. No código, `currentSkin` inicia em `Analog_01`, `setActiveSkin` força `Analog_01`, `readPersistedSkin` ignora `skin.txt` (inclusive `light`) e `persistSkin` grava `Analog_01`; `AudioSettingsWindow` não recebe mais callbacks de skin e `MainComponent::setSkin`/`onSkinChanged` foram removidos. O projeto temporário e os arquivos de áudio não foram alterados; `--amp-selftest` e `--clips-selftest` passaram (`OVERALL: OK`). Os assets Light e os ramos de desenho dormentes permanecem no repositório para a reconstrução posterior do tema.
+
+- **Painel INFO removido - verificação ao vivo**: o botão **INFO** sumiu da barra superior (a direita ficou `UNDO/REDO`, `MONITOR`, `LYRICS`, `PROJECT`, `EXPORT`, `SETTINGS`); o console abriu normal no Analog_01 em projeto temporário, sem painel traseiro/guia e sem atalho `Esc` para INFO. `InfoPanel.h/.cpp`, `MainComponent::toggleInfoPanel/setInfoPanelOpen/infoPanelOpen`, `Toolbar::infoButton/onInfoToggled/setInfoPanelOpen` e `skin3d::infoBackplate` foram removidos; os assets `assets/ui3d/backplate.png` e `assets/ui3d-Analog_01/backplate.png` saíram do repositório e do BinaryData. Build Release OK; `--amp-selftest` e `--clips-selftest` passaram (`OVERALL: OK`).
 
 ## Limitações conhecidas / ideias futuras
 - O simulador de amplificador (`AMP`) é um **insert por canal** minimalista e
