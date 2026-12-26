@@ -192,6 +192,7 @@ private:
     void setProjectsPanelOpen (bool shouldOpen);
     void toggleLyricsPanel();
     void setLyricsPanelOpen (bool shouldOpen);
+    void toggleAmpPanel();
     void setAmpPanelOpen (bool shouldOpen, int track = -1);
     void selectAmpTrack (int index);
     void trackSourceChanged (int index, int source);

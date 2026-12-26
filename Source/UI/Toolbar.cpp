@@ -442,6 +442,7 @@ void BpmControl::mouseExit (const juce::MouseEvent&)
 
 Toolbar::Toolbar()
     : monitorButton ("Monitor"),
+      ampButton ("Amp"),
       projectButton ("Project"),
       lyricsButton ("Lyrics"),
       exportButton ("Export"),
@@ -451,10 +452,11 @@ Toolbar::Toolbar()
       metronomeButton ("Metronome"),
       metronomeVolumeKnob (juce::String(), toolbarStyle::controlAccent, 0.8f, false, false, 26.0f)
 {
-    for (auto* b : { &monitorButton, &projectButton, &lyricsButton, &exportButton,
+    for (auto* b : { &monitorButton, &ampButton, &projectButton, &lyricsButton, &exportButton,
                      &settingsButton, &undoButton, &redoButton, &metronomeButton })
         addAndMakeVisible (*b);
 
+    ampButton.setTooltip ("Open the amp simulator panel for the selected channel");
     settingsButton.setTooltip ("Open the audio device and MIDI settings panel");
     lyricsButton.setTooltip ("Open the lyrics and notes side panel");
     exportButton.setTooltip ("Open the export panel (Mix / Stems)");
@@ -484,6 +486,7 @@ Toolbar::Toolbar()
 
     projectButton.onClick = [this] { if (onChooseProject != nullptr) onChooseProject(); };
     lyricsButton.onClick = [this] { if (onLyricsToggled != nullptr) onLyricsToggled(); };
+    ampButton.onClick = [this] { if (onAmpToggled != nullptr) onAmpToggled(); };
     exportButton.onClick = [this] { if (onExport != nullptr) onExport(); };
     settingsButton.onClick = [this] { if (onSettings != nullptr) onSettings(); };
     undoButton.onClick = [this] { if (onUndo != nullptr) onUndo(); };
@@ -505,6 +508,11 @@ void Toolbar::setSettingsPanelOpen (bool open)
 void Toolbar::setExportPanelOpen (bool open)
 {
     exportButton.setToggled (open);
+}
+
+void Toolbar::setAmpPanelOpen (bool open)
+{
+    ampButton.setToggled (open);
 }
 
 void Toolbar::setUndoRedoEnabled (bool canUndo, bool canRedo)
@@ -608,10 +616,10 @@ void Toolbar::resized()
     const int y = (getHeight() - h) / 2;
     int x = getWidth() - sideMargin;
 
-    // Right group: SETTINGS, EXPORT, PROJECT, LYRICS, MONITOR, REDO, UNDO
+    // Right group: SETTINGS, EXPORT, PROJECT, LYRICS, AMP, MONITOR, REDO, UNDO
     // (right to left).
-    ToolbarButton* order[7] = { &settingsButton, &exportButton, &projectButton,
-                                &lyricsButton, &monitorButton,
+    ToolbarButton* order[8] = { &settingsButton, &exportButton, &projectButton,
+                                &lyricsButton, &ampButton, &monitorButton,
                                 &redoButton, &undoButton };
 
     for (auto* b : order)
@@ -672,7 +680,8 @@ void Toolbar::paint (juce::Graphics& g)
     // Status message (between the project block and the controls).
     int controlsLeft = getWidth();
 
-    for (auto* comp : { (juce::Component*) &monitorButton, (juce::Component*) &projectButton,
+    for (auto* comp : { (juce::Component*) &monitorButton, (juce::Component*) &ampButton,
+                        (juce::Component*) &projectButton,
                         (juce::Component*) &lyricsButton,
                         (juce::Component*) &exportButton, (juce::Component*) &settingsButton,
                         (juce::Component*) &undoButton, (juce::Component*) &redoButton,

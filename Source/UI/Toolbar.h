@@ -116,11 +116,13 @@ public:
     void setLyricsPanelOpen (bool open);
     void setSettingsPanelOpen (bool open);
     void setExportPanelOpen (bool open);
+    void setAmpPanelOpen (bool open);
     void setUndoRedoEnabled (bool canUndo, bool canRedo);
 
     std::function<void()> onChooseProject;
     std::function<void()> onLyricsToggled;
     std::function<void()> onExport;
+    std::function<void()> onAmpToggled;
     std::function<void()> onSettings;
     std::function<void()> onMonitorToggled;
     std::function<void()> onMetronomeToggled;
@@ -134,6 +136,7 @@ public:
 
 private:
     ToolbarButton monitorButton;
+    ToolbarButton ampButton;
     ToolbarButton projectButton;
     ToolbarButton lyricsButton;
     ToolbarButton exportButton;

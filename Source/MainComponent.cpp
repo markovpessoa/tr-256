@@ -376,6 +376,7 @@ public:
         toolbar.onChooseProject = [this] { owner.toggleProjectsPanel(); };
         toolbar.onLyricsToggled = [this] { owner.toggleLyricsPanel(); };
         toolbar.onExport = [this] { owner.toggleExportPanel(); };
+        toolbar.onAmpToggled = [this] { owner.toggleAmpPanel(); };
         toolbar.onSettings = [this] { owner.toggleSettingsPanel(); };
         toolbar.onMonitorToggled = [this] { owner.monitorToggled(); };
         toolbar.onMetronomeToggled = [this] { owner.metronomeToggled(); };
@@ -3372,6 +3373,7 @@ void MainComponent::setProjectsPanelOpen (bool shouldOpen)
     {
         ampPanelOpen = false;
         stage->ampPanel.setVisible (false);
+        stage->toolbar.setAmpPanelOpen (false);
     }
 
     if (shouldOpen && settingsPanelOpen)
@@ -3437,6 +3439,7 @@ void MainComponent::setLyricsPanelOpen (bool shouldOpen)
     {
         ampPanelOpen = false;
         stage->ampPanel.setVisible (false);
+        stage->toolbar.setAmpPanelOpen (false);
     }
 
     if (shouldOpen && settingsPanelOpen)
@@ -3480,6 +3483,14 @@ void MainComponent::setLyricsPanelOpen (bool shouldOpen)
         grabKeyboardFocus();
 }
 
+void MainComponent::toggleAmpPanel()
+{
+    if (mode != Mode::live || stage == nullptr)
+        return;
+
+    setAmpPanelOpen (! ampPanelOpen, ampPanelTrack);
+}
+
 void MainComponent::setAmpPanelOpen (bool shouldOpen, int track)
 {
     if (mode != Mode::live || stage == nullptr)
@@ -3496,6 +3507,7 @@ void MainComponent::setAmpPanelOpen (bool shouldOpen, int track)
             stage->ampPanel.toFront (false);
         }
 
+        stage->toolbar.setAmpPanelOpen (ampPanelOpen);
         return;
     }
 
@@ -3533,6 +3545,7 @@ void MainComponent::setAmpPanelOpen (bool shouldOpen, int track)
     }
 
     ampPanelOpen = shouldOpen;
+    stage->toolbar.setAmpPanelOpen (shouldOpen);
 
     if (shouldOpen)
     {
@@ -3692,6 +3705,7 @@ void MainComponent::setSettingsPanelOpen (bool shouldOpen)
         {
             ampPanelOpen = false;
             stage->ampPanel.setVisible (false);
+            stage->toolbar.setAmpPanelOpen (false);
         }
 
         if (exportPanelOpen)
@@ -4437,6 +4451,7 @@ void MainComponent::setExportPanelOpen (bool shouldOpen)
         {
             ampPanelOpen = false;
             stage->ampPanel.setVisible (false);
+            stage->toolbar.setAmpPanelOpen (false);
         }
 
         if (settingsPanelOpen)
