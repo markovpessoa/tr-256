@@ -789,7 +789,7 @@ void TrackStrip::resized()
     // and sitting in the gap above the INPUT/HPF knobs.
     const float arrowW = 22.0f;
     const float arrowH = 13.0f;
-    const float arrowGap = 64.0f;
+    const float arrowGap = 48.0f;
     const float arrowY = winY + winH + 7.0f;
     const float arrowCentre = winX + winW * 0.5f;
 
