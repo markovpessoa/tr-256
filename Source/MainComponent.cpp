@@ -478,6 +478,12 @@ bool MainComponent::keyPressed (const juce::KeyPress& key)
         return true;
     }
 
+    if (code == juce::KeyPress::escapeKey)
+    {
+        handleStop();
+        return true;
+    }
+
     if (code == juce::KeyPress::deleteKey || code == juce::KeyPress::backspaceKey)
     {
         if (stage != nullptr && stage->waveform.deleteSelectedClip())
@@ -520,6 +526,32 @@ bool MainComponent::keyPressed (const juce::KeyPress& key)
     }
 
     const auto character = key.getTextCharacter();
+
+    // Number keys 1..6 toggle the REC arm state of the matching channel
+    // (same effect as clicking its GRAVAR button; activation is not undoable).
+    if (! mods.isCommandDown() && ! mods.isAltDown()
+        && character >= '1' && character <= '6')
+    {
+        const int track = (int) character - (int) '1';
+
+        if (track >= 0 && track < numTracks
+            && ! numberKeyHeld[(size_t) track])
+        {
+            numberKeyHeld[(size_t) track] = true;
+
+            if (stage != nullptr
+                && engine.getTransportState() != TransportState::recording)
+            {
+                auto& armed = parameters.tracks[(size_t) track].armed;
+                const bool newState = ! armed.load (std::memory_order_relaxed);
+                armed.store (newState, std::memory_order_relaxed);
+                stage->strips[(size_t) track]->setArmed (newState);
+                parametersToggled();
+            }
+        }
+
+        return true;
+    }
 
     if (! mods.isCommandDown() && ! mods.isAltDown()
         && (character == 'c' || character == 'C'))
@@ -601,6 +633,16 @@ bool MainComponent::keyStateChanged (bool)
         handled = true;
     }
 
+    for (int track = 0; track < numTracks; ++track)
+    {
+        if (numberKeyHeld[(size_t) track]
+            && ! juce::KeyPress::isKeyCurrentlyDown ('1' + track))
+        {
+            numberKeyHeld[(size_t) track] = false;
+            handled = true;
+        }
+    }
+
     if (rewKeyHeld && ! juce::KeyPress::isKeyCurrentlyDown (juce::KeyPress::leftKey))
     {
         rewKeyHeld = false;
@@ -642,6 +684,7 @@ void MainComponent::releaseAllHeldInputs()
     }
 
     cKeyHeld = false;
+    numberKeyHeld.fill (false);
 
     if (rewKeyHeld)
     {

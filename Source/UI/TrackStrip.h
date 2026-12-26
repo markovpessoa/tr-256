@@ -22,6 +22,7 @@ public:
     void syncFromParameters();
 
     void setName (const juce::String& name);
+    void setArmed (bool armed);
     void setArmEnabled (bool shouldEnable);
     void setMeters (float peakLinear, float reductionDb, float dt);
     void applySkin();

@@ -966,6 +966,12 @@ a 1 brilhante; damping do Freeverb), no painel **em cima do master**.
 
 ### Atalhos de teclado (janela principal)
 
+- **Esc** - STOP (para o transporte e volta o contador a 00:00:00; durante a
+  gravação finaliza e salva a take, como o botão STOP).
+- **1..6** - arma/desarma a pista correspondente (1 = pista 1 ... 6 = pista 6),
+  mesmo efeito do botão GRAVAR; pressionar de novo desarma, tecla segurada não
+  alterna repetidamente e a ativação não entra no undo/redo (ignorada durante a
+  gravação para não alterar a take em andamento).
 - **Espaço** — play/pause; durante a gravação, finaliza a gravação.
 - **R** — inicia/encerra a gravação (precisa de pista armada).
 - **C** — liga/desliga o metrônomo (mesmo efeito do botão METRÔNOMO; não entra
@@ -1970,6 +1976,8 @@ todas as pistas → soma no bus master + retorno do reverb (Freeverb com pré-de
 - **Painel INFO removido - verificação ao vivo**: o botão **INFO** sumiu da barra superior (a direita ficou `UNDO/REDO`, `MONITOR`, `LYRICS`, `PROJECT`, `EXPORT`, `SETTINGS`); o console abriu normal no Analog_01 em projeto temporário, sem painel traseiro/guia e sem atalho `Esc` para INFO. `InfoPanel.h/.cpp`, `MainComponent::toggleInfoPanel/setInfoPanelOpen/infoPanelOpen`, `Toolbar::infoButton/onInfoToggled/setInfoPanelOpen` e `skin3d::infoBackplate` foram removidos; os assets `assets/ui3d/backplate.png` e `assets/ui3d-Analog_01/backplate.png` saíram do repositório e do BinaryData. Build Release OK; `--amp-selftest` e `--clips-selftest` passaram (`OVERALL: OK`).
 
 - **Menu de contexto da pista na posição do clique**: `MainComponent::trackContextMenu` deixou de ancorar o popup na faixa inteira da pista (`withTargetComponent(stage->strips[index])`, que abria o menu no canto inferior esquerdo) e passou a usar `withTargetScreenArea` na posição atual do mouse (`Desktop::getMousePosition()`) com direção preferida para baixo e altura padrão de 21 px. No build Release, clicar com o botão direito no nome da pista 1 em projeto temporário abriu o menu (`Import WAV into this track...`, `Clear track`, `Amp simulator panel`) imediatamente abaixo do cursor, junto ao nome da pista, em vez do rodapé do console; o restante do layout e os itens do menu não mudaram. `--amp-selftest` e `--clips-selftest` passaram (`OVERALL: OK`).
+
+- **Atalhos de teclado `Esc` (STOP) e `1`..`6` (armar canais) - ao vivo**: no build Release em projeto temporário, pressionar `1` deixou o botão GRAVAR da pista 1 aceso (armada); pressionar `1` de novo desarmou; pressionar `2`, `3`, `4`, `5` e `6` armou cada pista correspondente (pistas 2-6 acesas, pista 1 apagada). Com a pista 1 armada, `Espaço` iniciou o PLAY e o contador avançou; pressionar `Esc` parou o transporte e voltou o contador para `00:00:00` (mesmo caminho do botão STOP, incluindo finalização de take em gravação). As teclas de armamento usam debounce por tecla segurada (não alternam em auto-repeat), não geram passo de undo/redo e são ignoradas durante a gravação. `--amp-selftest` e `--clips-selftest` passaram (`OVERALL: OK`).
 
 ## Limitações conhecidas / ideias futuras
 - O simulador de amplificador (`AMP`) é um **insert por canal** minimalista e

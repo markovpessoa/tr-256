@@ -208,6 +208,11 @@ void TrackStrip::setName (const juce::String& name)
     nameLabel.setNameText (name);
 }
 
+void TrackStrip::setArmed (bool armed)
+{
+    armButton.setToggled (armed);
+}
+
 void TrackStrip::setArmEnabled (bool shouldEnable)
 {
     armButton.setEnabled (shouldEnable);
