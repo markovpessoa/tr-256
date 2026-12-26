@@ -69,6 +69,7 @@ namespace
         o->setProperty ("ampMaster", s.ampMaster);
         o->setProperty ("ampCab", s.ampCab);
         o->setProperty ("ampBypass", s.ampBypass);
+        o->setProperty ("ampModel", s.ampModel);
         o->setProperty ("ampInput", s.ampInput);
         return result;
     }
@@ -88,6 +89,18 @@ namespace
         s.mute        = readBool (o, "mute", s.mute);
         s.solo        = readBool (o, "solo", s.solo);
         s.inputSource = (int) readNumber (o, "inputSource", s.inputSource);
+        const bool hadAmpModel = o.hasProperty ("ampModel");
+        s.ampModel    = (int) readNumber (o, "ampModel", s.ampModel);
+
+        // Schema 4 amp sources 12..14 carried the model in the source ID;
+        // convert them to the single AMP source + ampModel.
+        if (! hadAmpModel && s.inputSource >= firstAmpSource
+            && s.inputSource < firstAmpSource + numAmpModels)
+        {
+            s.ampModel = s.inputSource - firstAmpSource;
+            s.inputSource = firstAmpSource;
+        }
+
         s.ampGain     = readFloat (o, "ampGain", s.ampGain);
         s.ampBass     = readFloat (o, "ampBass", s.ampBass);
         s.ampMid      = readFloat (o, "ampMid", s.ampMid);

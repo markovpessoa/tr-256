@@ -9,14 +9,15 @@ namespace seis
 inline constexpr int numTracks = 6;
 
 /** Recording source IDs. 0..2 hardware inputs, 3..10 virtual instruments,
-    11..14 amp simulators (CLEAN, CRUNCH, LEAD, BASS). */
-inline constexpr int numSourceOptions = 15;
+    11 = AMP (amp simulator insert: raw input capture, amp applied on
+    monitoring, playback and export; model chosen per channel in AmpPanel). */
+inline constexpr int numSourceOptions = 12;
 inline constexpr int firstAmpSource = 11;
 inline constexpr int numAmpModels = 4;
 
 inline bool isAmpSource (int source) noexcept
 {
-    return source >= firstAmpSource && source < firstAmpSource + numAmpModels;
+    return source == firstAmpSource;
 }
 
 inline float clamp01 (float v) noexcept
@@ -51,12 +52,14 @@ struct TrackSettings
     bool  mute       { false };
     bool  solo       { false };
     bool  armed      { false };
-    int   inputSource { 0 };     // 0=IN1, 1=IN2, 2=IN1+2, 3=PIANO, 4=S.PIANO, 5=S.BASS, 6=KICK, 7=SNARE, 8=HI-HAT, 9=TOMS, 10=CYMBAL, 11..14=AMP CLEAN/CRUNCH/LEAD/BASS
+    int   inputSource { 0 };     // 0=IN1, 1=IN2, 2=IN1+2, 3=PIANO, 4=S.PIANO, 5=S.BASS, 6=KICK, 7=SNARE, 8=HI-HAT, 9=TOMS, 10=CYMBAL, 11=AMP insert
 
     // Per-channel amp simulator controls (normalised 0..1, stored per track
     // even while another source is selected so the amp settings are never
-    // lost when switching sources). The amp model itself is given by
-    // inputSource 11..14.
+    // lost when switching sources). With inputSource 11 (AMP), the raw
+    // hardware input (ampInput IN1/IN2) is captured to the WAV/layer and the
+    // amp is applied on monitoring, playback and export; ampModel selects
+    // the amp type (0 CLEAN, 1 CRUNCH, 2 LEAD, 3 BASS).
     float ampGain     { 0.45f };
     float ampBass     { 0.5f };
     float ampMid      { 0.5f };
@@ -64,7 +67,8 @@ struct TrackSettings
     float ampPresence { 0.5f };
     float ampMaster   { 0.6f };
     bool  ampCab      { true };  // cabinet speaker filter (HP + 4th-order LP)
-    bool  ampBypass   { false }; // true = raw selected input, no amp processing
+    bool  ampBypass   { false }; // true = no amp processing (raw everywhere)
+    int   ampModel    { 0 };     // 0=CLEAN, 1=CRUNCH, 2=LEAD, 3=BASS
     int   ampInput    { 0 };     // 0 = IN1, 1 = IN2 (mono input feeding the amp)
 
     void clampToRanges() noexcept
@@ -85,6 +89,7 @@ struct TrackSettings
         ampTreble   = clamp01 (ampTreble);
         ampPresence = clamp01 (ampPresence);
         ampMaster   = clamp01 (ampMaster);
+        ampModel    = std::clamp (ampModel, 0, numAmpModels - 1);
         ampInput    = std::clamp (ampInput, 0, 1);
     }
 };

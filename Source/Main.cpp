@@ -1340,6 +1340,46 @@ juce::String runAmpSelfTest()
                    + ", bass 1=" + juce::String (rms (bassHighL), 4));
     }
 
+    report << "\n[Insert mono-sum helper]\n";
+    {
+        const int total = (int) std::llround (0.5 * sr);
+        std::vector<float> inL ((size_t) total), inR ((size_t) total);
+        std::vector<float> mono ((size_t) total), directL ((size_t) total), directR ((size_t) total);
+        std::vector<float> outL ((size_t) total), outR ((size_t) total), scratch ((size_t) total);
+
+        for (int i = 0; i < total; ++i)
+        {
+            inL[(size_t) i] = 0.20f * (float) std::sin (2.0 * juce::MathConstants<double>::pi
+                                                        * 330.0 * (double) i / sr);
+            inR[(size_t) i] = 0.08f * (float) std::sin (2.0 * juce::MathConstants<double>::pi
+                                                        * 330.0 * (double) i / sr + 0.7);
+            mono[(size_t) i] = 0.5f * (inL[(size_t) i] + inR[(size_t) i]);
+        }
+
+        seis::AmpSim direct;
+        direct.prepare (sr);
+        seis::AmpSim insert;
+        insert.prepare (sr);
+
+        for (int pos = 0; pos < total; pos += block)
+        {
+            const int n = std::min (block, total - pos);
+            direct.process (1, true, false, 0.55f, 0.5f, 0.5f, 0.5f, 0.5f, 0.6f,
+                            mono.data() + pos, directL.data() + pos, directR.data() + pos, n);
+            insert.processStereoSum (1, true, 0.55f, 0.5f, 0.5f, 0.5f, 0.5f, 0.6f,
+                                     inL.data() + pos, inR.data() + pos,
+                                     outL.data() + pos, outR.data() + pos,
+                                     scratch.data(), n);
+        }
+
+        const float diffL = maxDiff (directL, outL);
+        const float diffR = maxDiff (directR, outR);
+
+        check ("insert stereo-sum matches direct mono amp",
+               allFinite (outL) && allFinite (outR) && diffL < 1.0e-7f && diffR < 1.0e-7f,
+               "max diff L=" + juce::String (diffL, 8) + ", R=" + juce::String (diffR, 8));
+    }
+
     report << "\nOVERALL: " << (allOk ? "OK" : "FAIL") << "\n";
     return report;
 }

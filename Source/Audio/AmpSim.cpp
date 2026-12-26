@@ -236,4 +236,30 @@ void AmpSim::process (int modelIndex,
     }
 }
 
+void AmpSim::processStereoSum (int modelIndex,
+                               bool cabEnabled,
+                               float gain,
+                               float bass,
+                               float mid,
+                               float treble,
+                               float presence,
+                               float master,
+                               const float* inL,
+                               const float* inR,
+                               float* outL,
+                               float* outR,
+                               float* monoScratch,
+                               int numSamples) noexcept
+{
+    if (numSamples <= 0 || inL == nullptr || inR == nullptr
+        || outL == nullptr || outR == nullptr || monoScratch == nullptr)
+        return;
+
+    for (int i = 0; i < numSamples; ++i)
+        monoScratch[i] = 0.5f * (inL[i] + inR[i]);
+
+    process (modelIndex, cabEnabled, false, gain, bass, mid, treble, presence, master,
+             monoScratch, outL, outR, numSamples);
+}
+
 } // namespace seis

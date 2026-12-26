@@ -1017,6 +1017,8 @@ void AudioEngine::prepare (double newSampleRate, int newBlockSize)
     cymbalBuffer.clear();
     layerScratch.setSize (2, maxBlockSamples, false, true, false);
     layerScratch.clear();
+    ampMonoBuffer.setSize (1, maxBlockSamples, false, true, false);
+    ampMonoBuffer.clear();
 
     midiMessageBuffer.clear();
     midiMessageBuffer.ensureSize (8192);
@@ -2036,6 +2038,11 @@ void AudioEngine::audioDeviceIOCallbackWithContext (const float* const* inputCha
             {
                 current = seekTarget.load (std::memory_order_relaxed);
                 playheadSeconds.store (current, std::memory_order_relaxed);
+
+                // A hard playhead jump restarts every amp filter state so
+                // insert processing never carries audio across the seek.
+                for (auto& amp : ampSims)
+                    amp.reset();
             }
 
             current = juce::jmax (0.0, current);
@@ -2175,25 +2182,23 @@ void AudioEngine::audioDeviceIOCallbackWithContext (const float* const* inputCha
 
                         if (isAmpSource (source))
                         {
-                            // Amp simulator sources 11..14 (CLEAN/CRUNCH/LEAD/
-                            // BASS). The selected mono hardware input (IN1 by
-                            // default, IN2 optional) feeds the per-track DSP;
-                            // the processed signal is both monitored and
-                            // captured into the target layer, exactly like a
-                            // virtual instrument source.
+                            // AMP insert source (11): only the raw hardware
+                            // input (IN1 by default, IN2 optional) is captured
+                            // here into the WAV/layer. The amp model/controls
+                            // are applied after the raw capture, for
+                            // monitoring and playback, leaving the recorded
+                            // audio dry and re-amplifiable.
                             if (hasInput)
                             {
-                                const int model = source - firstAmpSource;
                                 const float* ampIn = (s.ampInput == 1 && hasRight)
                                                          ? inputChannelData[1]
                                                          : inputChannelData[0];
 
-                                ampSims[(size_t) t].process (
-                                    model, s.ampCab, s.ampBypass,
-                                    s.ampGain, s.ampBass, s.ampMid, s.ampTreble,
-                                    s.ampPresence, s.ampMaster,
-                                    ampIn + liveStart,
-                                    dstL + liveStart, dstR + liveStart, liveCount);
+                                for (int i = liveStart; i < liveEnd; ++i)
+                                {
+                                    dstL[i] = ampIn[i];
+                                    dstR[i] = ampIn[i];
+                                }
 
                                 hasLiveSignal = true;
                             }
@@ -2303,6 +2308,34 @@ void AudioEngine::audioDeviceIOCallbackWithContext (const float* const* inputCha
                 {
                     juce::FloatVectorOperations::clear (dstL, n);
                     juce::FloatVectorOperations::clear (dstR, n);
+                }
+
+                // AMP insert processing runs after the raw capture above:
+                // dstL/dstR (monitoring or raw track playback) are processed
+                // in place for the output/channel strip while the RAM layer
+                // and WAV keep the dry signal. BYPASS leaves the raw signal
+                // untouched everywhere.
+                if (isAmpSource (s.inputSource) && (armed || advancing))
+                {
+                    if (s.ampBypass)
+                    {
+                        ampSims[(size_t) t].reset();
+                    }
+                    else
+                    {
+                        ampSims[(size_t) t].processStereoSum (
+                            s.ampModel, s.ampCab,
+                            s.ampGain, s.ampBass, s.ampMid, s.ampTreble,
+                            s.ampPresence, s.ampMaster,
+                            dstL, dstR, dstL, dstR,
+                            ampMonoBuffer.getWritePointer (0), n);
+                    }
+                }
+                else
+                {
+                    // Idle tracks restart the amp filters next time so no
+                    // processed tail leaks after STOP/PAUSE.
+                    ampSims[(size_t) t].reset();
                 }
 
                 srcL[t] = dstL;

@@ -15,10 +15,11 @@ namespace seis
 
 /** Right-side minimalist amp-head editor attached beside the 1820x1080
     console, using the skin's Painel-lateral.png artwork (441x1080) as its
-    background. Shows the amp model selected in the channel's source dropdown
-    (CLEAN/CRUNCH/LEAD/BASS), six knobs (GAIN, BASS, MID, TREBLE, PRESENCE,
-    MASTER) and compact input / cabinet / bypass switches. All values are
-    per-channel parameters stored in the .rec and included in undo/redo. */
+    background. The channel source dropdown has a single AMP insert option;
+    this panel chooses the amp type (CLEAN/CRUNCH/LEAD/BASS), six knobs
+    (GAIN, BASS, MID, TREBLE, PRESENCE, MASTER) and compact input / cabinet /
+    bypass switches. All values are per-channel parameters stored in the .rec
+    and included in undo/redo. */
 class AmpPanel final : public juce::Component
 {
 public:
@@ -48,6 +49,7 @@ private:
 
     MarkerButton closeButton;
     std::array<std::unique_ptr<MarkerButton>, numTracks> channelButtons;
+    std::array<std::unique_ptr<MarkerButton>, numAmpModels> modelButtons;
 
     Knob gainKnob;
     Knob bassKnob;

@@ -7,9 +7,10 @@ namespace seis
     Minimal real-time guitar/bass amp simulator.
 
     One instance lives per track and runs on the live input path when the
-    track's inputSource is an amp source (11..14 = CLEAN, CRUNCH, LEAD, BASS).
-    The processed signal is what gets monitored and captured into the track's
-    target layer, just like a virtual instrument source.
+    track's inputSource is 11 (AMP insert) and ampModel selects 0 CLEAN,
+    1 CRUNCH, 2 LEAD or 3 BASS. Raw input/track audio is captured dry; this
+    DSP is applied to the monitoring copy, to playback and to the offline
+    export mix (re-amping is non-destructive).
 
     Signal path (mono in, dual-mono out):
       input drive -> asymmetric tanh saturation -> DC blocker ->
@@ -47,6 +48,24 @@ public:
                   float* outL,
                   float* outR,
                   int numSamples) noexcept;
+
+    /** Insert-mode helper: sums a stereo track buffer to mono in monoScratch
+        and runs the amp into outL/outR (dual-mono output). inL/inR may alias
+        outL/outR; monoScratch must hold numSamples floats. */
+    void processStereoSum (int modelIndex,
+                           bool cabEnabled,
+                           float gain,
+                           float bass,
+                           float mid,
+                           float treble,
+                           float presence,
+                           float master,
+                           const float* inL,
+                           const float* inR,
+                           float* outL,
+                           float* outR,
+                           float* monoScratch,
+                           int numSamples) noexcept;
 
     /** Human-readable model name ("CLEAN", "CRUNCH", "LEAD", "BASS"). */
     static const char* modelName (int modelIndex) noexcept;

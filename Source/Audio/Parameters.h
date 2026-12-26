@@ -40,6 +40,7 @@ struct TrackParameters
     std::atomic<float> ampMaster   { 0.6f };
     std::atomic<bool>  ampCab      { true };
     std::atomic<bool>  ampBypass   { false };
+    std::atomic<int>   ampModel    { 0 };
     std::atomic<int>   ampInput    { 0 };
 
     TrackSettings snapshot() const noexcept
@@ -67,6 +68,7 @@ struct TrackParameters
         s.ampMaster   = ampMaster.load (std::memory_order_relaxed);
         s.ampCab      = ampCab.load (std::memory_order_relaxed);
         s.ampBypass   = ampBypass.load (std::memory_order_relaxed);
+        s.ampModel    = ampModel.load (std::memory_order_relaxed);
         s.ampInput    = ampInput.load (std::memory_order_relaxed);
         s.clampToRanges();
         return s;
@@ -98,6 +100,7 @@ struct TrackParameters
         ampMaster.store (s.ampMaster, std::memory_order_relaxed);
         ampCab.store (s.ampCab, std::memory_order_relaxed);
         ampBypass.store (s.ampBypass, std::memory_order_relaxed);
+        ampModel.store (s.ampModel, std::memory_order_relaxed);
         ampInput.store (s.ampInput, std::memory_order_relaxed);
     }
 

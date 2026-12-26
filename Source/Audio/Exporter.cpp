@@ -4,6 +4,7 @@
 
 #include <juce_events/juce_events.h>
 
+#include "AmpSim.h"
 #include "AudioEngine.h"
 
 namespace seis
@@ -119,6 +120,17 @@ void MixdownExporter::run()
     MixProcessor processor;
     processor.prepare (sampleRate, blockSize);
 
+    // Offline instances of the per-track amp insert. The source tracks stay
+    // dry on disk; the amp is applied to the rendered copy exactly like live
+    // playback before MixProcessor.
+    std::array<AmpSim, numTracks> ampSims;
+    for (auto& amp : ampSims)
+        amp.prepare (sampleRate);
+
+    juce::AudioBuffer<float> ampMonoBuffer (1, blockSize);
+    ampMonoBuffer.clear();
+    auto* ampMono = ampMonoBuffer.getWritePointer (0);
+
     std::array<juce::AudioBuffer<float>, numTracks> trackBuffers;
 
     for (auto& buffer : trackBuffers)
@@ -149,6 +161,21 @@ void MixdownExporter::run()
             buffer.clear();
 
         engine->readTracksBlock (renderStartSample + position, srcL, srcR, count);
+
+        for (int t = 0; t < numTracks; ++t)
+        {
+            const auto& s = snapshot.tracks[t];
+
+            if (isAmpSource (s.inputSource) && ! s.ampBypass)
+            {
+                ampSims[(size_t) t].processStereoSum (
+                    s.ampModel, s.ampCab,
+                    s.ampGain, s.ampBass, s.ampMid, s.ampTreble,
+                    s.ampPresence, s.ampMaster,
+                    srcL[t], srcR[t], srcL[t], srcR[t], ampMono, count);
+            }
+        }
+
         processor.processBlock (snapshot, srcL, srcR, outL, outR, count);
 
         for (int i = 0; i < count; ++i)

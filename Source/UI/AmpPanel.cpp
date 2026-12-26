@@ -13,15 +13,15 @@ namespace
     constexpr int sidePadding = 28;
     constexpr float closeMinX = (float) (AmpPanel::preferredWidth - 34 - 30);
 
-    const char* ampDescriptionForSource (int source)
+    const char* ampDescriptionForModel (int model)
     {
-        switch (source)
+        switch (model)
         {
-            case 11: return "Low-gain, glassy cleans. Push GAIN for light tube breakup.";
-            case 12: return "Classic crunch with a gently scooped midrange.";
-            case 13: return "High-gain lead with tight saturation and fast attack.";
-            case 14: return "Round bass head with a darker cabinet roll-off.";
-            default: return "Choose CLEAN, CRUNCH, LEAD or BASS in this channel's source menu to activate the amp.";
+            case 0: return "Low-gain, glassy cleans. Push GAIN for light tube breakup.";
+            case 1: return "Classic crunch with a gently scooped midrange.";
+            case 2: return "High-gain lead with tight saturation and fast attack.";
+            case 3: return "Round bass head with a darker cabinet roll-off.";
+            default: return "Choose an amp type above.";
         }
     }
 
@@ -71,6 +71,23 @@ AmpPanel::AmpPanel (Parameters& parameters)
         channelButtons[(size_t) i] = std::move (button);
     }
 
+    for (int model = 0; model < numAmpModels; ++model)
+    {
+        auto button = std::make_unique<MarkerButton> (AmpSim::modelName (model),
+                                                      ampAccentColour());
+        button->setWarmNeutralStyle (true);
+        button->setTooltip ("Amp type: " + juce::String (AmpSim::modelName (model))
+                            + " (non-destructive insert; re-amps the channel)");
+        button->onClick = [this, model]
+        {
+            params.tracks[(size_t) trackIndex].ampModel.store (model, std::memory_order_relaxed);
+            syncFromParameters();
+            notifyChanged();
+        };
+        addAndMakeVisible (*button);
+        modelButtons[(size_t) model] = std::move (button);
+    }
+
     for (auto* knob : { &gainKnob, &bassKnob, &midKnob, &trebleKnob, &presenceKnob, &masterKnob })
         addAndMakeVisible (*knob);
 
@@ -118,10 +135,10 @@ AmpPanel::AmpPanel (Parameters& parameters)
         addAndMakeVisible (*button);
     }
 
-    in1Button.setTooltip ("Feed the amp from hardware input IN1");
-    in2Button.setTooltip ("Feed the amp from hardware input IN2");
+    in1Button.setTooltip ("Record/monitor the raw hardware input IN1 through the amp");
+    in2Button.setTooltip ("Record/monitor the raw hardware input IN2 through the amp");
     cabButton.setTooltip ("Cabinet speaker filter (HP + 4th-order low-pass) on/off");
-    bypassButton.setTooltip ("Bypass the amp: monitor/record the raw input without processing");
+    bypassButton.setTooltip ("Bypass the amp: raw input and raw track audio without processing");
 
     in1Button.onClick = [this]
     {
@@ -163,6 +180,12 @@ void AmpPanel::refreshThemeColours()
     closeButton.setWarmNeutralStyle (true);
 
     for (auto& button : channelButtons)
+    {
+        button->setAccentColour (accent);
+        button->setWarmNeutralStyle (true);
+    }
+
+    for (auto& button : modelButtons)
     {
         button->setAccentColour (accent);
         button->setWarmNeutralStyle (true);
@@ -211,6 +234,9 @@ void AmpPanel::syncFromParameters()
     for (int i = 0; i < numTracks; ++i)
         channelButtons[(size_t) i]->setActive (i == trackIndex);
 
+    for (int model = 0; model < numAmpModels; ++model)
+        modelButtons[(size_t) model]->setActive (model == s.ampModel);
+
     in1Button.setActive (s.ampInput == 0);
     in2Button.setActive (s.ampInput == 1);
     cabButton.setActive (s.ampCab);
@@ -235,21 +261,30 @@ void AmpPanel::resized()
         channelButtons[(size_t) i]->setBounds (juce::roundToInt (channelStart + (float) i * (channelW + channelGap)),
                                                (int) channelY, (int) channelW, 30);
 
-    // Six knobs on the amp head control panel (2 rows? no: one row of six).
+    // Amp type selector row (CLEAN / CRUNCH / LEAD / BASS). The source
+    // dropdown has a single AMP option; the model lives here.
+    const float modelW = 90.0f;
+    const float modelGap = 8.0f;
+    for (int model = 0; model < numAmpModels; ++model)
+        modelButtons[(size_t) model]->setBounds (
+            juce::roundToInt (channelStart + (float) model * (modelW + modelGap)),
+            148, (int) modelW, 28);
+
+    // Six knobs on the amp head control panel (one row of six).
     const float knobW = 60.0f;
     const float knobH = 58.0f;
     const float knobStartX = 32.0f;
-    const float knobY = 189.0f;
+    const float knobY = 233.0f;
     Knob* knobs[] = { &gainKnob, &bassKnob, &midKnob, &trebleKnob, &presenceKnob, &masterKnob };
 
     for (int i = 0; i < 6; ++i)
         knobs[i]->setBounds ((int) (knobStartX + (float) i * knobW), (int) knobY,
                              (int) knobW, (int) knobH);
 
-    in1Button.setBounds (34, 594, 90, 30);
-    in2Button.setBounds (130, 594, 90, 30);
-    cabButton.setBounds (240, 594, 78, 30);
-    bypassButton.setBounds (324, 594, 86, 30);
+    in1Button.setBounds (34, 638, 90, 30);
+    in2Button.setBounds (130, 638, 90, 30);
+    cabButton.setBounds (240, 638, 78, 30);
+    bypassButton.setBounds (324, 638, 86, 30);
 }
 
 void AmpPanel::paint (juce::Graphics& g)
@@ -290,9 +325,7 @@ void AmpPanel::paint (juce::Graphics& g)
 
     const auto s = params.tracks[(size_t) trackIndex].snapshot();
     const bool ampSelected = isAmpSource (s.inputSource);
-    const auto modelName = ampSelected
-                               ? juce::String (AmpSim::modelName (s.inputSource - firstAmpSource))
-                               : juce::String ("NO AMP");
+    const auto modelName = juce::String (AmpSim::modelName (s.ampModel));
     const auto modelColour = ampSelected ? accent : cream.withAlpha (0.62f);
 
     theme::drawText (g, "CHANNEL " + juce::String (trackIndex + 1),
@@ -301,25 +334,25 @@ void AmpPanel::paint (juce::Graphics& g)
                      theme::font (theme::Weight::medium, 10.5f, 0.12f),
                      cream.withAlpha (0.58f));
 
-    theme::drawText (g, modelName,
-                     { left, 146.0f, contentWidth, 20.0f },
-                     juce::Justification::centredLeft,
-                     theme::font (theme::Weight::semibold, 14.0f, 0.10f),
-                     modelColour);
+    theme::drawText (g, ampSelected ? "AMP: " + modelName : juce::String ("AMP OFF"),
+                     { left + contentWidth * 0.5f, 130.0f, contentWidth * 0.5f, 16.0f },
+                     juce::Justification::centredRight,
+                     theme::font (theme::Weight::semibold, 10.5f, 0.10f),
+                     ampSelected ? accent : cream.withAlpha (0.58f));
 
     // ---- Amp head illustration (vector) ------------------------------------
-    const juce::Rectangle<float> head (24.0f, 170.0f, 393.0f, 372.0f);
+    const juce::Rectangle<float> head (24.0f, 214.0f, 393.0f, 372.0f);
     const auto gold = juce::Colour (0xffc9a86a);
     const auto tolex = juce::Colour (0xff171514);
     const auto grilleDark = juce::Colour (0xff211c17);
 
     // Handle.
     g.setColour (juce::Colours::black.withAlpha (0.40f));
-    g.fillRoundedRectangle (143.0f, 155.0f, 155.0f, 18.0f, 9.0f);
+    g.fillRoundedRectangle (143.0f, 199.0f, 155.0f, 18.0f, 9.0f);
     g.setColour (juce::Colour (0xff2b2521));
-    g.fillRoundedRectangle (141.0f, 151.0f, 159.0f, 18.0f, 9.0f);
+    g.fillRoundedRectangle (141.0f, 195.0f, 159.0f, 18.0f, 9.0f);
     g.setColour (gold.withAlpha (0.55f));
-    g.drawRoundedRectangle (141.5f, 151.5f, 158.0f, 17.0f, 9.0f, 1.2f);
+    g.drawRoundedRectangle (141.5f, 195.5f, 158.0f, 17.0f, 9.0f, 1.2f);
 
     // Cabinet shell with soft shadow.
     g.setColour (juce::Colours::black.withAlpha (0.45f));
@@ -334,7 +367,7 @@ void AmpPanel::paint (juce::Graphics& g)
     g.drawRoundedRectangle (head.reduced (7.0f), 8.0f, 1.0f);
 
     // Control panel face (dark brushed metal behind the six knobs).
-    const juce::Rectangle<float> controlFace (36.0f, 180.0f, 369.0f, 138.0f);
+    const juce::Rectangle<float> controlFace (36.0f, 224.0f, 369.0f, 138.0f);
     juce::ColourGradient faceGrad (juce::Colour (0xff302c28), controlFace.getX(), controlFace.getY(),
                                    juce::Colour (0xff1c1a18), controlFace.getX(), controlFace.getBottom(), false);
     g.setGradientFill (faceGrad);
@@ -342,7 +375,7 @@ void AmpPanel::paint (juce::Graphics& g)
     g.setColour (gold.withAlpha (0.40f));
     g.drawRoundedRectangle (controlFace, 6.0f, 1.0f);
     g.setColour (gold.withAlpha (0.28f));
-    g.fillRect (controlFace.getX() + 10.0f, 185.0f, controlFace.getWidth() - 20.0f, 1.0f);
+    g.fillRect (controlFace.getX() + 10.0f, 229.0f, controlFace.getWidth() - 20.0f, 1.0f);
     g.fillRect (controlFace.getX() + 10.0f, controlFace.getBottom() - 6.0f,
                 controlFace.getWidth() - 20.0f, 1.0f);
 
@@ -353,7 +386,7 @@ void AmpPanel::paint (juce::Graphics& g)
     g.fillEllipse (head.getRight() - 26.0f, head.getY() + 14.0f, 2.5f, 2.5f);
 
     // Speaker grille cloth with woven cross-hatch.
-    const juce::Rectangle<float> grille (42.0f, 334.0f, 357.0f, 190.0f);
+    const juce::Rectangle<float> grille (42.0f, 378.0f, 357.0f, 190.0f);
     g.setColour (grilleDark);
     g.fillRoundedRectangle (grille, 5.0f);
 
@@ -405,28 +438,28 @@ void AmpPanel::paint (juce::Graphics& g)
 
     // Divider between the amp head and the switches.
     g.setColour (cream.withAlpha (0.14f));
-    g.fillRect (left, 572.0f, contentWidth, 1.0f);
+    g.fillRect (left, 616.0f, contentWidth, 1.0f);
 
     theme::drawText (g, "INPUT",
-                     { left, 556.0f, 120.0f, 14.0f },
+                     { left, 600.0f, 120.0f, 14.0f },
                      juce::Justification::centredLeft,
                      theme::font (theme::Weight::medium, 9.5f, 0.12f),
                      cream.withAlpha (0.52f));
 
     theme::drawText (g, "CABINET / BYPASS",
-                     { 240.0f, 556.0f, 170.0f, 14.0f },
+                     { 240.0f, 600.0f, 170.0f, 14.0f },
                      juce::Justification::centredLeft,
                      theme::font (theme::Weight::medium, 9.5f, 0.12f),
                      cream.withAlpha (0.52f));
 
     // Model description card.
-    const juce::Rectangle<float> info (left, 652.0f, contentWidth, 128.0f);
+    const juce::Rectangle<float> info (left, 696.0f, contentWidth, 128.0f);
     g.setColour (juce::Colours::black.withAlpha (0.26f));
     g.fillRoundedRectangle (info, 8.0f);
     g.setColour (cream.withAlpha (0.12f));
     g.drawRoundedRectangle (info, 8.0f, 1.0f);
 
-    theme::drawText (g, ampSelected ? "MODEL: " + modelName : "NO AMP ON THIS CHANNEL",
+    theme::drawText (g, ampSelected ? "MODEL: " + modelName : "AMP OFF - " + modelName,
                      { info.getX() + 14.0f, info.getY() + 12.0f, info.getWidth() - 28.0f, 18.0f },
                      juce::Justification::centredLeft,
                      theme::font (theme::Weight::semibold, 10.5f, 0.12f),
@@ -434,19 +467,19 @@ void AmpPanel::paint (juce::Graphics& g)
 
     g.setFont (theme::font (theme::Weight::regular, 11.5f, 0.01f));
     g.setColour (cream.withAlpha (0.78f));
-    g.drawFittedText (ampDescriptionForSource (s.inputSource),
+    g.drawFittedText (ampDescriptionForModel (s.ampModel),
                       (info.withTrimmedTop (34.0f).withTrimmedLeft (14.0f)
                            .withTrimmedRight (14.0f).withTrimmedBottom (12.0f)).toNearestInt(),
                       juce::Justification::topLeft, 4, 0.92f);
 
-    theme::drawText (g, "The amp model is chosen in the channel source menu.",
-                     { left, 796.0f, contentWidth, 16.0f },
+    theme::drawText (g, "Raw input is recorded; AMP is applied on monitor, playback and export.",
+                     { left, 840.0f, contentWidth, 16.0f },
                      juce::Justification::centredLeft,
                      theme::font (theme::Weight::regular, 10.5f, 0.02f),
                      cream.withAlpha (0.55f));
 
-    theme::drawText (g, "Its output is monitored and recorded like a virtual instrument.",
-                     { left, 815.0f, contentWidth, 16.0f },
+    theme::drawText (g, "Select AMP in the source menu, then choose the type above.",
+                     { left, 859.0f, contentWidth, 16.0f },
                      juce::Justification::centredLeft,
                      theme::font (theme::Weight::regular, 10.5f, 0.02f),
                      cream.withAlpha (0.55f));

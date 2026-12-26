@@ -426,6 +426,7 @@ private:
     juce::AudioBuffer<float> tomsBuffer;       // 2 x maxBlock (GM drums: toms, source 9)
     juce::AudioBuffer<float> cymbalBuffer;     // 2 x maxBlock (GM drums: cymbals, source 10)
     juce::AudioBuffer<float> layerScratch;     // 2 x maxBlock (layer resolution read)
+    juce::AudioBuffer<float> ampMonoBuffer;    // 1 x maxBlock (amp insert mono sum)
 
     TransportSound pressSound;
     TransportSound releaseSound;
@@ -445,7 +446,7 @@ private:
     SampledInstrument drumHiHat;
     SampledInstrument drumToms;
     SampledInstrument drumCymbal;
-    // Per-track amp simulator state (sources 11..14 CLEAN/CRUNCH/LEAD/BASS).
+    // Per-track amp insert state (source 11 AMP; model in TrackSettings::ampModel).
     std::array<AmpSim, numTracks> ampSims;
     bool sampledInstrumentsLoaded { false };
     juce::String midiInputIdentifier;

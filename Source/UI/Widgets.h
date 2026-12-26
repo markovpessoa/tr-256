@@ -372,8 +372,8 @@ private:
 };
 
 /** Small dropdown badge showing the recording source of a track. Clicking
-    opens a compact menu to pick an input (IN1/IN2/IN1+2) or an internal
-    instrument (PIANO/S.PIANO/S.BASS) directly. */
+    opens a compact menu to pick an input (IN1/IN2/IN1+2), an internal
+    instrument (PIANO/S.PIANO/S.BASS), a drum kit or the AMP insert. */
 class InputBadge final : public juce::Component,
                          public juce::SettableTooltipClient
 {
