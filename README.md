@@ -684,48 +684,41 @@ a 1 brilhante; damping do Freeverb), no painel **em cima do master**.
     mais próxima transposta, para que as teclas do controlador sempre soem; 12
     vozes, resposta à velocidade, sustain CC64 e release de ~0,25 s.
   - **`KICK`** (`inputSource: 6`, `SampledInstrument.h/.cpp`, modo `drums`):
-    bumbo no mapa GM — **35** (bumbo esquerdo, `KdrumL`) e **36** (bumbo
-    direito, `KdrumR`), com 14 camadas de velocidade e 4–5 rodadas (round-robin)
-    por camada: 32 amostras/118 zonas.
+    bumbo no mapa GM — **35** e **36** usando as 5 camadas de velocidade
+    `Kick_v1..v5` (35 e 36 disparam as mesmas amostras, sem transposição):
+    5 amostras/10 zonas.
   - **`SNARE`** (`inputSource: 7`, modo `drums`): caixa no mapa GM — **37**
-    (caixa com a esteira frouxa/“rest”, `SnareRest1`+`SnareRest2`) e **38** /
-    **40** (caixa completa: `Snare1`+`Snare2`, com 40 como alias de 38), com
-    11–14 camadas de velocidade e 4–5 rodadas: 29 amostras/163 zonas. As duas
-    metades de cada par (`Snare1/2` e `SnareRest1/2`, captadas de microfones
-    diferentes do mesmo golpe) foram alinhadas por correlação e somadas em
-    amostras compostas.
-  - **`HI-HAT`** (`inputSource: 8`, modo `hiHat`): **42** fechado (`HihatClosed`),
-    **44** chimbal de pé (reusa as amostras do fechado a −1,5 dB) e **46** aberto
-    (`HihatOpen`), com 14 camadas de velocidade e 4–5 rodadas: 32 amostras/177
-    zonas. Quando chega **42** ou **44**, as vozes abertas (46) ainda tocando
-    sofrem **choke** (fade de ~25 ms); Note Off não corta os hits.
+    side stick (`CrossStick_v1..v2`), **38** caixa principal (`Snare_v1..v5`
+    mais `SnareChost_v1..v2` como camadas de ghost notes em baixas velocidades)
+    e **40** caixa alternativa (`SnareOpen_v1..v5`): 14 amostras/14 zonas.
+  - **`HI-HAT`** (`inputSource: 8`, modo `hiHat`): **42** fechado
+    (`HHC_v1..v3`), **44** chimbal de pé (`HHF_v1..v2`, amostras próprias) e
+    **46** aberto (`HHO_v1..v3`): 8 amostras/8 zonas. Quando chega **42** ou
+    **44**, as vozes abertas (46) ainda tocando sofrem **choke** (fade de
+    ~25 ms); Note Off não corta os hits.
   - **`TOMS`** (`inputSource: 9`, modo `drums`): **41** e **43** tom de chão
-    (`Tom4`; 43 é alias), **45** (`Tom3`), **47** (`Tom2`) e **48** / **50** tom
-    agudo (`Tom1`; 50 é alias), com 10–14 camadas de velocidade e 3–5 rodadas:
-    55 amostras/280 zonas.
-  - **`CYMBAL`** (`inputSource: 10`, modo `drums`): **49** crash L (`CrashL`),
-    **51** ride R (`RideR`), **52** china (`China`), **53** campana ride R
-    (`RideRBell`), **55** campana ride L (`RideLBell`), **57** crash R
-    (`CrashR`) e **59** ride L (`RideL`), com 1–11 camadas de velocidade e 3–4
-    rodadas: 64 amostras/154 zonas. Sem choke de prato: a cauda natural termina
-    sozinha.
+    (`Tom3_v1..v3`), **45** e **47** tom médio (`Tom2_v1..v3`) e **48** / **50**
+    tom agudo (`Tom1_v1..v3`): 9 amostras/18 zonas.
+  - **`CYMBAL`** (`inputSource: 10`, modo `drums`): **49** crash 1
+    (`Crash1_v1..v2`), **57** crash 2 (`Crash2_v1..v2`), **52** e **55**
+    china/splash usando o crash 3 (`Crash3_v1..v2`), **51** e **59** ride
+    (`RideEdge_v1..v2`) e **53** campana (`RideBell_v1..v2`): 10 amostras/14
+    zonas. Sem choke de prato: a cauda natural termina sozinha.
 - Os instrumentos sampleados foram convertidos dos FLAC 24-bit originais para
   **mono 16-bit FLAC** com a tabela de zonas/velocidades embutida em packs
   `SEISPK01` carregados via BinaryData: `assets/samples/piano.pack` (~14,4 MB,
   48 kHz, só notas principais), `assets/samples/bass.pack` (~0,8 MB, 32 kHz) e
-  os cinco packs de bateria `kick.pack` (~0,55 MB), `snare.pack` (~0,61 MB),
-  `hihat.pack` (~0,89 MB), `toms.pack` (~2,51 MB) e `cymbals.pack` (~9,37 MB),
-  todos a 44,1 kHz com caudas cortadas em ~−52 a −54 dB (limites de 0,8 a 9,0 s,
-  fade curto) e nível normalizado por peça da bateria. No total a bateria ocupa
-  ~13,9 MB embutidos (212 amostras/892 zonas) e ~62,5 MB de RAM em `int16`. Os
-  samples são decodificados uma única vez em `AudioEngine::open()`, **antes de o
-  dispositivo de áudio iniciar**, e guardados como `int16` compacto (~97 MB para
-  piano+baixo, ~160 MB no total), então o callback de áudio não decodifica,
-  aloca nem toca no disco. Créditos e licenças (**CC-BY 3.0** do Salamander,
-  **CC0 1.0** do baixo e **CC-BY 4.0** do MuldjordKit — quando a bateria for
-  usada em músicas divulgadas, credite `Drum samples provided by DrumGizmo.org`
-  nos créditos do álbum/encarte, quando existirem) estão em
-  `assets/samples/CREDITS.txt` (as pastas FLAC/SFZ originais usadas na geração
+  os cinco packs de bateria `kick.pack` (~0,31 MB), `snare.pack` (~0,75 MB),
+  `hihat.pack` (~0,86 MB), `toms.pack` (~0,73 MB) e `cymbals.pack` (~1,87 MB),
+  todos a 44,1 kHz, sem corte de cauda, com nível normalizado por peça da
+  bateria. No total a bateria ocupa ~4,5 MB embutidos (46 amostras/64 zonas) e
+  ~16,3 MB de RAM em `int16`. Os samples são decodificados uma única vez em
+  `AudioEngine::open()`, **antes de o dispositivo de áudio iniciar**, e
+  guardados como `int16` compacto (~97 MB para piano+baixo, ~120 MB no total),
+  então o callback de áudio não decodifica, aloca nem toca no disco. Créditos e
+  proveniência (**CC-BY 3.0** do Salamander, **CC0 1.0** do baixo e os WAVs
+  originais da pasta `Drums` em `Arquivos Multitrack/Samples/Drums`) estão em
+  `assets/samples/CREDITS.txt` (as pastas FLAC/SFZ originais de piano/baixo
   ficam em `Samples/` no workspace e não são necessárias em runtime).
 - O piano sintetizado `PIANO` continua sendo uma fonte separada de
   `S.PIANO`/`S.BASS` e dos cinco instrumentos de bateria: no menu dropdown do
@@ -1427,12 +1420,12 @@ CMakeLists.txt / CMakePresets.json   build JUCE + BinaryData (fontes Rubik, cliq
 assets/
   samples/piano.pack                 piano sampleado Salamander Grand Piano V3 (CC-BY 3.0; 180 amostras/zonas: 30 notas × 6 velocidades, mono 16-bit 48 kHz FLAC, caudas limitadas a 6 s, ~14,4 MB, embutido via BinaryData)
   samples/bass.pack                  baixo sampleado CC0 Finger Bass YR (12 amostras/zonas, mono 16-bit 32 kHz FLAC, ~0,8 MB, embutido via BinaryData)
-  samples/kick.pack                  bateria GM MuldjordKit (CC-BY 4.0): KICK 35/36 (32 amostras/118 zonas, mono 16-bit 44,1 kHz FLAC, ~0,55 MB)
-  samples/snare.pack                 bateria GM: SNARE 37/38/40 (29 amostras/163 zonas, 44,1 kHz, ~0,61 MB)
-  samples/hihat.pack                 bateria GM: HI-HAT 42/44/46 (32 amostras/177 zonas, 44,1 kHz, ~0,89 MB)
-  samples/toms.pack                  bateria GM: TOMS 41/43/45/47/48/50 (55 amostras/280 zonas, 44,1 kHz, ~2,51 MB)
-  samples/cymbals.pack               bateria GM: CYMBAL 49/51/52/53/55/57/59 (64 amostras/154 zonas, 44,1 kHz, ~9,37 MB)
-  samples/CREDITS.txt                créditos, proveniência, alterações e licenças (CC-BY 3.0 do piano; CC0 1.0 do baixo; CC-BY 4.0 do MuldjordKit, crédito "Drum samples provided by DrumGizmo.org")
+  samples/kick.pack                  bateria GM Drums: KICK 35/36 usando Kick_v1..v5 (5 amostras/10 zonas, mono 16-bit 44,1 kHz FLAC, ~0,31 MB)
+  samples/snare.pack                 bateria GM Drums: SNARE 37/38/40 (14 amostras/14 zonas, 44,1 kHz, ~0,75 MB)
+  samples/hihat.pack                 bateria GM Drums: HI-HAT 42/44/46 (8 amostras/8 zonas, 44,1 kHz, ~0,86 MB)
+  samples/toms.pack                  bateria GM Drums: TOMS 41/43/45/47/48/50 (9 amostras/18 zonas, 44,1 kHz, ~0,73 MB)
+  samples/cymbals.pack               bateria GM Drums: CYMBAL 49/51/52/53/55/57/59 (10 amostras/14 zonas, 44,1 kHz, ~1,87 MB)
+  samples/CREDITS.txt                créditos, proveniência, alterações e licenças (CC-BY 3.0 do piano; CC0 1.0 do baixo; WAVs originais da pasta Drums em Arquivos Multitrack/Samples/Drums)
   fonts/Rubik-{Regular,Medium,SemiBold}.ttf   embutidas via BinaryData
   fonts/DigitalDisplay.ttf            fonte digital do contador (de digital_display/, embutida via BinaryData)
   transport-sounds/click-{press,release}.wav  embutidos via BinaryData
@@ -1473,7 +1466,7 @@ Source/
     TrackAudio.h/.cpp                buffer em chunks (16 384), leitura/escrita RT, resample, WAV load, picos, clearRange, clone profundo para snapshots de undo/redo
     VirtualPiano.h/.cpp              piano sintetizado embutido (juce::Synthesiser + vozes aditivas, 20 vozes, sustain CC64, fonte PIANO)
     AmpSim.h/.cpp                     simulador de amp insert por pista (4 modelos CLEAN/CRUNCH/LEAD/BASS, drive/saturacao assimetrica, DC blocker, tone stack de 4 bandas, cab HP+LP, bypass/master, processStereoSum L+R->mono; sem alocacao no callback)
-    SampledInstrument.h/.cpp         instrumento sample-based leve (packs SEISPK01 em FLAC: Salamander Grand Piano V3 180 zonas/6 velocidades, Finger Bass YR 12 zonas e bateria MuldjordKit 892 zonas/5 packs; amostras em int16; modo melódico com pitch-shift, interpolação cúbica, velocity, sustain CC64 e release; modos drums/hiHat one-shot com round-robin aleatório por camada de velocidade e choke de hi-hat aberto; sem alocação no callback)
+    SampledInstrument.h/.cpp         instrumento sample-based leve (packs SEISPK01 em FLAC: Salamander Grand Piano V3 180 zonas/6 velocidades, Finger Bass YR 12 zonas e bateria Drums 46 amostras/64 zonas/5 packs; amostras em int16; modo melódico com pitch-shift, interpolação cúbica, velocity, sustain CC64 e release; modos drums/hiHat one-shot com round-robin aleatório por camada de velocidade e choke de hi-hat aberto; sem alocação no callback)
     AudioEngine.h/.cpp               dispositivo (ASIO/WASAPI/DS), callback RT, MIDI In + buffers dos 8 instrumentos (PIANO/S.PIANO/S.BASS/KICK/SNARE/HI-HAT/TOMS/CYMBAL), insert AMP por pista (captura crua + AmpSim na monitoracao/playback; modelos CLEAN/CRUNCH/LEAD/BASS), camadas por pista (base + punch em WAVs próprios), resolução da camada mais alta por clipe (mapeamento sourceStart/duração incluindo fins de clipe em playback, picos e export, com crossfade de 10 ms nas bordas dos clipes de punch em camadas superiores), transporte, range IN/OUT, punch-in pré-roll/punch-out por amostra, MONITOR OUT atenuador (máx. 0 dB) suavizado e com teto −0,1 dBFS só na saída ao vivo, cliques e som de rolo REW/FFW em loop (Som_Rolo.wav externo ou roll.wav embutido), save em thread, snapshots de áudio (clone/substituição de camadas) e gravação/remoção de WAVs com backup em Backups para undo/redo
     Exporter.h/.cpp                  MixdownExporter: render offline pelo mesmo MixProcessor (respeita IN/OUT; nao aplica MONITOR OUT; aplica o insert AmpSim por pista antes do MixProcessor, com o WAV cru preservado)
     ProjectState.h/.cpp              leitura/escrita do .rec (SeisProject schema 5, trimStart/trimEnd, lyrics como espaço único de letras/anotações e notes legado mesclado ao abrir, clips com layer/sourceStart e layers de punch, campos do amp (ampModel/ampGain/ampBass/ampMid/ampTreble/ampPresence/ampMaster/ampCab/ampBypass/ampInput), parâmetro eqEnabled por pista; compatível com schemas 1, 2, 3 e 4; nomes padrão de pista `Ch 1`..`Ch 6` para projetos novos e pistas sem nome; monitorOut não faz parte do projeto, é preferência global em appData)
@@ -2023,6 +2016,8 @@ todas as pistas → soma no bus master + retorno do reverb (Freeverb com pré-de
 
 - **Seletor de BPM mais estreito e canais padrão `Ch 1`..`Ch 6` - ao vivo**: no build Release em projeto temporário novo (`ChDefaultTest`, pasta vazia), o seletor **− 120 BPM +** abriu com 128 px lógicos de largura (antes 156 px), com o texto `120 BPM` centralizado e sem cortes entre as zonas de −/+; clicar em **+** levou a **121 BPM** (destaque de hover/pressionado na zona +) e clicar em **−** voltou a **120 BPM**. As seis pistas apareceram na barra/console como **Ch 1**, **Ch 2**, **Ch 3**, **Ch 4**, **Ch 5** e **Ch 6**, e o `.rec` salvo ao fechar gravou esses nomes (`tracks: Ch 1, Ch 2, Ch 3, Ch 4, Ch 5, Ch 6`, BPM 120). Projetos existentes continuam com os nomes salvos no `.rec` (a mudança está só em `ProjectState::defaultTrackName`, usado ao criar projeto/pista sem nome). `--amp-selftest` e `--clips-selftest` passaram (`OVERALL: OK`).
 
+- **Packs de bateria trocados pelos samples da pasta `Drums` - autoteste e ao vivo**: os 46 WAVs 24-bit estéreo 44,1 kHz de `Arquivos Multitrack/Samples/Drums` foram mixados para mono, normalizados por peça (pico-alvo 0,45–0,90), convertidos para FLAC mono 16-bit 44,1 kHz e embutidos em cinco novos `SEISPK01` em `assets/samples/`: `kick.pack` (5 amostras/10 zonas, ~326 KB; 35/36 = `Kick_v1..v5`), `snare.pack` (14/14, ~784 KB; 37 = `CrossStick_v1..2`; 38 = `SnareChost_v1..2` em velocidades baixas + `Snare_v1..5`; 40 = `SnareOpen_v1..5`), `hihat.pack` (8/8, ~899 KB; 42 = `HHC_v1..3`; 44 = `HHF_v1..2`; 46 = `HHO_v1..3`), `toms.pack` (9/18, ~768 KB; 41/43 = `Tom3_v1..3`; 45/47 = `Tom2_v1..3`; 48/50 = `Tom1_v1..3`) e `cymbals.pack` (10/14, ~1.964 KB; 49 = `Crash1`; 57 = `Crash2`; 52/55 = `Crash3`; 51/59 = `RideEdge`; 53 = `RideBell`), com camadas de velocidade sobrepostas para variação natural. `--drums-selftest` passou (`OVERALL: OK`): pacotes decodificados com 46 amostras/64 zonas; notas GM mapeadas soaram (KICK 35=0,76/36=0,83; SNARE 37=0,72/38=0,60/40=0,46; HI-HAT 42=0,62/44=0,18/46=0,70; TOMS 41=0,81/43=0,45/45=0,85/47=0,85/48=0,80/50=0,80; CYMBAL 49=0,70/51=0,55/52=0,76/53=0,45/55=0,76/57=0,68/59=0,57) e as não mapeadas ficaram em silêncio; caudas one-shot após Note Off (kick 0,6216; snare 0,1368; hi-hat aberto 0,4657; tom 0,2140; crash 0,5771); velocidade kick 0,25=0,4819 vs 0,95=0,8895 e snare 0,2861 vs 0,7890; round-robin do kick com 3 picos distintos em 8 hits; choke do hi-hat aberto por 42 e 44 (1 voz restante após 0,10 s); padrão de bateria completa KICK=0,889, SNARE=0,789, HI-HAT=0,695, TOMS=0,833, CYMBAL=0,788. `--sampled-selftest`, `--amp-selftest` e `--clips-selftest` também passaram (`OVERALL: OK`); `Main.cpp` (contagens esperadas do autoteste) e `assets/samples/CREDITS.txt`/README atualizados.
+
 ## Limitações conhecidas / ideias futuras
 - O simulador de amplificador (`AMP`) é um **insert por canal** minimalista e
   mono: um modelo CLEAN/CRUNCH/LEAD/BASS escolhido no painel lateral,
@@ -2045,28 +2040,26 @@ todas as pistas → soma no bus master + retorno do reverb (Freeverb com pré-de
   com a janela de áudio aberta.
 - Os instrumentos sampleados são derivados compactos dos bancos **Salamander
   Grand Piano V3** (**CC-BY 3.0**, crédito obrigatório), **Finger Bass YR**
-  (**CC0 1.0**) e **MuldjordKit** (**CC-BY 4.0**, crédito `Drum samples
-  provided by DrumGizmo.org` quando cabível — ver `assets/samples/CREDITS.txt`),
-  do FreePats, sem parser SFZ/SF2 nem plugins VST/AU/CLAP. O piano é mono
+  (**CC0 1.0**) e dos WAVs da pasta `Drums` em
+  `Arquivos Multitrack/Samples/Drums` (ver `assets/samples/CREDITS.txt`), sem
+  parser SFZ/SF2 nem plugins VST/AU/CLAP. O piano é mono
   16-bit 48 kHz com 6 das 16 camadas originais (1, 4, 7, 10, 13, 16 remapeadas),
   caudas cortadas em ~−55 dB / limite 6 s; não usa os samples de release,
   ressonância ou pedal do SFZ, nem filtros `cutoff`/loops (toca com decaimento
   natural + envelope de release). O baixo usa as 12 amostras E1..D#2 em mono
   16-bit 32 kHz com transposição da amostra mais próxima fora da faixa
-  original. A bateria usa 19 peças/212 amostras do MuldjordKit em mono 16-bit
-  44,1 kHz, com caudas cortadas em ~−52 a −54 dB (limites 0,8–9,0 s), nível
-  normalizado por peça e 5 packs embutidos (~13,9 MB; ~62,5 MB de RAM em
-  `int16`), 892 zonas no mapa GM. Limitações da bateria: não há amostra própria
-  de chimbal de pé (44 reusa o fechado a −1,5 dB) nem de meio-aberto; os toms
-  reais são 4 (Tom 1..4) e as notas GM 43/50 são aliases de Tom 4/Tom 1;
-  `SnareRest` ocupa a nota GM 37 (side stick) como no mapa do DrumGizmo, 38/40
-  compartilham a mesma caixa composta (`Snare1`+`Snare2` alinhadas por
-  correlação) e 55 usa a campana de ride esquerda (`RideLBell`) por não haver
-  splash no kit; não há choke/mute de pratos nem de tons, nem controle de
-  volume/afinação por peça em runtime além dos knobs/faders da pista. O kit
-  também não usa samples de vazamento/ambiência separados nem as peças não
-  mapeadas (ex.: cowbell/tamborim). A pasta `Samples/UprightPianoKW...` antiga
-  ficou no workspace sem uso (o pack do piano agora é só Salamander).
+  original. A bateria usa as 46 amostras da pasta `Drums` em mono 16-bit
+  44,1 kHz, sem corte de cauda, nível normalizado por peça e 5 packs embutidos
+  (~4,5 MB; ~16,3 MB de RAM em `int16`), 64 zonas no mapa GM. Limitações da
+  bateria: não há amostra de meio-aberto; cada tom tem 3 camadas de velocidade
+  e as notas GM 43/45/47/50 são aliases (41/43 = Tom3, 45/47 = Tom2,
+  48/50 = Tom1); 37 usa `CrossStick`, 38 usa `Snare` + `SnareChost` (ghost em
+  baixas velocidades), 40 usa `SnareOpen`, 55 reusa `Crash3` (não há splash
+  dedicado) e 51/59 reusam `RideEdge`; não há choke/mute de pratos nem de tons,
+  nem controle de volume/afinação por peça em runtime além dos knobs/faders da
+  pista. O kit também não usa samples de vazamento/ambiência separados nem as
+  peças não mapeadas (ex.: cowbell/tamborim). A pasta `Samples/UprightPianoKW...`
+  antiga ficou no workspace sem uso (o pack do piano agora é só Salamander).
 
 - A edição de clipes é **não destrutiva** (fatiar, duplicar, mover, aparar e
   deletar só alteram `.rec`/clipes em memória; nenhum WAV de camada é

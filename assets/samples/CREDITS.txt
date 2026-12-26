@@ -31,32 +31,28 @@ assets/samples/bass.pack is a compact derivative of the Finger Bass YR
            FLAC at 32 kHz and packed into SEISPK01 with zone tables.
 
 assets/samples/kick.pack, snare.pack, hihat.pack, toms.pack and cymbals.pack
-are compact derivatives of the MuldjordKit (FreePats SFZ+FLAC 2020-10-18
-edition) drum sample bank:
+are built from the 46 WAV files in the workspace drum folder
+(Arquivos Multitrack/Samples/Drums):
 
-  Original kit: MuldjordKit, recorded by Lars Muldjord (Tama Superstar kit).
-  FreePats stereo edition assembled by roberto@zenvoid.org.
-  License: Creative Commons Attribution 4.0 International (CC-BY 4.0)
-           https://creativecommons.org/licenses/by/4.0/
-  Source:  http://freepats.zenvoid.org/Percussion/acoustic-drum-kit.html
-  Attribution requirement (DrumGizmo/MuldjordKit): when music made with these
-  samples is released, credit "Drum samples provided by DrumGizmo.org" in the
-  album credits or similar liner notes where such credits exist; keep this
-  notice with redistributions of the packs/executable.
-  Changes:  all 777 SFZ regions were parsed; notes remapped to the General MIDI
-            percussion map (kick 35/36, snare 37/38/40, hi-hat 42/44/46, toms
-            41/43/45/47/48/50, cymbals 49/51/52/53/55/57/59); the paired
-            Snare1/Snare2 and SnareRest1/SnareRest2 sets were combined into
-            composite snare samples by aligning each pair's best correlation
-            (polarity and small delay) and mixing them; samples were mixed to
-            mono, converted to 16-bit FLAC at 44.1 kHz, trimmed at about -52 to
-            -54 dB relative to the peak (caps 0.8-9.0 s) with a short fade-out,
-            normalized per kit piece, and packed into five SEISPK01 packs with
-            zone tables (velocity layers, round-robin takes and GM aliases).
-            Hi-hat/open and bell/ride/crash/china pieces stay in separate
-            instruments; pedal hi-hat 44 reuses the closed hi-hat samples at
-            -1.5 dB; no samples were taken from the unsupported extra files in
-            the source folder.
+  Source files: stack of stereo 24-bit 44.1 kHz WAV recordings named
+  Kick_v1..v5, Snare_v1..v5, SnareOpen_v1..v5, SnareChost_v1..v2,
+  CrossStick_v1..v2, HHC_v1..v3, HHF_v1..v2, HHO_v1..v3, Tom1/2/3_v1..v3,
+  Crash1/2/3_v1..v2, RideEdge_v1..v2 and RideBell_v1..v2.
+  License/attribution: follow the terms of the original Drums folder; no
+  separate license file was included with those source WAVs at build time.
+  Changes: each source WAV was mixed to mono, gain-normalised per kit piece to
+           a target peak (retaining the relative v1..vN dynamics), converted
+           to 16-bit mono 44.1 kHz FLAC without trimming and packed into five
+           SEISPK01 packs with zone tables. Mapping to the General MIDI
+           percussion map: kick 35/36 = Kick_v1..v5; snare 37 = CrossStick,
+           38 = SnareChost_v1..v2 (low velocities) + Snare_v1..v5,
+           40 = SnareOpen_v1..v5; hi-hat 42 = HHC, 44 = HHF, 46 = HHO;
+           toms 41/43 = Tom3, 45/47 = Tom2, 48/50 = Tom1;
+           cymbals 49 = Crash1, 51/59 = RideEdge, 52/55 = Crash3,
+           53 = RideBell, 57 = Crash2. Velocity layers overlap across adjacent
+           bands so repeated hits vary naturally; both notes of each alias pair
+           trigger the same samples without pitch shift.
 
-The original FLAC/SFZ source folders used to build the packs are kept in
-Samples/ in the workspace (not required at runtime).
+The original FLAC/SFZ source folders used to build the piano/bass packs are
+kept in Samples/ in the workspace (not required at runtime); the drum WAVs are
+kept in the Arquivos Multitrack/Samples/Drums folder.

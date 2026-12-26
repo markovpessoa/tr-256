@@ -14,9 +14,9 @@ namespace seis
     Samples and their key/velocity zones come from compact embedded packs
     ("SEISPK01": header + table of FLAC blobs + zone table) generated from the
     CC-BY 3.0 Salamander Grand Piano V3 (FreePats FLAC edition), the CC0
-    Finger Bass YR set and the CC-BY 4.0 MuldjordKit drum kit. Each 16-bit FLAC
-    sample is decoded once, outside the audio callback, into a compact mono
-    int16 array.
+    Finger Bass YR set and the drum WAVs in the workspace Drums folder. Each
+    16-bit FLAC sample is decoded once, outside the audio callback, into a
+    compact mono int16 array.
 
     Melodic mode (piano/bass) pitches by playback rate, uses cubic
     interpolation, velocity gain, a short attack fade, natural sample decay,

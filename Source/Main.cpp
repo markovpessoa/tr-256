@@ -547,7 +547,7 @@ juce::String runSampledSelfTest()
     return report;
 }
 
-/** Offline check of the embedded GM drum kits (MuldjordKit samples):
+/** Offline check of the embedded GM drum kits (Drums folder samples):
     pack decoding, GM note routing per instrument, one-shot tails, velocity
     layers, round-robin variation, hi-hat choke and full-kit simultaneous play. */
 juce::String runDrumsSelfTest()
@@ -581,11 +581,11 @@ juce::String runDrumsSelfTest()
     };
 
     std::vector<Kit> kits = {
-        { "KICK",   &kick,   seis::assets::kick_pack,    (size_t) seis::assets::kick_packSize,    32, 118, { 35, 36 } },
-        { "SNARE",  &snare,  seis::assets::snare_pack,   (size_t) seis::assets::snare_packSize,   29, 163, { 37, 38, 40 } },
-        { "HI-HAT", &hiHat,  seis::assets::hihat_pack,   (size_t) seis::assets::hihat_packSize,   32, 177, { 42, 44, 46 } },
-        { "TOMS",   &toms,   seis::assets::toms_pack,    (size_t) seis::assets::toms_packSize,    55, 280, { 41, 43, 45, 47, 48, 50 } },
-        { "CYMBAL", &cymbal, seis::assets::cymbals_pack, (size_t) seis::assets::cymbals_packSize, 64, 154, { 49, 51, 52, 53, 55, 57, 59 } },
+        { "KICK",   &kick,   seis::assets::kick_pack,    (size_t) seis::assets::kick_packSize,    5,  10,  { 35, 36 } },
+        { "SNARE",  &snare,  seis::assets::snare_pack,   (size_t) seis::assets::snare_packSize,   14, 14,  { 37, 38, 40 } },
+        { "HI-HAT", &hiHat,  seis::assets::hihat_pack,   (size_t) seis::assets::hihat_packSize,   8,  8,   { 42, 44, 46 } },
+        { "TOMS",   &toms,   seis::assets::toms_pack,    (size_t) seis::assets::toms_packSize,    9,  18,  { 41, 43, 45, 47, 48, 50 } },
+        { "CYMBAL", &cymbal, seis::assets::cymbals_pack, (size_t) seis::assets::cymbals_packSize, 10, 14,  { 49, 51, 52, 53, 55, 57, 59 } },
     };
 
     std::vector<bool> loaded;
