@@ -289,24 +289,27 @@ a 1 brilhante; damping do Freeverb), no painel **em cima do master**.
     e restaurado ao abrir o software; duplo clique grava `0.500000`. É
     puramente visual: não altera áudio, playback, exportação, `.rec` nem
     undo/redo nem o zoom horizontal.
-  - **IN/OUT ONLY ([--])**: o botão compacto que fica **entre IN e OUT** usa o
-    símbolo **`[--]`** no lugar de texto e ativa o enquadramento da waveform no
-    intervalo marcado: a visão horizontal recebe **zoom automático para
-    encaixar exatamente o trecho IN..OUT no display** (waveform, grid, faixas de
-    clipes, punch e playhead passam a ser desenhados nessa escala, preenchendo
-    toda a largura do visor). Os **marcadores IN e OUT** (linhas, bandeirinhas
-    e rótulos) também são **omitidos** enquanto o botão está aceso, deixando
-    apenas o conteúdo do trecho. Com ele aceso, a **roda do mouse continua
-    dando zoom** e o arrasto do botão do meio continua deslocando a visão,
-    porém ambos ficam **limitados à área IN..OUT** (o zoom nunca mostra fora
-    dela; duplo clique reencaixa no IN..OUT). Desligado, o botão restaura a
-    visão anterior com os marcadores de volta; fica desabilitado enquanto
-    não há IN e/ou OUT marcados; é só de visualização (não altera áudio,
-    playback, exportação nem o `.rec`) e o botão fica aceso quando ativo. A
-    escolha do `[--]` é **persistida** em `%APPDATA%\Seis\waveform-view.txt`
-    (`on`/`off`) ao clicar no botão e restaurada ao reabrir o programa/projeto
-    (se o projeto tiver IN/OUT marcados, o botão já reabre aceso e com o zoom
-    enquadrado; sem IN/OUT o botão fica desabilitado até marcar).
+  - **IN/OUT ONLY ([--])**: o bot?o compacto que fica **entre IN e OUT** usa o
+    s?mbolo **`[--]`** no lugar de texto e controla o trecho ativo IN..OUT.
+    **Aceso**: ativa o enquadramento da waveform no intervalo marcado (a vis?o
+    horizontal recebe zoom autom?tico para encaixar exatamente o trecho IN..OUT
+    no display; waveform, grid, faixas de clipes, punch e playhead s?o
+    desenhados nessa escala), omite os marcadores IN/OUT e **limita o
+    playhead/reprodu??o** ao intervalo: durante o PLAY o playhead come?a no IN
+    se estiver fora, para no OUT, clicar/arrastar na waveform e REW/FFW ficam
+    restritos a IN..OUT. Com ele aceso, a roda do mouse continua dando zoom e o
+    arrasto do bot?o do meio continua deslocando a vis?o, por?m ambos ficam
+    limitados ? ?rea IN..OUT (duplo clique reencaixa no IN..OUT). **Desligado**:
+    restaura a vis?o anterior com os marcadores de volta e **libera o
+    playhead e a reprodu??o**: ? poss?vel posicionar o playhead antes do IN
+    (ou depois do OUT) e tocar a m?sica desde antes do IN, atravessando IN e
+    OUT at? o fim da linha do tempo, mesmo com o trim marcado (os marcadores
+    continuam vis?veis e o **EXPORTAR** de mix continua respeitando IN..OUT).
+    Fica desabilitado enquanto n?o h? IN e/ou OUT marcados; a escolha ?
+    **persistida** em `%APPDATA%\Seis\waveform-view.txt` (`on`/`off`) ao clicar
+    no bot?o e restaurada ao reabrir o programa/projeto (se o projeto tiver
+    IN/OUT marcados, o bot?o j? reabre aceso e com o zoom enquadrado; sem
+    IN/OUT fica desabilitado at? marcar).
 - **UNDO / REDO (barra superior)**: os dois botões-ícone de **setas curvas**
   (seta curva para a esquerda = desfazer; espelhada para a direita = refazer),
   no início do grupo direito da barra, desfazem e refazem até 50 passos de edição do
@@ -351,11 +354,12 @@ a 1 brilhante; damping do Freeverb), no painel **em cima do master**.
   em `export_ui-def/<BOTÃO>/*.png` (102×76 px; STOP 103×76), colocado pixel a pixel
   sobre a tecla renderizada em `X=1137/1242/1348/1457/1564/1672`, `Y=861`
   (sem realces vetoriais por cima).
-  - **REW/FFW** são contínuos enquanto segurados (mouse ou setas), a 10× a
+  - **REW/FFW** s?o cont?nuos enquanto segurados (mouse ou setas), a 10? a
     velocidade real, limitados ao trecho ativo: **0 e o fim da linha do tempo**
-    ou, quando o trim está marcado, **os limites IN/OUT** (o mesmo intervalo do
-    `[--]`), tanto parado/pausado quanto durante o PLAY — mesmo com o `[--]`
-    desligado, pois o limite vem do IN/OUT. Ignorados
+    ou, quando o bot?o `[--]` est? aceso e o trim est? marcado, **os limites
+    IN/OUT** (o mesmo intervalo do enquadramento), tanto parado/pausado quanto
+    durante o PLAY; com o `[--]` desligado, mesmo havendo IN/OUT marcados,
+    REW/FFW percorrem a linha do tempo inteira (0..fim). Ignorados
     durante a gravação. Durante o PLAY, segurar REW/FFW **silencia suavemente**
     a reprodução e o metrônomo (fade de 6 ms; os saltos do playhead ficam
     inaudíveis) e, ao soltar, o áudio volta com fade-in na nova posição; o
@@ -412,11 +416,13 @@ a 1 brilhante; damping do Freeverb), no painel **em cima do master**.
   aparecem na waveform como linhas em **vermelho muito escuro** (`#2b0b08`)
   com bandeirinhas e rótulos `IN`/`OUT`; as áreas fora do intervalo ficam
   escurecidas com tinta translúcida (ou o botão `[--]` entre IN/OUT dá zoom
-  para encaixar só o trecho IN..OUT no display). Durante o PLAY, o
-  playhead começa no **IN** (se estiver antes ou depois do OUT) e para no
+  para encaixar só o trecho IN..OUT no display). Durante o PLAY com o bot?o `[--]` aceso, o
+  playhead come?a no **IN** (se estiver antes ou depois do OUT) e para no
   **OUT**; clicar/arrastar na waveform ou fazer scrub com o transporte rodando
-  fica limitado ao intervalo (parado é possível posicionar livremente para
-  marcar). O **EXPORTAR** renderiza somente o intervalo IN..OUT (com fades de
+  fica limitado ao intervalo. Com o `[--]` desligado, o playhead pode ser
+  posicionado e tocado antes do **IN** (e depois do **OUT**) e a reprodu??o
+  percorre a linha do tempo inteira, mesmo com os marcadores IN/OUT ativos
+  (parado sempre foi poss?vel posicionar livremente para marcar). O **EXPORTAR** renderiza somente o intervalo IN..OUT (com fades de
   5 ms nas bordas) — os WAVs crus nunca são cortados. Os valores
   (`trimStart`/`trimEnd`, em segundos; `0` = início/fim da linha do tempo)
   ficam no `.rec` e são aplicados ao abrir o projeto.
@@ -1100,8 +1106,7 @@ a 1 brilhante; damping do Freeverb), no painel **em cima do master**.
   gravação finaliza e salva a take, como o botão STOP).
 - **Home / End** - levam o playhead ao **início** (0) e ao **fim da gravação**
   (fim da linha do tempo), respectivamente. Parado ou pausado usam a linha do
-  tempo inteira; durante o PLAY ficam limitados ao trecho IN/OUT ativo (mesma
-  regra do REW/FFW, waveform e `seekToNormalised`). São saltos instantâneos
+  tempo inteira; durante o PLAY ficam limitados ao trecho IN/OUT ativo somente quando o bot?o `[--]` est? aceso (mesma regra do REW/FFW, waveform e `seekToNormalised`); com o `[--]` desligado usam a linha do tempo inteira mesmo tocando. São saltos instantâneos
   (não contínuos) e são ignorados durante a gravação para não alterar a take;
   não entram no undo/redo.
 - **1..6** - arma/desarma a pista correspondente (1 = pista 1 ... 6 = pista 6),
@@ -1614,7 +1619,7 @@ Source/
     MasterStrip.h/.cpp               overlay do master 3D (Light: HIGH/MID/LOW/COMP/SAT, 4 LEDs de GR, fader e 2 medidores L/R; Analog_01 atual: COMP/LOW/HIGH/SAT com medidor Bus Comp `BusCompMeter`, GAIN OUT ligado ao `fader`, monitorOut no knob grande `Knob-azul-grande`, medidor de saída estéreo `OutputMeter` na fenda `output meter`, display GR do limiter com `LimiterGrMeter` de cima para baixo, MID/fader/medidores L/R antigos ocultos quando o SVG indica o layout novo)
     ReverbPanel.h/.cpp               overlay do reverb 3D (LEVEL/TIME/PRE-DELAY/TONE)
     DeckPanel.h/.cpp                 ReelPanel (quadros Tape_XXXX.png; PLAY/REC ~200°/s, REW/FFW segurados aceleram para 720°/s inclusive no PLAY e param no limite), VuPanel (agulha recortada pela caixa `UV-L`/`UV-R` e pivotada em `VU-center-L/R`), CounterPanel (dígitos), TransportButton 3D (REW/STOP/PLAY/PAUSE/FFW/REC em X/Y do export_ui, STOP 103 px)
-    WaveformPanel.h/.cpp             visor full-width (1702x86): waveform em tinta escura no Light e marrom claro (`#c4a484`) no Analog_01, zoom horizontal pela roda do mouse e pan arrastando com o botão do meio (duplo clique restaura a visão completa), knob de zoom vertical (0,25x..4x, puramente visual) ao lado do GRID habilitado somente em Solo (valor persistido globalmente em `%APPDATA%\Seis\waveform-zoom.txt` pelo MainComponent), botão GRID que mostra o grid de compassos e liga/desliga o snap junto, botão `[--]` entre IN e OUT que dá zoom para encaixar o intervalo IN..OUT no display com zoom/pan limitados ao trecho (restaura a visão anterior ao desligar; preferência persistida em `%APPDATA%\Seis\waveform-view.txt` pelo MainComponent), faixas de clipes no Solo (linhas empilhadas por camada; arrastar corpo para mover, laterais para aparar, fatiar no playhead, duplicar, deletar; snap ao grid quando GRID ativo), marcadores e botões GRID/IN/[--]/OUT/PUNCH IN/PUNCH OUT com cores por skin
+    WaveformPanel.h/.cpp             visor full-width (1702x86): waveform em tinta escura no Light e marrom claro (`#c4a484`) no Analog_01, zoom horizontal pela roda do mouse e pan arrastando com o botão do meio (duplo clique restaura a visão completa), knob de zoom vertical (0,25x..4x, puramente visual) ao lado do GRID habilitado somente em Solo (valor persistido globalmente em `%APPDATA%\Seis\waveform-zoom.txt` pelo MainComponent); com o [--] aceso o playback/playhead tambem ficam limitados a IN..OUT; com ele desligado o playhead pode ser posicionado antes do IN e a reproducao toca desde antes do IN atravessando IN/OUT, botão GRID que mostra o grid de compassos e liga/desliga o snap junto, botão `[--]` entre IN e OUT que dá zoom para encaixar o intervalo IN..OUT no display com zoom/pan limitados ao trecho (restaura a visão anterior ao desligar; preferência persistida em `%APPDATA%\Seis\waveform-view.txt` pelo MainComponent), faixas de clipes no Solo (linhas empilhadas por camada; arrastar corpo para mover, laterais para aparar, fatiar no playhead, duplicar, deletar; snap ao grid quando GRID ativo), marcadores e botões GRID/IN/[--]/OUT/PUNCH IN/PUNCH OUT com cores por skin
     Toolbar.h/.cpp                   barra de comandos sobreposta à top-bar do render (projeto, status, METRÔNOMO + volume + LEDs de tempo + BPM, UNDO/REDO, MONITOR/LYRICS/PROJECT/EXPORT/SETTINGS): botões e pílula de BPM (largura 128 px lógicos) preenchidos em cinza claro com texto cinza escuro e destaque/estado ativo apenas em tons de cinza (contorno escuro espesso, sem cores accent; volume e pontos de batida neutros); SETTINGS é um botão-ícone de engrenagem vetorial e UNDO/REDO são botões-ícone de setas curvas espelhadas (ícones 18x18 em botões de 32 px, sem texto); textos diretos da barra em cinza muito claro no Analog_01 e em grafite no Light; botao **AMP** entre MONITOR e LYRICS abre/fecha o painel AMP (`onAmpToggled`/`setAmpPanelOpen`, aceso quando o painel esta aberto, exclusivo com os demais paineis)
     ProjectsPanel.h/.cpp             painel lateral direito real (441x1080, mesma arte Painel-lateral.png do skin ativo) da biblioteca de projetos com paleta neutra creme/cinza (sem azul): CURRENT PROJECT, caminho da pasta-base, CHANGE FOLDER/REFRESH, lista de projetos clicável com OPEN, RENAME (diálogo com nome atual; renomeia pasta e `.rec` e atualiza o projeto aberto) e DELETE por linha (confirmação move a pasta para Backups; o projeto aberto abre o próximo), campo de nome + NEW PROJECT, status, X (mutuamente exclusivo com LyricsPanel; alterna sem redimensionar a janela)
     LyricsPanel.h/.cpp               painel lateral direito real (441x1080, arte Painel-lateral.png do skin ativo) com um único editor multilinha em creme (sem azul; seleção/foco creme quente) para letras e anotações, contagem de caracteres, X para fechar e salvamento automático no campo `lyrics` do `.rec`
@@ -2177,6 +2182,8 @@ todas as pistas → soma no bus master + retorno do reverb (Freeverb com pré-de
 - **Espaco entre as setas de mover canal reduzido - ao vivo**: o vao entre as setinhas passou de 64 para 48 px logicos (largura total 92 px, cada seta no centro de seus 22 px), mantendo o topo em y=105 (base y=118) e o par centralizado sob o display; as setas continuam proximas da largura da fileira INPUT/HPF, agora um pouco mais juntas e alinhadas sobre os knobs, sem sobreposicao. `--clips-selftest` passou (`OVERALL: OK`).
 
 - **Botao AMP na barra superior - ao vivo**: o `Toolbar` ganhou o botao de texto **AMP** entre **MONITOR** e **LYRICS** (mesma pilula clara dos demais; tooltip `Open the amp simulator panel for the selected channel`), com `onAmpToggled` -> `MainComponent::toggleAmpPanel()` -> `setAmpPanelOpen(!ampPanelOpen, ampPanelTrack)`. O botao fica aceso (estado `toggled`) enquanto o painel AMP esta aberto, seja aberto por ele, pela escolha de `AMP` no dropdown do canal ou pelo menu de contexto, e apaga quando o painel fecha pelo proprio botao, pelo `X`, por troca de fonte ou pela abertura de PROJECT/LYRICS/EXPORT/SETTINGS (todos os fechamentos de `ampPanelOpen` agora chamam `toolbar.setAmpPanelOpen(false)`). No build Release ao vivo em projeto temporario (`MoveChannelTest`): o botao **AMP** apareceu entre MONITOR e LYRICS sem sobreposicao; clicar nele com o painel EXPORT aberto fechou o EXPORT e abriu o painel AMP para o canal atual (CH 1, com abas CH 1..6, tuner, cabecote e racks) deixando o botao aceso; clicar em **AMP** de novo fechou o painel e apagou o botao; abrir LYRICS/EXPORT tambem apagou o botao e trocar para AMP fechou o outro painel. `--amp-selftest`, `--clips-selftest`, `--tuner-selftest`, `--drums-selftest` e `--sampled-selftest` passaram (`OVERALL: OK`). README (abertura do painel AMP, lista de textos da interface e tabela de arquivos) atualizado.
+
+- **Playhead e reproducao antes do IN com [--] desligado - ao vivo**: `MainComponent::applyTrimRangeToEngine` agora s? aplica `engine.setPlaybackRange(IN, OUT)` quando `waveformTrimOnlyPreference` (bot?o `[--]`) est? aceso; com `[--]` desligado envia `setPlaybackRange(0, 0)` (linha do tempo inteira), ent?o `play()`, o clamp do callback, o auto-stop, `seekToNormalised`, REW/FFW, Home/End (via `getEffectiveRangeStart/End`) e o scrub usam 0..fim mesmo com IN/OUT marcados; o callback `waveform.onTrimOnlyChanged` passou a chamar `applyTrimRangeToEngine()` imediatamente ao alternar o bot?o (e o tooltip do `[--]` foi atualizado). O mix export continua usando `project.trimStart/trimEnd` independentemente do `[--]`. No build Release ao vivo em projeto tempor?rio (`TrimPlayTest`, c?pia de `MoveChannelTest` com timeline de 2 s e `trimStart=1.0`/`trimEnd=1.5` no `.rec`, prefer?ncia `waveform-view.txt` em `off`): o projeto abriu com os marcadores IN/OUT vis?veis e `[--]` desligado; clicar na waveform em ~0,25 s deixou o playhead antes do IN e **Espa?o** iniciou o PLAY dali (contador `00:00:58` ainda antes do IN com status `Playing`, sem pular para 1,0 s), atravessou o IN e o OUT (`00:01:85` em `Playing` depois do OUT) e parou sozinho no fim da timeline (`00:02:00`, `Stopped`); o caminho com `[--]` aceso continua aplicando o range IN..OUT como antes (c?digo inalterado para `waveformTrimOnlyPreference=true`). `--amp-selftest`, `--tuner-selftest`, `--clips-selftest`, `--drums-selftest` e `--sampled-selftest` passaram (`OVERALL: OK`). README (se??o `[--]`, REW/FFW, Home/End, IN/OUT e tabela WaveformPanel) atualizado.
 
 ## Limitações conhecidas / ideias futuras
 - O simulador de amplificador (`AMP`) é um **insert por canal** minimalista e

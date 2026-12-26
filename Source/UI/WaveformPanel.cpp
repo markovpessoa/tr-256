@@ -211,7 +211,7 @@ WaveformPanel::WaveformPanel()
     }
 
     gridButton.setTooltip ("Show minimalist bar grid and enable snap to it (4/4 at the metronome BPM); hold Alt while dragging to bypass snap");
-    trimOnlyButton.setTooltip ("Zoom waveform display to fit the IN/OUT region (requires IN and/or OUT marked)");
+    trimOnlyButton.setTooltip ("Zoom waveform to IN/OUT and limit playback/playhead to that range when on; when off the playhead can go before IN and playback runs the full timeline (requires IN and/or OUT marked)");
     trimOnlyButton.setMarkerEnabled (false);
     markInButton.setTooltip ("Set IN (trim start) at the playhead");
     markOutButton.setTooltip ("Set OUT (trim end) at the playhead");

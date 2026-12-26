@@ -410,6 +410,7 @@ public:
         waveform.onTrimOnlyChanged = [this] (bool on)
         {
             owner.persistWaveformTrimOnlyPreference (on);
+            owner.applyTrimRangeToEngine();
         };
         waveform.onVerticalZoomChanged = [this] (float value)
         {
@@ -1308,7 +1309,11 @@ void MainComponent::applyTrimRangeToEngine()
     double start = 0.0;
     double end = 0.0;
 
-    if (timeline > 0.0)
+    // IN/OUT limits playback/seek/scrub only while the [--] (IN/OUT ONLY)
+    // toggle is active. With [--] off the markers remain visible and still
+    // drive the mix export trim, but the playhead can be placed before IN (or
+    // after OUT) and playback runs across the full timeline.
+    if (timeline > 0.0 && waveformTrimOnlyPreference)
     {
         start = effectiveTrimStart (timeline);
         end = effectiveTrimEnd (timeline);
