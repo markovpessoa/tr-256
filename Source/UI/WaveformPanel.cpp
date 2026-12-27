@@ -185,8 +185,8 @@ void WaveformZoomKnob::mouseWheelMove (const juce::MouseEvent& e,
 WaveformPanel::WaveformPanel()
     : gridButton ("GRID", theme::colours::green),
       trimOnlyButton ("[--]", theme::colours::green),
-      markInButton ("IN", theme::colours::coral),
-      markOutButton ("OUT", theme::colours::coral),
+      markInButton ("IN", theme::colours::green),
+      markOutButton ("OUT", theme::colours::green),
       punchButton ("PUNCH IN", theme::colours::green),
       punchOutButton ("PUNCH OUT", theme::colours::green)
 {
@@ -938,8 +938,8 @@ void WaveformPanel::refreshThemeColours()
 {
     gridButton.setAccentColour (theme::colours::green);
     trimOnlyButton.setAccentColour (theme::colours::green);
-    markInButton.setAccentColour (theme::colours::coral);
-    markOutButton.setAccentColour (theme::colours::coral);
+    markInButton.setAccentColour (theme::colours::green);
+    markOutButton.setAccentColour (theme::colours::green);
     punchButton.setAccentColour (theme::colours::green);
     punchOutButton.setAccentColour (theme::colours::green);
     zoomKnob.repaint();
