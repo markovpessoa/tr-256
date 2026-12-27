@@ -664,4 +664,35 @@ bool ProjectState::loadFromFile (const juce::File& file)
     return fromJson (file.loadFileAsString());
 }
 
+ProjectState ProjectState::asTemplate (const juce::String& templateName) const
+{
+    ProjectState t = *this;
+    const auto now = juce::Time::getCurrentTime().toISO8601 (true);
+    t.projectName = templateName;
+    t.createdAt = now;
+    t.modifiedAt = now;
+    t.trimStartSeconds = 0.0;
+    t.trimEndSeconds = 0.0;
+    t.songLyrics.clear();
+    t.songNotes.clear();
+    t.metronomeBpm = juce::jlimit (30.0f, 300.0f, t.metronomeBpm);
+    t.metronomeVolume = juce::jlimit (0.0f, 1.0f, metronomeVolume);
+    t.master.clampToRanges();
+    t.reverb.clampToRanges();
+
+    for (int i = 0; i < numTracks; ++i)
+    {
+        auto& track = t.tracks[(size_t) i];
+        track.audioFile = defaultAudioFileName (i);
+        track.durationSeconds = 0.0;
+        track.clips.clear();
+        track.layers.clear();
+        track.hasClipsData = true;
+        track.settings.armed = false;
+        track.settings.clampToRanges();
+    }
+
+    return t;
+}
+
 } // namespace seis

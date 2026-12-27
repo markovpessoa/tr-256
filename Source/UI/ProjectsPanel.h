@@ -31,17 +31,23 @@ public:
 
     void setLibraryFolder (const juce::File& folder);
     void setProjects (const std::vector<juce::File>& folders, const juce::File& currentProjectFolder);
+    void setTemplates (const std::vector<juce::File>& templateFiles,
+                       const juce::File& selectTemplate = juce::File());
+    juce::File getSelectedTemplateFile() const { return selectedTemplate; }
     void setStatus (const juce::String& text, juce::Colour colour = theme::colours::mute);
     void refreshThemeColours();
 
     juce::File getLibraryFolder() const { return libraryFolder; }
     void resetNewProjectEditor();
     void focusNewProjectEditor();
+    void resetTemplateEditor();
 
     std::function<void()> onCloseRequested;
     std::function<void()> onChooseLibrary;
     std::function<void()> onRefreshRequested;
-    std::function<bool (const juce::String&)> onNewProject;
+    std::function<bool (const juce::String&, const juce::File&)> onNewProject;
+    std::function<bool (const juce::String&)> onSaveTemplate;
+    std::function<void (const juce::File&)> onDeleteTemplate;
     std::function<void (const juce::File&)> onOpenProject;
     std::function<void (const juce::File&)> onRenameProject;
     std::function<void (const juce::File&)> onDeleteProject;
@@ -58,21 +64,29 @@ private:
     void listBoxItemClicked (int row, const juce::MouseEvent&) override;
 
     void triggerNewProject();
+    void triggerSaveTemplate();
+    void updateTemplateSelection();
     void openProjectRow (juce::File folder);
 
     juce::File libraryFolder;
     juce::File currentFolder;
     std::vector<juce::File> projects;
+    std::vector<juce::File> templates;
+    juce::File selectedTemplate;
 
     juce::String statusText;
     juce::Colour statusColour { theme::colours::mute };
 
     juce::ListBox projectList;
+    juce::ComboBox templateCombo;
     juce::TextEditor newNameEditor;
+    juce::TextEditor templateNameEditor;
     MarkerButton closeButton;
     MarkerButton chooseFolderButton;
     MarkerButton refreshButton;
     MarkerButton newProjectButton;
+    MarkerButton saveTemplateButton;
+    MarkerButton deleteTemplateButton;
 
     juce::Rectangle<int> currentNameArea;
     juce::Rectangle<int> libraryPathArea;

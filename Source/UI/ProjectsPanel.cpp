@@ -26,7 +26,9 @@ ProjectsPanel::ProjectsPanel()
       closeButton ("X", theme::light::cream),
       chooseFolderButton ("CHANGE FOLDER", theme::light::cream),
       refreshButton ("REFRESH", theme::light::cream),
-      newProjectButton ("NEW PROJECT", theme::colours::green)
+      newProjectButton ("NEW PROJECT", theme::colours::green),
+      saveTemplateButton ("SAVE", theme::colours::green),
+      deleteTemplateButton ("DELETE", theme::colours::coral)
 {
     setMouseCursor (juce::MouseCursor::NormalCursor);
 
@@ -77,10 +79,44 @@ ProjectsPanel::ProjectsPanel()
     refreshButton.setWarmNeutralStyle (true);
     refreshButton.setTooltip ("Rescan the library folder for projects");
 
+    addAndMakeVisible (templateCombo);
+    templateCombo.setTooltip ("Template used by NEW PROJECT (Empty Project = default 12-channel setup)");
+    templateCombo.onChange = [this] { updateTemplateSelection(); };
+
+    addAndMakeVisible (templateNameEditor);
+    templateNameEditor.setMultiLine (false);
+    templateNameEditor.setReturnKeyStartsNewLine (false);
+    templateNameEditor.setInputRestrictions (40);
+    templateNameEditor.setFont (theme::font (theme::Weight::medium, 13.0f, 0.02f));
+    templateNameEditor.setTextToShowWhenEmpty ("Template name", theme::light::cream.withAlpha (0.42f));
+    templateNameEditor.setColour (juce::TextEditor::backgroundColourId,
+                                  juce::Colours::black.withAlpha (0.38f));
+    templateNameEditor.setColour (juce::TextEditor::textColourId, theme::light::cream);
+    templateNameEditor.setColour (juce::TextEditor::outlineColourId,
+                                  theme::light::cream.withAlpha (0.22f));
+    templateNameEditor.setColour (juce::TextEditor::focusedOutlineColourId,
+                                  theme::light::cream.withAlpha (0.68f));
+    templateNameEditor.setColour (juce::TextEditor::highlightColourId,
+                                  theme::light::cream.withAlpha (0.24f));
+    templateNameEditor.setColour (juce::TextEditor::highlightedTextColourId, juce::Colours::white);
+    templateNameEditor.setColour (juce::CaretComponent::caretColourId, theme::light::cream);
+    templateNameEditor.onReturnKey = [this] { triggerSaveTemplate(); };
+
     addAndMakeVisible (newProjectButton);
     newProjectButton.setWarmNeutralStyle (true);
-    newProjectButton.setTooltip ("Create a new project folder in the library and open it");
+    newProjectButton.setTooltip ("Create a new project folder in the library and open it (uses the selected template)");
     newProjectButton.setActive (true);
+
+    addAndMakeVisible (saveTemplateButton);
+    saveTemplateButton.setWarmNeutralStyle (true);
+    saveTemplateButton.setTooltip ("Save the current project channel/master setup as a template (no audio)");
+    saveTemplateButton.setActive (true);
+
+    addAndMakeVisible (deleteTemplateButton);
+    deleteTemplateButton.setWarmNeutralStyle (true);
+    deleteTemplateButton.setTooltip ("Move the selected template to Backups");
+    deleteTemplateButton.setMarkerEnabled (false);
+    setTemplates ({}, {});
 
     closeButton.onClick = [this]
     {
@@ -101,6 +137,14 @@ ProjectsPanel::ProjectsPanel()
     };
 
     newProjectButton.onClick = [this] { triggerNewProject(); };
+
+    saveTemplateButton.onClick = [this] { triggerSaveTemplate(); };
+
+    deleteTemplateButton.onClick = [this]
+    {
+        if (selectedTemplate != juce::File() && onDeleteTemplate != nullptr)
+            onDeleteTemplate (selectedTemplate);
+    };
 }
 
 ProjectsPanel::~ProjectsPanel()
@@ -128,10 +172,27 @@ void ProjectsPanel::refreshThemeColours()
     newNameEditor.setColour (juce::TextEditor::highlightedTextColourId, juce::Colours::white);
     newNameEditor.setColour (juce::CaretComponent::caretColourId, cream);
 
+    templateCombo.setColour (juce::ComboBox::backgroundColourId, juce::Colours::black.withAlpha (0.38f));
+    templateCombo.setColour (juce::ComboBox::textColourId, cream);
+    templateCombo.setColour (juce::ComboBox::outlineColourId, cream.withAlpha (0.22f));
+    templateCombo.setColour (juce::ComboBox::focusedOutlineColourId, cream.withAlpha (0.68f));
+    templateCombo.setColour (juce::ComboBox::arrowColourId, cream.withAlpha (0.70f));
+    templateNameEditor.setTextToShowWhenEmpty ("Template name", cream.withAlpha (0.42f));
+    templateNameEditor.setColour (juce::TextEditor::backgroundColourId,
+                                  juce::Colours::black.withAlpha (0.38f));
+    templateNameEditor.setColour (juce::TextEditor::textColourId, cream);
+    templateNameEditor.setColour (juce::TextEditor::outlineColourId, cream.withAlpha (0.22f));
+    templateNameEditor.setColour (juce::TextEditor::focusedOutlineColourId, cream.withAlpha (0.68f));
+    templateNameEditor.setColour (juce::TextEditor::highlightColourId, cream.withAlpha (0.24f));
+    templateNameEditor.setColour (juce::TextEditor::highlightedTextColourId, juce::Colours::white);
+    templateNameEditor.setColour (juce::CaretComponent::caretColourId, cream);
+
     closeButton.setAccentColour (cream);
     chooseFolderButton.setAccentColour (cream);
     refreshButton.setAccentColour (cream);
     newProjectButton.setAccentColour (theme::colours::green);
+    saveTemplateButton.setAccentColour (theme::colours::green);
+    deleteTemplateButton.setAccentColour (theme::colours::coral);
     repaint();
 }
 
@@ -167,6 +228,45 @@ void ProjectsPanel::setProjects (const std::vector<juce::File>& folders,
     repaint();
 }
 
+void ProjectsPanel::setTemplates (const std::vector<juce::File>& templateFiles,
+                                  const juce::File& selectTemplate)
+{
+    templates = templateFiles;
+    const auto desired = selectTemplate != juce::File() ? selectTemplate : selectedTemplate;
+
+    int selectedId = 1;
+    templateCombo.clear (juce::dontSendNotification);
+    templateCombo.addItem ("Empty Project", 1);
+
+    for (int i = 0; i < (int) templates.size(); ++i)
+    {
+        templateCombo.addItem (templates[(size_t) i].getFileNameWithoutExtension(), i + 2);
+
+        if (desired != juce::File() && templates[(size_t) i] == desired)
+            selectedId = i + 2;
+    }
+
+    templateCombo.setSelectedId (selectedId, juce::dontSendNotification);
+    updateTemplateSelection();
+}
+
+void ProjectsPanel::updateTemplateSelection()
+{
+    const int id = templateCombo.getSelectedId();
+    selectedTemplate = id >= 2 && id - 2 < (int) templates.size()
+                           ? templates[(size_t) (id - 2)]
+                           : juce::File();
+    const bool hasSavedTemplate = selectedTemplate != juce::File();
+    deleteTemplateButton.setMarkerEnabled (hasSavedTemplate);
+    deleteTemplateButton.setActive (hasSavedTemplate);
+    repaint();
+}
+
+void ProjectsPanel::resetTemplateEditor()
+{
+    templateNameEditor.clear();
+}
+
 void ProjectsPanel::setStatus (const juce::String& text, juce::Colour colour)
 {
     if (statusText != text || statusColour != colour)
@@ -195,8 +295,19 @@ void ProjectsPanel::triggerNewProject()
 
     const auto name = newNameEditor.getText().trim();
 
-    if (onNewProject (name))
+    if (onNewProject (name, selectedTemplate))
         resetNewProjectEditor();
+}
+
+void ProjectsPanel::triggerSaveTemplate()
+{
+    if (onSaveTemplate == nullptr)
+        return;
+
+    const auto name = templateNameEditor.getText().trim();
+
+    if (onSaveTemplate (name))
+        resetTemplateEditor();
 }
 
 int ProjectsPanel::getNumRows()
@@ -339,9 +450,18 @@ void ProjectsPanel::resized()
     chooseFolderButton.setBounds (sidePadding, buttonsY, contentW - refreshW - gap, 30);
     refreshButton.setBounds (sidePadding + contentW - refreshW, buttonsY, refreshW, 30);
 
-    const int bottomDividerY = h - 166;
+    const int templatesDividerY = h - 300;
+    const int rowButtonW = 105;
+    const int rowGap = 6;
+    const int fieldW = contentW - rowGap - rowButtonW;
+
+    templateCombo.setBounds (sidePadding, h - 264, fieldW, 28);
+    deleteTemplateButton.setBounds (sidePadding + fieldW + rowGap, h - 264, rowButtonW, 28);
+    templateNameEditor.setBounds (sidePadding, h - 228, fieldW, 28);
+    saveTemplateButton.setBounds (sidePadding + fieldW + rowGap, h - 228, rowButtonW, 28);
+
     projectsListArea = { sidePadding, 314, contentW,
-                         juce::jmax (40, bottomDividerY - 12 - 314) };
+                         juce::jmax (40, templatesDividerY - 12 - 314) };
     projectList.setBounds (projectsListArea);
 
     newNameEditor.setBounds (sidePadding, h - 124, contentW, 32);
@@ -428,6 +548,25 @@ void ProjectsPanel::paint (juce::Graphics& g)
     theme::drawText (g, countText,
                      { x + contentRW - 120.0f, 290.0f, 120.0f, 16.0f },
                      juce::Justification::centredRight, labelFont, mutedCream);
+
+    const float templatesDividerY = (float) (getHeight() - 300);
+    g.setColour (cream.withAlpha (0.14f));
+    g.fillRect (x, templatesDividerY, contentRW, 1.0f);
+
+    theme::drawText (g, "TEMPLATES",
+                     { x, templatesDividerY + 12.0f, contentRW - 120.0f, 16.0f },
+                     juce::Justification::centredLeft, labelFont, mutedCream);
+    const auto templateCountText = juce::String ((int) templates.size())
+                                   + (templates.size() == 1 ? " TEMPLATE" : " TEMPLATES");
+    theme::drawText (g, templateCountText,
+                     { x + contentRW - 130.0f, templatesDividerY + 12.0f, 130.0f, 16.0f },
+                     juce::Justification::centredRight, labelFont, mutedCream);
+
+    theme::drawText (g, "New projects use the selected template (channel setup, no audio).",
+                     { x, (float) getHeight() - 194.0f, contentRW, 14.0f },
+                     juce::Justification::centredLeft,
+                     theme::font (theme::Weight::regular, 9.3f, 0.02f),
+                     cream.withAlpha (0.50f));
 
     const float bottomDividerY = (float) (getHeight() - 166);
     g.setColour (cream.withAlpha (0.14f));

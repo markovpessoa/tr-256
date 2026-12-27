@@ -341,9 +341,17 @@ public:
         projectsPanel.onCloseRequested = [this] { owner.setProjectsPanelOpen (false); };
         projectsPanel.onChooseLibrary = [this] { owner.chooseLibraryFolder(); };
         projectsPanel.onRefreshRequested = [this] { owner.refreshProjectsPanel(); };
-        projectsPanel.onNewProject = [this] (const juce::String& name)
+        projectsPanel.onNewProject = [this] (const juce::String& name, const juce::File& templateFile)
         {
-            return owner.createNewProject (name);
+            return owner.createNewProject (name, templateFile);
+        };
+        projectsPanel.onSaveTemplate = [this] (const juce::String& name)
+        {
+            return owner.saveCurrentAsTemplate (name);
+        };
+        projectsPanel.onDeleteTemplate = [this] (const juce::File& file)
+        {
+            owner.deleteTemplateRequested (file);
         };
         projectsPanel.onOpenProject = [this] (const juce::File& folder)
         {
@@ -3887,7 +3895,34 @@ void MainComponent::handleLyricsChanged()
     markProjectDirty();
 }
 
-void MainComponent::refreshProjectsPanel()
+juce::File MainComponent::templatesFolder() const
+{
+    const auto root = libraryRootFolder.isDirectory() ? libraryRootFolder
+                                                      : projectFolder.getParentDirectory();
+    return root.getChildFile ("Templates");
+}
+
+std::vector<juce::File> MainComponent::scanTemplates() const
+{
+    std::vector<juce::File> result;
+    const auto folder = templatesFolder();
+
+    if (! folder.isDirectory())
+        return result;
+
+    for (const auto& entry : juce::RangedDirectoryIterator (folder, false, "*.rectpl",
+                                                             juce::File::findFiles))
+        result.push_back (entry.getFile());
+
+    std::sort (result.begin(), result.end(),
+               [] (const juce::File& a, const juce::File& b)
+               {
+                   return a.getFileName().compareIgnoreCase (b.getFileName()) < 0;
+               });
+    return result;
+}
+
+void MainComponent::refreshProjectsPanel (const juce::File& selectedTemplate)
 {
     if (mode != Mode::live || stage == nullptr)
         return;
@@ -3901,8 +3936,10 @@ void MainComponent::refreshProjectsPanel()
     }
 
     const auto projects = scanLibraryProjects();
+    const auto templates = scanTemplates();
     stage->projectsPanel.setLibraryFolder (libraryRootFolder);
     stage->projectsPanel.setProjects (projects, projectFolder);
+    stage->projectsPanel.setTemplates (templates, selectedTemplate);
 
     if (! libraryRootFolder.isDirectory())
         stage->projectsPanel.setStatus ("Choose a library folder to store projects.", theme::colours::coral);
@@ -3973,7 +4010,8 @@ void MainComponent::chooseLibraryFolder()
     });
 }
 
-bool MainComponent::createNewProject (const juce::String& requestedName)
+bool MainComponent::createNewProject (const juce::String& requestedName,
+                                      const juce::File& templateFile)
 {
     if (mode != Mode::live || stage == nullptr)
         return false;
@@ -4000,6 +4038,24 @@ bool MainComponent::createNewProject (const juce::String& requestedName)
     {
         stage->projectsPanel.setStatus ("Choose a valid library folder first", theme::colours::coral);
         return false;
+    }
+
+    const bool useTemplate = templateFile != juce::File();
+    ProjectState templateState;
+
+    if (useTemplate)
+    {
+        ProjectState loadedTemplate = ProjectState::defaultForFolder (libraryRootFolder);
+
+        if (! loadedTemplate.loadFromFile (templateFile))
+        {
+            const auto message = "Could not load template: " + templateFile.getFileNameWithoutExtension();
+            stage->projectsPanel.setStatus (message, theme::colours::coral);
+            stage->toolbar.setStatus (message, theme::colours::coral);
+            return false;
+        }
+
+        templateState = loadedTemplate.asTemplate (templateFile.getFileNameWithoutExtension());
     }
 
     const auto safeName = sanitizeProjectFolderName (requestedName, "New Project");
@@ -4034,13 +4090,176 @@ bool MainComponent::createNewProject (const juce::String& requestedName)
         return false;
     }
 
+    if (useTemplate)
+    {
+        const auto folderName = newFolder.getFileName();
+        templateState.projectName = folderName.isNotEmpty() ? folderName : juce::String ("My Project");
+        const auto now = juce::Time::getCurrentTime().toISO8601 (true);
+        templateState.createdAt = now;
+        templateState.modifiedAt = now;
+        const auto templateProjectFile = ProjectState::projectFileForFolder (newFolder);
+
+        if (! templateProjectFile.replaceWithText (templateState.toJson()))
+        {
+            newFolder.deleteRecursively();
+            stage->projectsPanel.setStatus ("Could not write the project from the template",
+                                            theme::colours::coral);
+            return false;
+        }
+    }
+
     loadProject (newFolder, false);
     saveProjectNow();
     refreshProjectsPanel();
 
-    stage->projectsPanel.setStatus ("Project created: " + newFolder.getFileName(), theme::colours::green);
-    stage->toolbar.setStatus ("Project created: " + newFolder.getFileName(), theme::colours::mute);
+    const auto message = useTemplate
+                             ? "Project created from template: "
+                                   + templateFile.getFileNameWithoutExtension()
+                             : "Project created: " + newFolder.getFileName();
+    stage->projectsPanel.setStatus (message, theme::colours::green);
+    stage->toolbar.setStatus (message, theme::colours::mute);
     return true;
+}
+
+bool MainComponent::saveCurrentAsTemplate (const juce::String& requestedName)
+{
+    if (mode != Mode::live || stage == nullptr)
+        return false;
+
+    if (exporting)
+    {
+        stage->projectsPanel.setStatus ("Wait for the export to finish", theme::colours::coral);
+        return false;
+    }
+
+    if (engine.getTransportState() == TransportState::recording)
+    {
+        stage->projectsPanel.setStatus ("Stop recording before saving a template", theme::colours::coral);
+        return false;
+    }
+
+    if (engine.isSavingTracks())
+    {
+        stage->projectsPanel.setStatus ("Wait for the tracks to finish saving", theme::colours::coral);
+        return false;
+    }
+
+    const auto trimmed = requestedName.trim();
+
+    if (trimmed.isEmpty())
+    {
+        stage->projectsPanel.setStatus ("Type a template name first", theme::colours::coral);
+        return false;
+    }
+
+    auto safeName = sanitizeProjectFolderName (trimmed, "Template");
+
+    if (safeName.endsWithIgnoreCase (".rectpl"))
+        safeName = safeName.dropLastCharacters (7).trim();
+
+    if (safeName.isEmpty())
+        safeName = "Template";
+
+    const auto folder = templatesFolder();
+
+    if (! folder.createDirectory())
+    {
+        stage->projectsPanel.setStatus ("Could not create the Templates folder", theme::colours::coral);
+        return false;
+    }
+
+    const auto file = folder.getChildFile (safeName + ".rectpl");
+    const bool existed = file.existsAsFile();
+    const auto templateState = captureHistoryState().asTemplate (safeName);
+
+    if (! file.replaceWithText (templateState.toJson()))
+    {
+        stage->projectsPanel.setStatus ("Could not save template: " + safeName, theme::colours::coral);
+        return false;
+    }
+
+    refreshProjectsPanel (file);
+    const auto message = (existed ? "Template updated: " : "Template saved: ") + safeName;
+    stage->projectsPanel.setStatus (message, theme::colours::green);
+    stage->toolbar.setStatus (message, theme::colours::mute);
+    return true;
+}
+
+void MainComponent::deleteTemplateRequested (const juce::File& templateFile)
+{
+    if (mode != Mode::live || stage == nullptr)
+        return;
+
+    if (exporting)
+    {
+        stage->projectsPanel.setStatus ("Wait for the export to finish", theme::colours::coral);
+        stage->toolbar.setStatus ("Wait for the export to finish", theme::colours::coral);
+        return;
+    }
+
+    if (engine.getTransportState() == TransportState::recording)
+    {
+        stage->projectsPanel.setStatus ("Stop recording before deleting a template", theme::colours::coral);
+        stage->toolbar.setStatus ("Stop recording before deleting a template", theme::colours::coral);
+        return;
+    }
+
+    if (engine.isSavingTracks())
+    {
+        stage->projectsPanel.setStatus ("Wait for the tracks to finish saving", theme::colours::coral);
+        stage->toolbar.setStatus ("Wait for the tracks to finish saving", theme::colours::coral);
+        return;
+    }
+
+    const auto folder = templatesFolder();
+    const bool inTemplatesFolder = templateFile.getParentDirectory().getFullPathName()
+                                       .equalsIgnoreCase (folder.getFullPathName());
+
+    if (! templateFile.existsAsFile() || ! inTemplatesFolder
+        || ! templateFile.hasFileExtension ("rectpl"))
+    {
+        refreshProjectsPanel();
+        stage->projectsPanel.setStatus ("Template not found", theme::colours::coral);
+        return;
+    }
+
+    const auto name = templateFile.getFileNameWithoutExtension();
+    auto options = juce::MessageBoxOptions()
+                       .withIconType (juce::MessageBoxIconType::QuestionIcon)
+                       .withTitle ("Delete template")
+                       .withMessage ("Move template \"" + name
+                                     + "\" to the library Backups folder?")
+                       .withButton ("Delete", 1)
+                       .withButton ("Cancel", 0)
+                       .withAssociatedComponent (this);
+
+    juce::Component::SafePointer<MainComponent> safe (this);
+
+    juce::AlertWindow::showAsync (options, [safe, templateFile, name] (int result)
+    {
+        if (safe == nullptr)
+            return;
+
+        if (result == 1)
+        {
+            const auto backedUp = ProjectState::moveToBackups (templateFile, safe->libraryRootFolder);
+
+            if (backedUp == juce::File())
+            {
+                safe->stage->projectsPanel.setStatus ("Could not delete template: " + name,
+                                                      theme::colours::coral);
+            }
+            else
+            {
+                safe->refreshProjectsPanel();
+                const auto message = "Template moved to Backups: " + name;
+                safe->stage->projectsPanel.setStatus (message, theme::colours::green);
+                safe->stage->toolbar.setStatus (message, theme::colours::mute);
+            }
+        }
+
+        safe->grabKeyboardFocus();
+    });
 }
 
 void MainComponent::openProjectFromLibrary (const juce::File& folder)

@@ -202,9 +202,14 @@ private:
     void toggleExportPanel();
     void setExportPanelOpen (bool shouldOpen);
     void handleLyricsChanged();
-    void refreshProjectsPanel();
+    juce::File templatesFolder() const;
+    std::vector<juce::File> scanTemplates() const;
+    void refreshProjectsPanel (const juce::File& selectedTemplate = juce::File());
     void chooseLibraryFolder();
-    bool createNewProject (const juce::String& requestedName);
+    bool createNewProject (const juce::String& requestedName,
+                           const juce::File& templateFile = juce::File());
+    bool saveCurrentAsTemplate (const juce::String& requestedName);
+    void deleteTemplateRequested (const juce::File& templateFile);
     void openProjectFromLibrary (const juce::File& folder);
     void renameProjectRequested (const juce::File& folder);
     bool renameProjectTo (const juce::File& folder, const juce::String& requestedName);

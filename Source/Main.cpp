@@ -1470,6 +1470,78 @@ juce::String runClipsSelfTest()
                    + ", schema4=" + juce::String ((int) legacy4Ok));
     }
 
+    report << "\n[Project templates]\n";
+    {
+        auto state = seis::ProjectState::defaultForFolder (juce::File ("SeisTemplateTest"));
+        auto& track = state.tracks[0];
+        track.name = "Lead Guitar";
+        track.audioFile = "Pista 7.wav";
+        track.durationSeconds = 3.5;
+        track.settings.inputSource = 4;
+        track.settings.ampInsert = true;
+        track.settings.ampModel = 2;
+        track.settings.ampBypass = true;
+        track.settings.channelColour = 9;
+        track.settings.fader = 0.42f;
+        track.settings.armed = true;
+        track.clips.emplace_back (0.0, 2.0);
+        seis::TrackLayerInfo layer;
+        layer.index = 1;
+        layer.file = "Pista 7 camada 1.wav";
+        layer.offsetSeconds = 0.5;
+        track.layers.push_back (layer);
+        state.master.fader = 0.33f;
+        state.reverb.time = 0.72f;
+        state.metronomeEnabled = true;
+        state.metronomeBpm = 144.0f;
+        state.trimStartSeconds = 1.0;
+        state.trimEndSeconds = 2.0;
+        state.songLyrics = "lyrics";
+        state.songNotes = "notes";
+
+        const auto tpl = state.asTemplate ("Band Template");
+        bool clean = tpl.projectName == "Band Template"
+                     && tpl.trimStartSeconds == 0.0 && tpl.trimEndSeconds == 0.0
+                     && tpl.songLyrics.isEmpty() && tpl.songNotes.isEmpty()
+                     && tpl.metronomeEnabled && tpl.metronomeBpm == 144.0f
+                     && std::abs (tpl.master.fader - 0.33f) < 1.0e-6f
+                     && std::abs (tpl.reverb.time - 0.72f) < 1.0e-6f;
+
+        for (int t = 0; t < seis::numTracks; ++t)
+        {
+            const auto& tr = tpl.tracks[(size_t) t];
+            clean = clean && tr.audioFile == seis::ProjectState::defaultAudioFileName (t)
+                    && tr.durationSeconds == 0.0 && tr.clips.empty() && tr.layers.empty()
+                    && ! tr.settings.armed && tr.hasClipsData;
+        }
+
+        const auto& kept = tpl.tracks[0];
+        const bool setupKept = kept.name == "Lead Guitar"
+                               && kept.settings.inputSource == 4
+                               && kept.settings.ampInsert
+                               && kept.settings.ampModel == 2
+                               && kept.settings.ampBypass
+                               && kept.settings.channelColour == 9
+                               && std::abs (kept.settings.fader - 0.42f) < 1.0e-6f;
+
+        seis::ProjectState loaded;
+        const bool roundTrip = loaded.fromJson (tpl.toJson())
+                               && loaded.projectName == "Band Template"
+                               && loaded.tracks[0].name == "Lead Guitar"
+                               && loaded.tracks[0].settings.ampInsert
+                               && loaded.tracks[0].audioFile == "Pista 1.wav"
+                               && loaded.tracks[0].clips.empty()
+                               && loaded.tracks[0].layers.empty()
+                               && loaded.trimStartSeconds == 0.0
+                               && loaded.songLyrics.isEmpty();
+
+        check ("asTemplate keeps channel/master setup and strips audio, clips, layers and markers",
+               clean && setupKept && roundTrip,
+               "clean=" + juce::String ((int) clean)
+                   + ", setup=" + juce::String ((int) setupKept)
+                   + ", roundTrip=" + juce::String ((int) roundTrip));
+    }
+
     report << "\nOVERALL: " << (allOk ? "OK" : "FAIL") << "\n";
     return report;
 }

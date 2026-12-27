@@ -85,6 +85,12 @@ struct ProjectState
     bool saveToFile (const juce::File& file) const;
     bool loadFromFile (const juce::File& file);
 
+    /** Returns a copy stripped for project templates: only the channel setup
+        (names, sources, HACK/inserts, EQ/fader/pan/mute/solo, master, reverb,
+        metronome and trim/lyrics cleared) is kept; audio files, clips, layers,
+        durations and armed states are reset. */
+    ProjectState asTemplate (const juce::String& templateName) const;
+
     /** "<projectFolder>/Backups" — safety copies live here. */
     static juce::File backupsFolderFor (const juce::File& projectFolder);
 
