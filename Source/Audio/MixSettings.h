@@ -125,7 +125,7 @@ struct TrackSettings
     float ampPresence { 0.5f };
     float ampMaster   { 0.6f };
     bool  ampCab      { true };  // legacy field kept true: cabinet is always part of the amp (bypass covers amp + cabinet)
-    bool  ampBypass   { false }; // true = no amp processing (raw everywhere)
+    bool  ampBypass   { false }; // true = bypass amp + cabinet only (post-amp FX keep running)
     int   ampModel    { 0 };     // 0=CLEAN, 1=CRUNCH, 2=LEAD, 3=BASS
     int   ampInput    { 0 };     // 0 = IN1, 1 = IN2 (mono input feeding the amp)
     // Post-amp FX after the amp model (raw capture stays dry; applied on

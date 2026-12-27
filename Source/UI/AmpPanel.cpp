@@ -16,19 +16,18 @@ namespace
     constexpr int sidePadding = 28;
     constexpr float closeMinX = (float) (AmpPanel::preferredWidth - 34 - 30);
     // Vertical offset of the amp head illustration from its original
-    // y=310 layout (the INPUT / CABINET-BYPASS block now sits above the
-    // amp type selector and the tuner moved down).
+    // y=310 layout (the INPUT block sits above the amp type selector and the
+    // tuner moved down).
     constexpr float ampHeadShift = 80.0f;
 
-    // Post-amp FX section sits immediately below the amp cabinet (no large
-    // empty gap): compact header + two minimal, colour-coded racks.
-    constexpr float postFxHeaderY = 654.0f;
-    constexpr float postFxRackTop = 676.0f;
-    constexpr float postFxRackHeight = 156.0f;
+    // Post-amp FX section sits immediately below the amp cabinet (no header
+    // text): two minimal, colour-coded racks.
+    constexpr float postFxRackTop = 654.0f;
+    constexpr float postFxRackHeight = 166.0f;
     constexpr float postFxRackGap = 12.0f;
     constexpr int postFxKnobCellWidth = 68;
     constexpr int postFxKnobHeight = 58;
-    constexpr int postFxKnobOffsetY = 69;
+    constexpr int postFxKnobOffsetY = 74;
 
     juce::Colour ampAccentColour()
     {
@@ -497,7 +496,7 @@ AmpPanel::AmpPanel (Parameters& parameters, AudioEngine& engine)
 
     in1Button.setTooltip ("Record/monitor the raw hardware input IN1 through the amp");
     in2Button.setTooltip ("Record/monitor the raw hardware input IN2 through the amp");
-    bypassButton.setTooltip ("Bypass the entire amp and cabinet together (raw signal, post-amp FX off)");
+    bypassButton.setTooltip ("Bypass the amp and cabinet only (post-amp chorus/delay keep processing)");
 
     in1Button.onClick = [this]
     {
@@ -876,13 +875,7 @@ void AmpPanel::paint (juce::Graphics& g)
                      gold.withAlpha (0.80f));
     } // headState
 
-    // ---- Post-amp FX: compact header + two minimal colour-coded racks -------
-    theme::drawText (g, "POST-AMP FX",
-                     { left, postFxHeaderY, contentWidth, 16.0f },
-                     juce::Justification::centredLeft,
-                     theme::font (theme::Weight::semibold, 9.5f, 0.12f),
-                     cream.withAlpha (0.62f));
-
+    // ---- Two minimal colour-coded post-amp racks (no section title) --------
     auto drawRack = [&] (float y, const juce::String& title, bool on,
                          juce::Colour accentColour)
     {

@@ -176,13 +176,18 @@ void MixdownExporter::run()
         {
             const auto& s = snapshot.tracks[t];
 
-            if (isAmpSource (s.inputSource) && ! s.ampBypass)
+            if (isAmpSource (s.inputSource))
             {
-                ampSims[(size_t) t].processStereoSum (
-                    s.ampModel, true,
-                    s.ampGain, s.ampBass, s.ampMid, s.ampTreble,
-                    s.ampPresence, s.ampMaster,
-                    srcL[t], srcR[t], srcL[t], srcR[t], ampMono, count);
+                // BYPASS skips only the amp + cabinet; post-amp chorus/delay
+                // keep processing the (raw) signal.
+                if (! s.ampBypass)
+                {
+                    ampSims[(size_t) t].processStereoSum (
+                        s.ampModel, true,
+                        s.ampGain, s.ampBass, s.ampMid, s.ampTreble,
+                        s.ampPresence, s.ampMaster,
+                        srcL[t], srcR[t], srcL[t], srcR[t], ampMono, count);
+                }
 
                 (*ampPostFx)[(size_t) t].process (ampPostFxSettingsFor (s, metronomeBpm),
                                                    srcL[t], srcR[t], count);

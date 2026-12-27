@@ -830,8 +830,9 @@ a 1 brilhante; damping do Freeverb), no painel **em cima do master**.
   `ampInput`), gravando o WAV/camada sem processamento; o amp e aplicado
   apenas na monitoracao ao vivo, no playback e na exportacao. Assim, mudar
   o modelo ou os knobs depois faz um **re-amp** do audio ja gravado sem
-  alterar nenhum WAV; trocar a fonte da pista para `IN1`/`IN2` (ou ligar
-  **BYPASS**) toca o material cru.
+  alterar nenhum WAV; trocar a fonte da pista para `IN1`/`IN2` toca o
+  material cru, e **BYPASS** desliga somente o amp + cabinet, mantendo os
+  efeitos pos-amp (CHORUS/DELAY) processando o sinal cru.
 - O DSP minimo por pista (`AmpSim.h/.cpp`, sem alocacao, locks ou chamadas
   virtuais no callback de audio) segue drive -> saturacao assimetrica
   (`tanh`) -> DC blocker -> tone stack de 4 bandas (graves, medios, agudos e
@@ -866,10 +867,10 @@ a 1 brilhante; damping do Freeverb), no painel **em cima do master**.
   carregar/salvar e o `AudioEngine`/`MixdownExporter` sempre processam o
   cabinet quando o amp esta ativo). O botao **BYPASS** fica **dentro do proprio
   gabinete** (canto inferior direito do grille, 76x22 em x=300..376,
-  y=592..614), faz o bypass do **amp inteiro com o cabinet junto** e passa o
-  sinal cru na monitoracao/playback/exportacao (desligando tambem os racks
-  pos-amp); quando aceso fica em coral e a linha de status mostra
-  `AMP: BYPASS`.
+  y=592..614), faz o bypass **somente do amp com o cabinet junto**: o sinal
+  segue cru para os racks pos-amp, que continuam processando o CHORUS e o
+  DELAY conforme seus botoes ON/mix, na monitoracao/playback/exportacao;
+  quando aceso fica em coral e a linha de status mostra `AMP: BYPASS`.
   Fechar pelo **X**; reabrir pelo botao direito no nome da pista > **Amp
   simulator panel**. Trocar a fonte do canal editado para uma fonte que nao
   seja amp fecha o painel; as abas permitem abrir os ajustes de qualquer canal
@@ -897,19 +898,20 @@ a 1 brilhante; damping do Freeverb), no painel **em cima do master**.
   (`copyLatestTunerInput`, anel de 65.536 amostras por canal preenchido no
   callback com try-lock, sem alocacao no audio). O afinador e so monitoracao
   visual: nao altera o audio, nao e salvo no `.rec` e nao entra no undo/redo.
-- **Efeitos pos-amp (`POST-AMP FX`)**: depois do amp (e antes do channel strip)
-  ha dois racks minimalistas separados (`AmpPostFx.h/.cpp`) logo abaixo do
-  cabecote, sem o espaco vazio que existia antes: o titulo `POST-AMP FX` fica
-  em y=654 e os racks **CHORUS** (azul, `#5b8cff`, y=676..832, 3 knobs: **RATE**,
-  **DEPTH**, **MIX**) e **DELAY** (lilás, `#c39bff`, y=844..1000, 4 knobs:
-  **TIME**, **FDBK**, **TONE**, **MIX**) sao cartoes minimalistas tingidos de
-  leve com contorno fino na cor do efeito, um pequeno ponto colorido e titulo
-  na mesma cor, sem textos de rodape; cada um tem seu botao **ON/OFF** no canto
-  direito do cabecalho (quando desligado o titulo/ponto/contorno ficam
-  apagados, o botao mostra `OFF` e os knobs continuam editaveis guardando o
-  valor para quando religar). O rack **DELAY** ganhou tambem o botao **SYNC**
-  (58x22, lilás quando aceso) a esquerda do ON/OFF. Todos os controles sao
-  normalizados 0..1, persistidos por canal no `.rec` e entram no undo/redo:
+- **Efeitos pos-amp (CHORUS / DELAY)**: depois do amp (e antes do channel
+  strip) ha dois racks minimalistas separados (`AmpPostFx.h/.cpp`) logo abaixo
+  do cabecote, sem o titulo `POST-AMP FX` e sem espaco vazio entre o amp e os
+  efeitos: **CHORUS** (azul, `#5b8cff`, y=654..820, altura 166, 3 knobs: **RATE**,
+  **DEPTH**, **MIX**) e **DELAY** (lilás, `#c39bff`, y=832..998, altura 166,
+  4 knobs: **TIME**, **FDBK**, **TONE**, **MIX**, celulas de 68 px e knobs em
+  y+74) sao cartoes minimalistas tingidos de leve com contorno fino na cor do
+  efeito, um pequeno ponto colorido e titulo na mesma cor, sem textos de
+  rodape; cada um tem seu botao **ON/OFF** no canto direito do cabecalho
+  (quando desligado o titulo/ponto/contorno ficam apagados, o botao mostra
+  `OFF` e os knobs continuam editaveis guardando o valor para quando religar).
+  O rack **DELAY** ganhou tambem o botao **SYNC** (58x22, lilás quando aceso)
+  a esquerda do ON/OFF. Todos os controles sao normalizados 0..1, persistidos
+  por canal no `.rec` e entram no undo/redo:
   - Chorus: `ampChorusOn` (padrao true), `ampChorusRate` (0.0714 ~ 0,45 Hz;
     0.1..5 Hz), `ampChorusDepth` (0.75 = 4,5 ms; 0..6 ms) e `ampChorus`
     (mix, padrao 0.30; 0..1) com delay modulado de base 12 ms, LFO em duas
@@ -937,9 +939,11 @@ a 1 brilhante; damping do Freeverb), no painel **em cima do master**.
   processamento roda em serie com o `AmpSim` na monitoracao, no playback e no
   export (`AudioEngine` e `MixProcessor` passam L/R separados para pistas AMP,
   preservando a largura estereo sem mudar a lei de pan mono), enquanto a
-  captura crua continua seca. Com **BYPASS** ligado os dois racks sao resetados
-  e nao processam nada (sinal cru em todos os caminhos); com o rack em **OFF**
-  sua contribuicao wet e zero (restam apenas o amp e o outro rack). O
+  captura crua continua seca. Com **BYPASS** ligado apenas o `AmpSim` (amp +
+  cabinet) e resetado e ignorado; os dois racks pos-amp continuam
+  processando o sinal cru normalmente (CHORUS/DELAY conforme ON e mix). Com o
+  rack em **OFF** sua contribuicao wet e zero (restam apenas o amp/cabinet e
+  o outro rack). O
   `AudioEngine` e o `MixdownExporter` preparam instancias proprias por pista
   (~1 MB de buffers fixos por pista, alocadas no mixer/exportador); nenhum
   buffer e alocado no callback. Os buffers de delay tiveram o anel ampliado
@@ -1687,7 +1691,7 @@ Source/
     Toolbar.h/.cpp                   barra de comandos sobreposta à top-bar do render (projeto, status, METRÔNOMO + volume + LEDs de tempo + BPM, UNDO/REDO, MONITOR/LYRICS/PROJECT/EXPORT/SETTINGS): botões e pílula de BPM (largura 128 px lógicos) preenchidos em cinza claro com texto cinza escuro e destaque/estado ativo apenas em tons de cinza (contorno escuro espesso, sem cores accent; volume e pontos de batida neutros); SETTINGS é um botão-ícone de engrenagem vetorial e UNDO/REDO são botões-ícone de setas curvas espelhadas (ícones 18x18 em botões de 32 px, sem texto); textos diretos da barra em cinza muito claro no Analog_01 e em grafite no Light; botao **AMP** entre MONITOR e LYRICS abre/fecha o painel AMP (`onAmpToggled`/`setAmpPanelOpen`, aceso quando o painel esta aberto, exclusivo com os demais paineis)
     ProjectsPanel.h/.cpp             painel lateral direito real (441x1080, mesma arte Painel-lateral.png do skin ativo) da biblioteca de projetos com paleta neutra creme/cinza (sem azul): CURRENT PROJECT, caminho da pasta-base, CHANGE FOLDER/REFRESH, lista de projetos clicável com OPEN, RENAME (diálogo com nome atual; renomeia pasta e `.rec` e atualiza o projeto aberto) e DELETE por linha (confirmação move a pasta para Backups; o projeto aberto abre o próximo), campo de nome + NEW PROJECT, status, X (mutuamente exclusivo com LyricsPanel; alterna sem redimensionar a janela)
     LyricsPanel.h/.cpp               painel lateral direito real (441x1080, arte Painel-lateral.png do skin ativo) com um único editor multilinha em creme (sem azul; seleção/foco creme quente) para letras e anotações, contagem de caracteres, X para fechar e salvamento automático no campo `lyrics` do `.rec`
-    AmpPanel.h/.cpp                  painel lateral AMP SIMULATOR (441x1080, arte Painel-lateral, abas compactas CH 1..12 em uma linha em y=94 (24 px de altura, largura distribuída em 385 px), bloco INPUT acima do seletor de tipo com rotulo em y=132 e botoes IN1/IN2 (84x30) em y=148 (secao CABINET/BYPASS com CAB/BYPASS removida; cabinet sempre ativo junto com o amp), linha CHANNEL/AMP em y=200, seletor de modelo CLEAN/CRUNCH/LEAD/BASS em y=222, afinador cromatico `AmpTunerDisplay` com nota/cents/agulha e IN1/IN2 em y=268..376, cabecote vetorial em y=390..644 com a mesma largura dos racks (x=34..407, 373 px; grille x=52..389; face de knobs x=46..395, celulas de 58 px) e sem sombra embaixo, botao BYPASS 76x22 dentro do grille em x=300..376/y=592..614 (bypass do amp inteiro + cabinet; coral quando ativo; status `AMP: BYPASS`), knobs GAIN/BASS/MID/TREBLE/PRESENCE/MASTER em y=409, sem textos de aviso abaixo do cabecote, titulo POST-AMP FX em y=654 logo abaixo do amp sem vao vazio, dois racks minimalistas: CHORUS azul (#5b8cff) em y=676..832 (altura 156) com 3 knobs de celula 68 px RATE/DEPTH/MIX e DELAY lilas (#c39bff) em y=844..1000 com 4 knobs TIME/FDBK/TONE/MIX de 42 px, cartoes tingidos com contorno/ponto/titulo na cor do rack e sem texto de rodape, cada rack com botao ON/OFF 58x22 no cabecalho e o DELAY com botao SYNC 58x22 ao lado do ON/OFF (knob TIME vira seletor de 8 divisoes com snap quando aceso, double-click volta a 1/8, texto no rodape `SYNC <div> - <ms> MS`); sem cartao de descricao do modelo; valores por canal no .rec e undo/redo)
+    AmpPanel.h/.cpp                  painel lateral AMP SIMULATOR (441x1080, arte Painel-lateral, abas compactas CH 1..12 em uma linha em y=94 (24 px de altura, largura distribuída em 385 px), bloco INPUT acima do seletor de tipo com rotulo em y=132 e botoes IN1/IN2 (84x30) em y=148 (secao CABINET/BYPASS com CAB/BYPASS removida; cabinet sempre ativo junto com o amp), linha CHANNEL/AMP em y=200, seletor de modelo CLEAN/CRUNCH/LEAD/BASS em y=222, afinador cromatico `AmpTunerDisplay` com nota/cents/agulha e IN1/IN2 em y=268..376, cabecote vetorial em y=390..644 com a mesma largura dos racks (x=34..407, 373 px; grille x=52..389; face de knobs x=46..395, celulas de 58 px) e sem sombra embaixo, botao BYPASS 76x22 dentro do grille em x=300..376/y=592..614 (bypass somente do amp + cabinet; racks pos-amp continuam processando; coral quando ativo; status `AMP: BYPASS`), knobs GAIN/BASS/MID/TREBLE/PRESENCE/MASTER em y=409, sem textos de aviso abaixo do cabecote, sem titulo POST-AMP FX (texto removido), dois racks minimalistas comecando logo abaixo do amp: CHORUS azul (#5b8cff) em y=654..820 (altura 166) com 3 knobs de celula 68 px RATE/DEPTH/MIX e DELAY lilas (#c39bff) em y=832..998 com 4 knobs TIME/FDBK/TONE/MIX de 42 px (offset vertical do knob 74), cartoes tingidos com contorno/ponto/titulo na cor do rack e sem texto de rodape, cada rack com botao ON/OFF 58x22 no cabecalho e o DELAY com botao SYNC 58x22 ao lado do ON/OFF (knob TIME vira seletor de 8 divisoes com snap quando aceso, double-click volta a 1/8, texto no rodape `SYNC <div> - <ms> MS`); sem cartao de descricao do modelo; valores por canal no .rec e undo/redo)
     LookAndFeel.h/.cpp               cores dos widgets JUCE + popups/menus compactos no tema escuro (Rubik, cartão arredondado, cabeçalhos de seção com ponto, item selecionado com ponto azul, dica à direita)
     ExportPanel.h/.cpp                painel lateral EXPORT (441x1080, arte Painel-lateral): botoes MIX/STEMS, cartao de descricao do formato (STEMS - 12 RAW TRACKS), pasta de destino pre-configurada em <projeto>/mix ou <projeto>/stem, CHOOSE FOLDER (FileChooser nativo de diretorios) e USE DEFAULT, botao EXPORT MIX/EXPORT STEMS, barra de progresso e status; exclusivo com PROJECT/LYRICS/SETTINGS/AMP
     SettingsPanel.h/.cpp              painel lateral SETTINGS (441x1080, arte Painel-lateral, sem seletor de skin): AudioDeviceSelectorComponent (driver/dispositivo/canais/sample rate/buffer) e seletor/status/REFRESH de entrada MIDI (PIANO/S.PIANO/S.BASS/KICK/SNARE/HI-HAT/TOMS/CYMBAL); exclusivo com PROJECT/LYRICS/AMP
@@ -2269,6 +2273,9 @@ todas as pistas → soma no bus master + retorno do reverb (Freeverb com pré-de
 
 
 - **Seção CABINET/BYPASS removida e BYPASS do amp inteiro dentro do gabinete - ao vivo**: o `AmpPanel` removeu os botoes **CAB** e **BYPASS** e o rotulo **CABINET / BYPASS** da linha superior (ficou apenas **INPUT** com **IN 1**/**IN 2** em x=34/124, y=148); o `cabButton`/`ampCab` deixou de ter controle de UI, `TrackSettings::clampToRanges` forca `ampCab = true` para projetos antigos e `AudioEngine`/`Exporter` passam `cab = true` ao `AmpSim::processStereoSum` (o cabinet e sempre parte do amp). O antigo `bypassButton` virou um botao **BYPASS** 76x22 dentro do proprio gabinete, no canto inferior direito do grille (x=300..376, y=592..614), com accent coral e tooltip `Bypass the entire amp and cabinet together (raw signal, post-amp FX off)`; quando ativo o status da linha `CHANNEL n` muda para `AMP: BYPASS` e o motor/exportador pulam o amp + cabinet + racks pos-amp, mantendo o sinal cru. No build Release ao vivo em `Bank12NewTest`: o painel AMP abriu sem a secao CABINET/BYPASS e apenas com INPUT/IN1/IN2; o botao BYPASS apareceu integrado ao grille ao lado do nome do modelo, sem sobreposicao; clicar nele o acendeu em coral e gravou `ampBypass=true` no `.rec` (com `ampCab=true`), e clicar novamente desligou (`ampBypass=false`). `--amp-selftest`, `--tuner-selftest`, `--clips-selftest`, `--drums-selftest` e `--sampled-selftest` passaram (`OVERALL: OK`). README (secao do painel AMP, DSP do gabinete, tabela de arquivos e este log) atualizado.
+
+
+- **BYPASS desliga so o amp/cabinet (pos-amp FX continuam) e texto POST-AMP FX removido - ao vivo**: no `AudioEngine` o modo `ampBypass` agora reseta/apenas pula o `ampSims` (amp + cabinet) e sempre executa `ampPostFx.process(...)` com o sinal resultante; no `MixdownExporter`, pistas AMP sempre passam por `ampPostFx` e o `AmpSim` so roda quando `! ampBypass`, entao CHORUS e DELAY continuam ativos mesmo com o amp bypassado. O tooltip do botao passou a `Bypass the amp and cabinet only (post-amp chorus/delay keep processing)`. No `AmpPanel::paint` o texto `POST-AMP FX` foi removido e os racks subiram/esticaram para ocupar o espaco sem vao: CHORUS em y=654..820 e DELAY em y=832..998 (altura 166, knobs em y+74), mantendo o rodape. No build Release ao vivo em `Bank12NewTest`: o painel AMP abriu sem nenhum texto `POST-AMP FX`, com o cartao CHORUS azul imediatamente abaixo do gabinete (sem vao vazio) e o DELAY lilas logo em seguida, sem sobreposicao/corte. Para validar o audio, uma copia `BypassFxTest` de `Bank12ExportTest` (canal 1 com `inputSource=11`, `ampModel=CRUNCH`, CHORUS/DELAY ON) exportou mixes de 88.200 frames: com bypass OFF o mix saiu com pico 7.596.070 e SHA-256 `1d717ac891a745d6...`; com **BYPASS ON e FX ON** o pico caiu para 4.064.875 (SHA `0513c61db9fb3f20...`) e com **BYPASS ON e FX OFF** o pico foi 3.706.385 (SHA `755961aa7d66dbf9...`) — a diferenca entre os dois ultimos mixes prova que CHORUS/DELAY continuam processando durante o bypass, enquanto o primeiro confirma que o amp/cabinet fica fora. `--amp-selftest`, `--tuner-selftest`, `--clips-selftest`, `--drums-selftest` e `--sampled-selftest` passaram (`OVERALL: OK`). README (secao do amp, efeitos pos-amp, tabela de arquivos e este log) atualizado.
 
 ## Limitações conhecidas / ideias futuras
 - O simulador de amplificador (`AMP`) é um **insert por canal** minimalista e

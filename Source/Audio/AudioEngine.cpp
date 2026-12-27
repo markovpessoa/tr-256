@@ -2350,14 +2350,13 @@ void AudioEngine::audioDeviceIOCallbackWithContext (const float* const* inputCha
                 // AMP insert processing runs after the raw capture above:
                 // dstL/dstR (monitoring or raw track playback) are processed
                 // in place for the output/channel strip while the RAM layer
-                // and WAV keep the dry signal. BYPASS leaves the raw signal
-                // untouched everywhere.
+                // and WAV keep the dry signal. BYPASS skips only the amp +
+                // cabinet; the post-amp chorus/delay still process the signal.
                 if (isAmpSource (s.inputSource) && (armed || advancing))
                 {
                     if (s.ampBypass)
                     {
                         ampSims[(size_t) t].reset();
-                        ampPostFx[(size_t) t].reset();
                     }
                     else
                     {
@@ -2367,13 +2366,14 @@ void AudioEngine::audioDeviceIOCallbackWithContext (const float* const* inputCha
                             s.ampPresence, s.ampMaster,
                             dstL, dstR, dstL, dstR,
                             ampMonoBuffer.getWritePointer (0), n);
-
-                        // Small chorus + delay after the amp (monitor/playback
-                        // only; the raw capture above was written dry).
-                        ampPostFx[(size_t) t].process (
-                            ampPostFxSettingsFor (s, parameters.metronomeBpm.load (std::memory_order_relaxed)),
-                            dstL, dstR, n);
                     }
+
+                    // Small chorus + delay after the amp (monitor/playback
+                    // only; the raw capture above was written dry). These keep
+                    // running whether or not the amp/cabinet is bypassed.
+                    ampPostFx[(size_t) t].process (
+                        ampPostFxSettingsFor (s, parameters.metronomeBpm.load (std::memory_order_relaxed)),
+                        dstL, dstR, n);
                 }
                 else
                 {
