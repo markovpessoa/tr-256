@@ -310,7 +310,9 @@ public:
           lyricsPanel(),
           ampPanel (params, engine),
           settingsPanel (engine),
-          exportPanel()
+          exportPanel(),
+          bankPrevButton (-1),
+          bankNextButton (1)
     {
         for (int i = 0; i < numTracks; ++i)
             strips[(size_t) i] = std::make_unique<TrackStrip> (i, params);
@@ -323,6 +325,14 @@ public:
 
         for (auto& strip : strips)
             addAndMakeVisible (*strip);
+
+        // Top-level bank paging arrows at the base of the first and last
+        // visible channel columns (switch channels 1-6 <-> 7-12).
+        addAndMakeVisible (bankPrevButton);
+        addAndMakeVisible (bankNextButton);
+        bankPrevButton.onClick = [this] { switchChannelBank (-1); };
+        bankNextButton.onClick = [this] { switchChannelBank (1); };
+        setChannelBank (0);
 
         // Projects side drawer sits above the console when opened from the
         // PROJECT toolbar button.
@@ -507,10 +517,24 @@ public:
     {
         toolbar.setBounds (skin3d::topBarBounds());
 
-        // 3D faceplate skin: the six strips, reverb/master column and deck are
-        // transparent overlay layers aligned to the baked Blender render.
+        // 3D faceplate skin: the six visible strips map to the six baked
+        // channel columns (bank 0 = channels 1-6, bank 1 = channels 7-12),
+        // plus the reverb/master column and deck.
         for (int i = 0; i < numTracks; ++i)
-            strips[(size_t) i]->setBounds (skin3d::stripBounds (i));
+            strips[(size_t) i]->setBounds (skin3d::stripBounds (i % tracksPerBank));
+
+        // Bank arrows sit in the gap between the base of the first/last
+        // channel strip and the waveform display; wider than the 22 px
+        // channel-position arrows under the name display.
+        const int bankButtonW = 46;
+        const int bankButtonH = 16;
+        const int bankButtonY = skin3d::waveformBounds().getY() - bankButtonH - 3;
+        const int firstCentreX = skin3d::stripBounds (0).getCentreX();
+        const int lastCentreX = skin3d::stripBounds (tracksPerBank - 1).getCentreX();
+        bankPrevButton.setBounds (firstCentreX - bankButtonW / 2, bankButtonY,
+                                  bankButtonW, bankButtonH);
+        bankNextButton.setBounds (lastCentreX - bankButtonW / 2, bankButtonY,
+                                  bankButtonW, bankButtonH);
 
         reverbPanel.setBounds (skin3d::reverbBounds());
         master.setBounds (skin3d::masterBounds());
@@ -530,6 +554,37 @@ public:
                                ExportPanel::preferredWidth, ExportPanel::preferredHeight);
     }
 
+    int getChannelBank() const noexcept { return channelBank; }
+    int getVisibleTrackStart() const noexcept { return channelBank * tracksPerBank; }
+
+    void setChannelBank (int newBank)
+    {
+        channelBank = juce::jlimit (0, numChannelBanks - 1, newBank);
+        const int firstVisible = channelBank * tracksPerBank;
+
+        for (int i = 0; i < numTracks; ++i)
+            strips[(size_t) i]->setVisible (i >= firstVisible
+                                            && i < firstVisible + tracksPerBank);
+
+        bankPrevButton.setCanSwitch (channelBank > 0);
+        bankNextButton.setCanSwitch (channelBank < numChannelBanks - 1);
+        bankPrevButton.setTooltip ("Show channels 1-6");
+        bankNextButton.setTooltip ("Show channels 7-12");
+        repaint();
+    }
+
+    void switchChannelBank (int delta)
+    {
+        const int target = channelBank + delta;
+
+        if (target < 0 || target >= numChannelBanks)
+            return;
+
+        setChannelBank (target);
+        toolbar.setStatus (channelBank == 0 ? "Channels 1-6" : "Channels 7-12",
+                           theme::colours::mute);
+    }
+
     MainComponent& owner;
     Toolbar toolbar;
     std::array<std::unique_ptr<TrackStrip>, numTracks> strips;
@@ -542,6 +597,9 @@ public:
     AmpPanel ampPanel;
     SettingsPanel settingsPanel;
     ExportPanel exportPanel;
+    ChannelBankButton bankPrevButton;
+    ChannelBankButton bankNextButton;
+    int channelBank { 0 };
 };
 
 // ===========================================================================
@@ -792,26 +850,32 @@ bool MainComponent::keyPressed (const juce::KeyPress& key)
 
     const auto character = key.getTextCharacter();
 
-    // Number keys 1..6 toggle the REC arm state of the matching channel
-    // (same effect as clicking its GRAVAR button; activation is not undoable).
+    // Number keys 1..6 toggle the REC arm state of the matching visible
+    // channel in the current bank (channels 1-6 or 7-12): same effect as
+    // clicking its GRAVAR button; activation is not undoable.
     if (! mods.isCommandDown() && ! mods.isAltDown()
         && character >= '1' && character <= '6')
     {
-        const int track = (int) character - (int) '1';
+        const int slot = (int) character - (int) '1';
 
-        if (track >= 0 && track < numTracks
-            && ! numberKeyHeld[(size_t) track])
+        if (slot >= 0 && slot < tracksPerBank
+            && ! numberKeyHeld[(size_t) slot])
         {
-            numberKeyHeld[(size_t) track] = true;
+            numberKeyHeld[(size_t) slot] = true;
 
             if (stage != nullptr
                 && engine.getTransportState() != TransportState::recording)
             {
-                auto& armed = parameters.tracks[(size_t) track].armed;
-                const bool newState = ! armed.load (std::memory_order_relaxed);
-                armed.store (newState, std::memory_order_relaxed);
-                stage->strips[(size_t) track]->setArmed (newState);
-                parametersToggled();
+                const int track = stage->getVisibleTrackStart() + slot;
+
+                if (track >= 0 && track < numTracks)
+                {
+                    auto& armed = parameters.tracks[(size_t) track].armed;
+                    const bool newState = ! armed.load (std::memory_order_relaxed);
+                    armed.store (newState, std::memory_order_relaxed);
+                    stage->strips[(size_t) track]->setArmed (newState);
+                    parametersToggled();
+                }
             }
         }
 
@@ -898,12 +962,12 @@ bool MainComponent::keyStateChanged (bool)
         handled = true;
     }
 
-    for (int track = 0; track < numTracks; ++track)
+    for (int slot = 0; slot < tracksPerBank; ++slot)
     {
-        if (numberKeyHeld[(size_t) track]
-            && ! juce::KeyPress::isKeyCurrentlyDown ('1' + track))
+        if (numberKeyHeld[(size_t) slot]
+            && ! juce::KeyPress::isKeyCurrentlyDown ('1' + slot))
         {
-            numberKeyHeld[(size_t) track] = false;
+            numberKeyHeld[(size_t) slot] = false;
             handled = true;
         }
     }
@@ -3226,6 +3290,9 @@ void MainComponent::loadProject (const juce::File& requested, bool isInitial)
 
     updateProjectDurationsFromEngine();
 
+    if (stage != nullptr)
+        stage->setChannelBank (0);
+
     syncUiFromParameters();
     stage->exportPanel.setProjectFolder (projectFolder);
     stage->lyricsPanel.setContent (project.songLyrics);
@@ -4527,7 +4594,8 @@ void MainComponent::handleExportFinished (bool stems, bool success, const juce::
 
     if (success)
     {
-        const auto summary = stems ? juce::String ("Stems exported: 6 WAVs")
+        const auto summary = stems ? juce::String ("Stems exported: ")
+                                         + juce::String (numTracks) + " WAVs"
                                    : ("Mix exported: " + outputFile.getFileName());
         stage->exportPanel.setStatus (summary + " -> " + folder.getFullPathName(),
                                       theme::colours::green);

@@ -1,11 +1,12 @@
-# Seis — Gravador de fita multipista de 6 pistas
+# Seis — Gravador de fita multipista de 12 canais (2 bancos de 6)
 
 Gravador multipista **C++17 + JUCE 9 + CMake** para Windows, baseado no
 funcionamento do gravador de fita **Tape Recorder (TC-510-2)** (captura crua não
 destrutiva, cadeia de processamento em tempo real, projeto `.rec` em JSON,
 seleção de dispositivo com ASIO) e com a interface do painel
-`gravador-6-pistas-v3.html`: mesa de 6 canais + master, deck com carretéis,
-VUs, contador, waveform, transporte e retorno de reverb.
+`gravador-6-pistas-v3.html` (arte de 6 faixas reaproveitada em dois bancos):
+mesa de 12 canais em 2 bancos de 6 + master, deck com carretéis, VUs,
+contador, waveform, transporte e retorno de reverb.
 
 ![Interface do Seis](preview.png)
 
@@ -19,7 +20,21 @@ O tema **Light** foi temporariamente retirado da aplicação para ser refeito de
 
 ## O que já funciona
 
-### Mesa de mixagem (6 pistas + master)
+### Mesa de mixagem (12 canais em 2 bancos de 6 + master)
+
+O console tem **12 canais** (`Ch 1`..`Ch 12`, arquivos `Pista 1.wav`..`Pista 12.wav`),
+mas a arte física mostra **6 faixas por vez** sobre as mesmas seis colunas: o
+**banco 1** exibe os canais **1-6** e o **banco 2** exibe os canais **7-12**.
+Tudo (áudio, gravação, clipes Solo, medidores, mix e stems) vale para os 12
+canais ao mesmo tempo; a troca de banco é apenas visual.
+
+- **Setas de banco**: na base da primeira e da última coluna visível ficam duas
+  setas largas (46 x 16 px lógicos, maiores que as setas de posição sob o
+  nome): a da esquerda mostra o banco anterior (`Channels 1-6`) e a da direita
+  o próximo (`Channels 7-12`). A seta do lado sem banco fica apagada/
+  desabilitada; clicar troca os seis canais visíveis na hora, atualiza o status
+  (`Channels 1-6`/`Channels 7-12`) e o projeto sempre reabre no banco 1-6. As
+  setas não entram no undo/redo.
 
 Cada pista tem:
 
@@ -32,29 +47,29 @@ Cada pista tem:
   marca com um visto a cor atual; a escolha vale para o quadradinho e para os
   clipes da pista no Solo, fica salva por canal no `.rec` (`channelColour`
   0..11) e entra no undo/redo. Projetos antigos sem o campo mantêm as cores
-  padrão anteriores (pista 1..6 = índices 0..5). Logo abaixo do display de nome/entrada ficam duas **setinhas** (22 x 13 px
-  l?gicos, desenhadas em vetor): a da esquerda troca o canal de posi??o com o
-  canal ? esquerda e a da direita com o da direita; na primeira/?ltima posi??o
-  a seta correspondente fica apagada/desabilitada. A troca move o canal
+  padrão anteriores (pistas 1..6 = índices 0..5; canais novos 7..12 = 6..11).
+  Logo abaixo do display de nome/entrada ficam duas **setinhas** (22 x 13 px
+  lógicos, desenhadas em vetor): a da esquerda troca o canal de posição com o
+  canal à esquerda e a da direita com o da direita; na primeira/última posição
+  (1/12) a seta correspondente fica apagada/desabilitada. A troca move o canal
   inteiro: nome, cor, fonte/entrada, knobs/fader/pan/mute/solo/arm, amp/FX,
-  clips, camadas e o ?udio cru; o n?mero do quadradinho passa a ser o da nova
-  posi??o (1..6) e a cor acompanha o canal. Os arquivos `Pista N.wav`/`Pista N
-  camada K.wav` n?o s?o renomeados: cada canal guarda a identidade do WAV base
-  no campo `file` do `.rec` (e as camadas em `layers[].file`), ent?o a ordem
-  ? restaurada ao reabrir o projeto. A troca entra no undo/redo (inclusive no
-  hist?rico persistido entre sess?es), ? salva na hora e ? ignorada durante
-  grava??o, exporta??o ou salvamento de pistas (mostra aviso no status).
-  O seletor fecha ao escolher,
-  clicar fora ou `Esc`, devolvendo o foco do teclado à janela principal; o
-  nome continua em **laranja** e vem seguido do **badge de fonte de
-  entrada** (`IN1`, `IN2`, `IN1+2`, `PIANO`, `S.PIANO`, `S.BASS`, `KICK`,
-  `SNARE`, `HI-HAT`, `TOMS`, `CYMBAL`, `AMP`) com uma pequena seta (chevron):
-  clique abre um **menu dropdown compacto** com os grupos **INPUTS**,
-  **INSTRUMENTS**, **DRUMS** e **AMPS** para escolher de qual entrada do
-  dispositivo, instrumento virtual (piano sintetizado, piano sampleado,
-  baixo sampleado ou um dos cinco instrumentos de bateria GM) ou do insert de
-  amplificador **AMP** (o tipo CLEAN/CRUNCH/LEAD/BASS fica no painel lateral)
-  a pista grava/monitora. O item atual fica marcado com um ponto azul e
+  clips, camadas e o áudio cru; o número do quadradinho passa a ser o da nova
+  posição (1..12) e a cor acompanha o canal. Os arquivos `Pista N.wav`/`Pista N
+  camada K.wav` não são renomeados: cada canal guarda a identidade do WAV base
+  no campo `file` do `.rec` (e as camadas em `layers[].file`), então a ordem
+  é restaurada ao reabrir o projeto. A troca entra no undo/redo (inclusive no
+  histórico persistido entre sessões), é salva na hora e é ignorada durante
+  gravação, exportação ou salvamento de pistas (mostra aviso no status).
+  O seletor fecha ao escolher, clicar fora ou `Esc`, devolvendo o foco do
+  teclado à janela principal; o nome continua em **laranja** e vem seguido do
+  **badge de fonte de entrada** (`IN1`, `IN2`, `IN1+2`, `PIANO`, `S.PIANO`,
+  `S.BASS`, `KICK`, `SNARE`, `HI-HAT`, `TOMS`, `CYMBAL`, `AMP`) com uma pequena
+  seta (chevron): clique abre um **menu dropdown compacto** com os grupos
+  **INPUTS**, **INSTRUMENTS**, **DRUMS** e **AMPS** para escolher de qual entrada
+  do dispositivo, instrumento virtual (piano sintetizado, piano sampleado, baixo
+  sampleado ou um dos cinco instrumentos de bateria GM) ou do insert de
+  amplificador **AMP** (o tipo CLEAN/CRUNCH/LEAD/BASS fica no painel lateral) a
+  pista grava/monitora. O item atual fica marcado com um ponto azul e
   `Esc`/clique fora cancela sem alterar a fonte.
 - **ENTRADA**: trim de 0 a +24 dB (0,5 = 0 dB). Como no Tape Recorder, o ganho
   **não** é impresso no WAV cru; vale para monitoração e exportação.
@@ -62,7 +77,7 @@ Cada pista tem:
 - **EQ de 3 bandas**: Agudos (shelving 6 kHz), Médios (sino 1 kHz) e Graves
   (shelving 120 Hz), de -15 a +15 dB (0,5 = 0 dB).
 - **EQ IN (Analog_01)**: botão por pista (`Eq-in-button/Eq-in-button_*.png`,
-  32 × 45 px, Bounds `X=88, Y=324` repetido nos seis canais) ao lado de
+  32 × 45 px, Bounds `X=88, Y=324` repetido nas seis colunas visíveis) ao lado de
   HIGH/MID/LOW para **ativar/desativar o EQ de 3 bandas** da pista; o estado
   ativo é dourado (`active`), o desligado é cinza (`inactive`) e o clique
   pressionado usa `pressed`. Desligado faz bypass apenas de HIGH/MID/LOW (o
@@ -622,7 +637,7 @@ a 1 brilhante; damping do Freeverb), no painel **em cima do master**.
 
 ### Gravação multipista e overdub (modelo de fita)
 
-- Cada pista é uma faixa estéreo independente (`Pista 1.wav` … `Pista 6.wav`,
+- Cada pista é uma faixa estéreo independente (`Pista 1.wav` … `Pista 12.wav`,
   **WAV 24-bit estéreo** na taxa do dispositivo). As camadas adicionais (punch
   ou overdub não destrutivo) ficam em arquivos próprios `Pista N camada K.wav`
   (também 24-bit estéreo).
@@ -831,7 +846,8 @@ a 1 brilhante; damping do Freeverb), no painel **em cima do master**.
   441 x 1080 e arte `Painel-lateral.png` de PROJECT/LYRICS; o canvas cresce
   para 2261 x 1080 e a janela alarga mantendo a escala). Ele abre
   automaticamente ao escolher **AMP** no dropdown do canal (ou pelo botao **AMP** da barra superior, que abre/fecha o painel para o canal atual) e mostra, de cima
-  para baixo: as abas **CH 1**..**CH 6** (troca o canal editado), o bloco
+  para baixo: as abas **CH 1**..**CH 12** em uma linha compacta (troca o canal
+  editado), o bloco
   **INPUT** / **CABINET / BYPASS** (**IN 1**/**IN 2**, **CAB** e **BYPASS**)
   acima do seletor de tipo, a linha `CHANNEL n` / `AMP: modelo`, a linha de
   tipo do amp com os botoes **CLEAN**, **CRUNCH**, **LEAD** e **BASS**, o
@@ -920,19 +936,21 @@ a 1 brilhante; damping do Freeverb), no painel **em cima do master**.
 - Pasta de projeto (padrão `Documentos/Seis/Meu Projeto`, lembrada em
   `%APPDATA%\Seis\last-project.txt`; a pasta-base da biblioteca fica em
   `%APPDATA%\Seis\projects-folder.txt`):
-  - `Pista 1.wav` … `Pista 6.wav` — camada base (camada 0) em capturas cruas
+  - `Pista 1.wav` … `Pista 12.wav` — camada base (camada 0) em capturas cruas
     24-bit estéreo;
   - `Pista N camada K.wav` — camadas adicionais (punch ou overdub não
     destrutivo; K = 1, 2, ...; 24-bit estéreo), com sample 0 no offset de
     captura salvo no `.rec`;
-  - `<nome da pasta>.rec` — projeto JSON (formato `SeisProject`, schema 5) com
+  - `<nome da pasta>.rec` — projeto JSON (formato `SeisProject`, schema 6) com
     nome, taxa, parâmetros de todas as pistas (knobs/pan/fader/mute/solo/fonte),
     clipes (`clips`, com `layer` e `sourceStart`), camadas adicionais (`layers`:
     índice, arquivo e `offsetSeconds`), master, reverb, metrônomo e durações.
     Campos opcionais por pista do amp insert: `ampModel` (0=CLEAN, 1=CRUNCH, 2=LEAD, 3=BASS), `ampGain`, `ampBass`, `ampMid`, `ampTreble`, `ampPresence`, `ampMaster`, `ampCab`, `ampBypass`, `ampInput`, `ampChorusOn`, `ampChorus`, `ampChorusRate`, `ampChorusDepth`, `ampDelayOn`, `ampDelay`, `ampDelayTime`, `ampDelayFeedback` e `ampDelayTone`; `inputSource=11` e o insert AMP (WAV cru, amp + racks pos-amp na monitoracao/playback/export).
-    Autosave ~0,8 s após cada alteração e ao sair; projetos schema 1, 2, 3 e 4
-    continuam compatíveis (sem `layer` = camada 0; sem `sourceStart` =
-    `sourceStart = start`);
+    O schema 6 expande a máquina para 12 canais (tracks 1..12); projetos
+    antigos com 6 pistas (schemas 1..5) continuam compatíveis e carregam com
+    os canais 7..12 nos padrões (`Ch 7`..`Ch 12`, `Pista 7.wav`..`Pista 12.wav`,
+    cores 6..11) — sem `layer` = camada 0; sem `sourceStart` =
+    `sourceStart = start`;
   - `History/` — persistência do undo/redo do projeto:
     `undo-history.json` (formato `SeisUndoHistory`, schema 1, com `current`,
     `undo` e `redo` — cada passo guarda o `ProjectState` e a lista de snapshots
@@ -941,7 +959,7 @@ a 1 brilhante; damping do Freeverb), no painel **em cima do master**.
     pelo histórico); recriada/atualizada ao gravar o histórico e apagada por
     importar WAV ou **Limpar pista**;
   - `mix/<projeto> (mix).wav` (pasta `Mix/` em projetos antigos; mesmo nome no Windows) - exporta??es de mix;
-  - `stem/Pista N - <pista>.wav` - exporta??es de stems crus (6 WAVs 24-bit est?reo, mesmo comprimento);
+  - `stem/Pista N - <pista>.wav` - exportações de stems crus (12 WAVs 24-bit estéreo, mesmo comprimento);
   - Ordem dos canais: mover um canal troca suas pistas no `.rec` mas **n?o renomeia os WAVs**; o campo `file` de cada pista guarda o nome do WAV base do canal (`Pista N.wav`) e `layers[].file` guarda as camadas, ent?o o projeto reabre com a mesma ordem e os mesmos ?udios.
   - `Backups/` — cópias de segurança automáticas:
     - `Pista N anterior <data-hora>.wav` — versão anterior da camada base,
@@ -1056,7 +1074,7 @@ a 1 brilhante; damping do Freeverb), no painel **em cima do master**.
   s?o alterados. Nomes existentes recebem sufixo num?rico (`(mix) 2.wav` etc.).
   O **MONITOR OUT** n?o ? aplicado ao mix exportado (ele atua somente na sa?da ao
   vivo).
-- **STEMS**: `StemExporter` renderiza **6 WAVs crus** (um por pista, **24-bit**
+- **STEMS**: `StemExporter` renderiza **12 WAVs crus** (um por pista, **24-bit**
   est?reo na taxa do dispositivo), **sem processamento**: sem EQ, compressor,
   amp/chorus/delay, fader, pan, reverb, mute/solo nem processamento do master
   (o ganho/trim da pista tamb?m n?o ? aplicado; os clipes/camadas do timeline,
@@ -1065,12 +1083,12 @@ a 1 brilhante; damping do Freeverb), no painel **em cima do master**.
   **exatamente o mesmo comprimento**: o tempo total da linha do tempo do projeto
   (do zero ao fim, sem respeitar IN/OUT), com sil?ncio preenchido nas pistas
   vazias ou mais curtas; sem fades nas pontas. Nomes: `Pista 1 - <pista>.wav` ..
-  `Pista 6 - <pista>.wav` (nome da pista sanitizado; cai para `Pista N` se
+  `Pista 12 - <pista>.wav` (nome da pista sanitizado; cai para `Pista N` se
   vazio). Os arquivos s?o gravados primeiro como `.part` na pasta de destino e
-  s? s?o movidos para os nomes finais depois que os 6 terminam; em erro ou
+  s? s?o movidos para os nomes finais depois que os 12 terminam; em erro ou
   cancelamento os `.part` s?o apagados e os stems anteriores ficam intactos.
   Stems existentes com os mesmos nomes s?o substitu?dos ao concluir. O progresso
-  ? compartilhado pelos 6 arquivos; `MONITOR OUT` e o estado do transporte n?o
+  ? compartilhado pelos 12 arquivos; `MONITOR OUT` e o estado do transporte n?o
   afetam o resultado.
 
 ### Áudio, dispositivo e monitoração
@@ -1113,10 +1131,12 @@ a 1 brilhante; damping do Freeverb), no painel **em cima do master**.
   tempo inteira; durante o PLAY ficam limitados ao trecho IN/OUT ativo somente quando o bot?o `[--]` est? aceso (mesma regra do REW/FFW, waveform e `seekToNormalised`); com o `[--]` desligado usam a linha do tempo inteira mesmo tocando. São saltos instantâneos
   (não contínuos) e são ignorados durante a gravação para não alterar a take;
   não entram no undo/redo.
-- **1..6** - arma/desarma a pista correspondente (1 = pista 1 ... 6 = pista 6),
-  mesmo efeito do botão GRAVAR; pressionar de novo desarma, tecla segurada não
-  alterna repetidamente e a ativação não entra no undo/redo (ignorada durante a
-  gravação para não alterar a take em andamento).
+- **1..6** - arma/desarma o canal correspondente **do banco visível** no
+  momento (1 = primeiro canal da tela ... 6 = sexto: no banco 1-6 são os
+  canais 1..6; no banco 7-12 são os canais 7..12), mesmo efeito do botão
+  GRAVAR; pressionar de novo desarma, tecla segurada não alterna repetidamente
+  e a ativação não entra no undo/redo (ignorada durante a gravação para não
+  alterar a take em andamento).
 - **Espaço** — play/pause; durante a gravação, finaliza a gravação.
 - **R** — inicia/encerra a gravação (precisa de pista armada).
 - **C** — liga/desliga o metrônomo (mesmo efeito do botão METRÔNOMO; não entra
@@ -1142,11 +1162,11 @@ a 1 brilhante; damping do Freeverb), no painel **em cima do master**.
 - **Todos os textos visíveis da interface estão em inglês** (barra superior:
   `PROJECT`, `EXPORT`, `METRONOME`, `MONITOR`, `READY`, `PLAYING`,
   `RECORDING`, `PAUSED`, `STOPPED`, status e diálogos; título da janela
-  `Seis - 6-track tape recorder`; seção `REVERB RETURN`; tooltips; painel
+  `Seis - 12-track tape recorder`; seção `REVERB RETURN`; tooltips; painel
   `SETTINGS`). Na barra superior, **SETTINGS** é um botão-ícone de engrenagem
   e **UNDO/REDO** são botões-ícone de setas curvas (32 px de largura, sem
   texto visível; os nomes ficam nos tooltips). Os nomes padrão de projeto e pistas também são em inglês
-  (`My Project`; `Ch 1`, `Ch 2`, `Ch 3`, `Ch 4`, `Ch 5`, `Ch 6`). Projetos já
+  (`My Project`; `Ch 1`..`Ch 12`). Projetos já
   existentes mantêm os nomes de pista salvos no `.rec`; os nomes `Ch N` valem
   para projetos novos (e pistas sem nome em `.rec` legado). Nomes
   de arquivos/pastas do projeto continuam os mesmos para compatibilidade
@@ -1215,7 +1235,8 @@ a 1 brilhante; damping do Freeverb), no painel **em cima do master**.
   entre a coluna de LEDs/escala e o rótulo COMP. O botão **Eq IN** usa
   `Eq-in-button/Eq-in-button_{inactive,pressed,active}.png` (32×45 px),
   posicionado pelo Bounds `X=88, Y=324` do `coordenadas_imagens.txt` repetido
-  nas seis pistas pelo passo dos canais, e alterna o EQ de 3 bandas de cada
+  nas seis colunas visíveis pelo passo dos canais (o mesmo layout serve aos
+  dois bancos), e alterna o EQ de 3 bandas de cada
   pista (veja a seção da mesa). O fader também usa o **`areas_clique.svg`**:
   os paths `fader-path-ch1..6` definem o centro X e os limites Y mínimo/máximo
   do **centro do cap** (o cap é desenhado em volta desse centro; topo do path =
@@ -1405,8 +1426,11 @@ $cmake = "C:\Program Files\Microsoft Visual Studio\18\Community\Common7\IDE\Comm
   mover/aparar preservando o mapeamento de origem, fatiar, duplicar, desvio de
   compassos ocupados, limites entre clipes vizinhos e a seção `[Channel colours]`
   com as 12 cores predefinidas distintas/nomeadas, mapeamento legado das
-  pistas 1..6 para os índices 0..5, clamp de índices e round-trip/legado de
-  `channelColour` no `.rec`, mais `[Channel order]` com a identidade `file` do WAV base acompanhando a troca de posi??o, sem dispositivo de ?udio):
+  pistas 1..12 para os índices 0..11, clamp de índices, round-trip/legado de
+  `channelColour` no `.rec`, `[Channel order]` com a identidade `file` do WAV
+  base acompanhando a troca de posição e `[12 channels]` validando os dois
+  bancos de 6, os padrões `Ch 1`..`Ch 12`/`Pista 1`..`Pista 12`.wav/cores
+  0..11 e a migração de projeto schema 5 com 6 pistas, sem dispositivo de áudio):
   `& ".\build\windows-vs2026\bin\Seis.exe" --clips-selftest`
 - Autoteste do simulador de amplificador (gera `amp-selftest.txt` com os
   quatro modelos, bypass, filtro de gabinete, ganho/master/treble/bass, DC, helper de soma mono do insert
@@ -1479,7 +1503,7 @@ $cmake = "C:\Program Files\Microsoft Visual Studio\18\Community\Common7\IDE\Comm
 ```json
 {
   "format": "SeisProject",
-  "schemaVersion": 5,
+  "schemaVersion": 6,
   "name": "Meu Projeto",
   "sampleRate": 44100.0,
   "bitDepth": 24,
@@ -1612,14 +1636,14 @@ Source/
     AmpPostFx.h/.cpp                  dois racks pos-amp em serie e in-place: chorus (enable, rate 0,1..5 Hz, depth 0..6 ms, mix 0..1; delay modulado 12 ms, LFO em 90° L/R) + delay estereo (enable, tempo 60..900 ms com +60 ms no R, feedback 0..0,9, tone 0,8..8 kHz no caminho de feedback, mix 0..1); parametros e enables suavizados por bloco, buffers fixos 8192/131072 por canal, reset O(1), sem alocacao no callback
     SampledInstrument.h/.cpp         instrumento sample-based leve (packs SEISPK01 em FLAC: Salamander Grand Piano V3 180 zonas/6 velocidades, Finger Bass YR 12 zonas e bateria Drums 46 amostras/64 zonas/5 packs; amostras em int16; modo melódico com pitch-shift, interpolação cúbica, velocity, sustain CC64 e release; modos drums/hiHat one-shot com round-robin aleatório por camada de velocidade e choke de hi-hat aberto; sem alocação no callback)
     AudioEngine.h/.cpp               dispositivo (ASIO/WASAPI/DS), callback RT, MIDI In + buffers dos 8 instrumentos (PIANO/S.PIANO/S.BASS/KICK/SNARE/HI-HAT/TOMS/CYMBAL), insert AMP por pista (captura crua + AmpSim + AmpPostFx na monitoracao/playback; modelos CLEAN/CRUNCH/LEAD/BASS), tap de entrada crua para o afinador (`copyLatestTunerInput`, anel de 65.536 amostras/canal, try-lock), camadas por pista (base + punch em WAVs pr?prios), resolu??o da camada mais alta por clipe (mapeamento sourceStart/dura??o incluindo fins de clipe em playback, picos e export, com crossfade de 10 ms nas bordas dos clipes de punch em camadas superiores), transporte, range IN/OUT, punch-in pr?-roll/punch-out por amostra, MONITOR OUT atenuador (m?x. 0 dB) suavizado e com teto -0,1 dBFS s? na sa?da ao vivo, cliques e som de rolo REW/FFW em loop (Som_Rolo.wav externo ou roll.wav embutido), save em thread, snapshots de ?udio (clone/substitui??o de camadas) e grava??o/remo??o de WAVs com backup em Backups para undo/redo; ordem dos canais: `baseFileNames` (identidade `Pista N.wav` viaja com o canal), `set/getTrackBaseFileName`, `swapTrackSlots` (troca audio, camadas, clipes e nome base sob lock, resetando amp/FX) e `reorderTracksByBaseFiles` para undo/redo
-    Exporter.h/.cpp                  MixdownExporter: render offline pelo mesmo MixProcessor (respeita IN/OUT; nao aplica MONITOR OUT; aplica por pista o insert AmpSim + AmpPostFx numa copia antes do MixProcessor, com o WAV cru preservado; fades de 5 ms); StemExporter: 6 stems crus por pista (sem processamento, 24-bit estereo, mesmo comprimento = timeline completa com silencio, escrita em .part e troca atomica no fim)
-    ProjectState.h/.cpp              leitura/escrita do .rec (SeisProject schema 5, trimStart/trimEnd, lyrics como espaço único de letras/anotações e notes legado mesclado ao abrir, clips com layer/sourceStart e layers de punch, channelColour por pista (0..11, padrão = índice da pista), campos do amp (ampModel/ampGain/ampBass/ampMid/ampTreble/ampPresence/ampMaster/ampCab/ampBypass/ampInput/ampChorusOn/ampChorus/ampChorusRate/ampChorusDepth/ampDelayOn/ampDelay/ampDelayTime/ampDelayFeedback/ampDelayTone), parâmetro eqEnabled por pista; compatível com schemas 1, 2, 3 e 4; nomes padrão de pista `Ch 1`..`Ch 6` para projetos novos e pistas sem nome; monitorOut não faz parte do projeto, é preferência global em appData); `file` = identidade do WAV base do canal (acompanha a ordem dos canais sem renomear arquivos)
+    Exporter.h/.cpp                  MixdownExporter: render offline pelo mesmo MixProcessor (respeita IN/OUT; nao aplica MONITOR OUT; aplica por pista o insert AmpSim + AmpPostFx numa copia antes do MixProcessor, com o WAV cru preservado; fades de 5 ms); StemExporter: 12 stems crus por pista (sem processamento, 24-bit estereo, mesmo comprimento = timeline completa com silencio, escrita em .part e troca atomica no fim)
+    ProjectState.h/.cpp              leitura/escrita do .rec (SeisProject schema 6, trimStart/trimEnd, lyrics como espaço único de letras/anotações e notes legado mesclado ao abrir, clips com layer/sourceStart e layers de punch, channelColour por pista (0..11, padrão = índice da pista), campos do amp (ampModel/ampGain/ampBass/ampMid/ampTreble/ampPresence/ampMaster/ampCab/ampBypass/ampInput/ampChorusOn/ampChorus/ampChorusRate/ampChorusDepth/ampDelayOn/ampDelay/ampDelayTime/ampDelayFeedback/ampDelayTone), parâmetro eqEnabled por pista; compatível com schemas 1..5; nomes padrão de pista `Ch 1`..`Ch 12` para projetos novos e pistas sem nome (projeto antigo de 6 pistas carrega canais 7..12 nos padrões); monitorOut não faz parte do projeto, é preferência global em appData); `file` = identidade do WAV base do canal (acompanha a ordem dos canais sem renomear arquivos)
     Transport.h
   UI/
     Theme.h/.cpp                     paleta escura dos paineis + paleta clara do redesign (metal, tinta, visor laranja) e acentos com contraste em superficie clara; cores mutaveis em runtime e loader de `colors.json` (secoes `colours`/`light`/`dark`, hex `#RGB`/`#RRGGBB`/`#AARRGGBB`) com reset para os padroes e fallback de chaves/arquivo invalido
-    Skin3D.h/.cpp                    canvas 1820x1080 (+441 do painel lateral quando aberto), coordenadas dos layouts Light (zigue-zague) e Analog_01 (knobs 3D atuais: `areas_clique.svg` externo ou embutido + pastas de cor lidas de `Cores dos knobs.txt`, incluindo `Knob-azul-grande` 125×125 mapeado de 0003..0101, faders pelo `fader-path-ch1..6`/`fader-path-master`, medidor Bus Comp `bus-comp-screen`/`bus-comp-center`, display `Limiter Gain reduction`, telas/pivôs dos VUs `UV-L`/`UV-R`/`VU-center-L/R`, pivôs reais dos sprites 75×74/125×125), paleta de 12 cores de canal (`channelColourForIndex`/`channelColourNameForIndex`, indices 0..11; `clipColourForTrack` delega para 0..5), skin fixo Analog_01 (Light dormente; setActiveSkin forca Analog_01), recarga de `colors.json` do skin em `setActiveSkin`/`reloadExternalAssets` (F5), carga das imagens embutidas (2 faceplates, SVG do Analog_01, painel lateral Painel-lateral.png de cada skin, caps, botões, tape, knobs/comp-meter) com sprites transparentes e separação dos recursos RCDATA
-    Widgets.h/.cpp                   Knob (Light: traço curto em grafite; Analog_01: quadro da sequência exportada de 100 imagens conforme o valor), Fader com cap 3D (geometria por skin e curso opcional pelo `fader-path-*`), BusCompMeter (agulha do medidor Bus Comp do master Analog_01, recortada por `bus-comp-screen` e pivotada em `bus-comp-center`, 0..20 dB calibrada pelos ticks impressos 0/4/8/12/16/20 dB), LimiterGrMeter (barra vertical de 12 LEDs vermelhos, 0..12 dB, acendendo de cima para baixo no display `GR` do limiter), OutputMeter (medidor de saída estéreo L/R de duas colunas × 12 segmentos verde/amarelo/vermelho na fenda `output meter` do Analog_01), LedMeter (laranja no Light; verde/amarelo/vermelho no Analog_01), GrLeds (4 pontos no Light/master legado; sequência comp-meter de 30 quadros nos canais Analog_01 calibrada em 3/6/10/14/20 dB), MarkerButton (pílula escura sobre laranja, contorno dark ou estilo neutro creme/cinza nos painéis laterais), MiniToggleButton, EqInButton (sprites externos `Eq-in-button` para ligar/desligar o EQ de 3 bandas por pista), InlineName, InputBadge (azul escurecido no Light / verde de display no Analog_01; dropdown de fonte: chevron, menu INPUTS/INSTRUMENTS/DRUMS/AMPS com dicas de notas GM e unica opcao AMP insert (tipo no AmpPanel), item marcado)
-    TrackStrip.h/.cpp                overlay da pista sobre a coluna 3D (8 knobs por skin, fader 698..916 ou `fader-path-chN` do SVG limitando o centro do cap, medidor no recesso claro de 18 px, M/S/rec nos 3 recessos medidos, botão Eq IN no Bounds X=88,Y=324, numero da pista em quadrado arredondado 18x18 do numero do canal como componente clicavel `ChannelColourBadge` que abre o callout `ChannelColourPalette` (grade 6x2 com 12 cores predefinidas, visto na cor atual, tooltip com o nome, fecha em escolha/clique fora/Esc e devolve o foco ao painel principal), duas setinhas vetoriais 22x13 logo abaixo do display (esquerda/direita) que chamam `MainComponent::moveChannel` para trocar o canal com o vizinho (seta apagada nas pontas), nome/entrada mapeados por `trackNameBounds` do SVG/fundo, medidor de compressor no Analog_01; no Analog_01 usa os sprites novos `ch-rec/mute/solo-button` externos ou embutidos alinhados ao fundo atual, trilhos/botões/medidores próprios do export)
+    Skin3D.h/.cpp                    canvas 1820x1080 (+441 do painel lateral quando aberto), coordenadas dos layouts Light (zigue-zague) e Analog_01 (knobs 3D atuais: `areas_clique.svg` externo ou embutido + pastas de cor lidas de `Cores dos knobs.txt`, incluindo `Knob-azul-grande` 125×125 mapeado de 0003..0101, faders pelo `fader-path-ch1..6`/`fader-path-master`, medidor Bus Comp `bus-comp-screen`/`bus-comp-center`, display `Limiter Gain reduction`, telas/pivôs dos VUs `UV-L`/`UV-R`/`VU-center-L/R`, pivôs reais dos sprites 75×74/125×125), paleta de 12 cores de canal (`channelColourForIndex`/`channelColourNameForIndex`, indices 0..11; `clipColourForTrack` delega para 0..11; as seis coordenadas de layout são reaproveitadas por banco), skin fixo Analog_01 (Light dormente; setActiveSkin forca Analog_01), recarga de `colors.json` do skin em `setActiveSkin`/`reloadExternalAssets` (F5), carga das imagens embutidas (2 faceplates, SVG do Analog_01, painel lateral Painel-lateral.png de cada skin, caps, botões, tape, knobs/comp-meter) com sprites transparentes e separação dos recursos RCDATA
+    Widgets.h/.cpp                   Knob (Light: traço curto em grafite; Analog_01: quadro da sequência exportada de 100 imagens conforme o valor), Fader com cap 3D (geometria por skin e curso opcional pelo `fader-path-*`), BusCompMeter (agulha do medidor Bus Comp do master Analog_01, recortada por `bus-comp-screen` e pivotada em `bus-comp-center`, 0..20 dB calibrada pelos ticks impressos 0/4/8/12/16/20 dB), LimiterGrMeter (barra vertical de 12 LEDs vermelhos, 0..12 dB, acendendo de cima para baixo no display `GR` do limiter), OutputMeter (medidor de saída estéreo L/R de duas colunas × 12 segmentos verde/amarelo/vermelho na fenda `output meter` do Analog_01), LedMeter (laranja no Light; verde/amarelo/vermelho no Analog_01), GrLeds (4 pontos no Light/master legado; sequência comp-meter de 30 quadros nos canais Analog_01 calibrada em 3/6/10/14/20 dB), MarkerButton (pílula escura sobre laranja, contorno dark ou estilo neutro creme/cinza nos painéis laterais), ChannelBankButton (seta larga 46x16 na base da primeira/última coluna para trocar banco 1-6/7-12, com hover/pressed e estado desabilitado), MiniToggleButton, EqInButton (sprites externos `Eq-in-button` para ligar/desligar o EQ de 3 bandas por pista), InlineName, InputBadge (azul escurecido no Light / verde de display no Analog_01; dropdown de fonte: chevron, menu INPUTS/INSTRUMENTS/DRUMS/AMPS com dicas de notas GM e unica opcao AMP insert (tipo no AmpPanel), item marcado)
+    TrackStrip.h/.cpp                overlay da pista sobre a coluna 3D (8 knobs por skin, fader 698..916 ou `fader-path-chN` do SVG limitando o centro do cap, medidor no recesso claro de 18 px, M/S/rec nos 3 recessos medidos, botão Eq IN no Bounds X=88,Y=324, numero da pista em quadrado arredondado 18x18 do numero do canal como componente clicavel `ChannelColourBadge` que abre o callout `ChannelColourPalette` (grade 6x2 com 12 cores predefinidas, visto na cor atual, tooltip com o nome, fecha em escolha/clique fora/Esc e devolve o foco ao painel principal), duas setinhas vetoriais 22x13 logo abaixo do display (esquerda/direita) que chamam `MainComponent::moveChannel` para trocar o canal com o vizinho (seta apagada nas pontas 1/12); o layout usa o slot físico `index % 6` e há 12 instâncias de TrackStrip (6 visíveis por banco), nome/entrada mapeados por `trackNameBounds` do SVG/fundo, medidor de compressor no Analog_01; no Analog_01 usa os sprites novos `ch-rec/mute/solo-button` externos ou embutidos alinhados ao fundo atual, trilhos/botões/medidores próprios do export)
     MasterStrip.h/.cpp               overlay do master 3D (Light: HIGH/MID/LOW/COMP/SAT, 4 LEDs de GR, fader e 2 medidores L/R; Analog_01 atual: COMP/LOW/HIGH/SAT com medidor Bus Comp `BusCompMeter`, GAIN OUT ligado ao `fader`, monitorOut no knob grande `Knob-azul-grande`, medidor de saída estéreo `OutputMeter` na fenda `output meter`, display GR do limiter com `LimiterGrMeter` de cima para baixo, MID/fader/medidores L/R antigos ocultos quando o SVG indica o layout novo)
     ReverbPanel.h/.cpp               overlay do reverb 3D (LEVEL/TIME/PRE-DELAY/TONE)
     DeckPanel.h/.cpp                 ReelPanel (quadros Tape_XXXX.png; PLAY/REC ~200°/s, REW/FFW segurados aceleram para 720°/s inclusive no PLAY e param no limite), VuPanel (agulha recortada pela caixa `UV-L`/`UV-R` e pivotada em `VU-center-L/R`), CounterPanel (dígitos), TransportButton 3D (REW/STOP/PLAY/PAUSE/FFW/REC em X/Y do export_ui, STOP 103 px)
@@ -1627,9 +1651,9 @@ Source/
     Toolbar.h/.cpp                   barra de comandos sobreposta à top-bar do render (projeto, status, METRÔNOMO + volume + LEDs de tempo + BPM, UNDO/REDO, MONITOR/LYRICS/PROJECT/EXPORT/SETTINGS): botões e pílula de BPM (largura 128 px lógicos) preenchidos em cinza claro com texto cinza escuro e destaque/estado ativo apenas em tons de cinza (contorno escuro espesso, sem cores accent; volume e pontos de batida neutros); SETTINGS é um botão-ícone de engrenagem vetorial e UNDO/REDO são botões-ícone de setas curvas espelhadas (ícones 18x18 em botões de 32 px, sem texto); textos diretos da barra em cinza muito claro no Analog_01 e em grafite no Light; botao **AMP** entre MONITOR e LYRICS abre/fecha o painel AMP (`onAmpToggled`/`setAmpPanelOpen`, aceso quando o painel esta aberto, exclusivo com os demais paineis)
     ProjectsPanel.h/.cpp             painel lateral direito real (441x1080, mesma arte Painel-lateral.png do skin ativo) da biblioteca de projetos com paleta neutra creme/cinza (sem azul): CURRENT PROJECT, caminho da pasta-base, CHANGE FOLDER/REFRESH, lista de projetos clicável com OPEN, RENAME (diálogo com nome atual; renomeia pasta e `.rec` e atualiza o projeto aberto) e DELETE por linha (confirmação move a pasta para Backups; o projeto aberto abre o próximo), campo de nome + NEW PROJECT, status, X (mutuamente exclusivo com LyricsPanel; alterna sem redimensionar a janela)
     LyricsPanel.h/.cpp               painel lateral direito real (441x1080, arte Painel-lateral.png do skin ativo) com um único editor multilinha em creme (sem azul; seleção/foco creme quente) para letras e anotações, contagem de caracteres, X para fechar e salvamento automático no campo `lyrics` do `.rec`
-    AmpPanel.h/.cpp                  painel lateral AMP SIMULATOR (441x1080, arte Painel-lateral, abas CH 1..6 em y=94, bloco INPUT/CABINET-BYPASS acima do seletor de tipo com rotulos em y=132 e IN1/IN2/CAB/BYPASS em y=148, linha CHANNEL/AMP em y=200, seletor de modelo CLEAN/CRUNCH/LEAD/BASS em y=222, afinador cromatico `AmpTunerDisplay` com nota/cents/agulha e IN1/IN2 em y=268..376, cabecote vetorial em y=390..644 com knobs GAIN/BASS/MID/TREBLE/PRESENCE/MASTER em y=409, sem textos de aviso abaixo do cabecote, dois racks POS-AMP FX: CHORUS em y=736..868 com 3 knobs RATE/DEPTH/MIX e DELAY em y=880..1012 com 4 knobs TIME/FDBK/TONE/MIX de 42 px, cada rack com botao ON/OFF 58x22 no cabecalho; sem cartao de descricao do modelo; valores por canal no .rec e undo/redo)
+    AmpPanel.h/.cpp                  painel lateral AMP SIMULATOR (441x1080, arte Painel-lateral, abas compactas CH 1..12 em uma linha em y=94 (24 px de altura, largura distribuída em 385 px), bloco INPUT/CABINET-BYPASS acima do seletor de tipo com rotulos em y=132 e IN1/IN2/CAB/BYPASS em y=148, linha CHANNEL/AMP em y=200, seletor de modelo CLEAN/CRUNCH/LEAD/BASS em y=222, afinador cromatico `AmpTunerDisplay` com nota/cents/agulha e IN1/IN2 em y=268..376, cabecote vetorial em y=390..644 com knobs GAIN/BASS/MID/TREBLE/PRESENCE/MASTER em y=409, sem textos de aviso abaixo do cabecote, dois racks POS-AMP FX: CHORUS em y=736..868 com 3 knobs RATE/DEPTH/MIX e DELAY em y=880..1012 com 4 knobs TIME/FDBK/TONE/MIX de 42 px, cada rack com botao ON/OFF 58x22 no cabecalho; sem cartao de descricao do modelo; valores por canal no .rec e undo/redo)
     LookAndFeel.h/.cpp               cores dos widgets JUCE + popups/menus compactos no tema escuro (Rubik, cartão arredondado, cabeçalhos de seção com ponto, item selecionado com ponto azul, dica à direita)
-    ExportPanel.h/.cpp                painel lateral EXPORT (441x1080, arte Painel-lateral): botoes MIX/STEMS, cartao de descricao do formato, pasta de destino pre-configurada em <projeto>/mix ou <projeto>/stem, CHOOSE FOLDER (FileChooser nativo de diretorios) e USE DEFAULT, botao EXPORT MIX/EXPORT STEMS, barra de progresso e status; exclusivo com PROJECT/LYRICS/SETTINGS/AMP
+    ExportPanel.h/.cpp                painel lateral EXPORT (441x1080, arte Painel-lateral): botoes MIX/STEMS, cartao de descricao do formato (STEMS - 12 RAW TRACKS), pasta de destino pre-configurada em <projeto>/mix ou <projeto>/stem, CHOOSE FOLDER (FileChooser nativo de diretorios) e USE DEFAULT, botao EXPORT MIX/EXPORT STEMS, barra de progresso e status; exclusivo com PROJECT/LYRICS/SETTINGS/AMP
     SettingsPanel.h/.cpp              painel lateral SETTINGS (441x1080, arte Painel-lateral, sem seletor de skin): AudioDeviceSelectorComponent (driver/dispositivo/canais/sample rate/buffer) e seletor/status/REFRESH de entrada MIDI (PIANO/S.PIANO/S.BASS/KICK/SNARE/HI-HAT/TOMS/CYMBAL); exclusivo com PROJECT/LYRICS/AMP
 ```
 
@@ -2192,6 +2216,9 @@ todas as pistas → soma no bus master + retorno do reverb (Freeverb com pré-de
 - **Botões IN e OUT como toggles - ao vivo**: `MainComponent::setTrimInAtPlayhead` e `MainComponent::setTrimOutAtPlayhead` agora alternam: se o respectivo marcador já está ativo (`trimStartSeconds > 1e-6` / `trimEndSeconds > 1e-6`), o clique zera só aquele marcador, chama `applyTrimRangeToEngine()`, `syncWaveformMarkers()`, `updateMarkerUi()`, `markProjectDirty()` e mostra `IN cleared`/`OUT cleared` no status; caso contrário marca no playhead atual como antes. `WaveformPanel::setTrim` acende `markInButton`/`markOutButton` (`setActive`) enquanto o marcador correspondente está ativo (contorno coral) e os tooltips explicam que o segundo clique limpa o marcador; ao apagar o último marcador o `[--]` volta a ficar desabilitado. No build Release ao vivo (projeto temporário `TrimToggleTest`, cópia de `MoveChannelTest` com timeline de 2 s e `trimStart`/`trimEnd` zerados, `waveform-view.txt` em `off`): clique na waveform em ~0,81 s + clique em IN gravou `trimStart=1,719659`, acendeu IN (coral) e habilitou `[--]`; novo clique em IN gravou `trimStart=0` e apagou o botão; clique na waveform + OUT gravou `trimEnd=0,766439` com OUT aceso; novo clique em OUT zerou `trimEnd=0`; com IN (~0,52 s) e OUT (~1,30 s) ambos acesos, clicar em IN manteve `trimEnd=1,301024` e zerou `trimStart=0`, e clicar em OUT zerou `trimEnd=0`; reabrindo o projeto com `trimStart=0,620463`/`trimEnd=1,350507` salvos os dois botões reabriram acesos com `[--]` habilitado. `--amp-selftest`, `--tuner-selftest`, `--clips-selftest`, `--drums-selftest` e `--sampled-selftest` passaram (`OVERALL: OK`). README (seção IN/OUT, tabela WaveformPanel e este log) atualizado.
 
 - **Botões IN/OUT ativos em verde - ao vivo**: `WaveformPanel` passou a inicializar `markInButton` e `markOutButton` com `theme::colours::green` e `refreshThemeColours()` aplica `setAccentColour(theme::colours::green)` aos dois (antes `coral`); o accent do `MarkerButton` é usado somente quando `active`, então os botões inativos continuam com contorno neutro e os ativos (marcador presente) ficam com contorno e texto verdes. No build Release ao vivo em `TrimToggleTest` (trim salvo `trimStart=0,620463`/`trimEnd=1,350508`, `[--]` disponível): ao reabrir, IN e OUT estavam acesos em verde; clicar em IN apagou o marcador (`trimStart=0`, OUT mantido) e o botão IN voltou ao contorno neutro enquanto OUT continuou verde. `--amp-selftest`, `--tuner-selftest`, `--clips-selftest`, `--drums-selftest` e `--sampled-selftest` passaram (`OVERALL: OK`). README (seção IN/OUT, tabela WaveformPanel e este log) atualizado.
+
+
+- **Expansão para 12 canais em 2 bancos de 6 - ao vivo**: `numTracks` passou a **12** com `tracksPerBank = 6` e `numChannelBanks = 2` (`MixSettings.h`); toda a cadeia de áudio/mix/exportação/undo percorre os 12 canais (`Parameters`, `AudioEngine`, `MixProcessor`, `MixdownExporter` e `StemExporter`), o `.rec` subiu para **schema 6** com nomes `Ch 1`..`Ch 12`, arquivos `Pista 1.wav`..`Pista 12.wav` e cores 0..11 (projetos schema 1..5 de 6 pistas carregam os canais 7..12 nos padrões). O `Stage` mantém 12 `TrackStrip` (cada um usa o slot físico `index % 6` para geometria/knobs/faders/medidores) e exibe 6 por banco; na base da primeira e da última coluna visível foram adicionados dois `ChannelBankButton` (46 x 16 px lógicos, maiores que as setas de posição 22 x 13) que trocam o banco (`Channels 1-6` <-> `Channels 7-12`), desabilitam a seta sem banco no lado e resetam para 1-6 ao abrir o projeto; as teclas **1..6** agora armam/desarmam os seis canais do banco visível; o painel AMP ganhou as 12 abas **CH 1**..**CH 12** compactas em uma linha; o texto de STEMS/status passou a 12 WAVs. No build Release ao vivo em projeto novo (`Bank12NewTest`, pasta vazia): abriu no banco 1 com `Ch 1`..`Ch 6` (`Ch 1..12`/`Pista 1..12.wav`/cores 0..11 gravados no `.rec` schema 6), seta esquerda apagada e direita ativa; clicar na seta direita (base do canal 6) trocou para `Ch 7`..`Ch 12` (badges 7..12 com as cores 6..11) com status `Channels 7-12`, seta esquerda ativa e direita apagada; a tecla **1** nesse banco armou o REC do `Ch 7`; a seta de posição direita do `Ch 7` trocou os canais inteiros (`[Ch 1..Ch 6, Ch 8, Ch 7, Ch 9..Ch 12]` no `.rec` e na tela); o painel **AMP** mostrou CH 1..CH 12 sem corte e selecionar **CH 12** exibiu `CHANNEL 12`. Em cópia de projeto legado schema 5 de 6 pistas (`Bank12ExportTest`, `StemExportTest` + `Pista 7.wav` copiada): carregou com `Ch 7`..`Ch 12` padrão e o áudio da pista 7 no waveform/banco 2; **EXPORT STEMS** gerou 12 WAVs 24-bit estéreo 44,1 kHz (`Pista 1 - Guitar.wav` .. `Pista 12 - Ch 12.wav`), todos com **88.200 frames**, `Pista 7 - Ch 7.wav` com pico 2097152 (0,25) e SHA-256 igual ao WAV cru copiado, as outras pistas vazias com silêncio, status `Stems exported: 12 WAVs`; **EXPORT MIX** gerou `Bank12ExportTest (mix).wav` 88.200 frames com pico 7596070; ao fechar o `.rec` foi salvo em schema 6 com 12 pistas e `Ch 7` duração 2.0 s. `--clips-selftest` passou (`OVERALL: OK`) incluindo a nova seção `[12 channels]` (numTracks=12/banks=2, padrões de nomes/arquivos/cores e migração de JSON schema 5 de 6 pistas); `--amp-selftest`, `--tuner-selftest`, `--drums-selftest` e `--sampled-selftest` também passaram (`OVERALL: OK`). README (título, mesa de mixagem, setas de banco, teclado, AMP, projeto/.rec, stems, interface, autotestes, exemplo JSON e tabela de arquivos) atualizado.
 
 ## Limitações conhecidas / ideias futuras
 - O simulador de amplificador (`AMP`) é um **insert por canal** minimalista e

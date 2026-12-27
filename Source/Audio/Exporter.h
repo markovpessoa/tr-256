@@ -16,7 +16,7 @@ namespace seis
 class AudioEngine;
 
 /**
-    Offline mixdown of the six tracks through the same MixProcessor used for
+    Offline mixdown of the twelve tracks through the same MixProcessor used for
     live monitoring. Runs on its own thread and writes a 24-bit stereo WAV
     (raw tracks are never modified). 5 ms fades at both ends of the range.
 */
@@ -60,13 +60,13 @@ private:
 };
 
 /**
-    Offline raw stem export: renders each of the six tracks exactly as stored
+    Offline raw stem export: renders each of the twelve tracks exactly as stored
     in the timeline (clips/layers resolved, no EQ, compressor, amp/post-FX,
     fader, pan, reverb or master processing) to a 24-bit stereo WAV. Every
     stem uses the same full timeline length, zero-padded with silence when a
     track is shorter or empty. Runs on its own thread; destination files are
     written to temporary siblings first and moved into place only after all
-    six stems are complete. Raw project WAVs are never modified.
+    twelve stems are complete. Raw project WAVs are never modified.
 */
 class StemExporter final : public juce::Thread
 {

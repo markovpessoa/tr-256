@@ -17,7 +17,7 @@ namespace seis
 
       MIX   - processed stereo mixdown through the full console (existing
               MixdownExporter, respects IN/OUT trim).
-      STEMS - six unprocessed dry track WAVs (no EQ/comp/amp/FX/fader/pan/
+      STEMS - twelve unprocessed dry track WAVs (no EQ/comp/amp/FX/fader/pan/
               reverb/master), all padded/trimmed to the exact same full
               timeline length (StemExporter).
 

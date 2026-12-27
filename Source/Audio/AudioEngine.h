@@ -22,7 +22,7 @@ namespace seis
 {
 
 /**
-    Owns the audio device and the real-time 6-track signal path.
+    Owns the audio device and the real-time 12-track signal path.
 
     Tracks are layered: layer 0 is the base audio ("Pista N.wav"); every take
     on a track that already has audio/clips (normal overdub or punch) is

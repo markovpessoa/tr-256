@@ -1285,7 +1285,7 @@ juce::String runClipsSelfTest()
                               && seis::skin3d::clipColourForTrack (t)
                                      == seis::skin3d::channelColourForIndex (t);
 
-        check ("legacy track 1..6 defaults map to palette 0..5",
+        check ("track 1..12 defaults map to palette 0..11",
                legacyDefaults
                    && seis::skin3d::channelColourForIndex (-5) == palette[0]
                    && seis::skin3d::channelColourForIndex (99) == palette[11],
@@ -1346,6 +1346,48 @@ juce::String runClipsSelfTest()
         check ("channel audio file identity moves with swapped positions",
                defaultsOk && roundTrip,
                "pos1=" + loaded.tracks[0].audioFile + ", pos2=" + loaded.tracks[1].audioFile);
+    }
+
+    report << "\n[12 channels]\n";
+    {
+        check ("machine has 12 tracks in two banks of 6",
+               seis::numTracks == 12 && seis::tracksPerBank == 6
+                   && seis::numChannelBanks == 2,
+               "numTracks=" + juce::String (seis::numTracks)
+                   + ", banks=" + juce::String (seis::numChannelBanks));
+
+        const auto state = seis::ProjectState::defaultForFolder (juce::File ("Seis12Test"));
+        bool defaultsOk = true;
+
+        for (int t = 0; t < seis::numTracks; ++t)
+            defaultsOk = defaultsOk
+                         && state.tracks[(size_t) t].name
+                                == (juce::String ("Ch ") + juce::String (t + 1))
+                         && state.tracks[(size_t) t].audioFile
+                                == ("Pista " + juce::String (t + 1) + ".wav")
+                         && state.tracks[(size_t) t].settings.channelColour == t;
+
+        check ("defaults Ch 1..Ch 12, Pista 1..12.wav and colours 0..11",
+               defaultsOk,
+               "track7=" + state.tracks[6].name + "/" + state.tracks[6].audioFile
+                   + ", track12=" + state.tracks[11].name + "/" + state.tracks[11].audioFile);
+
+        const juce::String legacySix =
+            R"({"format":"SeisProject","schemaVersion":5,"name":"Legacy6","tracks":[{},{},{},{},{},{}]})";
+        seis::ProjectState legacy;
+        const bool legacyOk = legacy.fromJson (legacySix)
+                              && legacy.tracks[0].name == "Ch 1"
+                              && legacy.tracks[5].audioFile == "Pista 6.wav"
+                              && legacy.tracks[6].name == "Ch 7"
+                              && legacy.tracks[6].audioFile == "Pista 7.wav"
+                              && legacy.tracks[11].name == "Ch 12"
+                              && legacy.tracks[11].audioFile == "Pista 12.wav"
+                              && legacy.tracks[11].settings.channelColour == 11;
+
+        check ("schema 5 six-track project loads with channels 7..12 defaults",
+               legacyOk,
+               "track7=" + legacy.tracks[6].name + "/" + legacy.tracks[6].audioFile
+                   + ", track12=" + legacy.tracks[11].name + "/" + legacy.tracks[11].audioFile);
     }
 
     report << "\nOVERALL: " << (allOk ? "OK" : "FAIL") << "\n";
@@ -2210,7 +2252,7 @@ public:
         if (! skinFromCommandLine)
             seis::skin3d::setActiveSkin (seis::skin3d::readPersistedSkin());
 
-        mainWindow = std::make_unique<MainWindow> ("Seis - 6-track tape recorder", startupProjectFolder);
+        mainWindow = std::make_unique<MainWindow> ("Seis - 12-track tape recorder", startupProjectFolder);
     }
 
     void shutdown() override

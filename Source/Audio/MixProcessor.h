@@ -11,7 +11,7 @@ namespace seis
 {
 
 /**
-    The complete 6-track mix engine: per-track channel strips (trim, high-pass,
+    The complete 12-track mix engine: per-track channel strips (trim, high-pass,
     3-band EQ, compressor, pan, fader, reverb send) summed into a master bus
     with global EQ, compressor, tape saturation, master fader, limiter and a
     shared reverb return.

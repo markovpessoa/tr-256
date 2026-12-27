@@ -138,7 +138,10 @@ namespace
 
 juce::String ProjectState::defaultTrackName (int index)
 {
-    static const char* names[numTracks] = { "Ch 1", "Ch 2", "Ch 3", "Ch 4", "Ch 5", "Ch 6" };
+    static const char* names[numTracks] = {
+        "Ch 1", "Ch 2", "Ch 3", "Ch 4", "Ch 5", "Ch 6",
+        "Ch 7", "Ch 8", "Ch 9", "Ch 10", "Ch 11", "Ch 12"
+    };
     return juce::String::fromUTF8 (index >= 0 && index < numTracks ? names[index] : "Ch 1");
 }
 

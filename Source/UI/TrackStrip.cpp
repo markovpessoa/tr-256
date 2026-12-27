@@ -671,7 +671,7 @@ void TrackStrip::resized()
         { &lowKnob, 4 }, { &compKnob, 5 }, { &reverbKnob, 6 }, { &panKnob, 7 },
     };
 
-    const int channel = juce::jlimit (0, 5, index);
+    const int channel = index % tracksPerBank;
 
     for (const auto& slot : knobSlots)
         placeKnob (*slot.first, skin3d::channelKnobCenter (skin, channel, slot.second),
@@ -683,13 +683,13 @@ void TrackStrip::resized()
     // provides fader-path-chN, the cap centre follows the box's X centre and
     // its top/bottom Y limits.
     const auto capLayout = skin3d::faderCapLayout (skin);
-    const float trackLocalX = skin3d::channelFaderCenterX (skin, index)
+    const float trackLocalX = skin3d::channelFaderCenterX (skin, channel)
                               - (float) getX();
     const float faderTop = skin3d::channelFaderTopCanvasY - (float) getY();
     const float faderH = skin3d::channelFaderBottomCanvasY - skin3d::channelFaderTopCanvasY;
     skin3d::FaderTrackLayout svgTrack;
 
-    if (skin3d::svgFaderTrack (skin, false, index, svgTrack))
+    if (skin3d::svgFaderTrack (skin, false, channel, svgTrack))
     {
         const float capH = (float) juce::jmax (1, skin3d::faderCap().getHeight());
         const float topCanvas = std::floor (svgTrack.topY - capH * 0.5f);
@@ -710,7 +710,7 @@ void TrackStrip::resized()
 
     // Use the centred column inside the skin's LED slot (Light 18.34 px,
     // Analog_01 ~15.9 px), inset 4 px vertically.
-    const float meterCenterX = skin3d::channelMeterCenterX (skin, index)
+    const float meterCenterX = skin3d::channelMeterCenterX (skin, channel)
                                - (float) getX();
     const float meterTop = skin3d::meterSlotTopCanvasY + 4.0f - (float) getY();
     const float meterH = (skin3d::meterSlotBottomCanvasY - skin3d::meterSlotTopCanvasY) - 8.0f;
@@ -735,7 +735,7 @@ void TrackStrip::resized()
         }
 
         const float btnSize = MiniToggleButton::preferredSize;
-        const float btnX = skin3d::channelButtonCenterX (skin, index)
+        const float btnX = skin3d::channelButtonCenterX (skin, channel)
                            - (float) getX() - btnSize * 0.5f;
         button.setBounds (toRect (btnX, skin3d::channelButtonCenterY (skin, row)
                                          - (float) getY() - btnSize * 0.5f,
@@ -770,7 +770,7 @@ void TrackStrip::resized()
     // (export_ui/areas_clique.svg track-name-1..6, matching the background).
     // The left gutter holds the channel number; the badge keeps 7 px from the
     // recess's right edge.
-    const auto nameBox = skin3d::trackNameBounds (juce::jlimit (0, 5, index));
+    const auto nameBox = skin3d::trackNameBounds (channel);
     const float winX = (float) nameBox.getX() - (float) getX();
     const float winY = (float) nameBox.getY() - (float) getY();
     const float winW = (float) nameBox.getWidth();

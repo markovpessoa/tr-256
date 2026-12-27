@@ -21,7 +21,7 @@ namespace
 
     const char* stemsDescription()
     {
-        return "6 raw dry track WAVs with NO processing (no EQ, dynamics, amp/FX, "
+        return "12 raw dry track WAVs with NO processing (no EQ, dynamics, amp/FX, "
                "fader, pan, reverb or master). 24-bit stereo, all with the same "
                "length: the full project timeline padded with silence. One file per "
                "channel named \"Pista N - Track.wav\"; existing stems are replaced.";
@@ -55,7 +55,7 @@ ExportPanel::ExportPanel()
     mixButton.setTooltip ("Export a processed stereo mixdown of the project");
     mixButton.onClick = [this] { setMode (Mode::mix); };
 
-    stemsButton.setTooltip ("Export 6 unprocessed dry track stems with the same length");
+    stemsButton.setTooltip ("Export 12 unprocessed dry track stems with the same length");
     stemsButton.onClick = [this] { setMode (Mode::stems); };
 
     chooseFolderButton.setTooltip ("Choose a custom export folder for the selected format");
@@ -322,7 +322,7 @@ void ExportPanel::paint (juce::Graphics& g)
     g.drawRoundedRectangle (info, 8.0f, 1.0f);
 
     const bool stems = mode == Mode::stems;
-    theme::drawText (g, stems ? "STEMS - 6 RAW TRACKS" : "MIX - PROCESSED STEREO MIXDOWN",
+    theme::drawText (g, stems ? "STEMS - 12 RAW TRACKS" : "MIX - PROCESSED STEREO MIXDOWN",
                      { info.getX() + 14.0f, info.getY() + 12.0f, info.getWidth() - 28.0f, 16.0f },
                      juce::Justification::centredLeft,
                      theme::font (theme::Weight::semibold, 9.5f, 0.12f),

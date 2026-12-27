@@ -8,7 +8,9 @@
 namespace seis
 {
 
-inline constexpr int numTracks = 6;
+inline constexpr int numTracks = 12;
+inline constexpr int tracksPerBank = 6; // channels shown on the console at once (1-6 / 7-12)
+inline constexpr int numChannelBanks = numTracks / tracksPerBank;
 inline constexpr int numChannelColours = 12; // predefined channel badge / clip colours
 
 /** Recording source IDs. 0..2 hardware inputs, 3..10 virtual instruments,

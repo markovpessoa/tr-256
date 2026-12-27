@@ -5,7 +5,7 @@
 namespace seis
 {
 
-/** Transport modes of the 6-track tape machine. */
+/** Transport modes of the 12-track tape machine. */
 enum class TransportState
 {
     stopped,

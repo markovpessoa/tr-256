@@ -603,14 +603,25 @@ void AmpPanel::resized()
     // CABINET-BYPASS block above the amp type selector).
     tunerDisplay->setBounds (sidePadding, 268, preferredWidth - sidePadding * 2, 108);
 
+    // 12 channel tabs (CH 1..CH 12) in one compact row aligned with the panel
+    // margins; height 24 keeps MarkerButton's compact typography so all
+    // labels fit.
     const float channelY = 94.0f;
-    const float channelW = 58.0f;
-    const float channelGap = 6.0f;
+    const float channelGap = 2.0f;
     const float channelStart = (float) sidePadding;
+    const float channelTotalW = (float) preferredWidth - channelStart * 2.0f;
+    const float channelW = (channelTotalW - channelGap * (float) (numTracks - 1))
+                           / (float) numTracks;
 
     for (int i = 0; i < numTracks; ++i)
-        channelButtons[(size_t) i]->setBounds (juce::roundToInt (channelStart + (float) i * (channelW + channelGap)),
-                                               (int) channelY, (int) channelW, 30);
+    {
+        const float x0 = channelStart + (float) i * (channelW + channelGap);
+        const float x1 = x0 + channelW;
+        channelButtons[(size_t) i]->setBounds (juce::roundToInt (x0),
+                                               (int) channelY,
+                                               juce::jmax (1, juce::roundToInt (x1) - juce::roundToInt (x0)),
+                                               24);
+    }
 
     // INPUT / CABINET / BYPASS switches above the amp type selector.
     in1Button.setBounds (34, 148, 84, 30);

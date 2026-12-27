@@ -1104,6 +1104,90 @@ void MarkerButton::mouseUp (const juce::MouseEvent& e)
 }
 
 // ---------------------------------------------------------------------------
+// ChannelBankButton
+// ---------------------------------------------------------------------------
+
+ChannelBankButton::ChannelBankButton (int moveDirection)
+    : direction (moveDirection < 0 ? -1 : 1)
+{
+    setTooltip (direction < 0 ? "Show channels 1-6" : "Show channels 7-12");
+    setMouseCursor (juce::MouseCursor::PointingHandCursor);
+}
+
+void ChannelBankButton::setCanSwitch (bool shouldAllow)
+{
+    if (canSwitch != shouldAllow)
+    {
+        canSwitch = shouldAllow;
+        pressed = false;
+        setMouseCursor (canSwitch ? juce::MouseCursor::PointingHandCursor
+                                  : juce::MouseCursor::NormalCursor);
+        repaint();
+    }
+}
+
+void ChannelBankButton::paint (juce::Graphics& g)
+{
+    const auto area = getLocalBounds().toFloat().reduced (0.5f);
+    const auto cream = theme::light::cream;
+    const bool hot = canSwitch && hover;
+
+    g.setColour (juce::Colours::black.withAlpha (canSwitch ? (pressed && hot ? 0.46f : 0.30f)
+                                                           : 0.16f));
+    g.fillRoundedRectangle (area, 5.0f);
+
+    g.setColour (cream.withAlpha (canSwitch ? (hot ? 0.82f : 0.44f) : 0.16f));
+    g.drawRoundedRectangle (area, 5.0f, 1.0f);
+
+    const float cx = area.getCentreX();
+    const float cy = area.getCentreY();
+    // Wide chevron: the bank arrows are visibly wider than the 22 px
+    // channel-position arrows under the channel name.
+    const float halfWidth = juce::jmin (6.4f, area.getWidth() * 0.24f);
+    const float halfHeight = juce::jmin (4.9f, area.getHeight() * 0.32f);
+    juce::Path arrow;
+
+    if (direction < 0)
+    {
+        arrow.startNewSubPath (cx + halfWidth, cy - halfHeight);
+        arrow.lineTo (cx - halfWidth, cy);
+        arrow.lineTo (cx + halfWidth, cy + halfHeight);
+    }
+    else
+    {
+        arrow.startNewSubPath (cx - halfWidth, cy - halfHeight);
+        arrow.lineTo (cx + halfWidth, cy);
+        arrow.lineTo (cx - halfWidth, cy + halfHeight);
+    }
+
+    arrow.closeSubPath();
+    g.setColour (cream.withAlpha (canSwitch ? (hot ? 0.98f : 0.84f) : 0.26f));
+    g.fillPath (arrow);
+}
+
+void ChannelBankButton::mouseDown (const juce::MouseEvent&)
+{
+    if (! canSwitch)
+        return;
+
+    pressed = true;
+    repaint();
+}
+
+void ChannelBankButton::mouseUp (const juce::MouseEvent& e)
+{
+    if (! canSwitch)
+        return;
+
+    const bool wasPressed = pressed;
+    pressed = false;
+    repaint();
+
+    if (wasPressed && getLocalBounds().contains (e.getPosition()) && onClick != nullptr)
+        onClick();
+}
+
+// ---------------------------------------------------------------------------
 // InlineName
 // ---------------------------------------------------------------------------
 

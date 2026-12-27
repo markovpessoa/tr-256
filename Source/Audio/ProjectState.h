@@ -33,7 +33,7 @@ struct TrackState
 
 /**
     Non-destructive project state stored as "<pasta>.rec" (JSON) inside the
-    project folder, next to the raw track WAVs ("Pista 1.wav".."Pista 6.wav").
+    project folder, next to the raw track WAVs ("Pista 1.wav".."Pista 12.wav").
 */
 struct ProjectState
 {
@@ -42,10 +42,10 @@ struct ProjectState
     // monitor/playback/export) with the model in ampModel and optional
     // post-amp chorus/delay settings (ampChorus/ampDelay are the mixes;
     // On/Rate/Depth/Time/Feedback/Tone default to the original fixed values).
-    // Optional per-track channelColour (0..11, 12 predefined colours) uses the
-    // track index (0..5) when absent, preserving the old default colours.
-    // Older schemas and legacy amp sources 12..14 load with compatible defaults.
-    static constexpr int currentSchemaVersion = 5;
+    // Schema 6 added channels 7..12 (12-channel machine, shown in two banks of
+    // six strips). Older schemas and legacy amp sources 12..14 load with
+    // compatible defaults and channels 7..12 defaulted.
+    static constexpr int currentSchemaVersion = 6;
 
     juce::String projectName;
     double sampleRate { 48000.0 };

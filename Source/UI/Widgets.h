@@ -351,6 +351,33 @@ private:
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (MarkerButton)
 };
 
+/** Wide left/right arrow button at the base of the first/last visible channel
+    strip used to switch between channel banks (channels 1-6 / 7-12). */
+class ChannelBankButton final : public juce::Component,
+                                public juce::SettableTooltipClient
+{
+public:
+    explicit ChannelBankButton (int moveDirection);
+
+    void setCanSwitch (bool shouldAllow);
+
+    std::function<void()> onClick;
+
+    void paint (juce::Graphics&) override;
+    void mouseEnter (const juce::MouseEvent&) override { hover = true; repaint(); }
+    void mouseExit (const juce::MouseEvent&) override { hover = false; pressed = false; repaint(); }
+    void mouseDown (const juce::MouseEvent&) override;
+    void mouseUp (const juce::MouseEvent&) override;
+
+private:
+    int direction { 1 };
+    bool canSwitch { true };
+    bool hover { false };
+    bool pressed { false };
+
+    JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (ChannelBankButton)
+};
+
 /** Inline editable track name (double-click to edit, uppercase on commit). */
 class InlineName final : public juce::Label
 {
