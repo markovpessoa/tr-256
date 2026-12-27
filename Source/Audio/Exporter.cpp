@@ -179,7 +179,7 @@ void MixdownExporter::run()
             if (isAmpSource (s.inputSource) && ! s.ampBypass)
             {
                 ampSims[(size_t) t].processStereoSum (
-                    s.ampModel, s.ampCab,
+                    s.ampModel, true,
                     s.ampGain, s.ampBass, s.ampMid, s.ampTreble,
                     s.ampPresence, s.ampMaster,
                     srcL[t], srcR[t], srcL[t], srcR[t], ampMono, count);

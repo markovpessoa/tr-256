@@ -81,7 +81,6 @@ private:
 
     MarkerButton in1Button;
     MarkerButton in2Button;
-    MarkerButton cabButton;
     MarkerButton bypassButton;
 
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (AmpPanel)

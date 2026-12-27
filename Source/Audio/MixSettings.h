@@ -124,7 +124,7 @@ struct TrackSettings
     float ampTreble   { 0.5f };
     float ampPresence { 0.5f };
     float ampMaster   { 0.6f };
-    bool  ampCab      { true };  // cabinet speaker filter (HP + 4th-order LP)
+    bool  ampCab      { true };  // legacy field kept true: cabinet is always part of the amp (bypass covers amp + cabinet)
     bool  ampBypass   { false }; // true = no amp processing (raw everywhere)
     int   ampModel    { 0 };     // 0=CLEAN, 1=CRUNCH, 2=LEAD, 3=BASS
     int   ampInput    { 0 };     // 0 = IN1, 1 = IN2 (mono input feeding the amp)
@@ -172,6 +172,7 @@ struct TrackSettings
         ampMaster   = clamp01 (ampMaster);
         ampModel    = std::clamp (ampModel, 0, numAmpModels - 1);
         ampInput    = std::clamp (ampInput, 0, 1);
+        ampCab      = true; // cabinet no longer has a separate switch; BYPASS covers amp + cabinet
         ampChorus        = clamp01 (ampChorus);
         ampChorusRate    = clamp01 (ampChorusRate);
         ampChorusDepth   = clamp01 (ampChorusDepth);

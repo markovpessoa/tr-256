@@ -313,7 +313,6 @@ AmpPanel::AmpPanel (Parameters& parameters, AudioEngine& engine)
       delaySyncButton ("SYNC", delayRackColour()),
       in1Button ("IN 1", theme::colours::green),
       in2Button ("IN 2", theme::colours::green),
-      cabButton ("CAB", theme::colours::orange),
       bypassButton ("BYPASS", theme::colours::coral)
 {
     setMouseCursor (juce::MouseCursor::NormalCursor);
@@ -463,7 +462,7 @@ AmpPanel::AmpPanel (Parameters& parameters, AudioEngine& engine)
         notifyChanged();
     };
 
-    for (auto* button : { &in1Button, &in2Button, &cabButton, &bypassButton,
+    for (auto* button : { &in1Button, &in2Button, &bypassButton,
                           &chorusOnButton, &delayOnButton, &delaySyncButton })
     {
         button->setWarmNeutralStyle (true);
@@ -498,8 +497,7 @@ AmpPanel::AmpPanel (Parameters& parameters, AudioEngine& engine)
 
     in1Button.setTooltip ("Record/monitor the raw hardware input IN1 through the amp");
     in2Button.setTooltip ("Record/monitor the raw hardware input IN2 through the amp");
-    cabButton.setTooltip ("Cabinet speaker filter (HP + 4th-order low-pass) on/off");
-    bypassButton.setTooltip ("Bypass the amp: raw input and raw track audio without processing");
+    bypassButton.setTooltip ("Bypass the entire amp and cabinet together (raw signal, post-amp FX off)");
 
     in1Button.onClick = [this]
     {
@@ -510,13 +508,6 @@ AmpPanel::AmpPanel (Parameters& parameters, AudioEngine& engine)
     in2Button.onClick = [this]
     {
         params.tracks[(size_t) trackIndex].ampInput.store (1, std::memory_order_relaxed);
-        syncFromParameters();
-        notifyChanged();
-    };
-    cabButton.onClick = [this]
-    {
-        auto& cab = params.tracks[(size_t) trackIndex].ampCab;
-        cab.store (! cab.load (std::memory_order_relaxed), std::memory_order_relaxed);
         syncFromParameters();
         notifyChanged();
     };
@@ -575,7 +566,6 @@ void AmpPanel::refreshThemeColours()
 
     in1Button.setAccentColour (theme::colours::green);
     in2Button.setAccentColour (theme::colours::green);
-    cabButton.setAccentColour (theme::colours::orange);
     bypassButton.setAccentColour (theme::colours::coral);
     chorusOnButton.setAccentColour (chorusRackColour());
     delayOnButton.setAccentColour (delayRackColour());
@@ -640,7 +630,6 @@ void AmpPanel::syncFromParameters()
 
     in1Button.setActive (s.ampInput == 0);
     in2Button.setActive (s.ampInput == 1);
-    cabButton.setActive (s.ampCab);
     bypassButton.setActive (s.ampBypass);
 
     // Controls stay enabled even when no amp is selected on this channel so
@@ -677,11 +666,11 @@ void AmpPanel::resized()
                                                24);
     }
 
-    // INPUT / CABINET / BYPASS switches above the amp type selector.
+    // INPUT switches above the amp type selector (the cabinet/bypass section
+    // was removed; BYPASS now lives inside the amp grille).
     in1Button.setBounds (34, 148, 84, 30);
     in2Button.setBounds (124, 148, 84, 30);
-    cabButton.setBounds (226, 148, 82, 30);
-    bypassButton.setBounds (314, 148, 93, 30);
+    bypassButton.setBounds (300, 592, 76, 22);
 
     // Amp type selector row (CLEAN / CRUNCH / LEAD / BASS). The source
     // dropdown has a single AMP option; the model lives here.
@@ -771,15 +760,9 @@ void AmpPanel::paint (juce::Graphics& g)
     const bool ampSelected = isAmpSource (s.inputSource);
     const auto modelName = juce::String (AmpSim::modelName (s.ampModel));
 
-    // ---- INPUT / CABINET / BYPASS block (above the amp type row) ----------
+    // ---- INPUT block (above the amp type row) ------------------------------
     theme::drawText (g, "INPUT",
                      { left, 132.0f, 120.0f, 14.0f },
-                     juce::Justification::centredLeft,
-                     theme::font (theme::Weight::medium, 9.5f, 0.12f),
-                     cream.withAlpha (0.52f));
-
-    theme::drawText (g, "CABINET / BYPASS",
-                     { 226.0f, 132.0f, 181.0f, 14.0f },
                      juce::Justification::centredLeft,
                      theme::font (theme::Weight::medium, 9.5f, 0.12f),
                      cream.withAlpha (0.52f));
@@ -794,11 +777,16 @@ void AmpPanel::paint (juce::Graphics& g)
                      theme::font (theme::Weight::medium, 10.5f, 0.12f),
                      cream.withAlpha (0.58f));
 
-    theme::drawText (g, ampSelected ? "AMP: " + modelName : juce::String ("AMP OFF"),
+    const auto ampStatusText = ! ampSelected
+                                   ? juce::String ("AMP OFF")
+                                   : (s.ampBypass ? juce::String ("AMP: BYPASS")
+                                                  : "AMP: " + modelName);
+    theme::drawText (g, ampStatusText,
                      { left + contentWidth * 0.5f, 200.0f, contentWidth * 0.5f, 16.0f },
                      juce::Justification::centredRight,
                      theme::font (theme::Weight::semibold, 10.5f, 0.10f),
-                     ampSelected ? accent : cream.withAlpha (0.58f));
+                     ! ampSelected ? cream.withAlpha (0.58f)
+                                   : (s.ampBypass ? theme::colours::coral : accent));
 
     // ---- Amp head illustration (vector, no top handle) ---------------------
     {

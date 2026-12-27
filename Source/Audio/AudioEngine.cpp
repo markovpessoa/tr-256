@@ -2362,7 +2362,7 @@ void AudioEngine::audioDeviceIOCallbackWithContext (const float* const* inputCha
                     else
                     {
                         ampSims[(size_t) t].processStereoSum (
-                            s.ampModel, s.ampCab,
+                            s.ampModel, true,
                             s.ampGain, s.ampBass, s.ampMid, s.ampTreble,
                             s.ampPresence, s.ampMaster,
                             dstL, dstR, dstL, dstR,
