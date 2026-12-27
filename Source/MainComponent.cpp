@@ -4765,7 +4765,7 @@ void MainComponent::trackContextMenu (int index)
     menu.addItem (1, "Import WAV into this track...");
     menu.addItem (2, "Clear track", engine.getTrackDurationSeconds (index) > 0.0);
     menu.addSeparator();
-    menu.addItem (3, "Amp simulator panel");
+    menu.addItem (3, "Hack panel");
 
     juce::Component::SafePointer<MainComponent> safe (this);
     const auto mousePos = juce::Desktop::getMousePosition();

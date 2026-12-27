@@ -113,9 +113,12 @@ public:
         const bool inTune = active && std::abs (heldCents) <= 5.0f;
         const auto noteColour = active ? (inTune ? accent : cream) : cream.withAlpha (0.45f);
         const auto noteText = active ? TunerAnalyzer::noteName (heldMidiNote) : juce::String ("--");
+        const float centreX = bounds.getWidth() * 0.5f;
 
+        // Symmetric layout: the note and its status are centred in the card
+        // and the cents meter spans equal margins underneath.
         theme::drawText (g, noteText,
-                         { 10.0f, 33.0f, 112.0f, 42.0f },
+                         { 0.0f, 28.0f, bounds.getWidth(), 38.0f },
                          juce::Justification::centred,
                          theme::font (theme::Weight::semibold, 30.0f, 0.06f),
                          noteColour);
@@ -140,18 +143,19 @@ public:
         }
 
         theme::drawText (g, statusText,
-                         { 8.0f, 77.0f, 116.0f, 16.0f },
+                         { 0.0f, 66.0f, bounds.getWidth(), 15.0f },
                          juce::Justification::centred,
                          theme::font (theme::Weight::medium, 9.5f, 0.10f),
                          active ? (inTune ? accent : cream.withAlpha (0.90f))
                                 : cream.withAlpha (0.50f));
 
         // Tuning meter: -50..+50 cents with the in-tune window around centre.
-        const float meterX = 132.0f;
-        const float meterRight = bounds.getWidth() - 18.0f;
+        const float meterMargin = 24.0f;
+        const float meterX = meterMargin;
+        const float meterRight = bounds.getWidth() - meterMargin;
         const float meterWidth = meterRight - meterX;
-        const float meterCentre = meterX + meterWidth * 0.5f;
-        const float barY = 58.0f;
+        const float meterCentre = centreX;
+        const float barY = 95.0f;
 
         auto centsToX = [meterCentre, meterWidth] (float cents)
         {
@@ -185,7 +189,7 @@ public:
                                            : (mark < 0.0f ? "-" + juce::String ((int) -mark)
                                                           : juce::String ("0"));
             theme::drawText (g, label,
-                             { x - 21.0f, 76.0f, 42.0f, 16.0f },
+                             { x - 21.0f, 107.0f, 42.0f, 15.0f },
                              juce::Justification::centred,
                              theme::font (theme::Weight::medium, 8.5f, 0.02f),
                              cream.withAlpha (isCentre ? 0.58f : 0.34f));
@@ -195,7 +199,7 @@ public:
         const auto needleColour = active ? (inTune ? accent : cream)
                                          : cream.withAlpha (0.20f);
         g.setColour (needleColour.withAlpha (active ? 1.0f : 0.55f));
-        g.fillRoundedRectangle (needleX - 1.1f, 42.0f, 2.2f, 30.0f, 1.1f);
+        g.fillRoundedRectangle (needleX - 1.1f, 82.0f, 2.2f, 25.0f, 1.1f);
     }
 
 private:
@@ -654,9 +658,8 @@ void AmpPanel::resized()
 {
     closeButton.setBounds ((int) closeMinX, 24, 30, 28);
 
-    // Chromatic tuner card (shifted down to keep room for the INPUT /
-    // CABINET-BYPASS block above the amp type selector).
-    tunerDisplay->setBounds (sidePadding, 268, preferredWidth - sidePadding * 2, 108);
+    // Chromatic tuner card (taller for the symmetric centred-note layout).
+    tunerDisplay->setBounds (sidePadding, 258, preferredWidth - sidePadding * 2, 128);
 
     // 12 channel tabs (CH 1..CH 12) in one compact row aligned with the panel
     // margins; height 24 keeps MarkerButton's compact typography so all
@@ -754,7 +757,7 @@ void AmpPanel::paint (juce::Graphics& g)
     const float right = (float) getWidth() - 34.0f;
     const float contentWidth = right - left;
 
-    theme::drawText (g, "AMP SIMULATOR",
+    theme::drawText (g, "HACK",
                      { left, 24.0f, contentWidth - 46.0f, 28.0f },
                      juce::Justification::centredLeft,
                      theme::font (theme::Weight::semibold, 18.0f, 0.08f),

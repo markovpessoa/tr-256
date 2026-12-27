@@ -16,7 +16,7 @@ namespace seis
 class AudioEngine;
 class AmpTunerDisplay;
 
-/** Right-side minimalist amp-head editor attached beside the 1820x1080
+/** Right-side minimalist "HACK" amp-head editor attached beside the 1820x1080
     console, using the skin's Painel-lateral.png artwork (441x1080) as its
     background. The amp is a per-channel insert (AMP ON/OFF button beside the
     INPUT IN1/IN2 tuner selector) that works on any source, including sampled

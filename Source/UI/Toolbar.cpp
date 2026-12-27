@@ -442,7 +442,7 @@ void BpmControl::mouseExit (const juce::MouseEvent&)
 
 Toolbar::Toolbar()
     : monitorButton ("Monitor"),
-      ampButton ("Amp"),
+      ampButton ("Hack"),
       projectButton ("Project"),
       lyricsButton ("Lyrics"),
       exportButton ("Export"),
@@ -456,7 +456,7 @@ Toolbar::Toolbar()
                      &settingsButton, &undoButton, &redoButton, &metronomeButton })
         addAndMakeVisible (*b);
 
-    ampButton.setTooltip ("Open the amp simulator panel for the selected channel");
+    ampButton.setTooltip ("Open the Hack panel for the selected channel");
     settingsButton.setTooltip ("Open the audio device and MIDI settings panel");
     lyricsButton.setTooltip ("Open the lyrics and notes side panel");
     exportButton.setTooltip ("Open the export panel (Mix / Stems)");
