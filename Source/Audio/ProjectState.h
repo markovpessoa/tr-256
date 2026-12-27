@@ -45,9 +45,12 @@ struct ProjectState
     // Schema 6 added channels 7..12 (12-channel machine, shown in two banks of
     // six strips). Schema 7 adds per-channel delay metronome sync
     // (ampDelaySync / ampDelayDivision, both optional with defaults off/1/8).
+    // Schema 8 removes AMP from the source dropdown: ampInsert enables the
+    // amp chain on any source (legacy inputSource 11..14 migrates to
+    // ampInsert=true and inputSource=ampInput).
     // Older schemas and legacy amp sources 12..14 load with compatible
     // defaults and channels 7..12 defaulted.
-    static constexpr int currentSchemaVersion = 7;
+    static constexpr int currentSchemaVersion = 8;
 
     juce::String projectName;
     double sampleRate { 48000.0 };

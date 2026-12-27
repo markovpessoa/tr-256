@@ -13,17 +13,13 @@ inline constexpr int tracksPerBank = 6; // channels shown on the console at once
 inline constexpr int numChannelBanks = numTracks / tracksPerBank;
 inline constexpr int numChannelColours = 12; // predefined channel badge / clip colours
 
-/** Recording source IDs. 0..2 hardware inputs, 3..10 virtual instruments,
-    11 = AMP (amp simulator insert: raw input capture, amp applied on
-    monitoring, playback and export; model chosen per channel in AmpPanel). */
-inline constexpr int numSourceOptions = 12;
-inline constexpr int firstAmpSource = 11;
+/** Recording source IDs. 0..2 hardware inputs, 3..10 virtual instruments.
+    AMP is no longer a source: it is a per-channel insert (ampInsert) that can
+    be enabled on any channel/source, including sampled instruments. The old
+    AMP source 11 (and legacy model sources 11..14) is migrated on load. */
+inline constexpr int numSourceOptions = 11;
+inline constexpr int legacyAmpSource = 11;
 inline constexpr int numAmpModels = 4;
-
-inline bool isAmpSource (int source) noexcept
-{
-    return source == firstAmpSource;
-}
 
 // Metronome-synced delay note divisions (beat multiplier relative to a
 // quarter note). The delay TIME knob selects one of these when SYNC is on.
@@ -107,17 +103,18 @@ struct TrackSettings
     bool  mute       { false };
     bool  solo       { false };
     bool  armed      { false };
-    int   inputSource { 0 };     // 0=IN1, 1=IN2, 2=IN1+2, 3=PIANO, 4=S.PIANO, 5=S.BASS, 6=KICK, 7=SNARE, 8=HI-HAT, 9=TOMS, 10=CYMBAL, 11=AMP insert
+    int   inputSource { 0 };     // 0=IN1, 1=IN2, 2=IN1+2, 3=PIANO, 4=S.PIANO, 5=S.BASS, 6=KICK, 7=SNARE, 8=HI-HAT, 9=TOMS, 10=CYMBAL
     // Index into the 12 predefined channel colours (0..11). Used by the
     // number badge on the channel strip and by the Solo clip lanes.
     int   channelColour { 0 };
 
-    // Per-channel amp simulator controls (normalised 0..1, stored per track
-    // even while another source is selected so the amp settings are never
-    // lost when switching sources). With inputSource 11 (AMP), the raw
-    // hardware input (ampInput IN1/IN2) is captured to the WAV/layer and the
-    // amp is applied on monitoring, playback and export; ampModel selects
-    // the amp type (0 CLEAN, 1 CRUNCH, 2 LEAD, 3 BASS).
+    // Per-channel amp simulator insert controls (normalised 0..1, stored per
+    // track even while ampInsert is off so the amp settings are never lost).
+    // ampInsert enables the amp chain on ANY source (hardware, synth or
+    // sampled instruments): the raw capture stays dry and amp + cabinet +
+    // post-amp FX are applied on monitoring, playback and export. ampModel
+    // selects the type (0 CLEAN, 1 CRUNCH, 2 LEAD, 3 BASS).
+    bool  ampInsert   { false };
     float ampGain     { 0.45f };
     float ampBass     { 0.5f };
     float ampMid      { 0.5f };
@@ -127,7 +124,7 @@ struct TrackSettings
     bool  ampCab      { true };  // legacy field kept true: cabinet is always part of the amp (bypass covers amp + cabinet)
     bool  ampBypass   { false }; // true = bypass amp + cabinet only (post-amp FX keep running)
     int   ampModel    { 0 };     // 0=CLEAN, 1=CRUNCH, 2=LEAD, 3=BASS
-    int   ampInput    { 0 };     // 0 = IN1, 1 = IN2 (mono input feeding the amp)
+    int   ampInput    { 0 };     // 0 = IN1, 1 = IN2 (tuner monitor input; legacy AMP capture migration)
     // Post-amp FX after the amp model (raw capture stays dry; applied on
     // monitor, playback and export only). Each rack has its own enable toggle
     // and main parameters, all normalised 0..1.

@@ -288,11 +288,14 @@ void MixProcessor::processBlock (const MixSnapshot& snapshot,
         const float inputTarget = inputGainForKnob (s.inputGain);
         const float fader = faderGainForValue (s.fader);
         const float angle = clamp01 (s.pan) * pi * 0.5f;
-        // Amp models are mono sources (dual-mono output), same pan law as IN1/IN2.
-        const bool stereo = s.inputSource >= 2 && ! isAmpSource (s.inputSource);
-        // Amp tracks keep the mono-source pan law (dual-mono amp output),
-        // but still pass L/R separately so post-amp chorus/delay can widen.
-        const bool processStereo = stereo || isAmpSource (s.inputSource);
+        // Amp insert (when active and not bypassed) is a mono insert
+        // (dual-mono output): keep the mono-source pan law but pass L/R
+        // separately so post-amp chorus/delay can widen. With the insert off
+        // or fully bypassed the source keeps its natural stereo/mono law.
+        const bool stereoSource = s.inputSource >= 2;
+        const bool ampMonoOutput = s.ampInsert && ! s.ampBypass;
+        const bool stereo = stereoSource && ! ampMonoOutput;
+        const bool processStereo = stereoSource || ampMonoOutput;
         float targetL, targetR;
 
         if (stereo)

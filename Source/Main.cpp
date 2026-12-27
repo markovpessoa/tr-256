@@ -1432,6 +1432,44 @@ juce::String runClipsSelfTest()
                    + ", times=" + juce::String ((int) timesOk));
     }
 
+    report << "\n[Amp insert]\n";
+    {
+        auto state = seis::ProjectState::defaultForFolder (juce::File ("SeisAmpInsertTest"));
+        const bool defaultOff = ! state.tracks[0].settings.ampInsert;
+        state.tracks[0].settings.ampInsert = true;
+        state.tracks[0].settings.ampModel = 3;
+        state.tracks[0].settings.inputSource = 4; // S.PIANO + amp insert
+
+        seis::ProjectState loaded;
+        const bool roundTrip = loaded.fromJson (state.toJson())
+                               && loaded.tracks[0].settings.ampInsert
+                               && loaded.tracks[0].settings.ampModel == 3
+                               && loaded.tracks[0].settings.inputSource == 4;
+
+        const juce::String legacySchema7 =
+            R"({"format":"SeisProject","schemaVersion":7,"name":"LegacyAmp7","tracks":[{"parameters":{"inputSource":11,"ampInput":1,"ampModel":2,"ampGain":0.6}}]})";
+        seis::ProjectState legacy7;
+        const bool legacy7Ok = legacy7.fromJson (legacySchema7)
+                               && legacy7.tracks[0].settings.ampInsert
+                               && legacy7.tracks[0].settings.inputSource == 1
+                               && legacy7.tracks[0].settings.ampModel == 2;
+
+        const juce::String legacySchema4 =
+            R"({"format":"SeisProject","schemaVersion":4,"name":"LegacyAmp4","tracks":[{"parameters":{"inputSource":13}}]})";
+        seis::ProjectState legacy4;
+        const bool legacy4Ok = legacy4.fromJson (legacySchema4)
+                               && legacy4.tracks[0].settings.ampInsert
+                               && legacy4.tracks[0].settings.inputSource == 0
+                               && legacy4.tracks[0].settings.ampModel == 2;
+
+        check ("ampInsert defaults off, round-trips and migrates legacy AMP sources",
+               defaultOff && roundTrip && legacy7Ok && legacy4Ok,
+               "defaultOff=" + juce::String ((int) defaultOff)
+                   + ", roundTrip=" + juce::String ((int) roundTrip)
+                   + ", schema7=" + juce::String ((int) legacy7Ok)
+                   + ", schema4=" + juce::String ((int) legacy4Ok));
+    }
+
     report << "\nOVERALL: " << (allOk ? "OK" : "FAIL") << "\n";
     return report;
 }

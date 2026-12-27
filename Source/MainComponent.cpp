@@ -402,10 +402,6 @@ public:
             strip->onNameChanged = [this] (int index, const juce::String& name) { owner.trackNameChanged (index, name); };
             strip->onEditFinished = [this] { owner.grabKeyboardFocus(); };
             strip->onContextMenu = [this] (int index) { owner.trackContextMenu (index); };
-            strip->onSourceChanged = [this] (int index, int source)
-            {
-                owner.trackSourceChanged (index, source);
-            };
             strip->onMoveRequested = [this] (int slot, int direction)
             {
                 owner.moveChannel (slot, direction);
@@ -3677,22 +3673,6 @@ void MainComponent::selectAmpTrack (int index)
 
     ampPanelTrack = juce::jlimit (0, numTracks - 1, index);
     stage->ampPanel.setTrack (ampPanelTrack);
-}
-
-void MainComponent::trackSourceChanged (int index, int source)
-{
-    if (mode != Mode::live || stage == nullptr)
-        return;
-
-    if (isAmpSource (source))
-    {
-        ampPanelTrack = juce::jlimit (0, numTracks - 1, index);
-        setAmpPanelOpen (true, ampPanelTrack);
-    }
-    else if (ampPanelOpen && ampPanelTrack == index)
-    {
-        setAmpPanelOpen (false);
-    }
 }
 
 void MainComponent::moveChannel (int slot, int direction)

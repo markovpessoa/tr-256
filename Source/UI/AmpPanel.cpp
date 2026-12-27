@@ -312,6 +312,7 @@ AmpPanel::AmpPanel (Parameters& parameters, AudioEngine& engine)
       delaySyncButton ("SYNC", delayRackColour()),
       in1Button ("IN 1", theme::colours::green),
       in2Button ("IN 2", theme::colours::green),
+      ampInsertButton ("AMP OFF", ampAccentColour()),
       bypassButton ("BYPASS", theme::colours::coral)
 {
     setMouseCursor (juce::MouseCursor::NormalCursor);
@@ -461,8 +462,9 @@ AmpPanel::AmpPanel (Parameters& parameters, AudioEngine& engine)
         notifyChanged();
     };
 
-    for (auto* button : { &in1Button, &in2Button, &bypassButton,
-                          &chorusOnButton, &delayOnButton, &delaySyncButton })
+    for (auto* button : { &in1Button, &in2Button, &ampInsertButton,
+                          &bypassButton, &chorusOnButton, &delayOnButton,
+                          &delaySyncButton })
     {
         button->setWarmNeutralStyle (true);
         addAndMakeVisible (*button);
@@ -494,8 +496,9 @@ AmpPanel::AmpPanel (Parameters& parameters, AudioEngine& engine)
         notifyChanged();
     };
 
-    in1Button.setTooltip ("Record/monitor the raw hardware input IN1 through the amp");
-    in2Button.setTooltip ("Record/monitor the raw hardware input IN2 through the amp");
+    in1Button.setTooltip ("Input monitored by the tuner: raw hardware input IN1");
+    in2Button.setTooltip ("Input monitored by the tuner: raw hardware input IN2");
+    ampInsertButton.setTooltip ("Enable/disable the amp + cabinet + post-amp FX insert on this channel (works with any source, including samples)");
     bypassButton.setTooltip ("Bypass the amp and cabinet only (post-amp chorus/delay keep processing)");
 
     in1Button.onClick = [this]
@@ -507,6 +510,13 @@ AmpPanel::AmpPanel (Parameters& parameters, AudioEngine& engine)
     in2Button.onClick = [this]
     {
         params.tracks[(size_t) trackIndex].ampInput.store (1, std::memory_order_relaxed);
+        syncFromParameters();
+        notifyChanged();
+    };
+    ampInsertButton.onClick = [this]
+    {
+        auto& insert = params.tracks[(size_t) trackIndex].ampInsert;
+        insert.store (! insert.load (std::memory_order_relaxed), std::memory_order_relaxed);
         syncFromParameters();
         notifyChanged();
     };
@@ -565,6 +575,7 @@ void AmpPanel::refreshThemeColours()
 
     in1Button.setAccentColour (theme::colours::green);
     in2Button.setAccentColour (theme::colours::green);
+    ampInsertButton.setAccentColour (accent);
     bypassButton.setAccentColour (theme::colours::coral);
     chorusOnButton.setAccentColour (chorusRackColour());
     delayOnButton.setAccentColour (delayRackColour());
@@ -629,6 +640,8 @@ void AmpPanel::syncFromParameters()
 
     in1Button.setActive (s.ampInput == 0);
     in2Button.setActive (s.ampInput == 1);
+    ampInsertButton.setActive (s.ampInsert);
+    ampInsertButton.setLabel (s.ampInsert ? "AMP ON" : "AMP OFF");
     bypassButton.setActive (s.ampBypass);
 
     // Controls stay enabled even when no amp is selected on this channel so
@@ -665,14 +678,15 @@ void AmpPanel::resized()
                                                24);
     }
 
-    // INPUT switches above the amp type selector (the cabinet/bypass section
-    // was removed; BYPASS now lives inside the amp grille).
+    // INPUT switches above the amp type selector; the AMP ON/OFF insert button
+    // sits beside them (and BYPASS lives inside the amp grille).
     in1Button.setBounds (34, 148, 84, 30);
     in2Button.setBounds (124, 148, 84, 30);
+    ampInsertButton.setBounds (226, 148, 112, 30);
     bypassButton.setBounds (300, 592, 76, 22);
 
-    // Amp type selector row (CLEAN / CRUNCH / LEAD / BASS). The source
-    // dropdown has a single AMP option; the model lives here.
+    // Amp type selector row (CLEAN / CRUNCH / LEAD / BASS). The model lives
+    // here; the amp insert itself is toggled by the AMP ON/OFF button above.
     const float modelStartX = 34.0f;
     const float modelW = 88.0f;
     const float modelGap = 7.0f;
@@ -756,7 +770,7 @@ void AmpPanel::paint (juce::Graphics& g)
     g.fillRect (left, 78.0f, contentWidth, 1.0f);
 
     const auto s = params.tracks[(size_t) trackIndex].snapshot();
-    const bool ampSelected = isAmpSource (s.inputSource);
+    const bool ampInserted = s.ampInsert;
     const auto modelName = juce::String (AmpSim::modelName (s.ampModel));
 
     // ---- INPUT block (above the amp type row) ------------------------------
@@ -776,7 +790,7 @@ void AmpPanel::paint (juce::Graphics& g)
                      theme::font (theme::Weight::medium, 10.5f, 0.12f),
                      cream.withAlpha (0.58f));
 
-    const auto ampStatusText = ! ampSelected
+    const auto ampStatusText = ! ampInserted
                                    ? juce::String ("AMP OFF")
                                    : (s.ampBypass ? juce::String ("AMP: BYPASS")
                                                   : "AMP: " + modelName);
@@ -784,7 +798,7 @@ void AmpPanel::paint (juce::Graphics& g)
                      { left + contentWidth * 0.5f, 200.0f, contentWidth * 0.5f, 16.0f },
                      juce::Justification::centredRight,
                      theme::font (theme::Weight::semibold, 10.5f, 0.10f),
-                     ! ampSelected ? cream.withAlpha (0.58f)
+                     ! ampInserted ? cream.withAlpha (0.58f)
                                    : (s.ampBypass ? theme::colours::coral : accent));
 
     // ---- Amp head illustration (vector, no top handle) ---------------------

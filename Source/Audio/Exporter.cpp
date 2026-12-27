@@ -176,7 +176,7 @@ void MixdownExporter::run()
         {
             const auto& s = snapshot.tracks[t];
 
-            if (isAmpSource (s.inputSource))
+            if (s.ampInsert)
             {
                 // BYPASS skips only the amp + cabinet; post-amp chorus/delay
                 // keep processing the (raw) signal.

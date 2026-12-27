@@ -7,7 +7,7 @@ namespace seis
     Minimal real-time guitar/bass amp simulator.
 
     One instance lives per track and runs on the live input path when the
-    track's inputSource is 11 (AMP insert) and ampModel selects 0 CLEAN,
+    insert (ampInsert; ampModel selects 0 CLEAN, 1 CRUNCH, 2 LEAD, 3 BASS,
     1 CRUNCH, 2 LEAD or 3 BASS. Raw input/track audio is captured dry; this
     DSP is applied to the monitoring copy, to playback and to the offline
     export mix (re-amping is non-destructive).

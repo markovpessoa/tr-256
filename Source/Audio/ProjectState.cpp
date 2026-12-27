@@ -69,6 +69,7 @@ namespace
         o->setProperty ("ampPresence", s.ampPresence);
         o->setProperty ("ampMaster", s.ampMaster);
         o->setProperty ("ampCab", s.ampCab);
+        o->setProperty ("ampInsert", s.ampInsert);
         o->setProperty ("ampBypass", s.ampBypass);
         o->setProperty ("ampModel", s.ampModel);
         o->setProperty ("ampInput", s.ampInput);
@@ -100,18 +101,28 @@ namespace
         s.eqEnabled   = readBool (o, "eqEnabled", s.eqEnabled);
         s.mute        = readBool (o, "mute", s.mute);
         s.solo        = readBool (o, "solo", s.solo);
-        s.inputSource = (int) readNumber (o, "inputSource", s.inputSource);
+        const int storedSource = (int) readNumber (o, "inputSource", s.inputSource);
+        s.inputSource = storedSource;
         s.channelColour = (int) readNumber (o, "channelColour", s.channelColour);
         const bool hadAmpModel = o.hasProperty ("ampModel");
         s.ampModel    = (int) readNumber (o, "ampModel", s.ampModel);
+        s.ampInput    = (int) readNumber (o, "ampInput", s.ampInput);
+        const bool hadAmpInsert = o.hasProperty ("ampInsert");
+        s.ampInsert   = readBool (o, "ampInsert", s.ampInsert);
 
-        // Schema 4 amp sources 12..14 carried the model in the source ID;
-        // convert them to the single AMP source + ampModel.
-        if (! hadAmpModel && s.inputSource >= firstAmpSource
-            && s.inputSource < firstAmpSource + numAmpModels)
+        // Legacy AMP sources: schema 4 used 11..14 (model in the source ID);
+        // schema 5..7 used source 11 = AMP with ampModel + ampInput. Migrate
+        // them to the per-channel insert on the selected hardware input.
+        if (storedSource >= legacyAmpSource
+            && storedSource < legacyAmpSource + numAmpModels)
         {
-            s.ampModel = s.inputSource - firstAmpSource;
-            s.inputSource = firstAmpSource;
+            if (! hadAmpModel)
+                s.ampModel = storedSource - legacyAmpSource;
+
+            if (! hadAmpInsert)
+                s.ampInsert = true;
+
+            s.inputSource = std::clamp (s.ampInput, 0, 1);
         }
 
         s.ampGain     = readFloat (o, "ampGain", s.ampGain);
@@ -122,7 +133,6 @@ namespace
         s.ampMaster   = readFloat (o, "ampMaster", s.ampMaster);
         s.ampCab      = readBool (o, "ampCab", s.ampCab);
         s.ampBypass   = readBool (o, "ampBypass", s.ampBypass);
-        s.ampInput    = (int) readNumber (o, "ampInput", s.ampInput);
         s.ampChorusOn      = readBool (o, "ampChorusOn", s.ampChorusOn);
         s.ampChorus        = readFloat (o, "ampChorus", s.ampChorus);
         s.ampChorusRate    = readFloat (o, "ampChorusRate", s.ampChorusRate);

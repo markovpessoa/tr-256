@@ -18,8 +18,9 @@ class AmpTunerDisplay;
 
 /** Right-side minimalist amp-head editor attached beside the 1820x1080
     console, using the skin's Painel-lateral.png artwork (441x1080) as its
-    background. The channel source dropdown has a single AMP insert option;
-    this panel chooses the amp type (CLEAN/CRUNCH/LEAD/BASS), six knobs
+    background. The amp is a per-channel insert (AMP ON/OFF button beside the
+    INPUT IN1/IN2 tuner selector) that works on any source, including sampled
+    instruments; it chooses the amp type (CLEAN/CRUNCH/LEAD/BASS), six knobs
     (GAIN, BASS, MID, TREBLE, PRESENCE, MASTER), compact input / cabinet /
     bypass switches above the amp type row, and two colour-coded minimal
     post-amp FX racks (CHORUS blue: RATE/DEPTH/MIX; DELAY lilac:
@@ -81,6 +82,7 @@ private:
 
     MarkerButton in1Button;
     MarkerButton in2Button;
+    MarkerButton ampInsertButton;
     MarkerButton bypassButton;
 
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (AmpPanel)

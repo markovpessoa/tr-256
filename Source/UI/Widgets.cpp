@@ -1275,7 +1275,6 @@ namespace
             case 8:  return "Record source: HI-HAT - GM drum notes 42 (closed), 44 (pedal) and 46 (open; closed/pedal choke) (click to choose)";
             case 9:  return "Record source: TOMS - GM drum notes 41/43 (floor), 45, 47, 48/50 (high) (click to choose)";
             case 10: return "Record source: CYMBAL - GM drum notes 49, 51, 52, 53, 55, 57 and 59 (click to choose)";
-            case 11: return "Record source: AMP - amp simulator insert: records the raw IN1/IN2 input and monitors/plays/exports through the amp model chosen in the amp panel (click to choose)";
             default: return "Record source (click to choose)";
         }
     }
@@ -1292,7 +1291,6 @@ namespace
             case 8:  return "42/44/46";
             case 9:  return "41-50";
             case 10: return "49-59";
-            case 11: return "insert";
             default: return "";
         }
     }
@@ -1308,7 +1306,7 @@ const juce::String& InputBadge::sourceLabel (int source)
 {
     static const juce::String labels[numSources] = { "IN1", "IN2", "IN1+2", "PIANO",
                                                      "S.PIANO", "S.BASS", "KICK", "SNARE",
-                                                     "HI-HAT", "TOMS", "CYMBAL", "AMP" };
+                                                     "HI-HAT", "TOMS", "CYMBAL" };
     static const juce::String empty;
 
     return source >= 0 && source < numSources ? labels[source] : empty;
@@ -1428,9 +1426,6 @@ void InputBadge::showSourceMenu()
     addSource (8);
     addSource (9);
     addSource (10);
-    menu.addSeparator();
-    menu.addSectionHeader ("AMPS");
-    addSource (11);
 
     juce::Component::SafePointer<InputBadge> safe (this);
     const auto options = juce::PopupMenu::Options()

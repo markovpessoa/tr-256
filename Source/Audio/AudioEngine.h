@@ -470,7 +470,7 @@ private:
     SampledInstrument drumHiHat;
     SampledInstrument drumToms;
     SampledInstrument drumCymbal;
-    // Per-track amp insert state (source 11 AMP; model in TrackSettings::ampModel).
+    // Per-track amp insert state (TrackSettings::ampInsert; model in ampModel).
     std::array<AmpSim, numTracks> ampSims;
     std::array<AmpPostFx, numTracks> ampPostFx; // chorus + delay after the amp (insert)
     bool sampledInstrumentsLoaded { false };

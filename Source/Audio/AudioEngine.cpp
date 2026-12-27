@@ -2217,30 +2217,7 @@ void AudioEngine::audioDeviceIOCallbackWithContext (const float* const* inputCha
                         const int source = s.inputSource;
                         bool hasLiveSignal = false;
 
-                        if (isAmpSource (source))
-                        {
-                            // AMP insert source (11): only the raw hardware
-                            // input (IN1 by default, IN2 optional) is captured
-                            // here into the WAV/layer. The amp model/controls
-                            // are applied after the raw capture, for
-                            // monitoring and playback, leaving the recorded
-                            // audio dry and re-amplifiable.
-                            if (hasInput)
-                            {
-                                const float* ampIn = (s.ampInput == 1 && hasRight)
-                                                         ? inputChannelData[1]
-                                                         : inputChannelData[0];
-
-                                for (int i = liveStart; i < liveEnd; ++i)
-                                {
-                                    dstL[i] = ampIn[i];
-                                    dstR[i] = ampIn[i];
-                                }
-
-                                hasLiveSignal = true;
-                            }
-                        }
-                        else if (source >= 3)
+                        if (source >= 3)
                         {
                             // Built-in virtual instruments: 3 = synth PIANO,
                             // 4 = sampled S.PIANO, 5 = sampled S.BASS, 6..10 =
@@ -2350,9 +2327,11 @@ void AudioEngine::audioDeviceIOCallbackWithContext (const float* const* inputCha
                 // AMP insert processing runs after the raw capture above:
                 // dstL/dstR (monitoring or raw track playback) are processed
                 // in place for the output/channel strip while the RAM layer
-                // and WAV keep the dry signal. BYPASS skips only the amp +
-                // cabinet; the post-amp chorus/delay still process the signal.
-                if (isAmpSource (s.inputSource) && (armed || advancing))
+                // and WAV keep the dry signal. The amp insert is independent
+                // of the channel source (hardware, synth or sampled). BYPASS
+                // skips only the amp + cabinet; the post-amp chorus/delay
+                // still process the signal.
+                if (s.ampInsert && (armed || advancing))
                 {
                     if (s.ampBypass)
                     {

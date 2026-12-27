@@ -405,7 +405,8 @@ private:
 
 /** Small dropdown badge showing the recording source of a track. Clicking
     opens a compact menu to pick an input (IN1/IN2/IN1+2), an internal
-    instrument (PIANO/S.PIANO/S.BASS), a drum kit or the AMP insert. */
+    instrument (PIANO/S.PIANO/S.BASS) or a drum kit. The amp is a separate
+    per-channel insert activated in the side AMP panel. */
 class InputBadge final : public juce::Component,
                          public juce::SettableTooltipClient
 {
