@@ -316,7 +316,7 @@ AmpPanel::AmpPanel (Parameters& parameters, AudioEngine& engine)
       delaySyncButton ("SYNC", delayRackColour()),
       in1Button ("IN 1", theme::colours::green),
       in2Button ("IN 2", theme::colours::green),
-      ampInsertButton ("AMP OFF", ampAccentColour()),
+      ampInsertButton ("HACK OFF", ampAccentColour()),
       bypassButton ("BYPASS", theme::colours::coral)
 {
     setMouseCursor (juce::MouseCursor::NormalCursor);
@@ -502,7 +502,7 @@ AmpPanel::AmpPanel (Parameters& parameters, AudioEngine& engine)
 
     in1Button.setTooltip ("Input monitored by the tuner: raw hardware input IN1");
     in2Button.setTooltip ("Input monitored by the tuner: raw hardware input IN2");
-    ampInsertButton.setTooltip ("Enable/disable the amp + cabinet + post-amp FX insert on this channel (works with any source, including samples)");
+    ampInsertButton.setTooltip ("Enable/disable the Hack amp insert (amp + cabinet + post-amp FX) on this channel (works with any source, including samples)");
     bypassButton.setTooltip ("Bypass the amp and cabinet only (post-amp chorus/delay keep processing)");
 
     in1Button.onClick = [this]
@@ -645,7 +645,7 @@ void AmpPanel::syncFromParameters()
     in1Button.setActive (s.ampInput == 0);
     in2Button.setActive (s.ampInput == 1);
     ampInsertButton.setActive (s.ampInsert);
-    ampInsertButton.setLabel (s.ampInsert ? "AMP ON" : "AMP OFF");
+    ampInsertButton.setLabel (s.ampInsert ? "HACK ON" : "HACK OFF");
     bypassButton.setActive (s.ampBypass);
 
     // Controls stay enabled even when no amp is selected on this channel so
@@ -682,11 +682,19 @@ void AmpPanel::resized()
                                                24);
     }
 
-    // INPUT switches above the amp type selector; the AMP ON/OFF insert button
-    // sits beside them (and BYPASS lives inside the amp grille).
-    in1Button.setBounds (34, 148, 84, 30);
-    in2Button.setBounds (124, 148, 84, 30);
-    ampInsertButton.setBounds (226, 148, 112, 30);
+    // INPUT switches above the amp type selector: the row is split exactly in
+    // half (182 px each with a 9 px gap) between the IN1/IN2 input selector
+    // (two 88 px buttons with 6 px gap) and the HACK OFF/ON activation button
+    // expanded to fill its half. BYPASS lives inside the amp grille.
+    const int rowLeft = 34;
+    const int rowRight = 407;
+    const int halfGap = 9;
+    const int halfW = (rowRight - rowLeft - halfGap) / 2; // 182
+    const int inputGap = 6;
+    const int inputW = (halfW - inputGap) / 2;            // 88
+    in1Button.setBounds (rowLeft, 148, inputW, 30);
+    in2Button.setBounds (rowLeft + inputW + inputGap, 148, inputW, 30);
+    ampInsertButton.setBounds (rowLeft + halfW + halfGap, 148, halfW, 30);
     bypassButton.setBounds (300, 592, 76, 22);
 
     // Amp type selector row (CLEAN / CRUNCH / LEAD / BASS). The model lives
@@ -795,9 +803,9 @@ void AmpPanel::paint (juce::Graphics& g)
                      cream.withAlpha (0.58f));
 
     const auto ampStatusText = ! ampInserted
-                                   ? juce::String ("AMP OFF")
-                                   : (s.ampBypass ? juce::String ("AMP: BYPASS")
-                                                  : "AMP: " + modelName);
+                                   ? juce::String ("HACK OFF")
+                                   : (s.ampBypass ? juce::String ("HACK: BYPASS")
+                                                  : "HACK: " + modelName);
     theme::drawText (g, ampStatusText,
                      { left + contentWidth * 0.5f, 200.0f, contentWidth * 0.5f, 16.0f },
                      juce::Justification::centredRight,
