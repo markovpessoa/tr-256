@@ -658,8 +658,9 @@ void AmpPanel::resized()
 {
     closeButton.setBounds ((int) closeMinX, 24, 30, 28);
 
-    // Chromatic tuner card (taller for the symmetric centred-note layout).
-    tunerDisplay->setBounds (sidePadding, 258, preferredWidth - sidePadding * 2, 128);
+    // Chromatic tuner card (same left=34 / width=373 as the amp head, racks
+    // and other controls; taller for the symmetric centred-note layout).
+    tunerDisplay->setBounds (34, 258, 373, 128);
 
     // 12 channel tabs (CH 1..CH 12) in one compact row aligned with the panel
     // margins; height 24 keeps MarkerButton's compact typography so all
