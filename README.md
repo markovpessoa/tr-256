@@ -70,7 +70,7 @@ Cada pista tem:
   instrumento virtual (piano sintetizado, piano sampleado, baixo sampleado ou
   um dos cinco instrumentos de bateria GM) a pista grava/monitora. O **AMP**
   saiu do dropdown e virou um **insert por canal** ativado no painel lateral
-  (botao **HACK ON/OFF** ocupando a metade direita da linha do seletor **INPUT** IN1/IN2), valido para
+  (botao **HACK ON/OFF** de largura total acima do seletor de tipo), valido para
   qualquer fonte inclusive os instrumentos sampleados. O item atual fica marcado com um ponto azul e
   `Esc`/clique fora cancela sem alterar a fonte.
 - **ENTRADA**: trim de 0 a +24 dB (0,5 = 0 dB). Como no Tape Recorder, o ganho
@@ -825,9 +825,9 @@ a 1 brilhante; damping do Freeverb), no painel **em cima do master**.
 - O **AMP** nao e mais uma opcao do menu dropdown de fonte do canal (o grupo
   **AMPS** e a fonte `inputSource=11` foram removidos do seletor). Ele agora e
   um **insert por canal independente da fonte**, ativado diretamente no painel
-  lateral pelo botao **HACK OFF/HACK ON** (182x30) que ocupa a metade direita
-  da linha **INPUT**, dividida ao meio (182 + 9 + 182 px): a metade esquerda
-  tem **IN 1**/**IN 2** (88x30 cada, 6 px entre eles). Funciona para qualquer canal, inclusive
+  lateral pelo botao **HACK OFF/HACK ON** (373x30, largura total, x=34..407,
+  y=148): o antigo seletor de input **IN 1**/**IN 2** foi removido do painel
+  (a fonte ja esta no dropdown do canal). Funciona para qualquer canal, inclusive
   `PIANO`, `S.PIANO`, `S.BASS` e kits de bateria sampleados. O tipo de
   amplificador e escolhido no mesmo painel (`ampModel`: `0`=CLEAN, `1`=CRUNCH,
   `2`=LEAD, `3`=BASS). O amp continua **nao destrutivo**: a fonte escolhida no
@@ -856,10 +856,10 @@ a 1 brilhante; damping do Freeverb), no painel **em cima do master**.
   **HACK** da barra superior (que abre/fecha o painel para o canal atual) ou
   pelo menu de contexto do canal (**Hack panel**) e mostra, de cima
   para baixo: as abas **CH 1**..**CH 12** em uma linha compacta (troca o canal
-  editado), a linha **INPUT** dividida exatamente ao meio: a metade esquerda
-  tem **IN 1**/**IN 2** (88x30) e a metade direita e o botao **HACK OFF/HACK ON**
-  (182x30, x=225..407) que liga/desliga o insert no canal selecionado para
-  qualquer fonte, acima do seletor de tipo
+  editado), o botao **HACK OFF/HACK ON** de largura total (373x30, x=34..407,
+  y=148) que liga/desliga o insert no canal selecionado para qualquer fonte
+  (o seletor de input foi removido do painel; a fonte fica no dropdown do
+  canal), acima do seletor de tipo
   (a antiga secao **CABINET / BYPASS** com os botoes **CAB** e **BYPASS** foi
   removida), a linha `CHANNEL n` / `HACK: modelo` (ou `HACK: BYPASS`/`HACK OFF`), a linha de
   tipo do amp com os botoes **CLEAN**, **CRUNCH**, **LEAD** e **BASS**, o
@@ -872,8 +872,9 @@ a 1 brilhante; damping do Freeverb), no painel **em cima do master**.
   silhueta escura deslocada 4 px para baixo foi removida). O cartao de
   descricao do modelo e as duas linhas de aviso que ficavam logo abaixo do
   cabecote foram removidos.
-  **IN 1**/**IN 2** escolhem a entrada fisica monitorada pelo afinador
-  (`ampInput`); a fonte gravada e a do dropdown do canal. O filtro de gabinete
+  O seletor de input foi removido do painel **HACK** (a fonte gravada e a do
+  dropdown do canal); o afinador continua monitorando a entrada fisica salva em
+  `ampInput` (padrao IN1; projetos antigos com IN2 mostram `IN 2`). O filtro de gabinete
   agora e sempre parte do amp (o campo legado `ampCab` e forçado a `true` ao
   carregar/salvar e o `AudioEngine`/`MixdownExporter` sempre processam o
   cabinet quando o insert esta ligado). Com **HACK OFF** o insert nao roda
@@ -897,7 +898,7 @@ a 1 brilhante; damping do Freeverb), no painel **em cima do master**.
 - O **afinador cromatico (TUNER)** fica em um cartao proprio (373 x 128 px
   logicos, x=34..407, y=258..386) entre o seletor de tipo do amp e o cabecote
   (y=390): ele analisa o sinal **cru** da
-  entrada fisica escolhida no canal (**IN 1**/**IN 2** pelo `ampInput`; com
+  entrada fisica salva em `ampInput` (padrao IN1; com
   uma unica entrada o IN2 usa o mesmo sinal) e mostra a nota cientifica
   (ex.: `E2`, `A4`), o desvio em cents (`+12 CENTS`, `IN TUNE` dentro de
   ±5 cents com a cor verde de display no tema escuro), uma agulha no medidor
@@ -1721,7 +1722,7 @@ Source/
     Toolbar.h/.cpp                   barra de comandos sobreposta à top-bar do render (projeto, status, METRÔNOMO + volume + LEDs de tempo + BPM, UNDO/REDO, MONITOR/LYRICS/PROJECT/EXPORT/SETTINGS): botões e pílula de BPM (largura 128 px lógicos) preenchidos em cinza claro com texto cinza escuro e destaque/estado ativo apenas em tons de cinza (contorno escuro espesso, sem cores accent; volume e pontos de batida neutros); SETTINGS é um botão-ícone de engrenagem vetorial e UNDO/REDO são botões-ícone de setas curvas espelhadas (ícones 18x18 em botões de 32 px, sem texto); textos diretos da barra em cinza muito claro no Analog_01 e em grafite no Light; botao **HACK** entre MONITOR e LYRICS abre/fecha o painel HACK (`onAmpToggled`/`setAmpPanelOpen`, aceso quando o painel esta aberto, exclusivo com os demais paineis)
     ProjectsPanel.h/.cpp             painel lateral direito real (441x1080, mesma arte Painel-lateral.png do skin ativo) da biblioteca de projetos com paleta neutra creme/cinza (sem azul): CURRENT PROJECT, caminho da pasta-base, CHANGE FOLDER/REFRESH, lista de projetos clicável com OPEN, RENAME (diálogo com nome atual; renomeia pasta e `.rec` e atualiza o projeto aberto) e DELETE por linha (confirmação move a pasta para Backups; o projeto aberto abre o próximo), campo de nome + NEW PROJECT, status, X (mutuamente exclusivo com LyricsPanel; alterna sem redimensionar a janela)
     LyricsPanel.h/.cpp               painel lateral direito real (441x1080, arte Painel-lateral.png do skin ativo) com um único editor multilinha em creme (sem azul; seleção/foco creme quente) para letras e anotações, contagem de caracteres, X para fechar e salvamento automático no campo `lyrics` do `.rec`
-    AmpPanel.h/.cpp                  painel lateral HACK / antigo AMP SIMULATOR (441x1080, arte Painel-lateral, abas compactas CH 1..12 em uma linha em y=94 (24 px de altura, largura distribuída em 385 px), bloco INPUT acima do seletor de tipo com rotulo em y=132, linha dividida ao meio (182+9+182 px): metade esquerda com IN1/IN2 88x30 em x=34..122 e x=128..216 (6 px entre eles) e metade direita com botao de insert HACK OFF/HACK ON 182x30 em x=225..407/y=148 (secao CABINET/BYPASS com CAB/BYPASS removida; cabinet sempre ativo junto com o amp; insert independente da fonte), linha CHANNEL/AMP em y=200, seletor de modelo CLEAN/CRUNCH/LEAD/BASS em y=222, afinador cromatico `AmpTunerDisplay` simetrico em x=34..407/y=258..386 (373x128, mesma largura dos racks/cabecote e demais controles; TUNER/IN no topo, nota grande centralizada no meio, status centralizado abaixo, medidor -50..+50 centralizado com margens iguais e agulha no centro), cabecote vetorial em y=390..644 com a mesma largura dos racks (x=34..407, 373 px; grille x=52..389; face de knobs x=46..395, celulas de 58 px) e sem sombra embaixo, botao BYPASS 76x22 dentro do grille em x=300..376/y=592..614 (bypass somente do amp + cabinet; racks pos-amp continuam processando; coral quando ativo; status `AMP: BYPASS`), knobs GAIN/BASS/MID/TREBLE/PRESENCE/MASTER em y=409, sem textos de aviso abaixo do cabecote, sem titulo POST-AMP FX (texto removido), dois racks minimalistas comecando logo abaixo do amp: CHORUS azul (#5b8cff) em y=654..820 (altura 166) com 3 knobs de celula 68 px RATE/DEPTH/MIX e DELAY lilas (#c39bff) em y=832..998 com 4 knobs TIME/FDBK/TONE/MIX de 42 px (offset vertical do knob 74), cartoes tingidos com contorno/ponto/titulo na cor do rack e sem texto de rodape, cada rack com botao ON/OFF 58x22 no cabecalho e o DELAY com botao SYNC 58x22 ao lado do ON/OFF (knob TIME vira seletor de 8 divisoes com snap quando aceso, double-click volta a 1/8, texto no rodape `SYNC <div> - <ms> MS`); sem cartao de descricao do modelo; valores por canal no .rec e undo/redo)
+    AmpPanel.h/.cpp                  painel lateral HACK / antigo AMP SIMULATOR (441x1080, arte Painel-lateral, abas compactas CH 1..12 em uma linha em y=94 (24 px de altura, largura distribuída em 385 px), botao de insert HACK OFF/HACK ON de largura total 373x30 em x=34..407/y=148 acima do seletor de tipo (seletor de input IN1/IN2 removido do painel; a fonte fica no dropdown do canal; secao CABINET/BYPASS com CAB/BYPASS removida; cabinet sempre ativo junto com o amp; insert independente da fonte), linha CHANNEL/AMP em y=200, seletor de modelo CLEAN/CRUNCH/LEAD/BASS em y=222, afinador cromatico `AmpTunerDisplay` simetrico em x=34..407/y=258..386 (373x128, mesma largura dos racks/cabecote e demais controles; TUNER/IN no topo, nota grande centralizada no meio, status centralizado abaixo, medidor -50..+50 centralizado com margens iguais e agulha no centro), cabecote vetorial em y=390..644 com a mesma largura dos racks (x=34..407, 373 px; grille x=52..389; face de knobs x=46..395, celulas de 58 px) e sem sombra embaixo, botao BYPASS 76x22 dentro do grille em x=300..376/y=592..614 (bypass somente do amp + cabinet; racks pos-amp continuam processando; coral quando ativo; status `AMP: BYPASS`), knobs GAIN/BASS/MID/TREBLE/PRESENCE/MASTER em y=409, sem textos de aviso abaixo do cabecote, sem titulo POST-AMP FX (texto removido), dois racks minimalistas comecando logo abaixo do amp: CHORUS azul (#5b8cff) em y=654..820 (altura 166) com 3 knobs de celula 68 px RATE/DEPTH/MIX e DELAY lilas (#c39bff) em y=832..998 com 4 knobs TIME/FDBK/TONE/MIX de 42 px (offset vertical do knob 74), cartoes tingidos com contorno/ponto/titulo na cor do rack e sem texto de rodape, cada rack com botao ON/OFF 58x22 no cabecalho e o DELAY com botao SYNC 58x22 ao lado do ON/OFF (knob TIME vira seletor de 8 divisoes com snap quando aceso, double-click volta a 1/8, texto no rodape `SYNC <div> - <ms> MS`); sem cartao de descricao do modelo; valores por canal no .rec e undo/redo)
     LookAndFeel.h/.cpp               cores dos widgets JUCE + popups/menus compactos no tema escuro (Rubik, cartão arredondado, cabeçalhos de seção com ponto, item selecionado com ponto azul, dica à direita)
     ExportPanel.h/.cpp                painel lateral EXPORT (441x1080, arte Painel-lateral): botoes MIX/STEMS, cartao de descricao do formato (STEMS - 12 RAW TRACKS), pasta de destino pre-configurada em <projeto>/mix ou <projeto>/stem, CHOOSE FOLDER (FileChooser nativo de diretorios) e USE DEFAULT, botao EXPORT MIX/EXPORT STEMS, barra de progresso e status; exclusivo com PROJECT/LYRICS/SETTINGS/AMP
     SettingsPanel.h/.cpp              painel lateral SETTINGS (441x1080, arte Painel-lateral, sem seletor de skin): AudioDeviceSelectorComponent (driver/dispositivo/canais/sample rate/buffer) e seletor/status/REFRESH de entrada MIDI (PIANO/S.PIANO/S.BASS/KICK/SNARE/HI-HAT/TOMS/CYMBAL); exclusivo com PROJECT/LYRICS/AMP
@@ -2317,6 +2318,9 @@ todas as pistas → soma no bus master + retorno do reverb (Freeverb com pré-de
 
 
 - **Linha INPUT dividida ao meio e botao HACK OFF/ON expandido na metade direita - ao vivo**: em `AmpPanel::resized` a linha de y=148 (largura 373 px, x=34..407) foi dividida em duas metades iguais de 182 px com 9 px de vao: a metade esquerda contem **IN 1** e **IN 2** (88x30 cada, 6 px entre eles; x=34..122 e x=128..216) e a metade direita e totalmente ocupada pelo botao de ativacao do hack **HACK OFF/HACK ON** (182x30, x=225..407), antes limitado a 112 px. O rotulo e o status passaram a usar o nome HACK: `HACK OFF` quando o insert esta desligado, `HACK ON` aceso quando ligado e a linha de status `HACK: <modelo>` / `HACK: BYPASS` / `HACK OFF` (tooltip `Enable/disable the Hack amp insert...`). No build Release ao vivo em `Bank12NewTest`: a linha apareceu simetrica, com IN1/IN2 ocupando exatamente a metade esquerda e HACK ON preenchendo a metade direita; clicar em HACK ON desligou para `HACK OFF` (neutro) com status `HACK OFF` e gravou `ampInsert=false` no `.rec`, e o botao ocupa toda a metade direita sem sobreposicao. `--amp-selftest`, `--tuner-selftest`, `--clips-selftest`, `--drums-selftest` e `--sampled-selftest` passaram (`OVERALL: OK`). README (secoes do insert AMP, painel HACK, guia de uso, tabela de arquivos e este log) atualizado.
+
+
+- **Seletor de input removido do painel HACK e botao HACK OFF/ON em largura total - ao vivo**: o `AmpPanel` removeu os botoes **IN 1**/**IN 2**, o rotulo **INPUT** e os callbacks `in1Button`/`in2Button` (a fonte ja e escolhida no dropdown do canal); o campo `ampInput` continua persistido e o afinador segue monitorando a entrada salva (padrao IN1; mostra `IN 1`/`IN 2` no cabecalho do TUNER). O botao de ativacao do insert **HACK OFF/HACK ON** passou a ocupar toda a largura da linha de 373 px (x=34..407, y=148, h=30) no lugar da metade direita de 182 px. No build Release ao vivo em `Bank12NewTest`: o painel abriu sem o bloco INPUT/IN1/IN2 e com o botao **HACK OFF** centralizado de ponta a ponta na mesma largura do cabecote/racks/afinador, seguido pela linha `CHANNEL 1` / `HACK OFF` e pelos modelos CLEAN/CRUNCH/LEAD/BASS, sem sobreposicoes. `--amp-selftest`, `--tuner-selftest`, `--clips-selftest`, `--drums-selftest` e `--sampled-selftest` passaram (`OVERALL: OK`). README (secoes do insert AMP, painel HACK, afinador, tabela de arquivos e este log) atualizado.
 
 ## Limitações conhecidas / ideias futuras
 - O simulador de amplificador (`AMP`) é um **insert por canal** minimalista e
