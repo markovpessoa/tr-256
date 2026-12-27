@@ -641,24 +641,25 @@ void AmpPanel::resized()
     // and other controls; taller for the symmetric centred-note layout).
     tunerDisplay->setBounds (34, 258, 373, 128);
 
-    // 12 channel tabs (CH 1..CH 12) in one compact row aligned with the panel
-    // margins; height 24 keeps MarkerButton's compact typography so all
-    // labels fit.
-    const float channelY = 94.0f;
-    const float channelGap = 2.0f;
+    // 12 channel tabs in two rows of 6 (CH 1..6 on the first row, CH 7..12 on
+    // the second), 60 px wide with a 5 px gap across the 385 px content width;
+    // height 24 keeps MarkerButton's compact typography so all labels fit.
+    const float channelY = 84.0f;
+    const float channelW = 60.0f;
+    const float channelGap = 5.0f;
+    const float channelRowHeight = 24.0f;
+    const float channelRowGap = 3.0f;
     const float channelStart = (float) sidePadding;
-    const float channelTotalW = (float) preferredWidth - channelStart * 2.0f;
-    const float channelW = (channelTotalW - channelGap * (float) (numTracks - 1))
-                           / (float) numTracks;
+    constexpr int tabsPerRow = 6;
 
     for (int i = 0; i < numTracks; ++i)
     {
-        const float x0 = channelStart + (float) i * (channelW + channelGap);
-        const float x1 = x0 + channelW;
-        channelButtons[(size_t) i]->setBounds (juce::roundToInt (x0),
-                                               (int) channelY,
-                                               juce::jmax (1, juce::roundToInt (x1) - juce::roundToInt (x0)),
-                                               24);
+        const int row = i / tabsPerRow;
+        const int col = i % tabsPerRow;
+        channelButtons[(size_t) i]->setBounds (
+            juce::roundToInt (channelStart + (float) col * (channelW + channelGap)),
+            juce::roundToInt (channelY + (float) row * (channelRowHeight + channelRowGap)),
+            (int) channelW, (int) channelRowHeight);
     }
 
     // Input selector removed (the channel dropdown already owns the source):
