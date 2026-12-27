@@ -854,9 +854,10 @@ a 1 brilhante; damping do Freeverb), no painel **em cima do master**.
   tipo do amp com os botoes **CLEAN**, **CRUNCH**, **LEAD** e **BASS**, o
   cartao do afinador, o cabecote de amplificador desenhado em vetor com os seis
   knobs (**GAIN**, **BASS**, **MID**, **TREBLE**, **PRESENCE**, **MASTER**) e os
-  dois racks **POST-AMP FX** (**CHORUS** e **DELAY**). O cartao de descricao do
-  modelo e as duas linhas de aviso que ficavam logo abaixo do cabecote foram
-  removidos (o vao entre o cabecote e o divisor dos racks ficou vazio).
+  dois racks minimalistas **POST-AMP FX** (**CHORUS** azul e **DELAY** lilás),
+  logo abaixo do cabecote e sem espaco vazio entre o amp e os efeitos. O
+  cartao de descricao do modelo e as duas linhas de aviso que ficavam logo
+  abaixo do cabecote foram removidos.
   **IN 1**/**IN 2**
   escolhem a entrada fisica capturada, **CAB** liga/desliga o filtro de
   gabinete e **BYPASS** passa o sinal cru na monitoracao/playback/exportacao.
@@ -865,8 +866,9 @@ a 1 brilhante; damping do Freeverb), no painel **em cima do master**.
   seja amp fecha o painel; as abas permitem abrir os ajustes de qualquer canal
   mesmo quando ele ainda nao usa amp. O badge da pista mostra `AMP`; o modelo
   escolhido aparece na linha de status, no grille e na arte do cabecote. Os
-  knobs ficam centralizados horizontalmente e usam ponteiros neutros em creme
-  (sem cores por knob); o cabecote nao tem alca superior nem o ponto
+  knobs do cabecalho ficam centralizados horizontalmente e usam ponteiros
+  neutros em creme; os knobs dos racks pos-amp usam a cor do respectivo rack
+  (CHORUS azul, DELAY lilás); o cabecote nao tem alca superior nem o ponto
   vermelho/LED no canto superior direito; a area de gabinete e mais baixa
   (132 px), deixando o conjunto mais compacto.
 - O **afinador cromatico (TUNER)** fica em um cartao proprio (373 x 108 px
@@ -887,13 +889,16 @@ a 1 brilhante; damping do Freeverb), no painel **em cima do master**.
   callback com try-lock, sem alocacao no audio). O afinador e so monitoracao
   visual: nao altera o audio, nao e salvo no `.rec` e nao entra no undo/redo.
 - **Efeitos pos-amp (`POST-AMP FX`)**: depois do amp (e antes do channel strip)
-  ha dois racks minimalistas separados (`AmpPostFx.h/.cpp`) abaixo das linhas
-  de aviso: **CHORUS** (y=736..868, 3 knobs: **RATE**, **DEPTH**, **MIX**) e
-  **DELAY** (y=880..1012, 4 knobs: **TIME**, **FDBK**, **TONE**, **MIX**),
-  cada um com seu botao **ON/OFF** no canto direito do cabecalho (quando
-  desligado o titulo escurece, o botao mostra `OFF` e a dica vira
-  `BYPASSED - AFTER AMP WHEN ENABLED`; os knobs continuam editaveis e guardam
-  o valor para quando religar). Todos os controles sao normalizados 0..1,
+  ha dois racks minimalistas separados (`AmpPostFx.h/.cpp`) logo abaixo do
+  cabecote, sem o espaco vazio que existia antes: o titulo `POST-AMP FX` fica
+  em y=654 e os racks **CHORUS** (azul, `#5b8cff`, y=676..832, 3 knobs: **RATE**,
+  **DEPTH**, **MIX**) e **DELAY** (lilás, `#c39bff`, y=844..1000, 4 knobs:
+  **TIME**, **FDBK**, **TONE**, **MIX**) sao cartoes minimalistas tingidos de
+  leve com contorno fino na cor do efeito, um pequeno ponto colorido e titulo
+  na mesma cor, sem textos de rodape; cada um tem seu botao **ON/OFF** no canto
+  direito do cabecalho (quando desligado o titulo/ponto/contorno ficam
+  apagados, o botao mostra `OFF` e os knobs continuam editaveis guardando o
+  valor para quando religar). Todos os controles sao normalizados 0..1,
   persistidos por canal no `.rec` e entram no undo/redo:
   - Chorus: `ampChorusOn` (padrao true), `ampChorusRate` (0.0714 ~ 0,45 Hz;
     0.1..5 Hz), `ampChorusDepth` (0.75 = 4,5 ms; 0..6 ms) e `ampChorus`
@@ -1652,7 +1657,7 @@ Source/
     Toolbar.h/.cpp                   barra de comandos sobreposta à top-bar do render (projeto, status, METRÔNOMO + volume + LEDs de tempo + BPM, UNDO/REDO, MONITOR/LYRICS/PROJECT/EXPORT/SETTINGS): botões e pílula de BPM (largura 128 px lógicos) preenchidos em cinza claro com texto cinza escuro e destaque/estado ativo apenas em tons de cinza (contorno escuro espesso, sem cores accent; volume e pontos de batida neutros); SETTINGS é um botão-ícone de engrenagem vetorial e UNDO/REDO são botões-ícone de setas curvas espelhadas (ícones 18x18 em botões de 32 px, sem texto); textos diretos da barra em cinza muito claro no Analog_01 e em grafite no Light; botao **AMP** entre MONITOR e LYRICS abre/fecha o painel AMP (`onAmpToggled`/`setAmpPanelOpen`, aceso quando o painel esta aberto, exclusivo com os demais paineis)
     ProjectsPanel.h/.cpp             painel lateral direito real (441x1080, mesma arte Painel-lateral.png do skin ativo) da biblioteca de projetos com paleta neutra creme/cinza (sem azul): CURRENT PROJECT, caminho da pasta-base, CHANGE FOLDER/REFRESH, lista de projetos clicável com OPEN, RENAME (diálogo com nome atual; renomeia pasta e `.rec` e atualiza o projeto aberto) e DELETE por linha (confirmação move a pasta para Backups; o projeto aberto abre o próximo), campo de nome + NEW PROJECT, status, X (mutuamente exclusivo com LyricsPanel; alterna sem redimensionar a janela)
     LyricsPanel.h/.cpp               painel lateral direito real (441x1080, arte Painel-lateral.png do skin ativo) com um único editor multilinha em creme (sem azul; seleção/foco creme quente) para letras e anotações, contagem de caracteres, X para fechar e salvamento automático no campo `lyrics` do `.rec`
-    AmpPanel.h/.cpp                  painel lateral AMP SIMULATOR (441x1080, arte Painel-lateral, abas compactas CH 1..12 em uma linha em y=94 (24 px de altura, largura distribuída em 385 px), bloco INPUT/CABINET-BYPASS acima do seletor de tipo com rotulos em y=132 e IN1/IN2/CAB/BYPASS em y=148, linha CHANNEL/AMP em y=200, seletor de modelo CLEAN/CRUNCH/LEAD/BASS em y=222, afinador cromatico `AmpTunerDisplay` com nota/cents/agulha e IN1/IN2 em y=268..376, cabecote vetorial em y=390..644 com knobs GAIN/BASS/MID/TREBLE/PRESENCE/MASTER em y=409, sem textos de aviso abaixo do cabecote, dois racks POS-AMP FX: CHORUS em y=736..868 com 3 knobs RATE/DEPTH/MIX e DELAY em y=880..1012 com 4 knobs TIME/FDBK/TONE/MIX de 42 px, cada rack com botao ON/OFF 58x22 no cabecalho; sem cartao de descricao do modelo; valores por canal no .rec e undo/redo)
+    AmpPanel.h/.cpp                  painel lateral AMP SIMULATOR (441x1080, arte Painel-lateral, abas compactas CH 1..12 em uma linha em y=94 (24 px de altura, largura distribuída em 385 px), bloco INPUT/CABINET-BYPASS acima do seletor de tipo com rotulos em y=132 e IN1/IN2/CAB/BYPASS em y=148, linha CHANNEL/AMP em y=200, seletor de modelo CLEAN/CRUNCH/LEAD/BASS em y=222, afinador cromatico `AmpTunerDisplay` com nota/cents/agulha e IN1/IN2 em y=268..376, cabecote vetorial em y=390..644 com knobs GAIN/BASS/MID/TREBLE/PRESENCE/MASTER em y=409, sem textos de aviso abaixo do cabecote, titulo POST-AMP FX em y=654 logo abaixo do amp sem vao vazio, dois racks minimalistas: CHORUS azul (#5b8cff) em y=676..832 (altura 156) com 3 knobs de celula 68 px RATE/DEPTH/MIX e DELAY lilas (#c39bff) em y=844..1000 com 4 knobs TIME/FDBK/TONE/MIX de 42 px, cartoes tingidos com contorno/ponto/titulo na cor do rack e sem texto de rodape, cada rack com botao ON/OFF 58x22 no cabecalho; sem cartao de descricao do modelo; valores por canal no .rec e undo/redo)
     LookAndFeel.h/.cpp               cores dos widgets JUCE + popups/menus compactos no tema escuro (Rubik, cartão arredondado, cabeçalhos de seção com ponto, item selecionado com ponto azul, dica à direita)
     ExportPanel.h/.cpp                painel lateral EXPORT (441x1080, arte Painel-lateral): botoes MIX/STEMS, cartao de descricao do formato (STEMS - 12 RAW TRACKS), pasta de destino pre-configurada em <projeto>/mix ou <projeto>/stem, CHOOSE FOLDER (FileChooser nativo de diretorios) e USE DEFAULT, botao EXPORT MIX/EXPORT STEMS, barra de progresso e status; exclusivo com PROJECT/LYRICS/SETTINGS/AMP
     SettingsPanel.h/.cpp              painel lateral SETTINGS (441x1080, arte Painel-lateral, sem seletor de skin): AudioDeviceSelectorComponent (driver/dispositivo/canais/sample rate/buffer) e seletor/status/REFRESH de entrada MIDI (PIANO/S.PIANO/S.BASS/KICK/SNARE/HI-HAT/TOMS/CYMBAL); exclusivo com PROJECT/LYRICS/AMP
@@ -2224,6 +2229,8 @@ todas as pistas → soma no bus master + retorno do reverb (Freeverb com pré-de
 - **Setas de banco mais acima - ao vivo**: `Stage::resized` passou a posicionar os dois `ChannelBankButton` dentro da base do canal, logo acima da borda inferior do strip (`stripBounds(0).getBottom() - 16 - 8 = 918`, ocupando y lógico 918..934) em vez da faixa entre o canal e o waveform (antes y 938..954). No build Release ao vivo (`Bank12NewTest`): as setas apareceram dentro do painel inferior do primeiro e do último canal, abaixo dos faders e acima da borda do painel/waveform, sem cobrir o waveform; clicar na seta direita na nova posição (centro lógico y=926) continuou trocando para o banco `Ch 7`..`Ch 12` com status `Channels 7-12`. `--amp-selftest`, `--tuner-selftest`, `--clips-selftest`, `--drums-selftest` e `--sampled-selftest` passaram (`OVERALL: OK`). README (mesa de mixagem, tabela de arquivos e este log) atualizado.
 
 - **Ajuste fino das setas de banco um pouco para baixo - ao vivo**: `Stage::resized` alterou o offset vertical dos `ChannelBankButton` de `- 8` para `- 4` px lógicos em relação à borda inferior do canal, movendo as setas 4 px lógicos para baixo (de y lógico 918..934 para **922..938**, centro 930). No build Release ao vivo (`Bank12NewTest`): as setas ficaram um pouco mais baixas dentro da base do primeiro e do último canal, ainda acima da borda inferior do painel e sem tocar o waveform. `--amp-selftest`, `--tuner-selftest`, `--clips-selftest`, `--drums-selftest` e `--sampled-selftest` passaram (`OVERALL: OK`). README (tabela de arquivos e este log) atualizado.
+
+- **Racks pos-amp minimalistas azul/lilás e sem vão depois do amp - ao vivo**: no `AmpPanel`, o título `POST-AMP FX` subiu para y=654 (logo abaixo do cabeçote, cujo corpo termina em y=644) e os dois racks foram redesenhados como cartões minimalistas: **CHORUS** em azul (`theme::colours::blue`, `#5b8cff`) em y=676..832 e **DELAY** em lilás (`#c39bff`) em y=844..1000 (altura 156, células de knob 68 px, knobs em y+69), cada um com fundo levemente tingido, contorno fino, ponto e título na cor do efeito, sem os textos de rodapé (`AFTER AMP...`/`BYPASSED...`), e botões ON/OFF com o accent correspondente; os knobs dos racks passaram a usar o accent do próprio efeito no `refreshThemeColours` (o cabeçote continua com knobs creme). No build Release ao vivo em `Bank12NewTest`: o painel AMP abriu com o vão grande entre o gabinete e o POST-AMP FX eliminado (título e racks imediatamente após o cabeçote, sem sobreposição nem corte), CHORUS azul e DELAY lilás visíveis nos cartões/títulos/bordas/ponteiros, 3 e 4 knobs centralizados e rodapé preservado; clicar em **ON** do CHORUS trocou para `OFF` apagando título/ponto/contorno do cartão azul e o segundo clique religou (`ampChorusOn=true` no `.rec`); `--amp-selftest`, `--tuner-selftest`, `--clips-selftest`, `--drums-selftest` e `--sampled-selftest` passaram (`OVERALL: OK`). README (seção do painel AMP, efeitos pós-amp, tabela de arquivos e este log) atualizado.
 
 ## Limitações conhecidas / ideias futuras
 - O simulador de amplificador (`AMP`) é um **insert por canal** minimalista e

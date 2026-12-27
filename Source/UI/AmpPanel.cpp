@@ -20,9 +20,29 @@ namespace
     // amp type selector and the tuner moved down).
     constexpr float ampHeadShift = 80.0f;
 
+    // Post-amp FX section sits immediately below the amp cabinet (no large
+    // empty gap): compact header + two minimal, colour-coded racks.
+    constexpr float postFxHeaderY = 654.0f;
+    constexpr float postFxRackTop = 676.0f;
+    constexpr float postFxRackHeight = 156.0f;
+    constexpr float postFxRackGap = 12.0f;
+    constexpr int postFxKnobCellWidth = 68;
+    constexpr int postFxKnobHeight = 58;
+    constexpr int postFxKnobOffsetY = 69;
+
     juce::Colour ampAccentColour()
     {
         return skin3d::isDark() ? theme::dark::displayGreen : theme::colours::orange;
+    }
+
+    juce::Colour chorusRackColour()
+    {
+        return theme::colours::blue;
+    }
+
+    juce::Colour delayRackColour()
+    {
+        return juce::Colour (0xffc39bff); // lilac
     }
 }
 
@@ -288,8 +308,8 @@ AmpPanel::AmpPanel (Parameters& parameters, AudioEngine& engine)
       delayFeedbackKnob ("Fdbk", theme::light::cream, 0.40f, false, true, 42.0f),
       delayToneKnob ("Tone", theme::light::cream, 0.54406804f, false, true, 42.0f),
       delayMixKnob ("Mix", theme::light::cream, 0.20f, false, true, 42.0f),
-      chorusOnButton ("ON", theme::colours::green),
-      delayOnButton ("ON", theme::colours::orange),
+      chorusOnButton ("ON", chorusRackColour()),
+      delayOnButton ("ON", delayRackColour()),
       in1Button ("IN 1", theme::colours::green),
       in2Button ("IN 2", theme::colours::green),
       cabButton ("CAB", theme::colours::orange),
@@ -512,27 +532,28 @@ void AmpPanel::refreshThemeColours()
         button->setWarmNeutralStyle (true);
     }
 
-    // The amp knobs use neutral cream pointers (no per-knob accent colours).
+    // The amp knobs use neutral cream pointers; the post-amp FX racks use
+    // their own colours (CHORUS blue, DELAY lilac).
     gainKnob.setAccentColour (cream);
     bassKnob.setAccentColour (cream);
     midKnob.setAccentColour (cream);
     trebleKnob.setAccentColour (cream);
     presenceKnob.setAccentColour (cream);
     masterKnob.setAccentColour (cream);
-    chorusRateKnob.setAccentColour (cream);
-    chorusDepthKnob.setAccentColour (cream);
-    chorusMixKnob.setAccentColour (cream);
-    delayTimeKnob.setAccentColour (cream);
-    delayFeedbackKnob.setAccentColour (cream);
-    delayToneKnob.setAccentColour (cream);
-    delayMixKnob.setAccentColour (cream);
+    chorusRateKnob.setAccentColour (chorusRackColour());
+    chorusDepthKnob.setAccentColour (chorusRackColour());
+    chorusMixKnob.setAccentColour (chorusRackColour());
+    delayTimeKnob.setAccentColour (delayRackColour());
+    delayFeedbackKnob.setAccentColour (delayRackColour());
+    delayToneKnob.setAccentColour (delayRackColour());
+    delayMixKnob.setAccentColour (delayRackColour());
 
     in1Button.setAccentColour (theme::colours::green);
     in2Button.setAccentColour (theme::colours::green);
     cabButton.setAccentColour (theme::colours::orange);
     bypassButton.setAccentColour (theme::colours::coral);
-    chorusOnButton.setAccentColour (theme::colours::green);
-    delayOnButton.setAccentColour (theme::colours::orange);
+    chorusOnButton.setAccentColour (chorusRackColour());
+    delayOnButton.setAccentColour (delayRackColour());
 
     repaint();
 }
@@ -650,26 +671,28 @@ void AmpPanel::resized()
         knobs[i]->setBounds (juce::roundToInt (knobStartX + (float) i * knobW), (int) knobY,
                              (int) knobW, (int) knobH);
 
-    // Two separate post-amp FX racks. CHORUS (y=736..868) has three knobs
-    // centred horizontally; DELAY (y=880..1012) has four.
-    const int cellW = 58;
-    const int knobHpx = 58;
-    const int chorusKnobY = 736 + 46;
+    // Two minimal post-amp FX racks directly below the amp cabinet:
+    // CHORUS (blue) and DELAY (lilac), no unused vertical gap after the amp.
+    const int cellW = postFxKnobCellWidth;
+    const int knobHpx = postFxKnobHeight;
+    const int chorusRackTop = (int) postFxRackTop;
+    const int delayRackTop = (int) (postFxRackTop + postFxRackHeight + postFxRackGap);
+    const int chorusKnobY = chorusRackTop + postFxKnobOffsetY;
     const int chorusStartX = 34 + (373 - 3 * cellW) / 2;
     Knob* chorusKnobs[] = { &chorusRateKnob, &chorusDepthKnob, &chorusMixKnob };
 
     for (int i = 0; i < 3; ++i)
         chorusKnobs[i]->setBounds (chorusStartX + i * cellW, chorusKnobY, cellW, knobHpx);
 
-    const int delayKnobY = 880 + 46;
+    const int delayKnobY = delayRackTop + postFxKnobOffsetY;
     const int delayStartX = 34 + (373 - 4 * cellW) / 2;
     Knob* delayKnobs[] = { &delayTimeKnob, &delayFeedbackKnob, &delayToneKnob, &delayMixKnob };
 
     for (int i = 0; i < 4; ++i)
         delayKnobs[i]->setBounds (delayStartX + i * cellW, delayKnobY, cellW, knobHpx);
 
-    chorusOnButton.setBounds (407 - 14 - 58, 736 + 9, 58, 22);
-    delayOnButton.setBounds (407 - 14 - 58, 880 + 9, 58, 22);
+    chorusOnButton.setBounds (407 - 14 - 58, chorusRackTop + 9, 58, 22);
+    delayOnButton.setBounds (407 - 14 - 58, delayRackTop + 9, 58, 22);
 }
 
 void AmpPanel::paint (juce::Graphics& g)
@@ -829,51 +852,45 @@ void AmpPanel::paint (juce::Graphics& g)
                      gold.withAlpha (0.80f));
     } // headState
 
-    // ---- Post-amp FX: two separate minimal racks ----------------------------
-    g.setColour (cream.withAlpha (0.14f));
-    g.fillRect (left, 704.0f, contentWidth, 1.0f);
-
+    // ---- Post-amp FX: compact header + two minimal colour-coded racks -------
     theme::drawText (g, "POST-AMP FX",
-                     { left, 714.0f, contentWidth * 0.5f, 16.0f },
+                     { left, postFxHeaderY, contentWidth, 16.0f },
                      juce::Justification::centredLeft,
                      theme::font (theme::Weight::semibold, 9.5f, 0.12f),
-                     cream.withAlpha (0.72f));
+                     cream.withAlpha (0.62f));
 
-    theme::drawText (g, "AFTER THE AMP",
-                     { left + contentWidth * 0.5f, 714.0f, contentWidth * 0.5f, 16.0f },
-                     juce::Justification::centredRight,
-                     theme::font (theme::Weight::medium, 9.0f, 0.12f),
-                     cream.withAlpha (0.40f));
-
-    auto drawRack = [&] (float y, const juce::String& title, bool on)
+    auto drawRack = [&] (float y, const juce::String& title, bool on,
+                         juce::Colour accentColour)
     {
-        const juce::Rectangle<float> rack (left, y, contentWidth, 132.0f);
-        g.setColour (juce::Colours::black.withAlpha (on ? 0.28f : 0.18f));
-        g.fillRoundedRectangle (rack, 8.0f);
-        g.setColour (cream.withAlpha (on ? 0.14f : 0.08f));
-        g.drawRoundedRectangle (rack, 8.0f, 1.0f);
+        const juce::Rectangle<float> rack (left, y, contentWidth, postFxRackHeight);
+        const float accentAlpha = on ? 1.0f : 0.38f;
+
+        // Minimal tinted card with a thin accent outline (blue / lilac).
+        g.setColour (juce::Colours::black.withAlpha (on ? 0.20f : 0.13f));
+        g.fillRoundedRectangle (rack, 10.0f);
+        g.setColour (accentColour.withAlpha (on ? 0.10f : 0.035f));
+        g.fillRoundedRectangle (rack, 10.0f);
+        g.setColour (accentColour.withAlpha (on ? 0.52f : 0.18f));
+        g.drawRoundedRectangle (rack.reduced (0.5f), 10.0f, 1.0f);
+
+        // Small accent dot + coloured title, with no verbose footer text.
+        g.setColour (accentColour.withAlpha (on ? 0.95f : 0.40f));
+        g.fillEllipse (rack.getX() + 15.0f, rack.getY() + 13.0f, 6.0f, 6.0f);
 
         theme::drawText (g, title,
-                         { rack.getX() + 14.0f, rack.getY() + 11.0f, 180.0f, 16.0f },
+                         { rack.getX() + 27.0f, rack.getY() + 9.0f, 180.0f, 16.0f },
                          juce::Justification::centredLeft,
-                         theme::font (theme::Weight::semibold, 10.5f, 0.12f),
-                         cream.withAlpha (on ? 0.78f : 0.42f));
+                         theme::font (theme::Weight::semibold, 10.5f, 0.14f),
+                         accentColour.withAlpha (accentAlpha));
 
-        g.setColour (cream.withAlpha (0.10f));
-        g.fillRect (rack.getX() + 14.0f, rack.getY() + 36.0f,
-                    rack.getWidth() - 28.0f, 1.0f);
-
-        theme::drawText (g, on ? "AFTER AMP - MONITOR / PLAYBACK / EXPORT"
-                               : "BYPASSED - AFTER AMP WHEN ENABLED",
-                         { rack.getX() + 10.0f, rack.getY() + 112.0f,
-                           rack.getWidth() - 20.0f, 14.0f },
-                         juce::Justification::centred,
-                         theme::font (theme::Weight::regular, 8.8f, 0.03f),
-                         cream.withAlpha (on ? 0.42f : 0.32f));
+        g.setColour (accentColour.withAlpha (on ? 0.22f : 0.09f));
+        g.fillRect (rack.getX() + 16.0f, rack.getY() + 38.0f,
+                    rack.getWidth() - 32.0f, 1.0f);
     };
 
-    drawRack (736.0f, "CHORUS", s.ampChorusOn);
-    drawRack (880.0f, "DELAY", s.ampDelayOn);
+    drawRack (postFxRackTop, "CHORUS", s.ampChorusOn, chorusRackColour());
+    drawRack (postFxRackTop + postFxRackHeight + postFxRackGap,
+              "DELAY", s.ampDelayOn, delayRackColour());
 
     theme::drawText (g, "Amp panel - values are saved with the project and included in undo/redo.",
                      { left, (float) (getHeight() - 40), contentWidth, 18.0f },

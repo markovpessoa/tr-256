@@ -21,9 +21,9 @@ class AmpTunerDisplay;
     background. The channel source dropdown has a single AMP insert option;
     this panel chooses the amp type (CLEAN/CRUNCH/LEAD/BASS), six knobs
     (GAIN, BASS, MID, TREBLE, PRESENCE, MASTER), compact input / cabinet /
-    bypass switches above the amp type row, and two separate minimal post-amp
-    FX racks (CHORUS: RATE/DEPTH/MIX; DELAY: TIME/FDBK/TONE/MIX), each with
-    its own ON/OFF toggle. A chromatic tuner above the amp head monitors the
+    bypass switches above the amp type row, and two colour-coded minimal
+    post-amp FX racks (CHORUS blue: RATE/DEPTH/MIX; DELAY lilac:
+    TIME/FDBK/TONE/MIX), each with its own ON/OFF toggle. A chromatic tuner above the amp head monitors the
     raw IN1/IN2 input selected for the channel. All values are per-channel
     parameters stored in the .rec and included in undo/redo. */
 class AmpPanel final : public juce::Component
