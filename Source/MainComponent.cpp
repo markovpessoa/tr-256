@@ -928,6 +928,28 @@ bool MainComponent::keyPressed (const juce::KeyPress& key)
         return true;
     }
 
+    if (code == juce::KeyPress::upKey)
+    {
+        if (! upKeyHeld)
+        {
+            upKeyHeld = true;
+            adjustMonitorOut (0.05f);
+        }
+
+        return true;
+    }
+
+    if (code == juce::KeyPress::downKey)
+    {
+        if (! downKeyHeld)
+        {
+            downKeyHeld = true;
+            adjustMonitorOut (-0.05f);
+        }
+
+        return true;
+    }
+
     return false;
 }
 
@@ -986,6 +1008,18 @@ bool MainComponent::keyStateChanged (bool)
         handled = true;
     }
 
+    if (upKeyHeld && ! juce::KeyPress::isKeyCurrentlyDown (juce::KeyPress::upKey))
+    {
+        upKeyHeld = false;
+        handled = true;
+    }
+
+    if (downKeyHeld && ! juce::KeyPress::isKeyCurrentlyDown (juce::KeyPress::downKey))
+    {
+        downKeyHeld = false;
+        handled = true;
+    }
+
     return handled;
 }
 
@@ -1009,6 +1043,8 @@ void MainComponent::releaseAllHeldInputs()
     }
 
     cKeyHeld = false;
+    upKeyHeld = false;
+    downKeyHeld = false;
     numberKeyHeld.fill (false);
 
     if (rewKeyHeld)
@@ -3094,6 +3130,24 @@ void MainComponent::monitorOutChanged()
         return;
 
     persistMonitorOutPreference (parameters.masterMonitorOut.load (std::memory_order_relaxed));
+}
+
+void MainComponent::adjustMonitorOut (float deltaKnob)
+{
+    if (mode != Mode::live || stage == nullptr)
+        return;
+
+    const float currentKnob = monitorOutKnobForParam (
+        parameters.masterMonitorOut.load (std::memory_order_relaxed));
+    const float nextKnob = juce::jlimit (0.0f, 1.0f, currentKnob + deltaKnob);
+    parameters.masterMonitorOut.store (monitorOutParamForKnob (nextKnob),
+                                       std::memory_order_relaxed);
+    stage->master.syncFromParameters();
+    monitorOutChanged();
+    stage->toolbar.setStatus ("Monitor out: "
+                                  + juce::String (juce::roundToInt (nextKnob * 100.0f))
+                                  + "%",
+                              theme::colours::mute);
 }
 
 juce::File MainComponent::readRememberedProjectFolder() const

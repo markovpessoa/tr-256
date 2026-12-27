@@ -117,6 +117,7 @@ private:
     void metronomeBpmChanged (float bpm);
     void metronomeVolumeChanged (float volume);
     void monitorOutChanged();
+    void adjustMonitorOut (float deltaKnob);
 
     // ---- Project ------------------------------------------------------------
     juce::File rememberedProjectFile() const;
@@ -289,6 +290,8 @@ private:
     bool spaceKeyHeld { false };
     bool rKeyHeld { false };
     bool cKeyHeld { false };
+    bool upKeyHeld { false };
+    bool downKeyHeld { false };
     std::array<bool, tracksPerBank> numberKeyHeld {};
     bool waveformScrubHeld { false };
     int scrubDirection { 0 };

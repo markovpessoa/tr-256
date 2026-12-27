@@ -214,7 +214,11 @@ Master:
   clipar a saída da placa; ele **não** entra no WAV exportado nem nos WAVs crus
   e é persistido apenas como **preferência global do software** em
   `%APPDATA%\Seis\monitor-out.txt` (não faz parte do `.rec` do projeto nem do
-  undo/redo; campos `monitorOut` de projetos antigos são ignorados). O display
+  undo/redo; campos `monitorOut` de projetos antigos são ignorados). As setas
+  **↑/↓** da janela principal ajustam o mesmo **MONITOR OUT** em passos de
+  **5%** do knob (0..100%; 100% = unidade 0 dB), atualizam o knob grande na
+  hora, mostram `Monitor out: N%` no status e gravam a mesma preferência
+  global. O display
   **LIM** lê `engine.getLimiterReductionDb()` a 60 Hz.
 
 Retorno do reverb (global): **NÍVEL** (`LEVEL`), **TEMPO** (`TIME`, tamanho),
@@ -1180,7 +1184,8 @@ a 1 brilhante; damping do Freeverb), no painel **em cima do master**.
   −0,1 dBFS do limiter, evitando clipping na placa; não afeta gravação, WAVs
   crus nem exportação. O valor não é salvo por projeto: fica na preferência
   global `%APPDATA%\Seis\monitor-out.txt` (restaurada ao abrir o software; girar
-  o knob não marca o projeto como alterado nem entra no undo/redo).
+  o knob não marca o projeto como alterado nem entra no undo/redo). As teclas
+  **↑/↓** também ajustam o MONITOR OUT em passos de 5% (veja os atalhos).
 
 ### Atalhos de teclado (janela principal)
 
@@ -1203,6 +1208,13 @@ a 1 brilhante; damping do Freeverb), no painel **em cima do master**.
   no undo/redo).
 - **← / →** — REW/FFW contínuos enquanto segurados (10×; silenciam a reprodução
   durante o PLAY com fade); ignorados durante a gravação.
+- **↑ / ↓** — aumentam/diminuem o volume do **MONITOR OUT** em passos de **5%**
+  do knob (20 passos de 0 a 100%; 100% = unidade 0 dB) a cada toque; tecla
+  segurada não repete o passo (solte e pressione de novo). O knob grande do
+  master atualiza na hora, o status mostra `Monitor out: N%` e o valor vai para
+  a preferência global `%APPDATA%\Seis\monitor-out.txt` (não mexe no `.rec`,
+  não entra no undo/redo e não altera gravação/exportação); funciona parado,
+  tocando ou gravando sem interferir nas setas ←/→ de REW/FFW.
 - **S** — fatia (Slice) o clipe selecionado no playhead (modo de clipes/Solo).
 - **Ctrl+D** — duplica o clipe selecionado no próximo espaço livre (no grid se
   o GRID estiver ligado).
@@ -2324,6 +2336,8 @@ todas as pistas → soma no bus master + retorno do reverb (Freeverb com pré-de
 - **Seletor de input removido do painel HACK e botao HACK OFF/ON em largura total - ao vivo**: o `AmpPanel` removeu os botoes **IN 1**/**IN 2**, o rotulo **INPUT** e os callbacks `in1Button`/`in2Button` (a fonte ja e escolhida no dropdown do canal); o campo `ampInput` continua persistido e o afinador segue monitorando a entrada salva (padrao IN1; mostra `IN 1`/`IN 2` no cabecalho do TUNER). O botao de ativacao do insert **HACK OFF/HACK ON** passou a ocupar toda a largura da linha de 373 px (x=34..407, y=148, h=30) no lugar da metade direita de 182 px. No build Release ao vivo em `Bank12NewTest`: o painel abriu sem o bloco INPUT/IN1/IN2 e com o botao **HACK OFF** centralizado de ponta a ponta na mesma largura do cabecote/racks/afinador, seguido pela linha `CHANNEL 1` / `HACK OFF` e pelos modelos CLEAN/CRUNCH/LEAD/BASS, sem sobreposicoes. `--amp-selftest`, `--tuner-selftest`, `--clips-selftest`, `--drums-selftest` e `--sampled-selftest` passaram (`OVERALL: OK`). README (secoes do insert AMP, painel HACK, afinador, tabela de arquivos e este log) atualizado.
 
 - **Abas de canal do HACK em 2 linhas de 6 - ao vivo**: `AmpPanel::resized` trocou a fileira unica de 12 abas por duas linhas de 6 botoes de 60x24 px com 5 px entre colunas (x=28..413, preenchendo exatamente os 385 px): CH 1..CH 6 na primeira linha (y=84..108) e CH 7..CH 12 na segunda (y=111..135, gap vertical de 3 px), mantendo o botao **HACK OFF/HACK ON** em y=148 sem sobreposicao (13 px de respiro) e todo o restante do painel nas mesmas posicoes. No build Release ao vivo em `Bank12NewTest`: as duas fileiras de abas apareceram centralizadas e legiveis (CH 1 destacado como ativo), com CH 1..6 em cima e CH 7..12 embaixo, sem tocar o botao HACK OFF; `--amp-selftest`, `--tuner-selftest`, `--clips-selftest`, `--drums-selftest` e `--sampled-selftest` passaram (`OVERALL: OK`). README (secao do painel HACK, tabela de arquivos e este log) atualizado.
+
+- **Setas ↑/↓ ajustam o MONITOR OUT - build e autotestes**: `MainComponent::keyPressed`/`keyStateChanged` passaram a tratar `upKey`/`downKey` com guardas `upKeyHeld`/`downKeyHeld` (um passo por toque; soltar libera em `keyStateChanged` e `releaseAllHeldInputs`): cada toque chama `adjustMonitorOut(±0,05)` que converte o valor atual via `monitorOutKnobForParam`, soma/subtrai 5% do knob com clamp 0..1, grava `monitorOutParamForKnob` em `parameters.masterMonitorOut`, sincroniza o `MasterStrip` (knob grande MONITOR OUT), persiste em `%APPDATA%\Seis\monitor-out.txt` via `monitorOutChanged()` e mostra `Monitor out: N%` no status. As setas ←/→ de REW/FFW não foram alteradas e não entram em undo/redo nem no `.rec`. Build Release OK e `--amp-selftest`, `--tuner-selftest`, `--clips-selftest`, `--drums-selftest` e `--sampled-selftest` passaram (`OVERALL: OK`); o teste ao vivo de teclado não foi executado para não sobrescrever a preferência global `monitor-out.txt` do usuário em `%APPDATA%\Seis`. README (MONITOR OUT e lista de atalhos) atualizado.
 
 ## Limitações conhecidas / ideias futuras
 - O simulador de amplificador (`AMP`) é um **insert por canal** minimalista e
