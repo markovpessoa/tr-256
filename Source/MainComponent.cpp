@@ -523,12 +523,12 @@ public:
         for (int i = 0; i < numTracks; ++i)
             strips[(size_t) i]->setBounds (skin3d::stripBounds (i % tracksPerBank));
 
-        // Bank arrows sit in the gap between the base of the first/last
-        // channel strip and the waveform display; wider than the 22 px
+        // Bank arrows sit inside the bottom of the first/last channel strip
+        // (above the panel edge and waveform display); wider than the 22 px
         // channel-position arrows under the name display.
         const int bankButtonW = 46;
         const int bankButtonH = 16;
-        const int bankButtonY = skin3d::waveformBounds().getY() - bankButtonH - 3;
+        const int bankButtonY = skin3d::stripBounds (0).getBottom() - bankButtonH - 8;
         const int firstCentreX = skin3d::stripBounds (0).getCentreX();
         const int lastCentreX = skin3d::stripBounds (tracksPerBank - 1).getCentreX();
         bankPrevButton.setBounds (firstCentreX - bankButtonW / 2, bankButtonY,
