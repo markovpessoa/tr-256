@@ -528,7 +528,7 @@ public:
         // channel-position arrows under the name display.
         const int bankButtonW = 46;
         const int bankButtonH = 16;
-        const int bankButtonY = skin3d::stripBounds (0).getBottom() - bankButtonH - 8;
+        const int bankButtonY = skin3d::stripBounds (0).getBottom() - bankButtonH - 4;
         const int firstCentreX = skin3d::stripBounds (0).getCentreX();
         const int lastCentreX = skin3d::stripBounds (tracksPerBank - 1).getCentreX();
         bankPrevButton.setBounds (firstCentreX - bankButtonW / 2, bankButtonY,
