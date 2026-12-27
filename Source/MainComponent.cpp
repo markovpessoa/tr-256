@@ -2899,6 +2899,10 @@ void MainComponent::metronomeToggled()
 void MainComponent::metronomeBpmChanged (float bpm)
 {
     parameters.metronomeBpm.store (juce::jlimit (30.0f, 300.0f, bpm), std::memory_order_relaxed);
+
+    if (stage != nullptr)
+        stage->ampPanel.repaint();
+
     recordHistoryStep ("metronome-bpm", true);
     markProjectDirty();
 }
@@ -4733,7 +4737,8 @@ void MainComponent::requestExport (bool stems, const juce::File& destinationFold
     };
 
     if (exporter->begin (engine, parameters.snapshot(), destination,
-                         project.trimStartSeconds, project.trimEndSeconds))
+                         project.trimStartSeconds, project.trimEndSeconds,
+                         parameters.metronomeBpm.load (std::memory_order_relaxed)))
     {
         exporting = true;
         exportingStems = false;

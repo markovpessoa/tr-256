@@ -43,9 +43,11 @@ struct ProjectState
     // post-amp chorus/delay settings (ampChorus/ampDelay are the mixes;
     // On/Rate/Depth/Time/Feedback/Tone default to the original fixed values).
     // Schema 6 added channels 7..12 (12-channel machine, shown in two banks of
-    // six strips). Older schemas and legacy amp sources 12..14 load with
-    // compatible defaults and channels 7..12 defaulted.
-    static constexpr int currentSchemaVersion = 6;
+    // six strips). Schema 7 adds per-channel delay metronome sync
+    // (ampDelaySync / ampDelayDivision, both optional with defaults off/1/8).
+    // Older schemas and legacy amp sources 12..14 load with compatible
+    // defaults and channels 7..12 defaulted.
+    static constexpr int currentSchemaVersion = 7;
 
     juce::String projectName;
     double sampleRate { 48000.0 };

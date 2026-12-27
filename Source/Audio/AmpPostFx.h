@@ -14,6 +14,9 @@ struct AmpPostFxSettings
     float chorusMix     { 0.30f };      // 0..1 -> dry/wet blend
     bool  delayOn       { true };
     float delayTime     { 0.23809524f };// 0..1 -> 60..900 ms (260 ms; right +60 ms)
+    bool  delaySync     { false };     // lock time to metronome BPM/division (same L/R)
+    int   delayDivision { 3 };          // index into delaySyncDivisionInfo (3 = 1/8)
+    float delayBpm      { 120.0f };     // metronome BPM used when delaySync is true
     float delayFeedback { 0.40f };      // 0..1 -> 0..0.9 (0.36)
     float delayTone     { 0.54406804f };// 0..1 -> 800..8000 Hz (2.8 kHz)
     float delayMix      { 0.20f };      // 0..1 -> dry/wet blend
@@ -28,6 +31,8 @@ struct AmpPostFxSettings
               Modulated 12 ms delay, 90-degree L/R LFO phase.
       Delay:  time (60..900 ms; right channel +60 ms), feedback (0..0.9),
               tone (800..8000 Hz low-pass in the feedback path), mix.
+              With delaySync enabled the delay time locks to the metronome
+              BPM/note division (same time on L/R) instead of delayTime.
 
     Signal path (stereo in, stereo out, in-place safe):
       modulated short delay chorus (dry + wet blend) ->

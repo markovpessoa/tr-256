@@ -25,6 +25,56 @@ inline bool isAmpSource (int source) noexcept
     return source == firstAmpSource;
 }
 
+// Metronome-synced delay note divisions (beat multiplier relative to a
+// quarter note). The delay TIME knob selects one of these when SYNC is on.
+inline constexpr int numDelaySyncDivisions = 8;
+inline constexpr int defaultAmpDelayDivision = 3; // 1/8 note (~250 ms at 120 BPM)
+
+struct DelaySyncDivisionInfo
+{
+    const char* name;
+    float beats;
+};
+
+inline const DelaySyncDivisionInfo& delaySyncDivisionInfo (int index) noexcept
+{
+    static constexpr DelaySyncDivisionInfo divisions[(size_t) numDelaySyncDivisions] = {
+        { "1/16",  0.25f },
+        { "1/8T",  1.0f / 3.0f },
+        { "1/16D", 0.375f },
+        { "1/8",   0.5f },
+        { "1/4T",  2.0f / 3.0f },
+        { "1/8D",  0.75f },
+        { "1/4",   1.0f },
+        { "1/2",   2.0f }
+    };
+    return divisions[(size_t) std::clamp (index, 0, numDelaySyncDivisions - 1)];
+}
+
+inline const char* delaySyncDivisionName (int index) noexcept
+{
+    return delaySyncDivisionInfo (index).name;
+}
+
+inline float delaySyncTimeMsFor (int divisionIndex, float bpm) noexcept
+{
+    const float safeBpm = std::clamp (bpm, 30.0f, 300.0f);
+    return (60000.0f / safeBpm) * delaySyncDivisionInfo (divisionIndex).beats;
+}
+
+inline int delaySyncDivisionIndexForNormalised (float v) noexcept
+{
+    return std::clamp ((int) std::lround (std::clamp (v, 0.0f, 1.0f)
+                                          * (float) (numDelaySyncDivisions - 1)),
+                       0, numDelaySyncDivisions - 1);
+}
+
+inline float delaySyncNormalisedForDivision (int index) noexcept
+{
+    return (float) std::clamp (index, 0, numDelaySyncDivisions - 1)
+           / (float) (numDelaySyncDivisions - 1);
+}
+
 inline float clamp01 (float v) noexcept
 {
     return v < 0.0f ? 0.0f : (v > 1.0f ? 1.0f : v);
@@ -86,7 +136,9 @@ struct TrackSettings
     // Delay: ampDelay = mix (default 0.20), ampDelayTime 0..1 -> 60..900 ms
     // (0.2381 ~ 260 ms, right channel +60 ms), ampDelayFeedback 0..1 -> 0..0.9
     // (0.40 = 0.36), ampDelayTone 0..1 -> 800..8000 Hz feedback low-pass
-    // (0.5441 ~ 2.8 kHz).
+    // (0.5441 ~ 2.8 kHz). With ampDelaySync on, the time locks to the global
+    // metronome BPM using ampDelayDivision (delaySyncTimeMsFor; same L/R time)
+    // and ampDelayTime is kept for when sync is turned off.
     bool  ampChorusOn       { true };
     float ampChorus         { 0.30f };
     float ampChorusRate     { 0.07142857f };
@@ -94,6 +146,8 @@ struct TrackSettings
     bool  ampDelayOn        { true };
     float ampDelay          { 0.20f };
     float ampDelayTime      { 0.23809524f };
+    bool  ampDelaySync      { false };
+    int   ampDelayDivision  { defaultAmpDelayDivision };
     float ampDelayFeedback  { 0.40f };
     float ampDelayTone      { 0.54406804f };
 
@@ -123,13 +177,15 @@ struct TrackSettings
         ampChorusDepth   = clamp01 (ampChorusDepth);
         ampDelay         = clamp01 (ampDelay);
         ampDelayTime     = clamp01 (ampDelayTime);
+        ampDelayDivision = std::clamp (ampDelayDivision, 0, numDelaySyncDivisions - 1);
         ampDelayFeedback = clamp01 (ampDelayFeedback);
         ampDelayTone     = clamp01 (ampDelayTone);
     }
 };
 
 /** Copies the per-channel post-amp FX controls into the DSP block input. */
-inline AmpPostFxSettings ampPostFxSettingsFor (const TrackSettings& s) noexcept
+inline AmpPostFxSettings ampPostFxSettingsFor (const TrackSettings& s,
+                                               float metronomeBpm = 120.0f) noexcept
 {
     AmpPostFxSettings fx;
     fx.chorusOn      = s.ampChorusOn;
@@ -138,6 +194,9 @@ inline AmpPostFxSettings ampPostFxSettingsFor (const TrackSettings& s) noexcept
     fx.chorusMix     = s.ampChorus;
     fx.delayOn       = s.ampDelayOn;
     fx.delayTime     = s.ampDelayTime;
+    fx.delaySync     = s.ampDelaySync;
+    fx.delayDivision = s.ampDelayDivision;
+    fx.delayBpm      = std::clamp (metronomeBpm, 30.0f, 300.0f);
     fx.delayFeedback = s.ampDelayFeedback;
     fx.delayTone     = s.ampDelayTone;
     fx.delayMix      = s.ampDelay;

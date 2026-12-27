@@ -1390,6 +1390,48 @@ juce::String runClipsSelfTest()
                    + ", track12=" + legacy.tracks[11].name + "/" + legacy.tracks[11].audioFile);
     }
 
+    report << "\n[Delay sync settings]\n";
+    {
+        auto state = seis::ProjectState::defaultForFolder (juce::File ("SeisDelaySyncTest"));
+        const bool defaultsOk = ! state.tracks[0].settings.ampDelaySync
+                                && state.tracks[0].settings.ampDelayDivision
+                                       == seis::defaultAmpDelayDivision;
+        state.tracks[0].settings.ampDelaySync = true;
+        state.tracks[0].settings.ampDelayDivision = 6; // 1/4
+        state.tracks[1].settings.ampDelayDivision = 99; // clamps to last
+
+        seis::ProjectState loaded;
+        const bool parsed = loaded.fromJson (state.toJson());
+        const bool roundTrip = parsed
+                               && loaded.tracks[0].settings.ampDelaySync
+                               && loaded.tracks[0].settings.ampDelayDivision == 6
+                               && loaded.tracks[1].settings.ampDelayDivision
+                                      == seis::numDelaySyncDivisions - 1;
+
+        const juce::String legacyJson =
+            R"({"format":"SeisProject","schemaVersion":5,"name":"LegacyDelay","tracks":[{"parameters":{"ampDelayTime":0.5}}]})";
+        seis::ProjectState legacy;
+        const bool legacyOk = legacy.fromJson (legacyJson)
+                              && ! legacy.tracks[0].settings.ampDelaySync
+                              && legacy.tracks[0].settings.ampDelayDivision
+                                     == seis::defaultAmpDelayDivision;
+
+        const bool timesOk =
+            std::abs (seis::delaySyncTimeMsFor (3, 120.0f) - 250.0f) < 0.01f
+            && std::abs (seis::delaySyncTimeMsFor (6, 120.0f) - 500.0f) < 0.01f
+            && std::abs (seis::delaySyncTimeMsFor (3, 60.0f) - 500.0f) < 0.01f
+            && std::abs (seis::delaySyncTimeMsFor (5, 120.0f) - 375.0f) < 0.01f
+            && seis::delaySyncDivisionIndexForNormalised (1.0f)
+                   == seis::numDelaySyncDivisions - 1;
+
+        check ("delay sync flag/division defaults, round-trips, clamps and BPM mapping",
+               defaultsOk && roundTrip && legacyOk && timesOk,
+               "defaults=" + juce::String ((int) defaultsOk)
+                   + ", roundTrip=" + juce::String ((int) roundTrip)
+                   + ", legacy=" + juce::String ((int) legacyOk)
+                   + ", times=" + juce::String ((int) timesOk));
+    }
+
     report << "\nOVERALL: " << (allOk ? "OK" : "FAIL") << "\n";
     return report;
 }
@@ -1870,6 +1912,79 @@ juce::String runAmpSelfTest()
                        && maxDiff (fbNoneL, fbHighL) > 0.05f,
                    "2nd echo fb 0=" + juce::String (secondNone, 4)
                        + ", fb max=" + juce::String (secondHigh, 3));
+        }
+
+        {
+            // Metronome sync: 1/8 at 120 BPM = 250 ms on both L and R (the
+            // free-mode +60 ms right offset is dropped while synced).
+            std::vector<float> impL ((size_t) total, 0.0f), impR ((size_t) total, 0.0f);
+            impL[0] = 0.5f;
+            impR[0] = 0.5f;
+
+            auto renderSync = [&] (int division, float bpm, float freeTimeNorm,
+                                   std::vector<float>& outL, std::vector<float>& outR)
+            {
+                auto fxStorage = makeFx();
+                auto& fx = *fxStorage;
+                auto settings = settingsFor (false, 0.07f, 0.75f, 0.30f, true,
+                                             freeTimeNorm, 0.0f, 0.544f, 0.80f);
+                settings.delaySync = true;
+                settings.delayDivision = division;
+                settings.delayBpm = bpm;
+                renderFx (fx, settings, impL, impR, outL, outR);
+            };
+
+            auto peakAt = [&] (const std::vector<float>& x, double seconds, int radius)
+            {
+                const int index = (int) std::llround (seconds * sr);
+                float peak = 0.0f;
+
+                for (int d = -radius; d <= radius; ++d)
+                {
+                    const int at = index + d;
+
+                    if (at >= 0 && at < (int) x.size())
+                        peak = std::max (peak, std::abs (x[(size_t) at]));
+                }
+
+                return peak;
+            };
+
+            std::vector<float> eighthL, eighthR, quarterL, quarterR, slowL, slowR;
+            renderSync (3, 120.0f, 0.9f, eighthL, eighthR);
+            renderSync (6, 120.0f, 0.9f, quarterL, quarterR);
+            renderSync (3, 60.0f, 0.9f, slowL, slowR);
+
+            const float eighthLPeak = peakAt (eighthL, 0.250, 4);
+            const float eighthRPeak = peakAt (eighthR, 0.250, 4);
+            const bool noFreeRight = peakAt (eighthR, 0.310, 4) < 0.005f
+                                     && peakAt (eighthL, 0.250, 4) > 0.20f;
+            const float quarterLPeak = peakAt (quarterL, 0.500, 4);
+            const float quarterRPeak = peakAt (quarterR, 0.500, 4);
+            const float slowLPeak = peakAt (slowL, 0.500, 4);
+            const float slowRPeak = peakAt (slowR, 0.500, 4);
+
+            check ("delay SYNC locks 1/8 to 250 ms L/R at 120 BPM",
+                   allFinite (eighthL) && allFinite (eighthR)
+                       && eighthLPeak > 0.20f && eighthRPeak > 0.20f && noFreeRight,
+                   "250ms L/R=" + juce::String (eighthLPeak, 3) + "/" + juce::String (eighthRPeak, 3)
+                       + ", 310ms R=" + juce::String (peakAt (eighthR, 0.310, 4), 4));
+
+            check ("delay SYNC quarter at 120 BPM = 500 ms and 1/8 at 60 BPM = 500 ms",
+                   quarterLPeak > 0.20f && quarterRPeak > 0.20f
+                       && slowLPeak > 0.20f && slowRPeak > 0.20f,
+                   "120 quarter L/R=" + juce::String (quarterLPeak, 3) + "/"
+                       + juce::String (quarterRPeak, 3)
+                       + ", 60 eighth L/R=" + juce::String (slowLPeak, 3) + "/"
+                       + juce::String (slowRPeak, 3));
+
+            check ("delay sync time helper maps divisions/BPM",
+                   std::abs (seis::delaySyncTimeMsFor (3, 120.0f) - 250.0f) < 0.01f
+                       && std::abs (seis::delaySyncTimeMsFor (6, 120.0f) - 500.0f) < 0.01f
+                       && std::abs (seis::delaySyncTimeMsFor (3, 60.0f) - 500.0f) < 0.01f,
+                   "1/8@120=" + juce::String (seis::delaySyncTimeMsFor (3, 120.0f), 2)
+                       + ", 1/4@120=" + juce::String (seis::delaySyncTimeMsFor (6, 120.0f), 2)
+                       + ", 1/8@60=" + juce::String (seis::delaySyncTimeMsFor (3, 60.0f), 2));
         }
 
         {

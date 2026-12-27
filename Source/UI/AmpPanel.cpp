@@ -310,6 +310,7 @@ AmpPanel::AmpPanel (Parameters& parameters, AudioEngine& engine)
       delayMixKnob ("Mix", theme::light::cream, 0.20f, false, true, 42.0f),
       chorusOnButton ("ON", chorusRackColour()),
       delayOnButton ("ON", delayRackColour()),
+      delaySyncButton ("SYNC", delayRackColour()),
       in1Button ("IN 1", theme::colours::green),
       in2Button ("IN 2", theme::colours::green),
       cabButton ("CAB", theme::colours::orange),
@@ -375,7 +376,7 @@ AmpPanel::AmpPanel (Parameters& parameters, AudioEngine& engine)
     chorusRateKnob.setTooltip ("Post-amp chorus LFO rate: 0.1-5 Hz (double-click resets to ~0.45 Hz)");
     chorusDepthKnob.setTooltip ("Post-amp chorus modulation depth: 0-6 ms (double-click resets to 4.5 ms)");
     chorusMixKnob.setTooltip ("Post-amp chorus blend: 0 = dry, 100% = full chorus (double-click resets to 30%)");
-    delayTimeKnob.setTooltip ("Post-amp delay time: 60-900 ms, right channel +60 ms (double-click resets to 260/320 ms)");
+    delayTimeKnob.setTooltip ("Post-amp delay time: 60-900 ms, right channel +60 ms when free; with SYNC on, TIME selects the note division locked to the metronome BPM (double-click resets)");
     delayFeedbackKnob.setTooltip ("Post-amp delay feedback: 0-90% repeats (double-click resets to 36%)");
     delayToneKnob.setTooltip ("Post-amp delay tone: 0.8-8 kHz low-pass in the feedback path (double-click resets to ~2.8 kHz)");
     delayMixKnob.setTooltip ("Post-amp delay blend: 0 = dry, 100% = full delay (double-click resets to 20%)");
@@ -427,7 +428,23 @@ AmpPanel::AmpPanel (Parameters& parameters, AudioEngine& engine)
     };
     delayTimeKnob.onValueChange = [this] (float v)
     {
-        params.tracks[(size_t) trackIndex].ampDelayTime.store (v, std::memory_order_relaxed);
+        auto& paramsForTrack = params.tracks[(size_t) trackIndex];
+
+        if (paramsForTrack.ampDelaySync.load (std::memory_order_relaxed))
+        {
+            const int division = delaySyncDivisionIndexForNormalised (v);
+            paramsForTrack.ampDelayDivision.store (division, std::memory_order_relaxed);
+            const float snapped = delaySyncNormalisedForDivision (division);
+
+            if (std::abs (snapped - v) > 1.0e-4f)
+                delayTimeKnob.setValue (snapped);
+        }
+        else
+        {
+            paramsForTrack.ampDelayTime.store (v, std::memory_order_relaxed);
+        }
+
+        repaint();
         notifyChanged();
     };
     delayFeedbackKnob.onValueChange = [this] (float v)
@@ -447,7 +464,7 @@ AmpPanel::AmpPanel (Parameters& parameters, AudioEngine& engine)
     };
 
     for (auto* button : { &in1Button, &in2Button, &cabButton, &bypassButton,
-                          &chorusOnButton, &delayOnButton })
+                          &chorusOnButton, &delayOnButton, &delaySyncButton })
     {
         button->setWarmNeutralStyle (true);
         addAndMakeVisible (*button);
@@ -455,6 +472,7 @@ AmpPanel::AmpPanel (Parameters& parameters, AudioEngine& engine)
 
     chorusOnButton.setTooltip ("Enable / disable the post-amp chorus rack");
     delayOnButton.setTooltip ("Enable / disable the post-amp delay rack");
+    delaySyncButton.setTooltip ("Sync delay time to the metronome BPM (TIME knob selects the note division)");
 
     chorusOnButton.onClick = [this]
     {
@@ -467,6 +485,13 @@ AmpPanel::AmpPanel (Parameters& parameters, AudioEngine& engine)
     {
         auto& on = params.tracks[(size_t) trackIndex].ampDelayOn;
         on.store (! on.load (std::memory_order_relaxed), std::memory_order_relaxed);
+        syncFromParameters();
+        notifyChanged();
+    };
+    delaySyncButton.onClick = [this]
+    {
+        auto& sync = params.tracks[(size_t) trackIndex].ampDelaySync;
+        sync.store (! sync.load (std::memory_order_relaxed), std::memory_order_relaxed);
         syncFromParameters();
         notifyChanged();
     };
@@ -554,6 +579,7 @@ void AmpPanel::refreshThemeColours()
     bypassButton.setAccentColour (theme::colours::coral);
     chorusOnButton.setAccentColour (chorusRackColour());
     delayOnButton.setAccentColour (delayRackColour());
+    delaySyncButton.setAccentColour (delayRackColour());
 
     repaint();
 }
@@ -589,7 +615,12 @@ void AmpPanel::syncFromParameters()
     chorusRateKnob.setValue (s.ampChorusRate);
     chorusDepthKnob.setValue (s.ampChorusDepth);
     chorusMixKnob.setValue (s.ampChorus);
-    delayTimeKnob.setValue (s.ampDelayTime);
+    delayTimeKnob.setDefaultValue (s.ampDelaySync
+                                       ? delaySyncNormalisedForDivision (defaultAmpDelayDivision)
+                                       : 0.23809524f);
+    delayTimeKnob.setValue (s.ampDelaySync
+                                ? delaySyncNormalisedForDivision (s.ampDelayDivision)
+                                : s.ampDelayTime);
     delayFeedbackKnob.setValue (s.ampDelayFeedback);
     delayToneKnob.setValue (s.ampDelayTone);
     delayMixKnob.setValue (s.ampDelay);
@@ -598,6 +629,8 @@ void AmpPanel::syncFromParameters()
     chorusOnButton.setLabel (s.ampChorusOn ? "ON" : "OFF");
     delayOnButton.setActive (s.ampDelayOn);
     delayOnButton.setLabel (s.ampDelayOn ? "ON" : "OFF");
+    delaySyncButton.setActive (s.ampDelaySync);
+    delaySyncButton.setLabel ("SYNC");
 
     for (int i = 0; i < numTracks; ++i)
         channelButtons[(size_t) i]->setActive (i == trackIndex);
@@ -692,8 +725,10 @@ void AmpPanel::resized()
     for (int i = 0; i < 4; ++i)
         delayKnobs[i]->setBounds (delayStartX + i * cellW, delayKnobY, cellW, knobHpx);
 
-    chorusOnButton.setBounds (407 - 14 - 58, chorusRackTop + 9, 58, 22);
-    delayOnButton.setBounds (407 - 14 - 58, delayRackTop + 9, 58, 22);
+    const int delayButtonOnX = 407 - 14 - 58;
+    chorusOnButton.setBounds (delayButtonOnX, chorusRackTop + 9, 58, 22);
+    delayOnButton.setBounds (delayButtonOnX, delayRackTop + 9, 58, 22);
+    delaySyncButton.setBounds (delayButtonOnX - 6 - 58, delayRackTop + 9, 58, 22);
 }
 
 void AmpPanel::paint (juce::Graphics& g)
@@ -890,8 +925,25 @@ void AmpPanel::paint (juce::Graphics& g)
     };
 
     drawRack (postFxRackTop, "CHORUS", s.ampChorusOn, chorusRackColour());
-    drawRack (postFxRackTop + postFxRackHeight + postFxRackGap,
-              "DELAY", s.ampDelayOn, delayRackColour());
+    const float delayRackY = postFxRackTop + postFxRackHeight + postFxRackGap;
+    drawRack (delayRackY, "DELAY", s.ampDelayOn, delayRackColour());
+
+    if (s.ampDelaySync)
+    {
+        const float bpm = juce::jlimit (30.0f, 300.0f,
+            params.metronomeBpm.load (std::memory_order_relaxed));
+        const float syncMs = delaySyncTimeMsFor (s.ampDelayDivision, bpm);
+        const auto syncText = juce::String ("SYNC ")
+                              + delaySyncDivisionName (s.ampDelayDivision)
+                              + "  -  "
+                              + juce::String (juce::roundToInt (syncMs)) + " MS";
+        theme::drawText (g, syncText,
+                         { left + 16.0f, delayRackY + postFxRackHeight - 24.0f,
+                           contentWidth - 32.0f, 14.0f },
+                         juce::Justification::centred,
+                         theme::font (theme::Weight::medium, 9.0f, 0.10f),
+                         delayRackColour().withAlpha (s.ampDelayOn ? 0.82f : 0.42f));
+    }
 
     theme::drawText (g, "Amp panel - values are saved with the project and included in undo/redo.",
                      { left, (float) (getHeight() - 40), contentWidth, 18.0f },

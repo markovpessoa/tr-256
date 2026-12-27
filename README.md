@@ -901,18 +901,30 @@ a 1 brilhante; damping do Freeverb), no painel **em cima do master**.
   na mesma cor, sem textos de rodape; cada um tem seu botao **ON/OFF** no canto
   direito do cabecalho (quando desligado o titulo/ponto/contorno ficam
   apagados, o botao mostra `OFF` e os knobs continuam editaveis guardando o
-  valor para quando religar). Todos os controles sao normalizados 0..1,
-  persistidos por canal no `.rec` e entram no undo/redo:
+  valor para quando religar). O rack **DELAY** ganhou tambem o botao **SYNC**
+  (58x22, lilás quando aceso) a esquerda do ON/OFF. Todos os controles sao
+  normalizados 0..1, persistidos por canal no `.rec` e entram no undo/redo:
   - Chorus: `ampChorusOn` (padrao true), `ampChorusRate` (0.0714 ~ 0,45 Hz;
     0.1..5 Hz), `ampChorusDepth` (0.75 = 4,5 ms; 0..6 ms) e `ampChorus`
     (mix, padrao 0.30; 0..1) com delay modulado de base 12 ms, LFO em duas
     fases (90° entre L/R) e mistura `dry*(1-0,35*mix) + wet*0,65*mix`.
   - Delay: `ampDelayOn` (padrao true), `ampDelayTime` (0.2381 ~ 260 ms;
-    60..900 ms, canal direito +60 ms), `ampDelayFeedback` (0.40 = 0,36;
-    0..0,9), `ampDelayTone` (0.5441 ~ 2,8 kHz; 0,8..8 kHz de passa-baixa no
-    caminho de realimentacao; 0 = escuro, 1 = brilhante) e `ampDelay` (mix,
-    padrao 0.20; 0..1) com wet `0,72*mix` somado ao sinal e ecos em L/R com
-    atrasos separados (60/120 ms no minimo, 900/960 ms no maximo).
+    60..900 ms, canal direito +60 ms no modo livre), `ampDelayFeedback` (0.40 =
+    0,36; 0..0,9), `ampDelayTone` (0.5441 ~ 2,8 kHz; 0,8..8 kHz de passa-baixa
+    no caminho de realimentacao; 0 = escuro, 1 = brilhante), `ampDelay` (mix,
+    padrao 0.20; 0..1) e o par de sincronizacao `ampDelaySync` (padrao false) +
+    `ampDelayDivision` (indice 0..7, padrao 3 = 1/8). No modo livre os ecos usam
+    `ampDelayTime` em L/R com +60 ms no direito (60/120 ms no minimo, 900/960
+    ms no maximo). Com **SYNC** aceso o tempo ignora `ampDelayTime` (que fica
+    guardado para quando desligar) e trava no BPM do metronomo global:
+    `60000/BPM * beats`, com os 8 divisores `1/16`, `1/8T`, `1/16D`, `1/8`,
+    `1/4T`, `1/8D`, `1/4` e `1/2`; o knob **TIME** vira seletor de divisao com
+    snap (double-click volta para 1/8), o rack mostra no rodape
+    `SYNC <divisao> - <ms> MS`, o tempo sincronizado usa o mesmo valor em L e R
+    (sem o +60 ms) e mudar o BPM no metronomo atualiza o delay e o texto ao
+    vivo. O `MixdownExporter` recebe o BPM atual para exportar com o mesmo
+    tempo sincronizado; em BPMs extremos o tempo e limitado pelo anel de
+    131.072 amostras.
   Todos os parametros e os enables sao suavizados por bloco para evitar
   cliques (o rack inativo zera sua historia); `reset()` e O(1) (escritas
   validas por contadores) e limpa as caudas em seek/bypass/parada. O
@@ -933,9 +945,10 @@ a 1 brilhante; damping do Freeverb), no painel **em cima do master**.
   `ampPresence` (0.5), `ampMaster` (0.6), `ampCab` (true), `ampBypass`
   (false), `ampInput` (0 = IN1, 1 = IN2), `ampChorusOn` (true), `ampChorus`
   (0.30), `ampChorusRate` (0.0714), `ampChorusDepth` (0.75), `ampDelayOn`
-  (true), `ampDelay` (0.20), `ampDelayTime` (0.2381), `ampDelayFeedback`
-  (0.40) e `ampDelayTone` (0.5441); todos normalizados 0..1 exceto
-  modelo/botoes/entrada/on-off. Alteracoes de modelo, knobs e botoes entram no
+  (true), `ampDelay` (0.20), `ampDelayTime` (0.2381), `ampDelaySync`
+  (false), `ampDelayDivision` (3 = 1/8), `ampDelayFeedback` (0.40) e
+  `ampDelayTone` (0.5441); todos normalizados 0..1 exceto
+  modelo/botoes/entrada/on-off e o indice de divisao 0..7. Alteracoes de modelo, knobs e botoes entram no
   undo/redo junto com os demais parametros da pista (e a troca de fonte
   tambem). As cores seguem o skin ativo e o `colors.json` (F5 recarrega). O
   painel e puramente visual (sem VST/AU/CLAP, IRs, oversampling ou MIDI).
@@ -950,16 +963,18 @@ a 1 brilhante; damping do Freeverb), no painel **em cima do master**.
   - `Pista N camada K.wav` — camadas adicionais (punch ou overdub não
     destrutivo; K = 1, 2, ...; 24-bit estéreo), com sample 0 no offset de
     captura salvo no `.rec`;
-  - `<nome da pasta>.rec` — projeto JSON (formato `SeisProject`, schema 6) com
+  - `<nome da pasta>.rec` — projeto JSON (formato `SeisProject`, schema 7) com
     nome, taxa, parâmetros de todas as pistas (knobs/pan/fader/mute/solo/fonte),
     clipes (`clips`, com `layer` e `sourceStart`), camadas adicionais (`layers`:
     índice, arquivo e `offsetSeconds`), master, reverb, metrônomo e durações.
     Campos opcionais por pista do amp insert: `ampModel` (0=CLEAN, 1=CRUNCH, 2=LEAD, 3=BASS), `ampGain`, `ampBass`, `ampMid`, `ampTreble`, `ampPresence`, `ampMaster`, `ampCab`, `ampBypass`, `ampInput`, `ampChorusOn`, `ampChorus`, `ampChorusRate`, `ampChorusDepth`, `ampDelayOn`, `ampDelay`, `ampDelayTime`, `ampDelayFeedback` e `ampDelayTone`; `inputSource=11` e o insert AMP (WAV cru, amp + racks pos-amp na monitoracao/playback/export).
-    O schema 6 expande a máquina para 12 canais (tracks 1..12); projetos
-    antigos com 6 pistas (schemas 1..5) continuam compatíveis e carregam com
-    os canais 7..12 nos padrões (`Ch 7`..`Ch 12`, `Pista 7.wav`..`Pista 12.wav`,
-    cores 6..11) — sem `layer` = camada 0; sem `sourceStart` =
-    `sourceStart = start`;
+    O schema 6 expande a máquina para 12 canais (tracks 1..12) e o schema 7
+    adiciona o delay sincronizado ao metrônomo (`ampDelaySync`, padrão false, e
+    `ampDelayDivision`, padrão 3 = 1/8; ausentes em projetos antigos caem nesses
+    defaults); projetos antigos com 6 pistas (schemas 1..5) continuam
+    compatíveis e carregam com os canais 7..12 nos padrões (`Ch 7`..`Ch 12`,
+    `Pista 7.wav`..`Pista 12.wav`, cores 6..11) — sem `layer` = camada 0; sem
+    `sourceStart` = `sourceStart = start`;
   - `History/` — persistência do undo/redo do projeto:
     `undo-history.json` (formato `SeisUndoHistory`, schema 1, com `current`,
     `undo` e `redo` — cada passo guarda o `ProjectState` e a lista de snapshots
@@ -1439,13 +1454,17 @@ $cmake = "C:\Program Files\Microsoft Visual Studio\18\Community\Common7\IDE\Comm
   `channelColour` no `.rec`, `[Channel order]` com a identidade `file` do WAV
   base acompanhando a troca de posição e `[12 channels]` validando os dois
   bancos de 6, os padrões `Ch 1`..`Ch 12`/`Pista 1`..`Pista 12`.wav/cores
-  0..11 e a migração de projeto schema 5 com 6 pistas, sem dispositivo de áudio):
+  0..11, a migração de projeto schema 5 com 6 pistas e a seção
+  `[Delay sync settings]` (defaults, round-trip, clamp de `ampDelaySync`/
+  `ampDelayDivision` e mapa BPM->ms), sem dispositivo de áudio):
   `& ".\build\windows-vs2026\bin\Seis.exe" --clips-selftest`
 - Autoteste do simulador de amplificador (gera `amp-selftest.txt` com os
   quatro modelos, bypass, filtro de gabinete, ganho/master/treble/bass, DC, helper de soma mono do insert
   blocker e valores finitos, alem dos racks pos-amp CHORUS/DELAY: mix zero, toggles
   ON/OFF, modulacao/estereo, DEPTH/RATE do chorus, TIME 60..900 ms (L/R +60 ms),
-  FDBK, TONE, ecos em 260/320 ms, reset e mixes padrao, sem dispositivo de audio):
+  FDBK, TONE, ecos em 260/320 ms, sincronizacao do delay ao metronomo
+  (1/8 a 120 BPM = 250 ms em L/R sem +60 ms; 1/4 a 120 BPM = 500 ms; 1/8 a
+  60 BPM = 500 ms), reset e mixes padrao, sem dispositivo de audio):
   `& ".\build\windows-vs2026\bin\Seis.exe" --amp-selftest`
 - Autoteste do afinador (gera `tuner-selftest.txt` com silencio, tons sinteticos
   em 48 e 44,1 kHz, harmonicos, desvio de +17 cents, entrada muito baixa e
@@ -1512,7 +1531,7 @@ $cmake = "C:\Program Files\Microsoft Visual Studio\18\Community\Common7\IDE\Comm
 ```json
 {
   "format": "SeisProject",
-  "schemaVersion": 6,
+  "schemaVersion": 7,
   "name": "Meu Projeto",
   "sampleRate": 44100.0,
   "bitDepth": 24,
@@ -1548,8 +1567,9 @@ $cmake = "C:\Program Files\Microsoft Visual Studio\18\Community\Common7\IDE\Comm
                       "ampChorusOn": true, "ampChorus": 0.30,
                       "ampChorusRate": 0.0714, "ampChorusDepth": 0.75,
                       "ampDelayOn": true, "ampDelay": 0.20,
-                      "ampDelayTime": 0.2381, "ampDelayFeedback": 0.40,
-                      "ampDelayTone": 0.5441 } }
+                      "ampDelayTime": 0.2381,
+                      "ampDelaySync": false, "ampDelayDivision": 3,
+                      "ampDelayFeedback": 0.40, "ampDelayTone": 0.5441 } }
   ]
 }
 ```
@@ -1564,8 +1584,9 @@ processamento por `ampModel` `0`=CLEAN, `1`=CRUNCH, `2`=LEAD, `3`=BASS na
 monitoração, no playback e no export; campos opcionais por pista `ampModel`,
 `ampGain`, `ampBass`, `ampMid`, `ampTreble`, `ampPresence`, `ampMaster`,
 `ampCab`, `ampBypass`, `ampInput`, `ampChorusOn`, `ampChorus`, `ampChorusRate`,
-`ampChorusDepth`, `ampDelayOn`, `ampDelay`, `ampDelayTime`, `ampDelayFeedback`
-e `ampDelayTone`; ausentes em projetos antigos assumem os
+`ampChorusDepth`, `ampDelayOn`, `ampDelay`, `ampDelayTime`, `ampDelaySync`,
+`ampDelayDivision`, `ampDelayFeedback` e `ampDelayTone`; ausentes em
+projetos antigos assumem os
 padrões). Em projetos schema 4, os antigos `inputSource` 11..14 (modelos no
 próprio código da fonte) são convertidos ao abrir para `inputSource = 11` +
 `ampModel = 0..3`. `channelColour` (0..11) escolhe uma das 12 cores predefinidas do
@@ -1632,7 +1653,7 @@ Source/
   MainComponent.h/.cpp               Stage 1820x1080, skin fixo Analog_01 (Light dormente), timer 60 Hz, projeto, autosave, histórico undo/redo (até 50 passos, Ctrl+Z/Ctrl+Y; takes de gravação/overdub e punch com snapshot de áudio base/camadas + clipes/parâmetros/letras/nomes/BPM-volume, preservando SOLO/MUTE/GRAVAR/EQ IN/IN-OUT/PUNCH/GRID/fit e metrônomo on/off; persistido por projeto em `History/undo-history.json` + `History/audio/<hash>.wav`, recarregado ao abrir, gravado no autosave/undo/redo/fim de take/fechamento e podado por hash), biblioteca de projetos (painel lateral, scan de subpastas, criar/trocar/apagar com confirmação e Backups), comandos, atalhos, IN/OUT/PUNCH IN/PUNCH OUT, clipes/Solo (mover, aparar, fatiar, duplicar, deletar)
   AppInfo.h
   Audio/
-    MixSettings.h                    structs normalizados + mapeamentos (trim, fader, dB, Hz...)
+    MixSettings.h                    structs normalizados + mapeamentos (trim, fader, dB, Hz...); divisoes do delay sincronizado (`numDelaySyncDivisions=8`: 1/16, 1/8T, 1/16D, 1/8, 1/4T, 1/8D, 1/4, 1/2; default 3=1/8) e helpers `delaySyncTimeMsFor`/`delaySyncDivisionName`/normalizacao do knob
     Parameters.h                     Parameters/TrackParameters com std::atomic (UI -> áudio)
     MixProcessor.h/.cpp              6 channel strips + reverb + master (EQ, comp, saturação, limiter); pistas AMP passam L/R separados (largura estéreo do chorus/delay pós-amp preservada) mantendo a lei de pan mono
     Metronome.h/.cpp                 metrônomo: agendamento por amostra na linha do tempo + clique sintetizado
@@ -1642,11 +1663,11 @@ Source/
     Tuner.h/.cpp                     detector cromatico do afinador do painel AMP: decimacao boxcar para ~12 kHz + YIN (CMNDF) sobre ~170 ms, faixa ~30..1500 Hz, nota MIDI/cientifica + cents + confianca + RMS; sem estado e sem alocacao no audio
     VirtualPiano.h/.cpp              piano sintetizado embutido (juce::Synthesiser + vozes aditivas, 20 vozes, sustain CC64, fonte PIANO)
     AmpSim.h/.cpp                     simulador de amp insert por pista (4 modelos CLEAN/CRUNCH/LEAD/BASS, drive/saturacao assimetrica, DC blocker, tone stack de 4 bandas, cab HP+LP, bypass/master, processStereoSum L+R->mono; sem alocacao no callback)
-    AmpPostFx.h/.cpp                  dois racks pos-amp em serie e in-place: chorus (enable, rate 0,1..5 Hz, depth 0..6 ms, mix 0..1; delay modulado 12 ms, LFO em 90° L/R) + delay estereo (enable, tempo 60..900 ms com +60 ms no R, feedback 0..0,9, tone 0,8..8 kHz no caminho de feedback, mix 0..1); parametros e enables suavizados por bloco, buffers fixos 8192/131072 por canal, reset O(1), sem alocacao no callback
+    AmpPostFx.h/.cpp                  dois racks pos-amp em serie e in-place: chorus (enable, rate 0,1..5 Hz, depth 0..6 ms, mix 0..1; delay modulado 12 ms, LFO em 90° L/R) + delay estereo (enable, tempo 60..900 ms com +60 ms no R no modo livre; `delaySync` trava no BPM/divisao do metronomo com mesmo tempo em L/R; feedback 0..0,9, tone 0,8..8 kHz no caminho de feedback, mix 0..1); parametros e enables suavizados por bloco, buffers fixos 8192/131072 por canal, reset O(1), sem alocacao no callback
     SampledInstrument.h/.cpp         instrumento sample-based leve (packs SEISPK01 em FLAC: Salamander Grand Piano V3 180 zonas/6 velocidades, Finger Bass YR 12 zonas e bateria Drums 46 amostras/64 zonas/5 packs; amostras em int16; modo melódico com pitch-shift, interpolação cúbica, velocity, sustain CC64 e release; modos drums/hiHat one-shot com round-robin aleatório por camada de velocidade e choke de hi-hat aberto; sem alocação no callback)
-    AudioEngine.h/.cpp               dispositivo (ASIO/WASAPI/DS), callback RT, MIDI In + buffers dos 8 instrumentos (PIANO/S.PIANO/S.BASS/KICK/SNARE/HI-HAT/TOMS/CYMBAL), insert AMP por pista (captura crua + AmpSim + AmpPostFx na monitoracao/playback; modelos CLEAN/CRUNCH/LEAD/BASS), tap de entrada crua para o afinador (`copyLatestTunerInput`, anel de 65.536 amostras/canal, try-lock), camadas por pista (base + punch em WAVs pr?prios), resolu??o da camada mais alta por clipe (mapeamento sourceStart/dura??o incluindo fins de clipe em playback, picos e export, com crossfade de 10 ms nas bordas dos clipes de punch em camadas superiores), transporte, range IN/OUT, punch-in pr?-roll/punch-out por amostra, MONITOR OUT atenuador (m?x. 0 dB) suavizado e com teto -0,1 dBFS s? na sa?da ao vivo, cliques e som de rolo REW/FFW em loop (Som_Rolo.wav externo ou roll.wav embutido), save em thread, snapshots de ?udio (clone/substitui??o de camadas) e grava??o/remo??o de WAVs com backup em Backups para undo/redo; ordem dos canais: `baseFileNames` (identidade `Pista N.wav` viaja com o canal), `set/getTrackBaseFileName`, `swapTrackSlots` (troca audio, camadas, clipes e nome base sob lock, resetando amp/FX) e `reorderTracksByBaseFiles` para undo/redo
-    Exporter.h/.cpp                  MixdownExporter: render offline pelo mesmo MixProcessor (respeita IN/OUT; nao aplica MONITOR OUT; aplica por pista o insert AmpSim + AmpPostFx numa copia antes do MixProcessor, com o WAV cru preservado; fades de 5 ms); StemExporter: 12 stems crus por pista (sem processamento, 24-bit estereo, mesmo comprimento = timeline completa com silencio, escrita em .part e troca atomica no fim)
-    ProjectState.h/.cpp              leitura/escrita do .rec (SeisProject schema 6, trimStart/trimEnd, lyrics como espaço único de letras/anotações e notes legado mesclado ao abrir, clips com layer/sourceStart e layers de punch, channelColour por pista (0..11, padrão = índice da pista), campos do amp (ampModel/ampGain/ampBass/ampMid/ampTreble/ampPresence/ampMaster/ampCab/ampBypass/ampInput/ampChorusOn/ampChorus/ampChorusRate/ampChorusDepth/ampDelayOn/ampDelay/ampDelayTime/ampDelayFeedback/ampDelayTone), parâmetro eqEnabled por pista; compatível com schemas 1..5; nomes padrão de pista `Ch 1`..`Ch 12` para projetos novos e pistas sem nome (projeto antigo de 6 pistas carrega canais 7..12 nos padrões); monitorOut não faz parte do projeto, é preferência global em appData); `file` = identidade do WAV base do canal (acompanha a ordem dos canais sem renomear arquivos)
+    AudioEngine.h/.cpp               dispositivo (ASIO/WASAPI/DS), callback RT, MIDI In + buffers dos 8 instrumentos (PIANO/S.PIANO/S.BASS/KICK/SNARE/HI-HAT/TOMS/CYMBAL), insert AMP por pista (captura crua + AmpSim + AmpPostFx na monitoracao/playback; modelos CLEAN/CRUNCH/LEAD/BASS; BPM do metronomo passado ao delay sincronizado por bloco), tap de entrada crua para o afinador (`copyLatestTunerInput`, anel de 65.536 amostras/canal, try-lock), camadas por pista (base + punch em WAVs pr?prios), resolu??o da camada mais alta por clipe (mapeamento sourceStart/dura??o incluindo fins de clipe em playback, picos e export, com crossfade de 10 ms nas bordas dos clipes de punch em camadas superiores), transporte, range IN/OUT, punch-in pr?-roll/punch-out por amostra, MONITOR OUT atenuador (m?x. 0 dB) suavizado e com teto -0,1 dBFS s? na sa?da ao vivo, cliques e som de rolo REW/FFW em loop (Som_Rolo.wav externo ou roll.wav embutido), save em thread, snapshots de ?udio (clone/substitui??o de camadas) e grava??o/remo??o de WAVs com backup em Backups para undo/redo; ordem dos canais: `baseFileNames` (identidade `Pista N.wav` viaja com o canal), `set/getTrackBaseFileName`, `swapTrackSlots` (troca audio, camadas, clipes e nome base sob lock, resetando amp/FX) e `reorderTracksByBaseFiles` para undo/redo
+    Exporter.h/.cpp                  MixdownExporter: render offline pelo mesmo MixProcessor (respeita IN/OUT; nao aplica MONITOR OUT; aplica por pista o insert AmpSim + AmpPostFx numa copia antes do MixProcessor, recebendo o BPM atual para o delay sincronizado, com o WAV cru preservado; fades de 5 ms); StemExporter: 12 stems crus por pista (sem processamento, 24-bit estereo, mesmo comprimento = timeline completa com silencio, escrita em .part e troca atomica no fim)
+    ProjectState.h/.cpp              leitura/escrita do .rec (SeisProject schema 7, trimStart/trimEnd, lyrics como espaço único de letras/anotações e notes legado mesclado ao abrir, clips com layer/sourceStart e layers de punch, channelColour por pista (0..11, padrão = índice da pista), campos do amp (ampModel/ampGain/ampBass/ampMid/ampTreble/ampPresence/ampMaster/ampCab/ampBypass/ampInput/ampChorusOn/ampChorus/ampChorusRate/ampChorusDepth/ampDelayOn/ampDelay/ampDelayTime/ampDelaySync/ampDelayDivision/ampDelayFeedback/ampDelayTone), parâmetro eqEnabled por pista; compatível com schemas 1..6; nomes padrão de pista `Ch 1`..`Ch 12` para projetos novos e pistas sem nome (projeto antigo de 6 pistas carrega canais 7..12 nos padrões); monitorOut não faz parte do projeto, é preferência global em appData); `file` = identidade do WAV base do canal (acompanha a ordem dos canais sem renomear arquivos)
     Transport.h
   UI/
     Theme.h/.cpp                     paleta escura dos paineis + paleta clara do redesign (metal, tinta, visor laranja) e acentos com contraste em superficie clara; cores mutaveis em runtime e loader de `colors.json` (secoes `colours`/`light`/`dark`, hex `#RGB`/`#RRGGBB`/`#AARRGGBB`) com reset para os padroes e fallback de chaves/arquivo invalido
@@ -1660,7 +1681,7 @@ Source/
     Toolbar.h/.cpp                   barra de comandos sobreposta à top-bar do render (projeto, status, METRÔNOMO + volume + LEDs de tempo + BPM, UNDO/REDO, MONITOR/LYRICS/PROJECT/EXPORT/SETTINGS): botões e pílula de BPM (largura 128 px lógicos) preenchidos em cinza claro com texto cinza escuro e destaque/estado ativo apenas em tons de cinza (contorno escuro espesso, sem cores accent; volume e pontos de batida neutros); SETTINGS é um botão-ícone de engrenagem vetorial e UNDO/REDO são botões-ícone de setas curvas espelhadas (ícones 18x18 em botões de 32 px, sem texto); textos diretos da barra em cinza muito claro no Analog_01 e em grafite no Light; botao **AMP** entre MONITOR e LYRICS abre/fecha o painel AMP (`onAmpToggled`/`setAmpPanelOpen`, aceso quando o painel esta aberto, exclusivo com os demais paineis)
     ProjectsPanel.h/.cpp             painel lateral direito real (441x1080, mesma arte Painel-lateral.png do skin ativo) da biblioteca de projetos com paleta neutra creme/cinza (sem azul): CURRENT PROJECT, caminho da pasta-base, CHANGE FOLDER/REFRESH, lista de projetos clicável com OPEN, RENAME (diálogo com nome atual; renomeia pasta e `.rec` e atualiza o projeto aberto) e DELETE por linha (confirmação move a pasta para Backups; o projeto aberto abre o próximo), campo de nome + NEW PROJECT, status, X (mutuamente exclusivo com LyricsPanel; alterna sem redimensionar a janela)
     LyricsPanel.h/.cpp               painel lateral direito real (441x1080, arte Painel-lateral.png do skin ativo) com um único editor multilinha em creme (sem azul; seleção/foco creme quente) para letras e anotações, contagem de caracteres, X para fechar e salvamento automático no campo `lyrics` do `.rec`
-    AmpPanel.h/.cpp                  painel lateral AMP SIMULATOR (441x1080, arte Painel-lateral, abas compactas CH 1..12 em uma linha em y=94 (24 px de altura, largura distribuída em 385 px), bloco INPUT/CABINET-BYPASS acima do seletor de tipo com rotulos em y=132 e IN1/IN2/CAB/BYPASS em y=148, linha CHANNEL/AMP em y=200, seletor de modelo CLEAN/CRUNCH/LEAD/BASS em y=222, afinador cromatico `AmpTunerDisplay` com nota/cents/agulha e IN1/IN2 em y=268..376, cabecote vetorial em y=390..644 com a mesma largura dos racks (x=34..407, 373 px; grille x=52..389; face de knobs x=46..395, celulas de 58 px) e sem sombra embaixo, knobs GAIN/BASS/MID/TREBLE/PRESENCE/MASTER em y=409, sem textos de aviso abaixo do cabecote, titulo POST-AMP FX em y=654 logo abaixo do amp sem vao vazio, dois racks minimalistas: CHORUS azul (#5b8cff) em y=676..832 (altura 156) com 3 knobs de celula 68 px RATE/DEPTH/MIX e DELAY lilas (#c39bff) em y=844..1000 com 4 knobs TIME/FDBK/TONE/MIX de 42 px, cartoes tingidos com contorno/ponto/titulo na cor do rack e sem texto de rodape, cada rack com botao ON/OFF 58x22 no cabecalho; sem cartao de descricao do modelo; valores por canal no .rec e undo/redo)
+    AmpPanel.h/.cpp                  painel lateral AMP SIMULATOR (441x1080, arte Painel-lateral, abas compactas CH 1..12 em uma linha em y=94 (24 px de altura, largura distribuída em 385 px), bloco INPUT/CABINET-BYPASS acima do seletor de tipo com rotulos em y=132 e IN1/IN2/CAB/BYPASS em y=148, linha CHANNEL/AMP em y=200, seletor de modelo CLEAN/CRUNCH/LEAD/BASS em y=222, afinador cromatico `AmpTunerDisplay` com nota/cents/agulha e IN1/IN2 em y=268..376, cabecote vetorial em y=390..644 com a mesma largura dos racks (x=34..407, 373 px; grille x=52..389; face de knobs x=46..395, celulas de 58 px) e sem sombra embaixo, knobs GAIN/BASS/MID/TREBLE/PRESENCE/MASTER em y=409, sem textos de aviso abaixo do cabecote, titulo POST-AMP FX em y=654 logo abaixo do amp sem vao vazio, dois racks minimalistas: CHORUS azul (#5b8cff) em y=676..832 (altura 156) com 3 knobs de celula 68 px RATE/DEPTH/MIX e DELAY lilas (#c39bff) em y=844..1000 com 4 knobs TIME/FDBK/TONE/MIX de 42 px, cartoes tingidos com contorno/ponto/titulo na cor do rack e sem texto de rodape, cada rack com botao ON/OFF 58x22 no cabecalho e o DELAY com botao SYNC 58x22 ao lado do ON/OFF (knob TIME vira seletor de 8 divisoes com snap quando aceso, double-click volta a 1/8, texto no rodape `SYNC <div> - <ms> MS`); sem cartao de descricao do modelo; valores por canal no .rec e undo/redo)
     LookAndFeel.h/.cpp               cores dos widgets JUCE + popups/menus compactos no tema escuro (Rubik, cartão arredondado, cabeçalhos de seção com ponto, item selecionado com ponto azul, dica à direita)
     ExportPanel.h/.cpp                painel lateral EXPORT (441x1080, arte Painel-lateral): botoes MIX/STEMS, cartao de descricao do formato (STEMS - 12 RAW TRACKS), pasta de destino pre-configurada em <projeto>/mix ou <projeto>/stem, CHOOSE FOLDER (FileChooser nativo de diretorios) e USE DEFAULT, botao EXPORT MIX/EXPORT STEMS, barra de progresso e status; exclusivo com PROJECT/LYRICS/SETTINGS/AMP
     SettingsPanel.h/.cpp              painel lateral SETTINGS (441x1080, arte Painel-lateral, sem seletor de skin): AudioDeviceSelectorComponent (driver/dispositivo/canais/sample rate/buffer) e seletor/status/REFRESH de entrada MIDI (PIANO/S.PIANO/S.BASS/KICK/SNARE/HI-HAT/TOMS/CYMBAL); exclusivo com PROJECT/LYRICS/AMP
@@ -2236,6 +2257,9 @@ todas as pistas → soma no bus master + retorno do reverb (Freeverb com pré-de
 - **Racks pos-amp minimalistas azul/lilás e sem vão depois do amp - ao vivo**: no `AmpPanel`, o título `POST-AMP FX` subiu para y=654 (logo abaixo do cabeçote, cujo corpo termina em y=644) e os dois racks foram redesenhados como cartões minimalistas: **CHORUS** em azul (`theme::colours::blue`, `#5b8cff`) em y=676..832 e **DELAY** em lilás (`#c39bff`) em y=844..1000 (altura 156, células de knob 68 px, knobs em y+69), cada um com fundo levemente tingido, contorno fino, ponto e título na cor do efeito, sem os textos de rodapé (`AFTER AMP...`/`BYPASSED...`), e botões ON/OFF com o accent correspondente; os knobs dos racks passaram a usar o accent do próprio efeito no `refreshThemeColours` (o cabeçote continua com knobs creme). No build Release ao vivo em `Bank12NewTest`: o painel AMP abriu com o vão grande entre o gabinete e o POST-AMP FX eliminado (título e racks imediatamente após o cabeçote, sem sobreposição nem corte), CHORUS azul e DELAY lilás visíveis nos cartões/títulos/bordas/ponteiros, 3 e 4 knobs centralizados e rodapé preservado; clicar em **ON** do CHORUS trocou para `OFF` apagando título/ponto/contorno do cartão azul e o segundo clique religou (`ampChorusOn=true` no `.rec`); `--amp-selftest`, `--tuner-selftest`, `--clips-selftest`, `--drums-selftest` e `--sampled-selftest` passaram (`OVERALL: OK`). README (seção do painel AMP, efeitos pós-amp, tabela de arquivos e este log) atualizado.
 
 - **Amp na mesma largura dos racks e sem sombra embaixo - ao vivo**: no vetor do `AmpPanel::paint`, o cabeçote passou de `x=24, w=393` (24..417) para `x=34, w=373` (34..407), exatamente o mesmo `left=34`/`contentWidth=373` dos cartões CHORUS e DELAY; o grille foi ajustado para `x=52, w=337` (52..389), a face de controle para `x=46, w=349` (46..395) e os seis knobs do cabeçote para células de 58 px começando em x=46,5 (46,5..394,5), mantendo o centro em 220,5; a sombra preta deslocada 4 px para baixo (`fillRoundedRectangle(head.translated(0,4))`) foi removida. No build Release ao vivo (`Bank12NewTest`): o painel AMP abriu com o cabeçote alinhado exatamente às bordas esquerda/direita dos racks azul e lilás, sem sombra sob o gabinete, com grille, logo, knobs e modelo sem corte ou sobreposição; `--amp-selftest`, `--tuner-selftest`, `--clips-selftest`, `--drums-selftest` e `--sampled-selftest` passaram (`OVERALL: OK`). README (painel AMP, tabela de arquivos e este log) atualizado.
+
+
+- **Delay sincronizado ao metrônomo (SYNC) - autotestes e ao vivo**: `TrackSettings`/`TrackParameters` ganharam `ampDelaySync` (padrão false) e `ampDelayDivision` (0..7, padrão 3 = 1/8), persistidos no `.rec` (**schema 7**, campos opcionais; projetos antigos caem em false/3) e incluídos no undo/redo. Em `MixSettings.h` foram definidas as 8 divisões (`1/16`, `1/8T`, `1/16D`, `1/8`, `1/4T`, `1/8D`, `1/4`, `1/2`) e `delaySyncTimeMsFor(division, bpm) = 60000/BPM * beats`. Com sync ligado, `AmpPostFx::process` ignora `ampDelayTime` (preservado para o modo livre), usa o tempo sincronizado **igual em L e R** (sem o +60 ms do modo livre) e suaviza a transição; `ampPostFxSettingsFor(s, metronomeBpm)` recebe o BPM vivo do callback (`AudioEngine`) e do `MixdownExporter::begin` (novo parâmetro de BPM vindo do `MainComponent`), então mudar o BPM atualiza o delay em tempo real e no export. No `AmpPanel`, o rack DELAY ganhou o botão **SYNC** (58x22, lilás quando ativo) à esquerda de ON/OFF; com SYNC aceso o knob TIME vira seletor de divisão com snap (double-click volta para 1/8), o tempo livre fica guardado e o rodapé do rack mostra `SYNC <divisão> - <ms> MS` (atualizado ao arrastar o knob e ao mudar o BPM; `metronomeBpmChanged` repinta o painel). `--amp-selftest` passou (`OVERALL: OK`) com novos checks: `delay SYNC locks 1/8 to 250 ms L/R at 120 BPM` (250 ms L/R=0,288/0,288, 310 ms R=0,0000), `delay SYNC quarter at 120 BPM = 500 ms and 1/8 at 60 BPM = 500 ms` (L/R=0,288/0,288 nos dois casos) e o helper de mapeamento (1/8@120=250,00; 1/4@120=500,00; 1/8@60=500,00); `--clips-selftest` passou (`OVERALL: OK`) com a nova seção `[Delay sync settings]` (defaults, round-trip JSON, clamp 99→7, legado schema 5→false/3 e mapa BPM->ms). No build Release ao vivo em `Bank12NewTest`: o painel AMP mostrou o botão SYNC neutro ao lado do ON/OFF; clicar em SYNC o acendeu em lilás, exibiu `SYNC 1/8 - 250 MS` e gravou `ampDelaySync=true`, `ampDelayDivision=3` mantendo `ampDelayTime=0,238095`; arrastar o knob TIME trocou a divisão (3↔4) e o texto acompanhou (`SYNC 1/4T - 333 MS` reapareceu ao reabrir o projeto com a divisão 4 salva; arrastar para baixo voltou `SYNC 1/8 - 250 MS`); clicar no **+** do BPM (120→121) mudou o texto para `SYNC 1/8 - 248 MS` e gravou `bpm=121` no `.rec`; clicar em SYNC novamente desligou (`ampDelaySync=false`, texto de sync sumiu, `ampDelayTime=0,238095` preservado). `--tuner-selftest`, `--drums-selftest` e `--sampled-selftest` também passaram (`OVERALL: OK`). README (efeitos pós-amp, parâmetros do amp, projeto/schema 7, autotestes, exemplo JSON e tabela de arquivos) atualizado.
 
 ## Limitações conhecidas / ideias futuras
 - O simulador de amplificador (`AMP`) é um **insert por canal** minimalista e

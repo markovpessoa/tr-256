@@ -50,6 +50,8 @@ struct TrackParameters
     std::atomic<bool>  ampDelayOn       { true };
     std::atomic<float> ampDelay         { 0.20f };
     std::atomic<float> ampDelayTime     { 0.23809524f };
+    std::atomic<bool>  ampDelaySync     { false };
+    std::atomic<int>   ampDelayDivision { defaultAmpDelayDivision };
     std::atomic<float> ampDelayFeedback { 0.40f };
     std::atomic<float> ampDelayTone     { 0.54406804f };
 
@@ -88,6 +90,8 @@ struct TrackParameters
         s.ampDelayOn       = ampDelayOn.load (std::memory_order_relaxed);
         s.ampDelay         = ampDelay.load (std::memory_order_relaxed);
         s.ampDelayTime     = ampDelayTime.load (std::memory_order_relaxed);
+        s.ampDelaySync     = ampDelaySync.load (std::memory_order_relaxed);
+        s.ampDelayDivision = ampDelayDivision.load (std::memory_order_relaxed);
         s.ampDelayFeedback = ampDelayFeedback.load (std::memory_order_relaxed);
         s.ampDelayTone     = ampDelayTone.load (std::memory_order_relaxed);
         s.clampToRanges();
@@ -130,6 +134,8 @@ struct TrackParameters
         ampDelayOn.store (s.ampDelayOn, std::memory_order_relaxed);
         ampDelay.store (s.ampDelay, std::memory_order_relaxed);
         ampDelayTime.store (s.ampDelayTime, std::memory_order_relaxed);
+        ampDelaySync.store (s.ampDelaySync, std::memory_order_relaxed);
+        ampDelayDivision.store (s.ampDelayDivision, std::memory_order_relaxed);
         ampDelayFeedback.store (s.ampDelayFeedback, std::memory_order_relaxed);
         ampDelayTone.store (s.ampDelayTone, std::memory_order_relaxed);
     }

@@ -77,6 +77,7 @@ private:
     Knob delayMixKnob;
     MarkerButton chorusOnButton;
     MarkerButton delayOnButton;
+    MarkerButton delaySyncButton;
 
     MarkerButton in1Button;
     MarkerButton in2Button;

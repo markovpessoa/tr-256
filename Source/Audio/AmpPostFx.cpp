@@ -3,17 +3,14 @@
 #include <algorithm>
 #include <cmath>
 
+#include "MixSettings.h"
+
 namespace seis
 {
 
 namespace
 {
     constexpr float pi = 3.14159265358979323846f;
-
-    inline float clamp01 (float v) noexcept
-    {
-        return v < 0.0f ? 0.0f : (v > 1.0f ? 1.0f : v);
-    }
 
     inline float rampValue (float start, float step, int sampleIndex) noexcept
     {
@@ -113,13 +110,17 @@ void AmpPostFx::process (const AmpPostFxSettings& settings,
     }
 
     // Delay buffers are fixed-size: keep the requested time inside the ring
-    // (only matters at very high sample rates such as 192 kHz).
+    // (only matters at very high sample rates such as 192 kHz). Synced mode
+    // drops the +60 ms right offset so both channels lock to the metronome.
+    const float rightExtraMs = settings.delaySync ? 0.0f : delayRightExtraMs;
     const float bufferMaxMs = (float) ((double) (delayBufferSize - 16) * 1000.0 / sampleRate);
-    const float maxBaseTimeMs = std::max (delayMinMs, std::min (delayMaxMs,
-                                                               bufferMaxMs - delayRightExtraMs));
+    const float maxBaseTimeMs = std::max (delayMinMs, bufferMaxMs - rightExtraMs);
     const float targetRateHz = chorusRateHz (settings.chorusRate);
     const float targetDepthMs = chorusDepthMs (settings.chorusDepth);
-    const float targetTimeMs = std::clamp (delayTimeMs (settings.delayTime),
+    const float requestedTimeMs = settings.delaySync
+                                      ? delaySyncTimeMsFor (settings.delayDivision, settings.delayBpm)
+                                      : delayTimeMs (settings.delayTime);
+    const float targetTimeMs = std::clamp (requestedTimeMs,
                                            delayMinMs, maxBaseTimeMs);
     const float targetFeedback = delayFeedbackGain (settings.delayFeedback);
     const float targetToneHz = delayToneHz (settings.delayTone);
@@ -152,7 +153,7 @@ void AmpPostFx::process (const AmpPostFxSettings& settings,
         std::min (chorusDepthMaxMs * 0.001f * sr,
                   (float) (chorusBufferSize - 128) - chorusBaseSamples));
     const float delayMaxSamples = (float) (delayBufferSize - 8);
-    const float rightExtraSamples = delayRightExtraMs * 0.001f * sr;
+    const float rightExtraSamples = rightExtraMs * 0.001f * sr;
     const bool chorusWasActive = chorusMixCurrent > 1.0e-5f;
     const bool delayWasActive = delayMixCurrent > 1.0e-5f;
 

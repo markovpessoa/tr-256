@@ -29,6 +29,10 @@ public:
 
     void setValue (float newValue, bool notify = false);
     float getValue() const noexcept { return value; }
+    void setDefaultValue (float newDefault) noexcept
+    {
+        defaultValue = juce::jlimit (0.0f, 1.0f, newDefault);
+    }
     void setAccentColour (juce::Colour newAccent) { accent = newAccent; repaint(); }
 
     float getPreferredWidth() const noexcept { return preferredWidth; }

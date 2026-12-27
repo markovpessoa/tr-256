@@ -31,7 +31,8 @@ MixdownExporter::~MixdownExporter()
 
 bool MixdownExporter::begin (AudioEngine& engineToUse, const MixSnapshot& newSnapshot,
                              const juce::File& destination,
-                             double rangeStartSeconds, double rangeEndSeconds)
+                             double rangeStartSeconds, double rangeEndSeconds,
+                             float metronomeBpmToUse)
 {
     if (isThreadRunning() || exporting.load (std::memory_order_relaxed))
         return false;
@@ -42,6 +43,7 @@ bool MixdownExporter::begin (AudioEngine& engineToUse, const MixSnapshot& newSna
     destinationFile = destination;
     const double projectTimeline = engineToUse.getTimelineLengthSeconds();
     sampleRate = engineToUse.getSampleRate();
+    metronomeBpm = juce::jlimit (30.0f, 300.0f, metronomeBpmToUse);
 
     if (projectTimeline <= 0.0 || sampleRate <= 1000.0)
         return false;
@@ -182,7 +184,7 @@ void MixdownExporter::run()
                     s.ampPresence, s.ampMaster,
                     srcL[t], srcR[t], srcL[t], srcR[t], ampMono, count);
 
-                (*ampPostFx)[(size_t) t].process (ampPostFxSettingsFor (s),
+                (*ampPostFx)[(size_t) t].process (ampPostFxSettingsFor (s, metronomeBpm),
                                                    srcL[t], srcR[t], count);
             }
         }

@@ -79,6 +79,8 @@ namespace
         o->setProperty ("ampDelayOn", s.ampDelayOn);
         o->setProperty ("ampDelay", s.ampDelay);
         o->setProperty ("ampDelayTime", s.ampDelayTime);
+        o->setProperty ("ampDelaySync", s.ampDelaySync);
+        o->setProperty ("ampDelayDivision", s.ampDelayDivision);
         o->setProperty ("ampDelayFeedback", s.ampDelayFeedback);
         o->setProperty ("ampDelayTone", s.ampDelayTone);
         return result;
@@ -128,6 +130,8 @@ namespace
         s.ampDelayOn       = readBool (o, "ampDelayOn", s.ampDelayOn);
         s.ampDelay         = readFloat (o, "ampDelay", s.ampDelay);
         s.ampDelayTime     = readFloat (o, "ampDelayTime", s.ampDelayTime);
+        s.ampDelaySync     = readBool (o, "ampDelaySync", s.ampDelaySync);
+        s.ampDelayDivision = (int) readNumber (o, "ampDelayDivision", s.ampDelayDivision);
         s.ampDelayFeedback = readFloat (o, "ampDelayFeedback", s.ampDelayFeedback);
         s.ampDelayTone     = readFloat (o, "ampDelayTone", s.ampDelayTone);
         s.armed = false;
