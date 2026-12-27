@@ -660,10 +660,11 @@ void AmpPanel::resized()
             juce::roundToInt (modelStartX + (float) model * (modelW + modelGap)),
             222, (int) modelW, 28);
 
-    // Six knobs on the amp head control panel, centred horizontally.
-    const float knobW = 60.0f;
+    // Six knobs on the amp head control panel, centred horizontally inside the
+    // same 373 px width as the post-amp racks.
+    const float knobW = 58.0f;
     const float knobH = 58.0f;
-    const float knobStartX = (441.0f - 6.0f * knobW) * 0.5f;
+    const float knobStartX = 34.0f + (373.0f - 6.0f * knobW) * 0.5f;
     const float knobY = 329.0f + ampHeadShift;
     Knob* knobs[] = { &gainKnob, &bassKnob, &midKnob, &trebleKnob, &presenceKnob, &masterKnob };
 
@@ -769,14 +770,14 @@ void AmpPanel::paint (juce::Graphics& g)
     juce::Graphics::ScopedSaveState headState (g);
     g.addTransform (juce::AffineTransform::translation (0.0f, ampHeadShift));
 
-    const juce::Rectangle<float> head (24.0f, 310.0f, 393.0f, 254.0f);
+    // Matches the 373 px width and x=34 of the CHORUS/DELAY racks; no shadow
+    // under the cabinet.
+    const juce::Rectangle<float> head (34.0f, 310.0f, 373.0f, 254.0f);
     const auto gold = juce::Colour (0xffc9a86a);
     const auto tolex = juce::Colour (0xff171514);
     const auto grilleDark = juce::Colour (0xff211c17);
 
-    // Cabinet shell with soft shadow.
-    g.setColour (juce::Colours::black.withAlpha (0.45f));
-    g.fillRoundedRectangle (head.translated (0.0f, 4.0f), 12.0f);
+    // Cabinet shell.
     g.setColour (tolex);
     g.fillRoundedRectangle (head, 12.0f);
     g.setColour (gold.withAlpha (0.32f));
@@ -788,7 +789,7 @@ void AmpPanel::paint (juce::Graphics& g)
 
     // Control panel face (dark brushed metal behind the six knobs), compact
     // below the captions so the controls sit visually centred.
-    const juce::Rectangle<float> controlFace (36.0f, 320.0f, 369.0f, 78.0f);
+    const juce::Rectangle<float> controlFace (46.0f, 320.0f, 349.0f, 78.0f);
     juce::ColourGradient faceGrad (juce::Colour (0xff302c28), controlFace.getX(), controlFace.getY(),
                                    juce::Colour (0xff1c1a18), controlFace.getX(), controlFace.getBottom(), false);
     g.setGradientFill (faceGrad);
@@ -801,7 +802,7 @@ void AmpPanel::paint (juce::Graphics& g)
                 controlFace.getWidth() - 20.0f, 1.0f);
 
     // Speaker grille cloth with woven cross-hatch (shorter cabinet).
-    const juce::Rectangle<float> grille (42.0f, 414.0f, 357.0f, 132.0f);
+    const juce::Rectangle<float> grille (52.0f, 414.0f, 337.0f, 132.0f);
     g.setColour (grilleDark);
     g.fillRoundedRectangle (grille, 5.0f);
 
