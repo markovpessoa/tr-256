@@ -327,8 +327,8 @@ void ToolbarButton::paint (juce::Graphics& g)
     const bool down = pressed && isEnabled();
     const bool accentActive = toggled && ! toggledAccent.isTransparent();
 
-    // Toggled buttons use neutral gray highlight (or the opt-in
-    // low-saturation blue fill for selected toggles); hover/pressed match.
+    // Toggled command buttons use the low-saturation blue fill accent; hover
+    // and pressed states use matching lighter/darker blue fills.
     const auto fill = accentActive ? (down ? toolbarStyle::toggledAccentDown
                                               : (hovered ? toolbarStyle::toggledAccentHover
                                                          : toolbarStyle::toggledAccent))
@@ -675,8 +675,10 @@ Toolbar::Toolbar()
             onMetronomeVolumeChanged (v);
     };
 
-    monitorButton.setToggledAccentColour (toolbarStyle::toggledAccent);
-    metronomeButton.setToggledAccentColour (toolbarStyle::toggledAccent);
+    for (auto* b : { &monitorButton, &metronomeButton, &projectButton, &lyricsButton,
+                     &ampButton, &exportButton, &settingsButton })
+        b->setToggledAccentColour (toolbarStyle::toggledAccent);
+
     monitorButton.setToggled (true);
 
     monitorButton.onClick = [this]
