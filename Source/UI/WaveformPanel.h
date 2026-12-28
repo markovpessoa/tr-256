@@ -60,8 +60,9 @@ class WaveformPanel final : public juce::Component,
                             public juce::SettableTooltipClient
 {
 public:
-    /** One soloed track's clip overlay lane. Each distinct clip layer is drawn
-        as a stacked sub-row, top layer first (highest layer on the top row). */
+    /** One soloed track's clip overlay lane. It is drawn as a single row with
+        the effective (top-layer) clip segments; clips hidden under a higher
+        layer take are not stacked as separate rows. */
     struct ClipLane
     {
         int trackIndex { -1 };
@@ -200,7 +201,20 @@ private:
     bool findClipEdgeAt (juce::Point<float> position, int& laneIndex, int& clipIndex,
                          bool& leftEdge) const;
     bool findClipAt (juce::Point<float> position, int& laneIndex, int& clipIndex) const;
-    juce::Rectangle<float> clipRectFor (int laneIndex, int clipIndex, bool applyDrag) const;
+
+    struct VisibleClipSegment
+    {
+        int clipIndex { -1 };
+        double startSeconds { 0.0 };
+        double endSeconds { 0.0 };
+    };
+
+    /** Resolves the layered clips of one soloed track into the time segments
+        that are actually heard/exported (highest layer wins); lower-layer
+        clips hidden under a top take are not shown. */
+    std::vector<VisibleClipSegment> visibleClipSegments (int laneIndex) const;
+    juce::Rectangle<float> clipRectForSpan (int laneIndex, double startSeconds,
+                                            double endSeconds) const;
     void drawClipLanes (juce::Graphics& g, float waveX, float waveW) const;
     double clipTimeFromX (float x) const noexcept;
     double barGridSeconds() const noexcept;

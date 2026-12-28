@@ -287,6 +287,40 @@ int duplicateClip (std::vector<TrackClip>& clips, int clipIndex, double gridSeco
     return -1;
 }
 
+void splitClipsAtTime (std::vector<TrackClip>& clips, double seconds)
+{
+    if (! std::isfinite (seconds))
+        return;
+
+    std::vector<TrackClip> split;
+    split.reserve (clips.size() * 2);
+    bool changed = false;
+
+    for (auto clip : clips)
+    {
+        if (seconds > clip.startSeconds + epsilon && seconds < clip.endSeconds - epsilon)
+        {
+            TrackClip right = clip;
+            clip.endSeconds = seconds;
+            right.startSeconds = seconds;
+            right.sourceStartSeconds = clip.sourceStartSeconds + (seconds - clip.startSeconds);
+            split.push_back (clip);
+            split.push_back (right);
+            changed = true;
+        }
+        else
+        {
+            split.push_back (clip);
+        }
+    }
+
+    if (changed)
+    {
+        clips.swap (split);
+        sortClips (clips);
+    }
+}
+
 void sortClips (std::vector<TrackClip>& clips)
 {
     std::sort (clips.begin(), clips.end(), clipLess);

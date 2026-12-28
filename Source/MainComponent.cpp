@@ -1883,11 +1883,15 @@ void MainComponent::handleRecordingFinished()
                 const int layer = engine.getRecordingLayerIndex (t);
 
                 // Totally non-destructive: existing clips/layers stay intact
-                // (no trim/split/overwrite). Punch and REC over existing
-                // content put the new clip on a new top layer; base layer 0 is
-                // used only for a take on a truly empty track. The new clip
-                // makes this take the audible top layer until trimmed/deleted,
-                // which reveals the layer underneath.
+                // (no WAV overwritten). The new take goes on a new top layer
+                // (base layer 0 only on an empty track) and replaces the
+                // captured arranger segment; split the existing clips at the
+                // replacement boundaries so the clip lane shows left / new /
+                // right pieces without stacked rows. The hidden lower pieces
+                // remain stored (revealed if the take is trimmed/deleted) and
+                // keep the 10 ms crossfade source at both edges.
+                clipedit::splitClipsAtTime (clips, captureStart);
+                clipedit::splitClipsAtTime (clips, captureEnd);
                 clips.emplace_back (captureStart, captureEnd, layer);
                 std::sort (clips.begin(), clips.end(), clipLess);
 

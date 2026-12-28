@@ -504,27 +504,31 @@ a 1 brilhante; damping do Freeverb), no painel **em cima do master**.
 
 - Cada gravação/overdub concluído em uma pista armada gera um **clipe** próprio
   correspondente ao trecho efetivamente capturado (sem o pré-roll do punch-in e
-  terminando exatamente no punch-out, quando houver). No **punch em camadas**, o
-  clipe novo pertence à camada nova (a de cima) e os clipes das camadas
-  inferiores continuam existindo, podendo se sobrepor no tempo; em cada
-  instante só a **camada mais alta** cujo clipe cobre aquele ponto é tocada e
-  exportada — as camadas **não são somadas** fora das bordas do punch, onde há
-  um crossfade curto de 10 ms com o áudio resolvido das camadas de baixo (ver
-  a seção de gravação/punch). No **REC normal** (sem punch) sobre uma pista que
-  já tem gravação, camadas ou clipes, a take também é **totalmente não
-  destrutiva**: ela vira uma nova camada superior (novo `Pista N camada K.wav`),
-  sem aparar, dividir nem sobrescrever os clipes/WAVs existentes; só uma pista
-  completamente vazia grava na camada base (0). Nos dois casos o clipe novo
-  cobre o trecho capturado e fica por cima até ser aparado/deletado, revelando
-  a camada de baixo.
+  terminando exatamente no punch-out, quando houver). O take novo é gravado em
+  uma **nova camada superior** (WAV próprio `Pista N camada K.wav`), mas os
+  takes **não são empilhados visualmente**: ao finalizar, os clipes existentes
+  de todas as camadas são divididos nos limites do trecho capturado
+  (`splitClipsAtTime`, gerando peças esquerda/meio/direita) e o novo clipe cobre
+  exatamente o trecho. Na prática a nova gravação **substitui o trecho gravado**
+  na linha do tempo de forma **não destrutiva**: os WAVs antigos não são
+  alterados, o áudio anterior continua guardado na camada de baixo (o pedaço do
+  meio fica oculto sob a take; esquerda/direita continuam visíveis) e, se a take
+  nova for aparada ou deletada, o áudio antigo é revelado. Em cada instante só a
+  **camada mais alta** cujo clipe cobre aquele ponto é tocada/exportada — as
+  camadas **não são somadas** — com **crossfade de 10 ms** (smoothstep) nas
+  bordas do clipe novo sobre o áudio antigo do pedaço oculto. Só uma pista
+  completamente vazia grava na camada base (0).
 - Pressionar o botão **S** (**SOLO**) de uma pista ativa o **modo de clipes** no
   visor de waveform: os clipes da(s) pista(s) em solo aparecem como
   **retângulos de cantos arredondados** na posição temporal exata (preenchimento
-  translúcido + contorno na cor da pista e nome da pista + camada `L1`/`L2`/...
-  quando há mais de uma camada). Cada camada distinta da pista vira uma **linha
-  empilhada**, com a camada mais alta (punch mais recente) na linha de cima e a
-  base (L1) embaixo. Se mais de uma pista estiver em solo, as pistas aparecem
-  em faixas empilhadas no visor. Desligar o solo remove a visualização de
+  translúcido + contorno na cor da pista e nome da pista), em **uma única linha
+  por pista** — sem linhas empilhadas por take/camada e sem rótulos `L1`/`L2`.
+  A linha mostra apenas os trechos efetivamente ouvidos/exportados, resolvidos
+  pela camada mais alta (`visibleClipSegments`): depois de um overdub aparecem
+  lado a lado a peça antiga da esquerda, o clipe novo no lugar do trecho
+  substituído e a peça antiga da direita. Se mais de uma pista estiver em solo,
+  as pistas continuam em faixas empilhadas no visor (uma linha por pista).
+  Desligar o solo remove a visualização de
   clipes e desabilita o knob de zoom vertical da waveform (ao lado do GRID),
   mantendo o valor salvo; com alguma pista em Solo o knob fica ativo e
   amplia/reduz apenas visualmente o envelope sem alterar os clipes editáveis.
@@ -534,10 +538,11 @@ a 1 brilhante; damping do Freeverb), no painel **em cima do master**.
   limite original do clipe (duração mínima de ~20 ms). A edição é **não
   destrutiva**: o áudio de cada camada permanece no seu buffer/arquivo e apenas
   os limites do clipe controlam onde aquela camada está ativa (o que toca,
-  exporta e aparece nos picos); nenhum WAV é alterado ao editar clipes. No
-  punch em camadas, **encolher o clipe da camada de cima descobre a camada de
-  baixo** no trecho retirado (que volta a ser ouvida) e arrastá-lo de volta
-  cobre a de baixo outra vez. Os limites atuais, o intervalo original
+  exporta e aparece nos picos); nenhum WAV é alterado ao editar clipes.
+  **Encolher ou deletar o clipe novo descobre o áudio antigo** guardado na
+  camada de baixo (inclusive o pedaço oculto sob a take) e arrastá-lo de volta
+  cobre o de baixo outra vez; as peças esquerda/meio/direita da camada antiga
+  continuam alinhadas para essa revelação. Os limites atuais, o intervalo original
   (`fullStart`/`fullEnd`), a origem do áudio (`sourceStart`), a camada
   (`layer`) e o ganho do clipe (`gainDb`) ficam no `.rec`
   (`"clips": [{"start":..., "end":..., "fullStart":..., "fullEnd":..., "sourceStart":..., "layer":..., "gainDb":...}]`,
@@ -548,8 +553,9 @@ a 1 brilhante; damping do Freeverb), no painel **em cima do master**.
   do tempo global acompanha a maior duração de áudio ou o maior fim de clipe
   (duplicatas podem estendê-la); sem nenhum clipe cobrindo um trecho, ele fica
   em silêncio (um clipe não ultrapassa seu intervalo original; takes
-  posteriores em pista com conteúdo vão para novas camadas, sem sobrescrever
-  as anteriores).
+  posteriores em pista com conteúdo viram novas camadas e substituem o trecho
+  na linha do tempo, sem sobrescrever WAVs nem apagar o áudio anterior, que
+  fica guardado oculto).
 - **Clip gain (Ctrl + mouse sobre o clipe)**: no modo de clipes (Solo), mantenha
   **Ctrl** pressionado e passe o mouse sobre um clipe para aparecer a **linha
   horizontal de clip gain** (creme sobre a waveform escura, com alça central e
@@ -677,17 +683,23 @@ a 1 brilhante; damping do Freeverb), no painel **em cima do master**.
   pistas **armadas** gravam ao vivo a partir do playhead e as **demais tocam**
   suas faixas já gravadas através de suas cadeias — dá para gravar uma pista
   ouvindo as outras. Se a pista armada já tiver conteúdo, a take vai para uma
-  nova camada superior; só uma pista vazia grava na camada base.
-- **REC normal (sem punch armado)** em pista com conteúdo é **não destrutivo**:
-  se a pista já tem qualquer áudio, camada ou clipe, a take vai para uma
-  **nova camada superior** (`Pista N camada K.wav`, com offset no playhead), os
-  clipes/WAVs existentes (base e camadas anteriores) não são alterados,
-  aparados nem divididos. O novo clipe cobre o trecho capturado e é a camada
-  ouvida ali; aparar/deletar o clipe revela o áudio anterior. Só uma pista
+  nova camada superior e **substitui o trecho gravado** na linha do tempo; só
+  uma pista vazia grava na camada base.
+- **REC normal (sem punch armado)** em pista com conteúdo é **não destrutivo e
+  substitui o trecho**: a take vai para uma **nova camada superior**
+  (`Pista N camada K.wav`, com offset no playhead) e os WAVs existentes (base e
+  camadas anteriores) não são alterados nem sobrescritos; ao finalizar, os
+  clipes existentes são divididos nos limites do trecho capturado
+  (`splitClipsAtTime`: esquerda, meio e direita — o meio fica oculto sob a
+  take) e o novo clipe cobre exatamente o trecho capturado. A camada mais alta
+  passa a ser a ouvida/exportada ali, com **crossfade de 10 ms** nas bordas
+  sobre o áudio antigo; aparar/deletar o clipe novo revela o áudio anterior
+  guardado. A linha de clipes no Solo mostra o resultado em **uma única linha**
+  (peça antiga | take nova | peça antiga), sem takes empilhados. Só uma pista
   **completamente vazia** grava na camada base `Pista N.wav` (camada 0). A take
-  entra no undo/redo: desfazer remove a nova camada/clipe (ou a base numa pista
-  vazia) e refazer restaura; camadas inalteradas não são regravadas nem geram
-  backup.
+  entra no undo/redo: desfazer restaura os clipes originais anteriores à
+  divisão e remove a nova camada/clipe (ou a base numa pista vazia) e refazer
+  reaplica; camadas inalteradas não são regravadas nem geram backup.
 - **Parar a gravação sem parar o playback (punch-out pelo REC)**: com o
   transporte em REC, pressionar **REC** (o botão de transporte, a tecla `R` ou
   `Espaço`) finaliza a captura e a take (clipe/camada, histórico undo/redo e
@@ -699,7 +711,9 @@ a 1 brilhante; damping do Freeverb), no painel **em cima do master**.
   com **PUNCH IN** e/ou **PUNCH OUT** armados, cada pista armada grava em uma
   **nova camada superior** (arquivo próprio `Pista N camada K.wav`, com offset
   do início da captura), mesmo numa pista vazia. As camadas de baixo (base e
-  punches/overdubs anteriores) não são modificadas nem somadas. O som que se
+  punches/overdubs anteriores) não são modificadas nem somadas; os clipes
+  existentes também são divididos nos limites do trecho para o take substituir
+  o segmento na linha única (sem empilhar takes). O som que se
   ouve e exporta em cada instante é
   sempre o da **camada mais alta** cujo clipe cobre aquele ponto: no trecho
   capturado, o novo clipe da camada nova substitui a audição das camadas de
@@ -1665,15 +1679,17 @@ $cmake = "C:\Program Files\Microsoft Visual Studio\18\Community\Common7\IDE\Comm
 4. Para overdub: deixe a pista armada e pressione **PLAY** (ou `R` a partir
    da posição desejada). As outras pistas tocam e a pista armada grava ao vivo
    no ponto do playhead. Use o clique na waveform ou REW/FFW para posicionar.
-   Se a pista já tiver gravação, o **REC sem punch** também é não destrutivo:
-   a take vai para uma nova camada de cima (a base e as camadas anteriores
-   ficam intactas); só uma pista vazia grava na camada base. Para um **punch
-   com pontos definidos**, arme **PUNCH IN** e **PUNCH OUT** (ou só um deles),
-   deixe a pista armada e pressione **REC**: a nova take vai para uma camada de
-   cima, que é a ouvida/exportada no trecho; a camada de baixo continua
-   guardada. Ative **SOLO** na pista para ver as camadas como linhas
-   empilhadas (`L2` em cima, `L1` embaixo) e arraste/delete o clipe de cima
-   para revelar a de baixo.
+   Se a pista já tiver gravação, o **REC sem punch** também é não destrutivo e
+   **substitui o trecho gravado**: a take vai para uma nova camada superior
+   (a base e as camadas anteriores não são sobrescritas), os clipes antigos são
+   divididos nos limites do trecho e o novo clipe cobre o meio com crossfade de
+   10 ms, mantendo o áudio antigo guardado embaixo; só uma pista vazia grava na
+   camada base. Para um **punch com pontos definidos**, arme **PUNCH IN** e
+   **PUNCH OUT** (ou só um deles), deixe a pista armada e pressione **REC**: a
+   nova take vai para uma camada de cima e substitui o segmento capturado, com
+   o áudio antigo guardado embaixo. Ative **SOLO** na pista para ver os clipes
+   em uma única linha (peças antigas + take nova no lugar do trecho, sem takes
+   empilhados); arraste ou delete o clipe novo para revelar o áudio antigo.
 5. Ajuste a mixagem pelos knobs/faders; tudo é aplicado ao vivo e salvo no
    `.rec`. **MUDO**/**SOLO** ajudam a isolar pistas.
 6. **EXPORTAR** gera `Mix/<projeto> (mix).wav`. Para apagar/importar áudio de uma
@@ -1807,7 +1823,7 @@ preview.png                          prévia renderizada do skin Light
 preview-Analog_01.png                prévia renderizada do skin Analog_01
 Source/
   Main.cpp                           JUCEApplication, janela com proporção travada, --render-preview, --skin (compat; sempre Analog_01), --metronome-selftest, --piano-selftest, --sampled-selftest, --drums-selftest, --clips-selftest, --amp-selftest, --tuner-selftest
-  MainComponent.h/.cpp               Stage 1820x1080, skin fixo Analog_01 (Light dormente), timer 60 Hz, projeto, autosave, histórico undo/redo (até 50 passos, Ctrl+Z/Ctrl+Y; takes de gravação/overdub e punch com snapshot de áudio base/camadas + clipes/parâmetros/letras/nomes/BPM-volume, preservando SOLO/MUTE/GRAVAR/EQ IN/IN-OUT/PUNCH/GRID/fit e metrônomo on/off; persistido por projeto em `History/undo-history.json` + `History/audio/<hash>.wav`, recarregado ao abrir, gravado no autosave/undo/redo/fim de take/fechamento e podado por hash), biblioteca de projetos (painel lateral, scan de subpastas, criar/trocar/apagar com confirmação e Backups, templates em `<pasta-base>/Templates/*.rectpl` com SAVE/DELETE e criação de projeto a partir do template selecionado), comandos, atalhos (incluindo `;` para `[--]` e `/` para GRID), REC durante gravação finaliza a take e continua em PLAY (`finishRecordingKeepPlaying`; STOP/Esc continuam parando), IN/OUT/PUNCH IN/PUNCH OUT, clipes/Solo (mover, aparar, fatiar, duplicar, deletar, clip gain por Ctrl+arraste com preview ao vivo e commit undo/redo via `handleClipGainChanging`/`handleClipGainChanged`)
+  MainComponent.h/.cpp               Stage 1820x1080, skin fixo Analog_01 (Light dormente), timer 60 Hz, projeto, autosave, histórico undo/redo (até 50 passos, Ctrl+Z/Ctrl+Y; takes de gravação/overdub e punch com snapshot de áudio base/camadas + clipes/parâmetros/letras/nomes/BPM-volume, preservando SOLO/MUTE/GRAVAR/EQ IN/IN-OUT/PUNCH/GRID/fit e metrônomo on/off; persistido por projeto em `History/undo-history.json` + `History/audio/<hash>.wav`, recarregado ao abrir, gravado no autosave/undo/redo/fim de take/fechamento e podado por hash), biblioteca de projetos (painel lateral, scan de subpastas, criar/trocar/apagar com confirmação e Backups, templates em `<pasta-base>/Templates/*.rectpl` com SAVE/DELETE e criação de projeto a partir do template selecionado), comandos, atalhos (incluindo `;` para `[--]` e `/` para GRID), REC durante gravação finaliza a take e continua em PLAY (`finishRecordingKeepPlaying`; STOP/Esc continuam parando), ao finalizar take chama `splitClipsAtTime` nos limites capturados antes de adicionar o clipe novo (substituição não destrutiva em linha única, peças esquerda/meio/direita), IN/OUT/PUNCH IN/PUNCH OUT, clipes/Solo (mover, aparar, fatiar, duplicar, deletar, clip gain por Ctrl+arraste com preview ao vivo e commit undo/redo via `handleClipGainChanging`/`handleClipGainChanged`)
   AppInfo.h
   Audio/
     MixSettings.h                    structs normalizados + mapeamentos (trim, fader, dB, Hz...); divisoes do delay sincronizado (`numDelaySyncDivisions=8`: 1/16, 1/8T, 1/16D, 1/8, 1/4T, 1/8D, 1/4, 1/2; default 3=1/8) e helpers `delaySyncTimeMsFor`/`delaySyncDivisionName`/normalizacao do knob
@@ -1815,7 +1831,7 @@ Source/
     MixProcessor.h/.cpp              12 channel strips + reverb + master (EQ, comp, saturação, limiter); com `ampInsert` ativo e sem bypass o insert é mono (lei de pan mono) mas passa L/R separados para preservar a largura estéreo do chorus/delay pós-amp; com insert off ou bypass o L/R natural da fonte é preservado
     Metronome.h/.cpp                 metrônomo: agendamento por amostra na linha do tempo + clique sintetizado
     Clip.h                           TrackClip (região + camada em segundos, full bounds, sourceStart e gainDb não destrutivo em dB, faixa -24..+24 dB, com helpers clamp/linear/normalizado/texto) e TrackLayerInfo (camada de punch: índice, arquivo, offset)
-    ClipEditing.h/.cpp               edição pura de clipes: grid/snap ao compasso, mover, aparar, fatiar, duplicar, mapeamento timeline→origem e limites entre vizinhos da mesma camada (fatiar/duplicar preservam o gainDb do clipe)
+    ClipEditing.h/.cpp               edição pura de clipes: grid/snap ao compasso, mover, aparar, fatiar, duplicar, `splitClipsAtTime` (divide clipes que cruzam um instante em esquerda/direita preservando source/full/gainDb para a substituição não destrutiva por take), mapeamento timeline→origem e limites entre vizinhos da mesma camada
     TrackAudio.h/.cpp                buffer em chunks (16 384), leitura/escrita RT, resample, WAV load, picos, clearRange, clone profundo para snapshots de undo/redo
     Tuner.h/.cpp                     detector cromatico do afinador do painel AMP: decimacao boxcar para ~12 kHz + YIN (CMNDF) sobre ~170 ms, faixa ~30..1500 Hz, nota MIDI/cientifica + cents + confianca + RMS; sem estado e sem alocacao no audio
     VirtualPiano.h/.cpp              piano sintetizado embutido (juce::Synthesiser + vozes aditivas, 20 vozes, sustain CC64, fonte PIANO)
@@ -1834,7 +1850,7 @@ Source/
     MasterStrip.h/.cpp               overlay do master 3D (Light: HIGH/MID/LOW/COMP/SAT, 4 LEDs de GR, fader e 2 medidores L/R; Analog_01 atual: COMP/LOW/HIGH/SAT com medidor Bus Comp `BusCompMeter`, GAIN OUT ligado ao `fader`, monitorOut no knob grande `Knob-azul-grande`, medidor de saída estéreo `OutputMeter` na fenda `output meter`, display GR do limiter com `LimiterGrMeter` de cima para baixo, MID/fader/medidores L/R antigos ocultos quando o SVG indica o layout novo)
     ReverbPanel.h/.cpp               overlay do reverb 3D (LEVEL/TIME/PRE-DELAY/TONE)
     DeckPanel.h/.cpp                 ReelPanel (quadros Tape_XXXX.png; PLAY/REC ~200°/s, REW/FFW segurados aceleram para 720°/s inclusive no PLAY e param no limite), VuPanel (agulha recortada pela caixa `UV-L`/`UV-R` e pivotada em `VU-center-L/R`), CounterPanel (dígitos), TransportButton 3D (REW/STOP/PLAY/PAUSE/FFW/REC em X/Y do export_ui, STOP 103 px)
-    WaveformPanel.h/.cpp             visor full-width (1702x86): waveform em tinta escura no Light e marrom claro (`#c4a484`) no Analog_01, zoom horizontal pela roda do mouse e pan arrastando com o botão do meio (duplo clique restaura a visão completa), knob de zoom vertical (0,25x..4x, puramente visual) ao lado do GRID habilitado somente em Solo (valor persistido globalmente em `%APPDATA%\Seis\waveform-zoom.txt` pelo MainComponent); com o [--] aceso o playback/playhead tambem ficam limitados a IN..OUT; com ele desligado o playhead pode ser posicionado antes do IN e a reproducao toca desde antes do IN atravessando IN/OUT, botão GRID que mostra o grid de compassos e liga/desliga o snap junto (atalho `/` via `toggleGrid`), botão `[--]` entre IN e OUT que dá zoom para encaixar o intervalo IN..OUT no display com zoom/pan limitados ao trecho (restaura a visão anterior ao desligar; preferência persistida em `%APPDATA%\Seis\waveform-view.txt` pelo MainComponent; atalho `;` via `toggleTrimOnly` com a mesma validação de IN/OUT ativo), faixas de clipes no Solo (linhas empilhadas por camada; arrastar corpo para mover, laterais para aparar, fatiar no playhead, duplicar, deletar; com Ctrl sobre o clipe mostra a linha horizontal de clip gain com alça e etiqueta dB e Ctrl+arraste vertical ajusta 0,5 dB/px ou 0,1 dB/px com Shift, com preview via `onClipGainChanging`/commit `onClipGainChanged` e tooltip da waveform suprimido durante o overlay; snap ao grid quando GRID ativo), marcadores e botões GRID/IN/[--]/OUT/PUNCH IN/PUNCH OUT com cores por skin; botões IN/OUT são toggles acesos (contorno verde) enquanto o marcador está ativo e um segundo clique apaga o marcador (o outro é preservado)
+    WaveformPanel.h/.cpp             visor full-width (1702x86): waveform em tinta escura no Light e marrom claro (`#c4a484`) no Analog_01, zoom horizontal pela roda do mouse e pan arrastando com o botão do meio (duplo clique restaura a visão completa), knob de zoom vertical (0,25x..4x, puramente visual) ao lado do GRID habilitado somente em Solo (valor persistido globalmente em `%APPDATA%\Seis\waveform-zoom.txt` pelo MainComponent); com o [--] aceso o playback/playhead tambem ficam limitados a IN..OUT; com ele desligado o playhead pode ser posicionado antes do IN e a reproducao toca desde antes do IN atravessando IN/OUT, botão GRID que mostra o grid de compassos e liga/desliga o snap junto (atalho `/` via `toggleGrid`), botão `[--]` entre IN e OUT que dá zoom para encaixar o intervalo IN..OUT no display com zoom/pan limitados ao trecho (restaura a visão anterior ao desligar; preferência persistida em `%APPDATA%\Seis\waveform-view.txt` pelo MainComponent; atalho `;` via `toggleTrimOnly` com a mesma validação de IN/OUT ativo), faixa de clipes no Solo em UMA linha por pista (sem empilhar takes/camadas e sem rotulos L1/L2; `visibleClipSegments` resolve os trechos efetivos pela camada mais alta e `clipRectForSpan` desenha/hit-testa esquerda|novo|direita; preview de arraste em retangulo proprio; arrastar corpo para mover, laterais para aparar, fatiar no playhead, duplicar, deletar; com Ctrl sobre o clipe mostra a linha horizontal de clip gain com alça e etiqueta dB e Ctrl+arraste vertical ajusta 0,5 dB/px ou 0,1 dB/px com Shift, com preview via `onClipGainChanging`/commit `onClipGainChanged` e tooltip da waveform suprimido durante o overlay; snap ao grid quando GRID ativo), marcadores e botões GRID/IN/[--]/OUT/PUNCH IN/PUNCH OUT com cores por skin; botões IN/OUT são toggles acesos (contorno verde) enquanto o marcador está ativo e um segundo clique apaga o marcador (o outro é preservado)
     Toolbar.h/.cpp                   barra de comandos sobreposta à top-bar do render (projeto, status, METRÔNOMO + volume + LEDs de tempo + BPM, UNDO/REDO, MONITOR/LYRICS/PROJECT/EXPORT/HACK/SETTINGS): pílula de BPM (largura 128 px lógicos) preenchida em cinza claro com texto cinza escuro; todos os botões de comando são botões-ícone de 32 px com glifos vetoriais 18x18 no mesmo cinza escuro (metrônomo inclinado, fones de ouvido MONITOR, raio HACK, documento LYRICS, pasta PROJECT, caixa/seta EXPORT, engrenagem SETTINGS e setas curvas espelhadas UNDO/REDO), sem texto visível e com tooltips; o EXPORT mostra uma barra de progresso sob o ícone durante a exportação; todos os toggles de comando (MONITOR, METRÔNOMO e painéis PROJECT/LYRICS/HACK/EXPORT/SETTINGS) acesos usam preenchimento azul pouco saturado (#4f789b, hover #5b84a6, down #436987) com ícone claro #f1f5f8 e contorno cinza escuro neutro #3f3f3f (sem azul no contorno); volume e pontos de batida neutros; textos diretos da barra em cinza muito claro no Analog_01 e em grafite no Light; ordem esquerda->direita: MONITOR (ao lado do metronomo), METRONOME, knob de volume, LEDs, pílula BPM, UNDO, REDO, separador vertical discreto (`panelSeparatorX`, 1 px com ~22% de alfa em y=7..28) e o grupo de paineis HACK, LYRICS, PROJECT, EXPORT, SETTINGS (botao-ícone **HACK** abre/fecha o painel HACK via `onAmpToggled`/`setAmpPanelOpen`, aceso quando o painel esta aberto, exclusivo com os demais paineis)
     ProjectsPanel.h/.cpp             painel lateral direito real (441x1080, mesma arte Painel-lateral.png do skin ativo) da biblioteca de projetos com paleta neutra creme/cinza (sem azul): CURRENT PROJECT, caminho da pasta-base, CHANGE FOLDER/REFRESH, lista de projetos clicável com OPEN, RENAME (diálogo com nome atual; renomeia pasta e `.rec` e atualiza o projeto aberto) e DELETE por linha (confirmação move a pasta para Backups; o projeto aberto abre o próximo), seção TEMPLATES (combo Empty Project + arquivos `.rectpl`, campo de nome + SAVE, DELETE habilitado só para template salvo e seleção usada pelo NEW PROJECT), campo de nome + NEW PROJECT (cria a partir do template selecionado ou do padrão 12 canais), status, X (mutuamente exclusivo com LyricsPanel; alterna sem redimensionar a janela)
     LyricsPanel.h/.cpp               painel lateral direito real (441x1080, arte Painel-lateral.png do skin ativo) com um único editor multilinha em creme (sem azul; seleção/foco creme quente) para letras e anotações, contagem de caracteres, X para fechar e salvamento automático no campo `lyrics` do `.rec`
@@ -2465,6 +2481,8 @@ todas as pistas → soma no bus master + retorno do reverb (Freeverb com pré-de
 - **REC durante gravacao encerra somente a gravacao e mantem o PLAY - build, autotestes e ao vivo**: novo `AudioEngine::finishRecordingKeepPlaying()` (e `toggleRecording()` passa a chama-lo quando ja esta gravando) limpa os marcadores de punch, troca `transportState` para `TransportState::playing` sem `seek`, sem `fadeRequested` e sem parar o transporte, aguarda o bloco em voo sob `structuralLock` para ler o intervalo capturado, descarta camadas novas vazias ou inicia `beginSaveOfArmedTracks()` e mantem o playhead atual; `MainComponent::handleToggleRecord` no estado recording passou a chamar `finishRecordingKeepPlaying()` + `handleRecordingFinished()` + `syncArmButtons` + status `Playing`, sem `setCounterSeconds(0)`. Com isso REC (botao, `R` ou `Espaco` durante a take) finaliza a captura e volta para PLAY do ponto atual, enquanto STOP/Esc continuam usando `engine.stop()` (para o transporte e volta a 0). Build Release OK e `--amp-selftest`, `--tuner-selftest`, `--clips-selftest`, `--drums-selftest` e `--sampled-selftest` passaram (`OVERALL: OK`). No teste ao vivo em projeto temporario `RecKeepLong` (pasta `seis-undo-test`, WAV de 6 s, sem tocar em `Documentos/Seis`, `%APPDATA%\Seis` nem `Samples/`): com a pista 1 armada, cliquei no botao REC, aguardei ~0,7 s e cliquei no REC novamente; o transporte permaneceu em PLAY (botao PLAY aceso), o status passou a `Track 1 saved`, o contador seguiu avancando de `00:00:88` para `00:02:84` e depois `00:03:86` (sem voltar a 0) e a take foi gravada como `Pista 1 camada 1.wav` com clipe `[0..1,1378 s]` em camada 1 no `.rec`. README (transporte/REC, secao de gravacao, atalhos Espaco/R, tabela de arquivos e este log) atualizado.
 
 - **Atalhos `;` para `[--]` e `/` para GRID - build, autotestes e ao vivo**: `WaveformPanel` ganhou os metodos publicos `toggleGrid()` e `toggleTrimOnly()` compartilhados pelos botoes (`gridButton.onClick`, `trimOnlyButton.onClick`) e pelos atalhos; `toggleTrimOnly()` so ativa quando ha IN/OUT ativo (igual ao botao desabilitado) e dispara `onTrimOnlyChanged` (persistindo `%APPDATA%\Seis\waveform-view.txt` e chamando `applyTrimRangeToEngine`), enquanto `toggleGrid()` apenas inverte `gridEnabled`/`gridButton`/repaint (sem persistencia). `MainComponent::keyPressed` passou a tratar `;` e `/` no mesmo bloco dos atalhos de marcadores (com a mesma permissao de AltGr), com debounce `trimOnlyKeyHeld`/`gridKeyHeld`; a soltura e detectada em `keyStateChanged` via `KeyPress::isKeyCurrentlyDown(';')`/`('/')` e os flags sao limpos em `releaseAllHeldInputs`; letras seguradas nao repetem o toggle e o texto em edicao continua ignorado. Build Release OK e `--amp-selftest`, `--tuner-selftest`, `--clips-selftest`, `--drums-selftest` e `--sampled-selftest` passaram (`OVERALL: OK`). No teste ao vivo em projeto temporario `ShortcutToggleTest` (6 s, pasta `seis-undo-test`, sem tocar em `Documentos/Seis`/`Samples/`): com IN/OUT marcados via `[` e `]`, `;` alternou o `[--]` (zoom para o trecho IN..OUT com o botao aceso versus linha do tempo inteira com os marcadores visiveis e `[--]` apagado) e gravou/restaurou a preferencia `waveform-view.txt` a cada toggle; `/` ligou o GRID (linhas de compasso verticais e botao GRID aceso) e `/` novamente desligou; a preferencia original do usuario em `%APPDATA%\Seis\waveform-view.txt` (`on`) foi preservada/restaurada ao final do teste. README (atalhos, IN/OUT, GRID, tabela de arquivos e este log) atualizado.
+
+- **Takes de overdub substituem o trecho em linha unica (sem empilhar) com crossfade nao destrutivo - autotestes e ao vivo**: `ClipEditing` ganhou `splitClipsAtTime(clips, seconds)` que divide todo clipe que cruza o instante em duas pecas adjacentes na mesma camada, preservando `sourceStart` (ajustado pela diferenca), `fullStart/fullEnd`, `gainDb` e `layer`; `MainComponent::handleRecordingFinished` passou a chamar `splitClipsAtTime` em `captureStart` e `captureEnd` nos clipes existentes antes de adicionar o clipe novo na camada superior (o snapshot de undo/redo pre-take continua com os clipes originais sem divisao). O audio continua resolvido por camada (mais alta vence, camadas nao somadas) e o crossfade de 10 ms nas bordas do clipe novo continua usando o audio antigo do pedaco oculto (meio) que fica guardado na camada de baixo; nada e apagado dos WAVs. No `WaveformPanel`, `visibleClipSegments` resolve os trechos efetivos por camada (subtraindo intervalos cobertos por camadas superiores) e `clipRectForSpan` desenha todos em UMA linha por pista (sem sublinhas empilhadas por camada e sem rotulos `L1`/`L2`), com hit-test/aparar/mover/fatiar/duplicar/deletar e clip gain operando nesses segmentos visiveis (o preview de arraste usa retangulo proprio); o pedaco antigo oculto nao aparece enquanto a take nova cobre o trecho. Build Release OK e `--clips-selftest` passou (`OVERALL: OK`) com a nova secao `[Clip replace split]` (split em esquerda/meio/direita preservando source, full range e ganho) e `--amp-selftest`, `--tuner-selftest`, `--drums-selftest` e `--sampled-selftest` tambem passaram (`OVERALL: OK`). No teste ao vivo em projeto temporario `RecReplaceTest` (WAV de 6 s, pasta `seis-undo-test`, sem tocar em `Documentos/Seis`, `%APPDATA%\Seis` nem `Samples/`): com a pista 1 em Solo, a linha unica mostrou o clipe base `[0..6]`; click no playhead em ~2,61 s, REC, ~0,8 s e REC novamente (playback segue em PLAY) gerou no `.rec` os clipes `[0..2,610]`, `[2,610..3,620]` e `[3,620..6,0]` na camada 0 mais o clipe novo `[2,610..3,620]` na camada 1 com `Pista 1 camada 1.wav`; a waveform desenhou uma unica linha com as tres pecas lado a lado (antiga | nova | antiga), sem linhas empilhadas nem `L1`/`L2`. Selecionar e deletar o clipe novo removeu so o clipe da camada 1, deixando as tres pecas da camada 0 cobrindo `[0..6]` de novo (audio antigo revelado, WAVs intactos); o botao UNDO restaurou o estado anterior a exclusao (take novo e pecas da camada 0 de volta). README (clipes de overdub/Solo, gravacao/overdub, tabela de arquivos e este log) atualizado.
 
 ## Limitações conhecidas / ideias futuras
 - O simulador de amplificador (`AMP`) é um **insert por canal** minimalista e

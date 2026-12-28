@@ -1529,6 +1529,37 @@ juce::String runClipsSelfTest()
                    + ", duplicate=" + juce::String ((int) duplicated));
     }
 
+    report << "\n[Clip replace split]\n";
+    {
+        std::vector<seis::TrackClip> clips { seis::TrackClip (0.0, 6.0, 0) };
+        clips[0].gainDb = -2.5f;
+        seis::clipedit::splitClipsAtTime (clips, 2.0);
+        seis::clipedit::splitClipsAtTime (clips, 3.0);
+
+        const bool threePieces = clips.size() == 3
+                                 && std::abs (clips[0].startSeconds) < 1.0e-6
+                                 && std::abs (clips[0].endSeconds - 2.0) < 1.0e-6
+                                 && std::abs (clips[1].startSeconds - 2.0) < 1.0e-6
+                                 && std::abs (clips[1].endSeconds - 3.0) < 1.0e-6
+                                 && std::abs (clips[2].startSeconds - 3.0) < 1.0e-6
+                                 && std::abs (clips[2].endSeconds - 6.0) < 1.0e-6;
+        const bool preserved = threePieces
+                               && std::abs (clips[0].sourceStartSeconds) < 1.0e-6
+                               && std::abs (clips[1].sourceStartSeconds - 2.0) < 1.0e-6
+                               && std::abs (clips[2].sourceStartSeconds - 3.0) < 1.0e-6
+                               && std::abs (clips[0].gainDb + 2.5f) < 1.0e-6f
+                               && std::abs (clips[1].gainDb + 2.5f) < 1.0e-6f
+                               && std::abs (clips[2].gainDb + 2.5f) < 1.0e-6f
+                               && clips[0].layer == 0 && clips[1].layer == 0 && clips[2].layer == 0
+                               && std::abs (clips[2].fullEndSeconds - 6.0) < 1.0e-6;
+
+        check ("splitClipsAtTime carves left/middle/right clips preserving source, full range and gain",
+               threePieces && preserved,
+               "three=" + juce::String ((int) threePieces)
+                   + ", preserved=" + juce::String ((int) preserved)
+                   + ", count=" + juce::String ((int) clips.size()));
+    }
+
     report << "\n[Project templates]\n";
     {
         auto state = seis::ProjectState::defaultForFolder (juce::File ("SeisTemplateTest"));

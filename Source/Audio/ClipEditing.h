@@ -44,6 +44,10 @@ bool sliceClip (std::vector<TrackClip>& clips, int clipIndex, double cutSeconds)
     original source region. Returns the new clip index or -1. */
 int duplicateClip (std::vector<TrackClip>& clips, int clipIndex, double gridSeconds);
 
+/** Splits every clip that straddles seconds into two adjacent clips on the
+    same layer, preserving source mapping, full range, layer and gainDb. */
+void splitClipsAtTime (std::vector<TrackClip>& clips, double seconds);
+
 /** Sorts clips by layer then start time (same order used by projects). */
 void sortClips (std::vector<TrackClip>& clips);
 

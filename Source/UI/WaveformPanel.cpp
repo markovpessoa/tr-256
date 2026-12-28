@@ -722,50 +722,80 @@ void WaveformPanel::setVerticalZoom (float value)
     repaint();
 }
 
-bool WaveformPanel::findClipAt (juce::Point<float> position, int& laneIndex, int& clipIndex) const
+std::vector<WaveformPanel::VisibleClipSegment> WaveformPanel::visibleClipSegments (int laneIndex) const
 {
-    if (clipLanes.empty() || timelineSeconds <= 0.0)
-        return false;
+    std::vector<VisibleClipSegment> result;
 
-    for (int li = 0; li < (int) clipLanes.size(); ++li)
+    if (laneIndex < 0 || laneIndex >= (int) clipLanes.size() || timelineSeconds <= 0.0)
+        return result;
+
+    const auto& lane = clipLanes[(size_t) laneIndex];
+    std::vector<int> layers = lane.layers;
+    std::sort (layers.begin(), layers.end(), [] (int a, int b) { return a > b; });
+    std::vector<std::pair<double, double>> covered;
+
+    for (int layer : layers)
     {
-        const auto& lane = clipLanes[(size_t) li];
-
         for (int ci = 0; ci < (int) lane.clips.size(); ++ci)
         {
-            const auto rect = clipRectFor (li, ci, false);
+            const auto& clip = lane.clips[(size_t) ci];
 
-            if (rect.contains (position))
+            if (clip.layer != layer || clip.endSeconds <= clip.startSeconds + 1.0e-7)
+                continue;
+
+            std::vector<std::pair<double, double>> pieces;
+            pieces.emplace_back (clip.startSeconds, clip.endSeconds);
+
+            for (const auto& blocked : covered)
             {
-                laneIndex = li;
-                clipIndex = ci;
-                return true;
+                if (pieces.empty())
+                    break;
+
+                std::vector<std::pair<double, double>> next;
+
+                for (const auto& piece : pieces)
+                {
+                    if (blocked.second <= piece.first + 1.0e-7
+                        || blocked.first >= piece.second - 1.0e-7)
+                    {
+                        next.push_back (piece);
+                        continue;
+                    }
+
+                    if (piece.first < blocked.first - 1.0e-7)
+                        next.emplace_back (piece.first, std::min (piece.second, blocked.first));
+
+                    if (piece.second > blocked.second + 1.0e-7)
+                        next.emplace_back (std::max (piece.first, blocked.second), piece.second);
+                }
+
+                pieces.swap (next);
             }
+
+            for (const auto& piece : pieces)
+                if (piece.second > piece.first + 1.0e-7)
+                    result.push_back ({ ci, piece.first, piece.second });
+
+            covered.emplace_back (clip.startSeconds, clip.endSeconds);
         }
     }
 
-    return false;
+    std::sort (result.begin(), result.end(),
+               [] (const VisibleClipSegment& a, const VisibleClipSegment& b)
+               {
+                   if (std::abs (a.startSeconds - b.startSeconds) > 1.0e-9)
+                       return a.startSeconds < b.startSeconds;
+
+                   return a.clipIndex < b.clipIndex;
+               });
+    return result;
 }
 
-juce::Rectangle<float> WaveformPanel::clipRectFor (int laneIndex, int clipIndex, bool applyDrag) const
+juce::Rectangle<float> WaveformPanel::clipRectForSpan (int laneIndex, double startSeconds,
+                                                       double endSeconds) const
 {
     if (laneIndex < 0 || laneIndex >= (int) clipLanes.size() || timelineSeconds <= 0.0)
         return {};
-
-    const auto& lane = clipLanes[(size_t) laneIndex];
-
-    if (clipIndex < 0 || clipIndex >= (int) lane.clips.size())
-        return {};
-
-    const auto& clip = lane.clips[(size_t) clipIndex];
-    double start = clip.startSeconds;
-    double end = clip.endSeconds;
-
-    if (applyDrag && draggingClip && laneIndex == dragLane && clipIndex == dragClip)
-    {
-        start = dragNewStart;
-        end = dragNewEnd;
-    }
 
     const int laneCount = (int) clipLanes.size();
     const float totalH = (float) getHeight() - 4.0f;
@@ -773,28 +803,33 @@ juce::Rectangle<float> WaveformPanel::clipRectFor (int laneIndex, int clipIndex,
     const float gap = laneCount > 1 ? 2.0f : 0.0f;
     const float laneY = 2.0f + (float) laneIndex * slotH + gap * 0.5f;
     const float laneH = juce::jmax (4.0f, slotH - gap);
+    const float x0 = xForTime (startSeconds);
+    const float x1 = xForTime (endSeconds);
 
-    int rowIndex = 0;
+    return { x0, laneY, juce::jmax (2.0f, x1 - x0), laneH };
+}
 
-    for (int li = 0; li < (int) lane.layers.size(); ++li)
+bool WaveformPanel::findClipAt (juce::Point<float> position, int& laneIndex, int& clipIndex) const
+{
+    if (clipLanes.empty() || timelineSeconds <= 0.0)
+        return false;
+
+    for (int li = 0; li < (int) clipLanes.size(); ++li)
     {
-        if (lane.layers[(size_t) li] == clip.layer)
+        for (const auto& segment : visibleClipSegments (li))
         {
-            rowIndex = li;
-            break;
+            const auto rect = clipRectForSpan (li, segment.startSeconds, segment.endSeconds);
+
+            if (rect.contains (position))
+            {
+                laneIndex = li;
+                clipIndex = segment.clipIndex;
+                return true;
+            }
         }
     }
 
-    const int rowCount = juce::jmax (1, (int) lane.layers.size());
-    const float rowH = laneH / (float) rowCount;
-    const float rowGap = rowCount > 1 ? 1.0f : 0.0f;
-    const float clipY = laneY + (float) rowIndex * rowH + rowGap * 0.5f;
-    const float clipH = juce::jmax (3.0f, rowH - rowGap);
-
-    const float x0 = xForTime (start);
-    const float x1 = xForTime (end);
-
-    return { x0, clipY, juce::jmax (2.0f, x1 - x0), clipH };
+    return false;
 }
 
 bool WaveformPanel::findClipEdgeAt (juce::Point<float> position, int& laneIndex,
@@ -808,11 +843,9 @@ bool WaveformPanel::findClipEdgeAt (juce::Point<float> position, int& laneIndex,
 
     for (int li = 0; li < (int) clipLanes.size(); ++li)
     {
-        const auto& lane = clipLanes[(size_t) li];
-
-        for (int ci = 0; ci < (int) lane.clips.size(); ++ci)
+        for (const auto& segment : visibleClipSegments (li))
         {
-            const auto rect = clipRectFor (li, ci, false);
+            const auto rect = clipRectForSpan (li, segment.startSeconds, segment.endSeconds);
 
             if (! rect.contains (position.x, position.y))
             {
@@ -829,7 +862,7 @@ bool WaveformPanel::findClipEdgeAt (juce::Point<float> position, int& laneIndex,
             {
                 bestDistance = dl;
                 laneIndex = li;
-                clipIndex = ci;
+                clipIndex = segment.clipIndex;
                 leftEdge = true;
                 found = true;
             }
@@ -837,7 +870,7 @@ bool WaveformPanel::findClipEdgeAt (juce::Point<float> position, int& laneIndex,
             {
                 bestDistance = dr;
                 laneIndex = li;
-                clipIndex = ci;
+                clipIndex = segment.clipIndex;
                 leftEdge = false;
                 found = true;
             }
@@ -854,110 +887,122 @@ void WaveformPanel::drawClipLanes (juce::Graphics& g, float waveX, float waveW) 
     if (clipLanes.empty() || timelineSeconds <= 0.0)
         return;
 
+    const bool dark = skin3d::isDark();
+    const auto ink = theme::light::ink;
     const int laneCount = (int) clipLanes.size();
 
-    for (int li = 0; li < laneCount; ++li)
+    auto drawClip = [&] (int li, int ci, juce::Rectangle<float> rect, bool preview)
     {
         const auto& lane = clipLanes[(size_t) li];
 
-        for (int ci = 0; ci < (int) lane.clips.size(); ++ci)
+        if (ci < 0 || ci >= (int) lane.clips.size())
+            return;
+
+        const auto& clip = lane.clips[(size_t) ci];
+        const float radius = juce::jmin (8.0f, rect.getHeight() * 0.28f);
+        const bool isDragged = preview || (draggingClip && li == dragLane && ci == dragClip);
+        const bool isHovered = ! preview && hoverLane == li && hoverClip == ci;
+        const bool isSelected = ! preview && selectedLane == li && selectedClip == ci;
+        const bool isGainDrag = gainDragActive && li == gainDragLane && ci == gainDragClip;
+        const bool showGainLine = isGainDrag || (ctrlHover && isHovered);
+
+        g.setColour (dark ? lane.colour.withAlpha (isDragged || isSelected || isGainDrag ? 0.18f : 0.11f)
+                          : ink.withAlpha (isDragged || isSelected || isGainDrag ? 0.24f : 0.14f));
+        g.fillRoundedRectangle (rect, radius);
+        g.setColour (lane.colour.withAlpha (isDragged || isHovered || isSelected || isGainDrag ? 1.0f : (dark ? 0.85f : 0.88f)));
+        g.drawRoundedRectangle (rect, radius,
+                                isSelected ? 2.4f : (isDragged || isHovered ? 2.0f : 1.6f));
+
+        if (rect.getHeight() >= 18.0f && rect.getWidth() >= 22.0f)
         {
-            const auto rect = clipRectFor (li, ci, true);
-            const auto& clip = lane.clips[(size_t) ci];
-            const float radius = juce::jmin (8.0f, rect.getHeight() * 0.28f);
-            const bool isDragged = draggingClip && li == dragLane && ci == dragClip;
-            const bool isHovered = hoverLane == li && hoverClip == ci;
-            const bool isSelected = selectedLane == li && selectedClip == ci;
-            const bool isGainDrag = gainDragActive && li == gainDragLane && ci == gainDragClip;
-            const bool showGainLine = isGainDrag || (ctrlHover && isHovered);
+            const float gripAlpha = isDragged || isHovered ? 0.95f : 0.45f;
+            const float top = rect.getY() + 5.0f;
+            const float bottom = rect.getBottom() - 5.0f;
 
-            const bool dark = skin3d::isDark();
-            const auto ink = theme::light::ink;
-            g.setColour (dark ? lane.colour.withAlpha (isDragged || isSelected || isGainDrag ? 0.18f : 0.11f)
-                              : ink.withAlpha (isDragged || isSelected || isGainDrag ? 0.24f : 0.14f));
-            g.fillRoundedRectangle (rect, radius);
-            g.setColour (lane.colour.withAlpha (isDragged || isHovered || isSelected || isGainDrag ? 1.0f : (dark ? 0.85f : 0.88f)));
-            g.drawRoundedRectangle (rect, radius,
-                                    isSelected ? 2.4f : (isDragged || isHovered ? 2.0f : 1.6f));
-
-            if (rect.getHeight() >= 18.0f && rect.getWidth() >= 22.0f)
+            if (! isHovered || hoverLeftEdge || isDragged)
             {
-                const float gripAlpha = isDragged || isHovered ? 0.95f : 0.45f;
-                const float top = rect.getY() + 5.0f;
-                const float bottom = rect.getBottom() - 5.0f;
-
-                if (! isHovered || hoverLeftEdge || isDragged)
-                {
-                    g.setColour (lane.colour.withAlpha (gripAlpha));
-                    g.drawLine (rect.getX() + 4.0f, top, rect.getX() + 4.0f, bottom, 1.4f);
-                }
-
-                if (! isHovered || ! hoverLeftEdge || isDragged)
-                {
-                    g.setColour (lane.colour.withAlpha (gripAlpha));
-                    g.drawLine (rect.getRight() - 4.0f, top, rect.getRight() - 4.0f, bottom, 1.4f);
-                }
+                g.setColour (lane.colour.withAlpha (gripAlpha));
+                g.drawLine (rect.getX() + 4.0f, top, rect.getX() + 4.0f, bottom, 1.4f);
             }
 
-            if (rect.getHeight() >= 16.0f && rect.getWidth() >= 54.0f)
+            if (! isHovered || ! hoverLeftEdge || isDragged)
             {
-                auto label = lane.name.toUpperCase();
-
-                if (lane.layers.size() > 1)
-                    label << "  L" << juce::String (clip.layer + 1);
-
-                theme::drawText (g, label,
-                                 { rect.getX() + 8.0f, rect.getY() + 3.4f,
-                                   rect.getWidth() - 16.0f, juce::jmin (12.0f, rect.getHeight() - 4.0f) },
-                                 juce::Justification::centredLeft,
-                                 theme::font (theme::Weight::medium, 8.5f, 0.08f),
-                                 lane.colour.withAlpha (dark ? 0.90f : 0.95f));
-            }
-
-            if (showGainLine && rect.getWidth() >= 18.0f && rect.getHeight() >= 10.0f)
-            {
-                const float margin = juce::jmin (6.0f, rect.getHeight() * 0.22f);
-                const float usable = juce::jmax (2.0f, rect.getHeight() - 2.0f * margin);
-                const float lineY = rect.getBottom() - margin
-                                    - clipGainNormalised (clip.gainDb) * usable;
-                const float lineX0 = rect.getX() + 5.0f;
-                const float lineX1 = rect.getRight() - 5.0f;
-                const auto lineColour = dark ? theme::light::cream : ink;
-
-                g.setColour (juce::Colours::black.withAlpha (dark ? 0.55f : 0.24f));
-                g.drawLine (lineX0, lineY + 1.0f, lineX1, lineY + 1.0f, 2.6f);
-                g.setColour (lineColour.withAlpha (0.95f));
-                g.drawLine (lineX0, lineY, lineX1, lineY, 1.5f);
-
-                const float handleX = rect.getCentreX();
-                const float handleR = juce::jlimit (2.4f, 3.8f, rect.getHeight() * 0.11f);
-                g.setColour (lineColour);
-                g.fillEllipse (handleX - handleR, lineY - handleR, handleR * 2.0f, handleR * 2.0f);
-                g.setColour (lane.colour);
-                g.drawEllipse (handleX - handleR, lineY - handleR, handleR * 2.0f, handleR * 2.0f, 1.2f);
-
-                if (rect.getWidth() >= 78.0f && rect.getHeight() >= 20.0f)
-                {
-                    constexpr float tagW = 58.0f;
-                    constexpr float tagH = 13.0f;
-                    const juce::Rectangle<float> tag (
-                        rect.getRight() - tagW - 4.0f,
-                        juce::jlimit (rect.getY() + 2.0f,
-                                      juce::jmax (rect.getY() + 2.0f, rect.getBottom() - tagH - 2.0f),
-                                      lineY - tagH * 0.5f),
-                        tagW, tagH);
-
-                    g.setColour (juce::Colour (0xff151515).withAlpha (0.88f));
-                    g.fillRoundedRectangle (tag, 3.5f);
-                    g.setColour (lineColour.withAlpha (0.85f));
-                    g.drawRoundedRectangle (tag, 3.5f, 1.0f);
-                    theme::drawText (g, clipGainDbText (clip.gainDb), tag,
-                                     juce::Justification::centred,
-                                     theme::font (theme::Weight::semibold, 8.0f, 0.04f),
-                                     lineColour);
-                }
+                g.setColour (lane.colour.withAlpha (gripAlpha));
+                g.drawLine (rect.getRight() - 4.0f, top, rect.getRight() - 4.0f, bottom, 1.4f);
             }
         }
+
+        if (rect.getHeight() >= 16.0f && rect.getWidth() >= 54.0f)
+        {
+            theme::drawText (g, lane.name.toUpperCase(),
+                             { rect.getX() + 8.0f, rect.getY() + 3.4f,
+                               rect.getWidth() - 16.0f, juce::jmin (12.0f, rect.getHeight() - 4.0f) },
+                             juce::Justification::centredLeft,
+                             theme::font (theme::Weight::medium, 8.5f, 0.08f),
+                             lane.colour.withAlpha (dark ? 0.90f : 0.95f));
+        }
+
+        if (showGainLine && rect.getWidth() >= 18.0f && rect.getHeight() >= 10.0f)
+        {
+            const float margin = juce::jmin (6.0f, rect.getHeight() * 0.22f);
+            const float usable = juce::jmax (2.0f, rect.getHeight() - 2.0f * margin);
+            const float lineY = rect.getBottom() - margin
+                                - clipGainNormalised (clip.gainDb) * usable;
+            const float lineX0 = rect.getX() + 5.0f;
+            const float lineX1 = rect.getRight() - 5.0f;
+            const auto lineColour = dark ? theme::light::cream : ink;
+
+            g.setColour (juce::Colours::black.withAlpha (dark ? 0.55f : 0.24f));
+            g.drawLine (lineX0, lineY + 1.0f, lineX1, lineY + 1.0f, 2.6f);
+            g.setColour (lineColour.withAlpha (0.95f));
+            g.drawLine (lineX0, lineY, lineX1, lineY, 1.5f);
+
+            const float handleX = rect.getCentreX();
+            const float handleR = juce::jlimit (2.4f, 3.8f, rect.getHeight() * 0.11f);
+            g.setColour (lineColour);
+            g.fillEllipse (handleX - handleR, lineY - handleR, handleR * 2.0f, handleR * 2.0f);
+            g.setColour (lane.colour);
+            g.drawEllipse (handleX - handleR, lineY - handleR, handleR * 2.0f, handleR * 2.0f, 1.2f);
+
+            if (rect.getWidth() >= 78.0f && rect.getHeight() >= 20.0f)
+            {
+                constexpr float tagW = 58.0f;
+                constexpr float tagH = 13.0f;
+                const juce::Rectangle<float> tag (
+                    rect.getRight() - tagW - 4.0f,
+                    juce::jlimit (rect.getY() + 2.0f,
+                                  juce::jmax (rect.getY() + 2.0f, rect.getBottom() - tagH - 2.0f),
+                                  lineY - tagH * 0.5f),
+                    tagW, tagH);
+
+                g.setColour (juce::Colour (0xff151515).withAlpha (0.88f));
+                g.fillRoundedRectangle (tag, 3.5f);
+                g.setColour (lineColour.withAlpha (0.85f));
+                g.drawRoundedRectangle (tag, 3.5f, 1.0f);
+                theme::drawText (g, clipGainDbText (clip.gainDb), tag,
+                                 juce::Justification::centred,
+                                 theme::font (theme::Weight::semibold, 8.0f, 0.04f),
+                                 lineColour);
+            }
+        }
+    };
+
+    // One row per soloed track: clips are resolved by layer priority (highest
+    // layer wins where it covers the timeline), so overdub/punch takes replace
+    // the affected segment instead of being stacked in separate rows.
+    for (int li = 0; li < laneCount; ++li)
+    {
+        for (const auto& segment : visibleClipSegments (li))
+        {
+            if (draggingClip && li == dragLane && segment.clipIndex == dragClip)
+                continue;
+
+            drawClip (li, segment.clipIndex,
+                      clipRectForSpan (li, segment.startSeconds, segment.endSeconds), false);
+        }
+
+        if (draggingClip && li == dragLane)
+            drawClip (li, dragClip, clipRectForSpan (li, dragNewStart, dragNewEnd), true);
     }
 }
 
