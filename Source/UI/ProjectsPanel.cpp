@@ -9,8 +9,8 @@ namespace
 {
     constexpr int sidePadding = 32;
     constexpr int rowHeight = 44;
-    constexpr float rowDeleteWidth = 62.0f;
-    constexpr float rowRenameWidth = 62.0f;
+    constexpr float rowDeleteWidth = 30.0f;
+    constexpr float rowRenameWidth = 30.0f;
     constexpr float rowButtonGap = 6.0f;
     constexpr float rowDeleteMargin = 8.0f;
 
@@ -18,6 +18,81 @@ namespace
     {
         const auto name = folder.getFileName();
         return name.isNotEmpty() ? name : folder.getFullPathName();
+    }
+
+    void paintEditIcon (juce::Graphics& g, juce::Rectangle<float> box, juce::Colour colour)
+    {
+        const float s = juce::jmin (box.getWidth(), box.getHeight()) / 16.0f;
+        const float ox = box.getX() + (box.getWidth() - 16.0f * s) * 0.5f;
+        const float oy = box.getY() + (box.getHeight() - 16.0f * s) * 0.5f;
+        const auto point = [&] (float x, float y)
+        {
+            return juce::Point<float> (ox + x * s, oy + y * s);
+        };
+
+        juce::Path body;
+        body.startNewSubPath (point (2.5f, 13.5f));
+        body.lineTo (point (3.8f, 9.6f));
+        body.lineTo (point (10.3f, 3.1f));
+        body.lineTo (point (12.9f, 5.7f));
+        body.lineTo (point (6.4f, 12.2f));
+        body.closeSubPath();
+
+        juce::Path cap;
+        cap.startNewSubPath (point (9.0f, 4.4f));
+        cap.lineTo (point (11.6f, 7.0f));
+
+        g.setColour (colour);
+        g.strokePath (body, juce::PathStrokeType (1.35f * s,
+                                                  juce::PathStrokeType::curved,
+                                                  juce::PathStrokeType::rounded));
+        g.strokePath (cap, juce::PathStrokeType (1.2f * s,
+                                                 juce::PathStrokeType::curved,
+                                                 juce::PathStrokeType::rounded));
+    }
+
+    void paintTrashIcon (juce::Graphics& g, juce::Rectangle<float> box, juce::Colour colour)
+    {
+        const float s = juce::jmin (box.getWidth(), box.getHeight()) / 16.0f;
+        const float ox = box.getX() + (box.getWidth() - 16.0f * s) * 0.5f;
+        const float oy = box.getY() + (box.getHeight() - 16.0f * s) * 0.5f;
+        const auto point = [&] (float x, float y)
+        {
+            return juce::Point<float> (ox + x * s, oy + y * s);
+        };
+        const auto stroke = [&] (const juce::Path& path, float thickness)
+        {
+            g.setColour (colour);
+            g.strokePath (path, juce::PathStrokeType (thickness * s,
+                                                      juce::PathStrokeType::curved,
+                                                      juce::PathStrokeType::rounded));
+        };
+
+        juce::Path handle;
+        handle.startNewSubPath (point (6.2f, 3.4f));
+        handle.lineTo (point (6.8f, 2.6f));
+        handle.lineTo (point (9.2f, 2.6f));
+        handle.lineTo (point (9.8f, 3.4f));
+        stroke (handle, 1.3f);
+
+        juce::Path lid;
+        lid.startNewSubPath (point (2.8f, 4.6f));
+        lid.lineTo (point (13.2f, 4.6f));
+        stroke (lid, 1.4f);
+
+        juce::Path body;
+        body.startNewSubPath (point (4.0f, 4.6f));
+        body.lineTo (point (4.8f, 13.2f));
+        body.lineTo (point (11.2f, 13.2f));
+        body.lineTo (point (12.0f, 4.6f));
+        stroke (body, 1.35f);
+
+        juce::Path ribs;
+        ribs.startNewSubPath (point (6.4f, 6.8f));
+        ribs.lineTo (point (6.8f, 11.2f));
+        ribs.startNewSubPath (point (9.6f, 6.8f));
+        ribs.lineTo (point (9.2f, 11.2f));
+        stroke (ribs, 1.15f);
     }
 }
 
@@ -354,10 +429,8 @@ void ProjectsPanel::paintListBoxItem (int rowNumber, juce::Graphics& g, int widt
     g.fillRoundedRectangle (deleteArea, 4.0f);
     g.setColour (theme::colours::coral.withAlpha (0.45f));
     g.drawRoundedRectangle (deleteArea, 4.0f, 1.0f);
-    theme::drawText (g, "DELETE", deleteArea,
-                     juce::Justification::centred,
-                     theme::font (theme::Weight::semibold, 8.8f, 0.12f),
-                     theme::colours::coral.withAlpha (0.95f));
+    paintTrashIcon (g, deleteArea.withSizeKeepingCentre (14.0f, 14.0f),
+                    theme::colours::coral.withAlpha (0.95f));
 
     const float renameLeft = deleteLeft - rowButtonGap - rowRenameWidth;
     const auto renameArea = juce::Rectangle<float> (renameLeft,
@@ -367,10 +440,8 @@ void ProjectsPanel::paintListBoxItem (int rowNumber, juce::Graphics& g, int widt
     g.fillRoundedRectangle (renameArea, 4.0f);
     g.setColour (cream.withAlpha (0.38f));
     g.drawRoundedRectangle (renameArea, 4.0f, 1.0f);
-    theme::drawText (g, "RENAME", renameArea,
-                     juce::Justification::centred,
-                     theme::font (theme::Weight::semibold, 8.8f, 0.12f),
-                     cream.withAlpha (0.88f));
+    paintEditIcon (g, renameArea.withSizeKeepingCentre (14.0f, 14.0f),
+                   cream.withAlpha (0.90f));
 
     const float tagWidth = isCurrent ? 46.0f : 0.0f;
     const float nameRight = renameLeft - 6.0f - tagWidth;
