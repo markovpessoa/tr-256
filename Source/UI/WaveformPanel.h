@@ -101,6 +101,7 @@ public:
         dragging bypasses it temporarily. */
     void setGridEnabled (bool shouldShow);
     bool isGridEnabled() const noexcept { return gridEnabled; }
+    void toggleGrid();
     void setGridBpm (float bpm);
 
     /** When enabled (and IN/OUT is marked), the waveform view zooms to fit
@@ -108,6 +109,8 @@ public:
         the previous view. */
     void setTrimOnlyEnabled (bool shouldShow);
     bool isTrimOnlyEnabled() const noexcept { return trimOnlyEnabled; }
+    /** Same action as clicking the [--] button (ignored without active IN/OUT). */
+    void toggleTrimOnly();
     void setTimelineSeconds (double seconds);
 
     /** Horizontal waveform zoom/pan (mouse wheel zooms around the pointer,

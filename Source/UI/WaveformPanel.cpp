@@ -222,14 +222,8 @@ WaveformPanel::WaveformPanel()
     punchOutButton.setTooltip ("Arm punch-out at the playhead: recording leaves REC automatically here and keeps playing");
     setTooltip (waveformTooltipText);
 
-    gridButton.onClick = [this] { setGridEnabled (! gridEnabled); };
-    trimOnlyButton.onClick = [this]
-    {
-        setTrimOnlyEnabled (! trimOnlyEnabled);
-
-        if (onTrimOnlyChanged != nullptr)
-            onTrimOnlyChanged (trimOnlyEnabled);
-    };
+    gridButton.onClick = [this] { toggleGrid(); };
+    trimOnlyButton.onClick = [this] { toggleTrimOnly(); };
     markInButton.onClick = [this] { if (onMarkIn != nullptr) onMarkIn(); };
     markOutButton.onClick = [this] { if (onMarkOut != nullptr) onMarkOut(); };
     punchButton.onClick = [this] { if (onPunchToggle != nullptr) onPunchToggle(); };
@@ -244,6 +238,25 @@ void WaveformPanel::setGridEnabled (bool shouldShow)
         gridButton.setActive (gridEnabled);
         repaint();
     }
+}
+
+void WaveformPanel::toggleGrid()
+{
+    setGridEnabled (! gridEnabled);
+}
+
+void WaveformPanel::toggleTrimOnly()
+{
+    if (! hasActiveTrim())
+    {
+        setTrimOnlyEnabled (false);
+        return;
+    }
+
+    setTrimOnlyEnabled (! trimOnlyEnabled);
+
+    if (onTrimOnlyChanged != nullptr)
+        onTrimOnlyChanged (trimOnlyEnabled);
 }
 
 bool WaveformPanel::hasActiveTrim() const noexcept

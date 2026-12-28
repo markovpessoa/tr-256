@@ -304,6 +304,8 @@ private:
     bool outKeyHeld { false };
     bool punchInKeyHeld { false };
     bool punchOutKeyHeld { false };
+    bool trimOnlyKeyHeld { false };
+    bool gridKeyHeld { false };
     std::array<bool, tracksPerBank> numberKeyHeld {};
     bool waveformScrubHeld { false };
     int scrubDirection { 0 };

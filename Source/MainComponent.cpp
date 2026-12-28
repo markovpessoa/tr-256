@@ -925,7 +925,8 @@ bool MainComponent::keyPressed (const juce::KeyPress& key)
 
     if ((! mods.isCommandDown() || altGr)
         && (character == '[' || character == ']'
-            || character == ',' || character == '.'))
+            || character == ',' || character == '.'
+            || character == ';' || character == '/'))
     {
         if (character == '[')
         {
@@ -951,10 +952,30 @@ bool MainComponent::keyPressed (const juce::KeyPress& key)
                 togglePunchIn();
             }
         }
-        else if (! punchOutKeyHeld)
+        else if (character == '.')
         {
-            punchOutKeyHeld = true;
-            togglePunchOut();
+            if (! punchOutKeyHeld)
+            {
+                punchOutKeyHeld = true;
+                togglePunchOut();
+            }
+        }
+        else if (character == ';')
+        {
+            if (! trimOnlyKeyHeld)
+            {
+                trimOnlyKeyHeld = true;
+
+                if (stage != nullptr)
+                    stage->waveform.toggleTrimOnly();
+            }
+        }
+        else if (! gridKeyHeld)
+        {
+            gridKeyHeld = true;
+
+            if (stage != nullptr)
+                stage->waveform.toggleGrid();
         }
 
         return true;
@@ -1080,6 +1101,18 @@ bool MainComponent::keyStateChanged (bool)
         handled = true;
     }
 
+    if (trimOnlyKeyHeld && ! juce::KeyPress::isKeyCurrentlyDown (';'))
+    {
+        trimOnlyKeyHeld = false;
+        handled = true;
+    }
+
+    if (gridKeyHeld && ! juce::KeyPress::isKeyCurrentlyDown ('/'))
+    {
+        gridKeyHeld = false;
+        handled = true;
+    }
+
     for (int slot = 0; slot < tracksPerBank; ++slot)
     {
         if (numberKeyHeld[(size_t) slot]
@@ -1150,6 +1183,8 @@ void MainComponent::releaseAllHeldInputs()
     outKeyHeld = false;
     punchInKeyHeld = false;
     punchOutKeyHeld = false;
+    trimOnlyKeyHeld = false;
+    gridKeyHeld = false;
     numberKeyHeld.fill (false);
 
     if (rewKeyHeld)
