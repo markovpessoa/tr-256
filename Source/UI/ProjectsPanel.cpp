@@ -443,8 +443,7 @@ void ProjectsPanel::paintListBoxItem (int rowNumber, juce::Graphics& g, int widt
     paintEditIcon (g, renameArea.withSizeKeepingCentre (14.0f, 14.0f),
                    cream.withAlpha (0.90f));
 
-    const float tagWidth = isCurrent ? 46.0f : 0.0f;
-    const float nameRight = renameLeft - 6.0f - tagWidth;
+    const float nameRight = renameLeft - 6.0f;
     const auto nameArea = juce::Rectangle<float> (32.0f, 0.0f,
                                                   juce::jmax (20.0f, nameRight - 32.0f),
                                                   (float) height);
@@ -453,15 +452,6 @@ void ProjectsPanel::paintListBoxItem (int rowNumber, juce::Graphics& g, int widt
     g.setColour (isCurrent ? theme::colours::green : cream);
     g.drawFittedText (projectNameFor (folder), nameArea.toNearestInt(),
                       juce::Justification::centredLeft, 1, 0.88f);
-
-    if (isCurrent)
-    {
-        theme::drawText (g, "OPEN",
-                         { renameLeft - 6.0f - 46.0f, 0.0f, 46.0f, (float) height },
-                         juce::Justification::centredRight,
-                         theme::font (theme::Weight::semibold, 9.5f, 0.12f),
-                         theme::colours::green);
-    }
 
     g.setColour (cream.withAlpha (0.13f));
     g.fillRect (10, height - 1, width - 20, 1);
