@@ -1750,14 +1750,15 @@ void AudioEngine::resolveTrackBlock (int track, juce::int64 startSample, float* 
             const auto sourceStartSample = (juce::int64) std::llround (clip.sourceStartSeconds * rate);
             const auto audioStart = sourceStartSample + (overlapStart - clipStart) - offset;
             audio->readBlock (audioStart, scratchL, scratchR, count);
+            const float clipGain = clipGainLinearForDb (clip.gainDb);
 
             if (layer <= 0)
             {
                 for (int i = 0; i < count; ++i)
                 {
                     const int pos = a + i;
-                    dstL[pos] = scratchL[i];
-                    dstR[pos] = scratchR[i];
+                    dstL[pos] = scratchL[i] * clipGain;
+                    dstR[pos] = scratchR[i] * clipGain;
                 }
             }
             else
@@ -1765,11 +1766,11 @@ void AudioEngine::resolveTrackBlock (int track, juce::int64 startSample, float* 
                 for (int i = 0; i < count; ++i)
                 {
                     const int pos = a + i;
-                    const float gain = punchLayerCrossfadeGain (overlapStart + i, clipStart,
-                                                                clipEnd, crossfadeSamples);
-                    const float lowerGain = 1.0f - gain;
-                    dstL[pos] = dstL[pos] * lowerGain + scratchL[i] * gain;
-                    dstR[pos] = dstR[pos] * lowerGain + scratchR[i] * gain;
+                    const float xfadeGain = punchLayerCrossfadeGain (overlapStart + i, clipStart,
+                                                                     clipEnd, crossfadeSamples);
+                    const float lowerGain = 1.0f - xfadeGain;
+                    dstL[pos] = dstL[pos] * lowerGain + scratchL[i] * clipGain * xfadeGain;
+                    dstR[pos] = dstR[pos] * lowerGain + scratchR[i] * clipGain * xfadeGain;
                 }
             }
         }
@@ -2934,7 +2935,8 @@ void AudioEngine::computeTrackPeaks (int track, int numBins, double timelineSeco
                         const auto sourceStartSample = (juce::int64) std::llround (clip.sourceStartSeconds * sr);
                         const auto sourceOv0 = sourceStartSample + (ov0 - clipStart) - offset;
                         const auto sourceOv1 = sourceStartSample + (ov1 - clipStart) - offset;
-                        peak = juce::jmax (peak, audio->peakInRange (sourceOv0, sourceOv1, 384));
+                        const float clipGain = clipGainLinearForDb (clip.gainDb);
+                        peak = juce::jmax (peak, audio->peakInRange (sourceOv0, sourceOv1, 384) * clipGain);
                     }
 
                     if (b > clipEnd)

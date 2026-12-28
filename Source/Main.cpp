@@ -1470,6 +1470,65 @@ juce::String runClipsSelfTest()
                    + ", schema4=" + juce::String ((int) legacy4Ok));
     }
 
+    report << "\n[Clip gain]\n";
+    {
+        seis::TrackClip clip (0.0, 4.0, 0);
+        const bool defaultUnity = std::abs (clip.gainDb) < 1.0e-6f;
+        const bool helpersOk = std::abs (seis::clampClipGainDb (99.0f) - seis::clipGainMaxDb) < 1.0e-4f
+                               && std::abs (seis::clampClipGainDb (-99.0f) - seis::clipGainMinDb) < 1.0e-4f
+                               && std::abs (seis::clipGainNormalised (0.0f) - 0.5f) < 1.0e-4f
+                               && std::abs (seis::clipGainLinearForDb (6.0206f) - 2.0f) < 0.001f
+                               && seis::clipGainDbText (6.0f) == "+6.0 dB"
+                               && seis::clipGainDbText (0.0f) == "0.0 dB";
+
+        auto state = seis::ProjectState::defaultForFolder (juce::File ("SeisClipGainTest"));
+        state.tracks[0].clips.emplace_back (0.0, 4.0, 0);
+        state.tracks[0].clips[0].gainDb = 6.0f;
+        state.tracks[0].clips.emplace_back (4.0, 8.0, 0);
+        state.tracks[0].clips[1].gainDb = -3.5f;
+
+        seis::ProjectState loaded;
+        const bool roundTrip = loaded.fromJson (state.toJson())
+                               && loaded.tracks[0].clips.size() == 2
+                               && std::abs (loaded.tracks[0].clips[0].gainDb - 6.0f) < 1.0e-4f
+                               && std::abs (loaded.tracks[0].clips[1].gainDb + 3.5f) < 1.0e-4f;
+
+        const juce::String legacySchema8 =
+            R"({"format":"SeisProject","schemaVersion":8,"name":"LegacyGain","tracks":[{"clips":[{"start":0,"end":2,"layer":0}]}]})";
+        seis::ProjectState legacy;
+        const bool legacyOk = legacy.fromJson (legacySchema8)
+                              && legacy.tracks[0].clips.size() == 1
+                              && std::abs (legacy.tracks[0].clips[0].gainDb) < 1.0e-6f;
+
+        const juce::String clampJson =
+            R"({"format":"SeisProject","schemaVersion":9,"name":"GainClamp","tracks":[{"clips":[{"start":0,"end":2,"layer":0,"gainDb":99}]}]})";
+        seis::ProjectState clampedLoad;
+        const bool clampOk = clampedLoad.fromJson (clampJson)
+                             && clampedLoad.tracks[0].clips.size() == 1
+                             && std::abs (clampedLoad.tracks[0].clips[0].gainDb - seis::clipGainMaxDb)
+                                    < 1.0e-4f;
+
+        std::vector<seis::TrackClip> edits { seis::TrackClip (0.0, 4.0, 0) };
+        edits[0].gainDb = -3.0f;
+        const bool sliced = seis::clipedit::sliceClip (edits, 0, 2.0)
+                            && edits.size() == 2
+                            && std::abs (edits[0].gainDb + 3.0f) < 1.0e-4f
+                            && std::abs (edits[1].gainDb + 3.0f) < 1.0e-4f;
+        const int dup = seis::clipedit::duplicateClip (edits, 0, 0.0);
+        const bool duplicated = dup >= 0 && dup < (int) edits.size()
+                                && std::abs (edits[(size_t) dup].gainDb + 3.0f) < 1.0e-4f;
+
+        check ("clip gain defaults 0 dB, clamps, round-trips and is kept by slice/duplicate",
+               defaultUnity && helpersOk && roundTrip && legacyOk && clampOk && sliced && duplicated,
+               "unity=" + juce::String ((int) defaultUnity)
+                   + ", helpers=" + juce::String ((int) helpersOk)
+                   + ", roundTrip=" + juce::String ((int) roundTrip)
+                   + ", legacy8=" + juce::String ((int) legacyOk)
+                   + ", clamp=" + juce::String ((int) clampOk)
+                   + ", slice=" + juce::String ((int) sliced)
+                   + ", duplicate=" + juce::String ((int) duplicated));
+    }
+
     report << "\n[Project templates]\n";
     {
         auto state = seis::ProjectState::defaultForFolder (juce::File ("SeisTemplateTest"));

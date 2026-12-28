@@ -142,6 +142,11 @@ public:
     /** Called when a clip body is dragged to a new timeline start (same source
         audio, full bounds shifted with the clip). */
     std::function<void (int trackIndex, int clipIndex, double newStart)> onClipMoved;
+    /** Called continuously while Ctrl+dragging the clip gain line (updates the
+        live project/audio without recording an undo step yet). */
+    std::function<void (int trackIndex, int clipIndex, float gainDb)> onClipGainChanging;
+    /** Called once on release after a Ctrl+drag changed a clip's gain. */
+    std::function<void (int trackIndex, int clipIndex, float gainDb)> onClipGainChanged;
     /** Called when the selected clip is sliced at cutSeconds (playhead, snapped
         to the bar grid when snap is active unless bypassSnap). */
     std::function<void (int trackIndex, int clipIndex, double cutSeconds)> onClipSliceRequested;
@@ -230,6 +235,13 @@ private:
     int hoverLane { -1 };
     int hoverClip { -1 };
     bool hoverLeftEdge { false };
+    bool ctrlHover { false };
+    bool gainDragActive { false };
+    int gainDragLane { -1 };
+    int gainDragClip { -1 };
+    float gainDragStartY { 0.0f };
+    float gainDragStartDb { 0.0f };
+    bool gainDragChanged { false };
     int selectedLane { -1 };
     int selectedClip { -1 };
     std::vector<ClipLane> clipLanes;

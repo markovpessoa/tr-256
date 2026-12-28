@@ -47,10 +47,11 @@ struct ProjectState
     // (ampDelaySync / ampDelayDivision, both optional with defaults off/1/8).
     // Schema 8 removes AMP from the source dropdown: ampInsert enables the
     // amp chain on any source (legacy inputSource 11..14 migrates to
-    // ampInsert=true and inputSource=ampInput).
+    // ampInsert=true and inputSource=ampInput). Schema 9 adds per-clip gain
+    // ("gainDb" on clips, optional, default 0 dB = unity).
     // Older schemas and legacy amp sources 12..14 load with compatible
     // defaults and channels 7..12 defaulted.
-    static constexpr int currentSchemaVersion = 8;
+    static constexpr int currentSchemaVersion = 9;
 
     juce::String projectName;
     double sampleRate { 48000.0 };

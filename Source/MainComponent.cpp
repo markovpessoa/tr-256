@@ -446,6 +446,14 @@ public:
         {
             owner.handleClipMoved (trackIndex, clipIndex, newStart);
         };
+        waveform.onClipGainChanging = [this] (int trackIndex, int clipIndex, float gainDb)
+        {
+            owner.handleClipGainChanging (trackIndex, clipIndex, gainDb);
+        };
+        waveform.onClipGainChanged = [this] (int trackIndex, int clipIndex, float gainDb)
+        {
+            owner.handleClipGainChanged (trackIndex, clipIndex, gainDb);
+        };
         waveform.onClipSliceRequested = [this] (int trackIndex, int clipIndex, double cutSeconds)
         {
             owner.handleClipSliced (trackIndex, clipIndex, cutSeconds);
@@ -1943,6 +1951,74 @@ void MainComponent::handleClipMoved (int trackIndex, int clipIndex, double newSt
 
     stage->toolbar.setStatus ("Clip moved on Track " + juce::String (trackIndex + 1)
                                   + " to " + formatMarkerTime (clips[(size_t) clipIndex].startSeconds),
+                              theme::colours::mute);
+}
+
+void MainComponent::handleClipGainChanging (int trackIndex, int clipIndex, float gainDb)
+{
+    if (mode != Mode::live || exporting || engine.isSavingTracks()
+        || engine.getTransportState() == TransportState::recording)
+        return;
+
+    if (trackIndex < 0 || trackIndex >= numTracks)
+        return;
+
+    auto& clips = project.tracks[(size_t) trackIndex].clips;
+
+    if (clipIndex < 0 || clipIndex >= (int) clips.size())
+        return;
+
+    const float clamped = clampClipGainDb (gainDb);
+    auto& clip = clips[(size_t) clipIndex];
+
+    if (std::abs (clip.gainDb - clamped) < 1.0e-4f)
+        return;
+
+    // Live preview while dragging: update the timeline audio immediately but
+    // leave history/dirty state to the final release commit.
+    clip.gainDb = clamped;
+    engine.setTrackClips (trackIndex, clips);
+    peaksDirty = true;
+    rawPeaksDirty = true;
+    overviewTimeline = -1.0;
+    lastOverviewMs = 0.0;
+
+    stage->toolbar.setStatus ("Clip gain: " + clipGainDbText (clamped), theme::colours::mute);
+}
+
+void MainComponent::handleClipGainChanged (int trackIndex, int clipIndex, float gainDb)
+{
+    if (mode != Mode::live || exporting || engine.isSavingTracks()
+        || engine.getTransportState() == TransportState::recording)
+        return;
+
+    if (trackIndex < 0 || trackIndex >= numTracks)
+        return;
+
+    auto& clips = project.tracks[(size_t) trackIndex].clips;
+
+    if (clipIndex < 0 || clipIndex >= (int) clips.size())
+        return;
+
+    const float clamped = clampClipGainDb (gainDb);
+    auto& clip = clips[(size_t) clipIndex];
+
+    if (std::abs (clip.gainDb - clamped) > 1.0e-4f)
+    {
+        clip.gainDb = clamped;
+        engine.setTrackClips (trackIndex, clips);
+        peaksDirty = true;
+        rawPeaksDirty = true;
+        overviewTimeline = -1.0;
+        lastOverviewMs = 0.0;
+    }
+
+    recordHistoryStep ("clip-gain", false);
+    markProjectDirty();
+    saveProjectNow();
+
+    stage->toolbar.setStatus ("Clip gain: " + clipGainDbText (clamped)
+                                  + " (Track " + juce::String (trackIndex + 1) + ")",
                               theme::colours::mute);
 }
 

@@ -13,6 +13,9 @@ namespace
 {
     // Content inset inside the full-width display window of the 3D deck.
     constexpr float contentInset = 4.0f;
+    constexpr const char* waveformTooltipText =
+        "Waveform: mouse wheel zooms horizontally, middle-button drag pans, "
+        "double-click fits the whole timeline";
 
     float waveTopFor (float panelHeight, float waveHeight)
     {
@@ -217,7 +220,7 @@ WaveformPanel::WaveformPanel()
     markOutButton.setTooltip ("Set OUT (trim end) at the playhead; click again to clear OUT");
     punchButton.setTooltip ("Arm punch-in at the playhead: REC pre-rolls, then records from the punch-in point");
     punchOutButton.setTooltip ("Arm punch-out at the playhead: recording leaves REC automatically here and keeps playing");
-    setTooltip ("Waveform: mouse wheel zooms horizontally, middle-button drag pans, double-click fits the whole timeline");
+    setTooltip (waveformTooltipText);
 
     gridButton.onClick = [this] { setGridEnabled (! gridEnabled); };
     trimOnlyButton.onClick = [this]
@@ -458,6 +461,11 @@ void WaveformPanel::beginPan (const juce::MouseEvent& e)
     pendingClipClick = false;
     pendingLane = -1;
     pendingClip = -1;
+    ctrlHover = false;
+    gainDragActive = false;
+    gainDragLane = -1;
+    gainDragClip = -1;
+    gainDragChanged = false;
     panStartMouseX = e.position.x;
     panStartViewStart = viewStartSeconds;
     panStartViewEnd = viewEndSeconds;
@@ -494,6 +502,7 @@ void WaveformPanel::setClipLanes (std::vector<ClipLane> newLanes)
                     || std::abs (a.clips[c].fullStartSeconds - b.clips[c].fullStartSeconds) > 1.0e-6
                     || std::abs (a.clips[c].fullEndSeconds - b.clips[c].fullEndSeconds) > 1.0e-6
                     || std::abs (a.clips[c].sourceStartSeconds - b.clips[c].sourceStartSeconds) > 1.0e-6
+                    || std::abs (a.clips[c].gainDb - b.clips[c].gainDb) > 0.001f
                     || a.clips[c].layer != b.clips[c].layer)
                     return false;
         }
@@ -519,6 +528,12 @@ void WaveformPanel::setClipLanes (std::vector<ClipLane> newLanes)
     pendingClip = -1;
     hoverLane = -1;
     hoverClip = -1;
+    hoverLeftEdge = false;
+    ctrlHover = false;
+    gainDragActive = false;
+    gainDragLane = -1;
+    gainDragClip = -1;
+    gainDragChanged = false;
     selectedLane = -1;
     selectedClip = -1;
 
@@ -564,6 +579,14 @@ bool WaveformPanel::deleteSelectedClip()
     draggingClip = false;
     dragWholeClip = false;
     pendingClipClick = false;
+    hoverLane = -1;
+    hoverClip = -1;
+    hoverLeftEdge = false;
+    ctrlHover = false;
+    gainDragActive = false;
+    gainDragLane = -1;
+    gainDragClip = -1;
+    gainDragChanged = false;
     lane.clips.erase (lane.clips.begin() + clipIndex);
     updateLaneLayers (lane);
 
@@ -654,6 +677,12 @@ void WaveformPanel::setClipEditingEnabled (bool shouldEnable)
         pendingClipClick = false;
         hoverLane = -1;
         hoverClip = -1;
+        hoverLeftEdge = false;
+        ctrlHover = false;
+        gainDragActive = false;
+        gainDragLane = -1;
+        gainDragClip = -1;
+        gainDragChanged = false;
         selectedLane = -1;
         selectedClip = -1;
         setMouseCursor (juce::MouseCursor::PointingHandCursor);
@@ -821,17 +850,20 @@ void WaveformPanel::drawClipLanes (juce::Graphics& g, float waveX, float waveW) 
         for (int ci = 0; ci < (int) lane.clips.size(); ++ci)
         {
             const auto rect = clipRectFor (li, ci, true);
+            const auto& clip = lane.clips[(size_t) ci];
             const float radius = juce::jmin (8.0f, rect.getHeight() * 0.28f);
             const bool isDragged = draggingClip && li == dragLane && ci == dragClip;
             const bool isHovered = hoverLane == li && hoverClip == ci;
             const bool isSelected = selectedLane == li && selectedClip == ci;
+            const bool isGainDrag = gainDragActive && li == gainDragLane && ci == gainDragClip;
+            const bool showGainLine = isGainDrag || (ctrlHover && isHovered);
 
             const bool dark = skin3d::isDark();
             const auto ink = theme::light::ink;
-            g.setColour (dark ? lane.colour.withAlpha (isDragged || isSelected ? 0.18f : 0.11f)
-                              : ink.withAlpha (isDragged || isSelected ? 0.24f : 0.14f));
+            g.setColour (dark ? lane.colour.withAlpha (isDragged || isSelected || isGainDrag ? 0.18f : 0.11f)
+                              : ink.withAlpha (isDragged || isSelected || isGainDrag ? 0.24f : 0.14f));
             g.fillRoundedRectangle (rect, radius);
-            g.setColour (lane.colour.withAlpha (isDragged || isHovered || isSelected ? 1.0f : (dark ? 0.85f : 0.88f)));
+            g.setColour (lane.colour.withAlpha (isDragged || isHovered || isSelected || isGainDrag ? 1.0f : (dark ? 0.85f : 0.88f)));
             g.drawRoundedRectangle (rect, radius,
                                     isSelected ? 2.4f : (isDragged || isHovered ? 2.0f : 1.6f));
 
@@ -859,7 +891,7 @@ void WaveformPanel::drawClipLanes (juce::Graphics& g, float waveX, float waveW) 
                 auto label = lane.name.toUpperCase();
 
                 if (lane.layers.size() > 1)
-                    label << "  L" << juce::String (lane.clips[(size_t) ci].layer + 1);
+                    label << "  L" << juce::String (clip.layer + 1);
 
                 theme::drawText (g, label,
                                  { rect.getX() + 8.0f, rect.getY() + 3.4f,
@@ -867,6 +899,50 @@ void WaveformPanel::drawClipLanes (juce::Graphics& g, float waveX, float waveW) 
                                  juce::Justification::centredLeft,
                                  theme::font (theme::Weight::medium, 8.5f, 0.08f),
                                  lane.colour.withAlpha (dark ? 0.90f : 0.95f));
+            }
+
+            if (showGainLine && rect.getWidth() >= 18.0f && rect.getHeight() >= 10.0f)
+            {
+                const float margin = juce::jmin (6.0f, rect.getHeight() * 0.22f);
+                const float usable = juce::jmax (2.0f, rect.getHeight() - 2.0f * margin);
+                const float lineY = rect.getBottom() - margin
+                                    - clipGainNormalised (clip.gainDb) * usable;
+                const float lineX0 = rect.getX() + 5.0f;
+                const float lineX1 = rect.getRight() - 5.0f;
+                const auto lineColour = dark ? theme::light::cream : ink;
+
+                g.setColour (juce::Colours::black.withAlpha (dark ? 0.55f : 0.24f));
+                g.drawLine (lineX0, lineY + 1.0f, lineX1, lineY + 1.0f, 2.6f);
+                g.setColour (lineColour.withAlpha (0.95f));
+                g.drawLine (lineX0, lineY, lineX1, lineY, 1.5f);
+
+                const float handleX = rect.getCentreX();
+                const float handleR = juce::jlimit (2.4f, 3.8f, rect.getHeight() * 0.11f);
+                g.setColour (lineColour);
+                g.fillEllipse (handleX - handleR, lineY - handleR, handleR * 2.0f, handleR * 2.0f);
+                g.setColour (lane.colour);
+                g.drawEllipse (handleX - handleR, lineY - handleR, handleR * 2.0f, handleR * 2.0f, 1.2f);
+
+                if (rect.getWidth() >= 78.0f && rect.getHeight() >= 20.0f)
+                {
+                    constexpr float tagW = 58.0f;
+                    constexpr float tagH = 13.0f;
+                    const juce::Rectangle<float> tag (
+                        rect.getRight() - tagW - 4.0f,
+                        juce::jlimit (rect.getY() + 2.0f,
+                                      juce::jmax (rect.getY() + 2.0f, rect.getBottom() - tagH - 2.0f),
+                                      lineY - tagH * 0.5f),
+                        tagW, tagH);
+
+                    g.setColour (juce::Colour (0xff151515).withAlpha (0.88f));
+                    g.fillRoundedRectangle (tag, 3.5f);
+                    g.setColour (lineColour.withAlpha (0.85f));
+                    g.drawRoundedRectangle (tag, 3.5f, 1.0f);
+                    theme::drawText (g, clipGainDbText (clip.gainDb), tag,
+                                     juce::Justification::centred,
+                                     theme::font (theme::Weight::semibold, 8.0f, 0.04f),
+                                     lineColour);
+                }
             }
         }
     }
@@ -1549,6 +1625,41 @@ void WaveformPanel::mouseDown (const juce::MouseEvent& e)
         return;
     }
 
+    // Ctrl + click over a clip starts dragging its clip gain line (vertical
+    // mouse movement, 0.5 dB/px or 0.1 dB/px with Shift).
+    if (clipEditingEnabled && e.mods.isCommandDown() && ! clipLanes.empty())
+    {
+        int gainLane = -1;
+        int gainClip = -1;
+
+        if (findClipAt (e.position, gainLane, gainClip))
+        {
+            setTooltip ({});
+            selectedLane = gainLane;
+            selectedClip = gainClip;
+            hoverLane = gainLane;
+            hoverClip = gainClip;
+            hoverLeftEdge = false;
+            ctrlHover = true;
+            pendingClipClick = false;
+            draggingClip = false;
+            dragWholeClip = false;
+            seeking = false;
+            gainDragActive = true;
+            gainDragLane = gainLane;
+            gainDragClip = gainClip;
+            gainDragStartY = e.position.y;
+            gainDragStartDb = clampClipGainDb (
+                clipLanes[(size_t) gainLane].clips[(size_t) gainClip].gainDb);
+            gainDragChanged = false;
+            setMouseCursor (juce::MouseCursor::UpDownResizeCursor);
+            repaint();
+            return;
+        }
+
+        ctrlHover = false;
+    }
+
     pendingClipClick = false;
 
     if (clipEditingEnabled && ! clipLanes.empty())
@@ -1647,6 +1758,36 @@ void WaveformPanel::mouseDrag (const juce::MouseEvent& e)
         viewEndSeconds = newStart + span;
         viewFollowsTimeline = false;
         repaint();
+        return;
+    }
+
+    if (gainDragActive)
+    {
+        if (gainDragLane < 0 || gainDragLane >= (int) clipLanes.size()
+            || gainDragClip < 0
+            || gainDragClip >= (int) clipLanes[(size_t) gainDragLane].clips.size())
+            return;
+
+        auto& lane = clipLanes[(size_t) gainDragLane];
+        auto& clip = lane.clips[(size_t) gainDragClip];
+        const float dbPerPixel = e.mods.isShiftDown() ? 0.1f : 0.5f;
+        float newDb = clampClipGainDb (gainDragStartDb
+                                       + (gainDragStartY - e.position.y) * dbPerPixel);
+
+        if (std::abs (newDb) < 0.20f)
+            newDb = 0.0f;
+
+        if (std::abs (newDb - clip.gainDb) > 0.005f)
+        {
+            clip.gainDb = newDb;
+            gainDragChanged = true;
+
+            if (onClipGainChanging != nullptr)
+                onClipGainChanging (lane.trackIndex, gainDragClip, newDb);
+
+            repaint();
+        }
+
         return;
     }
 
@@ -1785,6 +1926,61 @@ void WaveformPanel::mouseUp (const juce::MouseEvent& e)
         return;
     }
 
+    if (gainDragActive)
+    {
+        const int laneIndex = gainDragLane;
+        const int clipIndex = gainDragClip;
+        const bool changed = gainDragChanged;
+        gainDragActive = false;
+        gainDragLane = -1;
+        gainDragClip = -1;
+        gainDragChanged = false;
+
+        if (laneIndex >= 0 && laneIndex < (int) clipLanes.size()
+            && clipIndex >= 0 && clipIndex < (int) clipLanes[(size_t) laneIndex].clips.size())
+        {
+            auto& lane = clipLanes[(size_t) laneIndex];
+            auto& clip = lane.clips[(size_t) clipIndex];
+            const int trackIndex = lane.trackIndex;
+
+            if (changed)
+            {
+                if (std::abs (clip.gainDb - gainDragStartDb) <= 0.05f)
+                {
+                    clip.gainDb = gainDragStartDb;
+
+                    if (onClipGainChanging != nullptr)
+                        onClipGainChanging (trackIndex, clipIndex, gainDragStartDb);
+                }
+                else if (onClipGainChanged != nullptr)
+                {
+                    onClipGainChanged (trackIndex, clipIndex, clip.gainDb);
+                }
+            }
+        }
+
+        ctrlHover = false;
+
+        if (e.mods.isCommandDown())
+        {
+            int lane = -1;
+            int clip = -1;
+
+            if (clipEditingEnabled && findClipAt (e.position, lane, clip))
+            {
+                hoverLane = lane;
+                hoverClip = clip;
+                ctrlHover = true;
+            }
+        }
+
+        setMouseCursor (e.mods.isCommandDown() ? juce::MouseCursor::UpDownResizeCursor
+                                               : juce::MouseCursor::PointingHandCursor);
+        setTooltip (ctrlHover ? juce::String() : juce::String (waveformTooltipText));
+        repaint();
+        return;
+    }
+
     if (pendingClipClick && ! draggingClip)
     {
         pendingClipClick = false;
@@ -1852,11 +2048,38 @@ void WaveformPanel::mouseUp (const juce::MouseEvent& e)
 
 void WaveformPanel::mouseMove (const juce::MouseEvent& e)
 {
-    if (panning)
+    if (panning || gainDragActive || draggingClip || pendingClipClick)
         return;
 
-    if (draggingClip || pendingClipClick)
+    if (e.mods.isCommandDown())
+    {
+        int lane = -1;
+        int clip = -1;
+        const bool clipHit = clipEditingEnabled && ! clipLanes.empty()
+                             && findClipAt (e.position, lane, clip);
+        const int newHoverLane = clipHit ? lane : -1;
+        const int newHoverClip = clipHit ? clip : -1;
+        const bool newCtrlHover = clipHit;
+        setTooltip (clipHit ? juce::String() : juce::String (waveformTooltipText));
+
+        if (newHoverLane != hoverLane || newHoverClip != hoverClip
+            || hoverLeftEdge || newCtrlHover != ctrlHover)
+        {
+            hoverLane = newHoverLane;
+            hoverClip = newHoverClip;
+            hoverLeftEdge = false;
+            ctrlHover = newCtrlHover;
+            repaint();
+        }
+
+        setMouseCursor (clipHit ? juce::MouseCursor::UpDownResizeCursor
+                                : juce::MouseCursor::PointingHandCursor);
         return;
+    }
+
+    setTooltip (waveformTooltipText);
+    const bool hadCtrlHover = ctrlHover;
+    ctrlHover = false;
 
     int lane = -1;
     int clip = -1;
@@ -1872,7 +2095,8 @@ void WaveformPanel::mouseMove (const juce::MouseEvent& e)
     const int newHoverClip = (edgeHit || bodyHit) ? clip : -1;
     const bool newHoverLeft = edgeHit && left;
 
-    if (newHoverLane != hoverLane || newHoverClip != hoverClip || newHoverLeft != hoverLeftEdge)
+    if (newHoverLane != hoverLane || newHoverClip != hoverClip
+        || newHoverLeft != hoverLeftEdge || hadCtrlHover)
     {
         hoverLane = newHoverLane;
         hoverClip = newHoverClip;
@@ -1887,15 +2111,18 @@ void WaveformPanel::mouseMove (const juce::MouseEvent& e)
 
 void WaveformPanel::mouseExit (const juce::MouseEvent&)
 {
-    if (hoverLane != -1 || hoverClip != -1)
+    setTooltip (waveformTooltipText);
+
+    if (hoverLane != -1 || hoverClip != -1 || hoverLeftEdge || ctrlHover)
     {
         hoverLane = -1;
         hoverClip = -1;
         hoverLeftEdge = false;
+        ctrlHover = false;
         repaint();
     }
 
-    if (! draggingClip && ! pendingClipClick && ! panning)
+    if (! draggingClip && ! gainDragActive && ! pendingClipClick && ! panning)
         setMouseCursor (juce::MouseCursor::PointingHandCursor);
 }
 

@@ -299,6 +299,7 @@ juce::String ProjectState::toJson() const
             co->setProperty ("fullEnd", clip.fullEndSeconds);
             co->setProperty ("sourceStart", clip.sourceStartSeconds);
             co->setProperty ("layer", clip.layer);
+            co->setProperty ("gainDb", clip.gainDb);
             clipsArray.add (clipVar);
         }
 
@@ -480,6 +481,7 @@ bool ProjectState::fromJson (const juce::String& json)
                                 clip.fullEndSeconds = fullEnd;
                                 clip.sourceStartSeconds = sourceStart;
                                 clip.layer = layerIndex;
+                                clip.gainDb = clampClipGainDb (readFloat (*co, "gainDb", 0.0f));
                                 track.clips.push_back (clip);
                             }
                         }

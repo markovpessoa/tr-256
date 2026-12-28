@@ -99,6 +99,8 @@ private:
     void syncClipOverlay (TransportState state);
     void handleClipTrimmed (int trackIndex, int clipIndex, double newStart, double newEnd);
     void handleClipMoved (int trackIndex, int clipIndex, double newStartSeconds);
+    void handleClipGainChanging (int trackIndex, int clipIndex, float gainDb);
+    void handleClipGainChanged (int trackIndex, int clipIndex, float gainDb);
     void handleClipSliced (int trackIndex, int clipIndex, double cutSeconds);
     void handleClipDuplicated (int trackIndex, int clipIndex, double gridSeconds);
     void handleClipDeleted (int trackIndex, int clipIndex);

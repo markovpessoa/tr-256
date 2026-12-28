@@ -1,9 +1,42 @@
 #pragma once
 
+#include <cmath>
+
 #include <juce_core/juce_core.h>
 
 namespace seis
 {
+
+inline constexpr float clipGainMinDb = -24.0f;
+inline constexpr float clipGainMaxDb = 24.0f;
+
+inline float clampClipGainDb (float gainDb) noexcept
+{
+    return gainDb < clipGainMinDb ? clipGainMinDb
+                                  : (gainDb > clipGainMaxDb ? clipGainMaxDb : gainDb);
+}
+
+/** Linear amplitude multiplier for a clip gain stored in dB. */
+inline float clipGainLinearForDb (float gainDb) noexcept
+{
+    return std::pow (10.0f, clampClipGainDb (gainDb) / 20.0f);
+}
+
+/** 0..1 position of the clip gain line, with 0 dB at the centre. */
+inline float clipGainNormalised (float gainDb) noexcept
+{
+    return (clampClipGainDb (gainDb) - clipGainMinDb) / (clipGainMaxDb - clipGainMinDb);
+}
+
+inline juce::String clipGainDbText (float gainDb)
+{
+    const float clamped = clampClipGainDb (gainDb);
+
+    if (std::abs (clamped) < 0.05f)
+        return "0.0 dB";
+
+    return (clamped > 0.0f ? "+" : "") + juce::String (clamped, 1) + " dB";
+}
 
 /** One clip/take region on a track timeline, in seconds. Clips belong to a
     layer (0 = base audio, >= 1 = punch layers). Clips within the same layer
@@ -23,6 +56,9 @@ struct TrackClip
         start so the same audio content plays at the new timeline position. */
     double sourceStartSeconds { 0.0 };
     int layer { 0 };
+    /** Non-destructive clip gain in dB, applied when the clip is played or
+        exported (0 dB = unity, clamped to clipGainMinDb..clipGainMaxDb). */
+    float gainDb { 0.0f };
 
     TrackClip() = default;
 
