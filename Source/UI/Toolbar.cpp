@@ -823,25 +823,32 @@ void Toolbar::setCommandEnabled (bool projectEnabled, bool exportEnabled)
 void Toolbar::resized()
 {
     constexpr int sideMargin = 15; // aligns with the unit content edges (x = 15 .. 1585)
+    constexpr int buttonGap = 8;
     const int h = 26;
     const int y = (getHeight() - h) / 2;
     int x = getWidth() - sideMargin;
 
-    // Right group: SETTINGS, EXPORT, PROJECT, LYRICS, AMP, MONITOR, REDO, UNDO
-    // (right to left).
-    ToolbarButton* order[8] = { &settingsButton, &exportButton, &projectButton,
-                                &lyricsButton, &ampButton, &monitorButton,
-                                &redoButton, &undoButton };
-
-    for (auto* b : order)
+    auto placeRightToLeft = [&] (ToolbarButton& button)
     {
-        const int w = b->getPreferredWidth();
+        const int w = button.getPreferredWidth();
         x -= w;
-        b->setBounds (x, y, w, h);
-        x -= 8;
-    }
+        button.setBounds (x, y, w, h);
+        x -= buttonGap;
+    };
 
-    // Metronome cluster: METRONOME [volume knob] [beat dots] [− 120 BPM +].
+    // Panel group: SETTINGS, EXPORT, PROJECT, LYRICS, HACK (right to left).
+    for (auto* b : { &settingsButton, &exportButton, &projectButton, &lyricsButton, &ampButton })
+        placeRightToLeft (*b);
+
+    // Subtle vertical separator before the panel icons, between HACK and REDO.
+    panelSeparatorX = x;
+    x -= buttonGap;
+
+    // Undo/redo pair (right to left).
+    placeRightToLeft (redoButton);
+    placeRightToLeft (undoButton);
+
+    // Metronome cluster: [MONITOR] [METRONOME] [volume knob] [beat dots] [- 120 BPM +].
     x -= 6;
     const int bpmW = (int) BpmControl::preferredWidth;
     x -= bpmW;
@@ -861,6 +868,12 @@ void Toolbar::resized()
     const int metroW = metronomeButton.getPreferredWidth();
     x -= metroW;
     metronomeButton.setBounds (x, y, metroW, h);
+    x -= 6;
+
+    // Input monitoring toggle sits beside the metronome icon.
+    const int monitorW = monitorButton.getPreferredWidth();
+    x -= monitorW;
+    monitorButton.setBounds (x, y, monitorW, h);
 }
 
 void Toolbar::paint (juce::Graphics& g)
@@ -869,6 +882,13 @@ void Toolbar::paint (juce::Graphics& g)
     namespace c = theme::colours;
     const bool dark = skin3d::isDark();
     float x = 15.0f; // aligns with the unit content left edge
+
+    // Discreet vertical separator before the side-panel command icons.
+    if (panelSeparatorX > 0)
+    {
+        g.setColour ((dark ? toolbarStyle::barTextLight : theme::light::ink).withAlpha (0.22f));
+        g.fillRect ((float) panelSeparatorX, 7.0f, 1.0f, H - 14.0f);
+    }
 
     // Project label + name.
     const auto labelFont = theme::font (theme::Weight::medium, 9.0f, 0.12f);

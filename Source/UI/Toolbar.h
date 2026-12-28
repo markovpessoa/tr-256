@@ -164,6 +164,7 @@ private:
     juce::Colour statusColour { theme::colours::mute };
     bool exporting { false };
     float exportProgress { 0.0f };
+    int panelSeparatorX { -1 };
 
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (Toolbar)
 };
