@@ -1309,7 +1309,8 @@ void MainComponent::handleTogglePlay()
 
     if (state == TransportState::recording)
     {
-        // Like the single-track Tape Recorder: Space during a recording ends it.
+        // Space during a recording ends the take and returns to PLAY (same
+        // punch-out behavior as REC); STOP/Esc still stops and rewinds.
         handleToggleRecord();
         return;
     }
@@ -1336,10 +1337,12 @@ void MainComponent::handleToggleRecord()
 
     if (state == TransportState::recording)
     {
-        engine.stop();
+        // Like the single-track Tape Recorder: REC during a take ends the
+        // recording only; the transport keeps playing from the current spot.
+        engine.finishRecordingKeepPlaying();
         handleRecordingFinished();
         syncArmButtons (engine.getTransportState());
-        stage->deck.setCounterSeconds (0.0);
+        stage->toolbar.setStatus ("Playing", theme::colours::green);
         return;
     }
 

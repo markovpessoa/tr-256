@@ -1265,7 +1265,7 @@ juce::String AudioEngine::toggleRecording()
         return "No device";
 
     if (getTransportState() == TransportState::recording)
-        return stop();
+        return finishRecordingKeepPlaying();
 
     if (isSavingTracks())
         return "Wait for saving to finish";
@@ -1486,6 +1486,43 @@ void AudioEngine::discardNewRecordingLayers()
 
         recordingTargetLayer[(size_t) t].store (0, std::memory_order_relaxed);
     }
+}
+
+juce::String AudioEngine::finishRecordingKeepPlaying()
+{
+    const auto previous = getTransportState();
+
+    if (previous != TransportState::recording)
+        return {};
+
+    punchPreRollActive.store (false, std::memory_order_relaxed);
+    punchCaptureStarted.store (false, std::memory_order_relaxed);
+    punchPointSample.store (0, std::memory_order_relaxed);
+    punchOutPointSample.store (-1, std::memory_order_relaxed);
+    punchOutReached.store (false, std::memory_order_relaxed);
+
+    // Switch to PLAY at the current playhead (no seek, no stop): the next
+    // callback renders playback, while any block already in flight finishes
+    // writing under structuralLock before the captured interval is read.
+    transportState.store (TransportState::playing, std::memory_order_release);
+    autoStopped.store (false, std::memory_order_relaxed);
+
+    bool capturedAnything = false;
+
+    {
+        const juce::SpinLock::ScopedLockType lock (structuralLock);
+        capturedAnything = recordingCaptureStarted.load (std::memory_order_relaxed)
+                           && recordingCaptureEndSeconds.load (std::memory_order_relaxed)
+                                  > recordingCaptureStartSeconds.load (std::memory_order_relaxed) + 1.0e-4;
+    }
+
+    if (! capturedAnything)
+        discardNewRecordingLayers();
+
+    if (capturedAnything)
+        beginSaveOfArmedTracks();
+
+    return {};
 }
 
 juce::String AudioEngine::finishRecording()

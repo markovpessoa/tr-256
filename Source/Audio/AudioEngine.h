@@ -102,7 +102,11 @@ public:
     juce::String play();
     juce::String pause();
     juce::String stop();               // finalizes a recording and rewinds to 0
-    juce::String toggleRecording();    // arm + REC starts, REC again stops
+    juce::String toggleRecording();    // arm + REC starts, REC again stops into PLAY
+    /** Ends the current recording and keeps the transport in PLAY from the
+        current playhead (REC punch-out): finalizes/saves the captured take
+        without rewinding or stopping playback. */
+    juce::String finishRecordingKeepPlaying();
     /** Punches in with the armed tracks: rolls the transport from the current
         playhead, playing existing tracks, and starts capturing the raw input
         only when reaching punchPointSeconds (sample-accurate). If already
