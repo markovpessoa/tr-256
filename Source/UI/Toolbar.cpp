@@ -112,6 +112,155 @@ namespace
                           headBaseX, headTopY + halfHeight);
         g.fillPath (head);
     }
+
+    // Symbolic 18x18 glyphs for the icon-only command buttons.
+    void paintMetronomeIcon (juce::Graphics& g, juce::Rectangle<float> box, juce::Colour colour)
+    {
+        const float s = juce::jmin (box.getWidth(), box.getHeight()) / 18.0f;
+        const auto px = [&] (float v) { return box.getX() + v * s; };
+        const auto py = [&] (float v) { return box.getY() + v * s; };
+
+        auto stroke = [&] (const juce::Path& path, float thickness)
+        {
+            g.setColour (colour);
+            g.strokePath (path, juce::PathStrokeType (thickness * s,
+                                                      juce::PathStrokeType::curved,
+                                                      juce::PathStrokeType::rounded));
+        };
+
+        juce::Path body;
+        body.startNewSubPath (px (6.0f), py (2.2f));
+        body.lineTo (px (12.0f), py (2.2f));
+        body.lineTo (px (15.0f), py (15.8f));
+        body.lineTo (px (3.0f), py (15.8f));
+        body.closeSubPath();
+        stroke (body, 1.6f);
+
+        juce::Path arm;
+        arm.startNewSubPath (px (9.0f), py (14.2f));
+        arm.lineTo (px (12.1f), py (5.0f));
+        stroke (arm, 1.5f);
+
+        g.setColour (colour);
+        g.fillEllipse (juce::Rectangle<float> (3.0f * s, 3.0f * s)
+                           .withCentre ({ px (11.7f), py (6.6f) }));
+    }
+
+    void paintMonitorIcon (juce::Graphics& g, juce::Rectangle<float> box, juce::Colour colour)
+    {
+        const float s = juce::jmin (box.getWidth(), box.getHeight()) / 18.0f;
+        const auto px = [&] (float v) { return box.getX() + v * s; };
+        const auto py = [&] (float v) { return box.getY() + v * s; };
+
+        juce::Path band;
+        band.startNewSubPath (px (2.9f), py (10.4f));
+        band.cubicTo (px (2.9f), py (3.0f), px (15.1f), py (3.0f), px (15.1f), py (10.4f));
+        g.setColour (colour);
+        g.strokePath (band, juce::PathStrokeType (1.8f * s,
+                                                  juce::PathStrokeType::curved,
+                                                  juce::PathStrokeType::rounded));
+
+        g.fillRoundedRectangle (px (1.9f), py (9.5f), 3.3f * s, 5.6f * s, 1.2f * s);
+        g.fillRoundedRectangle (px (12.8f), py (9.5f), 3.3f * s, 5.6f * s, 1.2f * s);
+    }
+
+    void paintHackIcon (juce::Graphics& g, juce::Rectangle<float> box, juce::Colour colour)
+    {
+        const float s = juce::jmin (box.getWidth(), box.getHeight()) / 18.0f;
+        const auto px = [&] (float v) { return box.getX() + v * s; };
+        const auto py = [&] (float v) { return box.getY() + v * s; };
+
+        juce::Path bolt;
+        bolt.startNewSubPath (px (10.8f), py (1.6f));
+        bolt.lineTo (px (3.6f), py (10.2f));
+        bolt.lineTo (px (8.2f), py (10.2f));
+        bolt.lineTo (px (6.9f), py (16.5f));
+        bolt.lineTo (px (14.3f), py (7.6f));
+        bolt.lineTo (px (9.6f), py (7.6f));
+        bolt.closeSubPath();
+
+        g.setColour (colour);
+        g.fillPath (bolt);
+    }
+
+    void paintLyricsIcon (juce::Graphics& g, juce::Rectangle<float> box, juce::Colour colour)
+    {
+        const float s = juce::jmin (box.getWidth(), box.getHeight()) / 18.0f;
+        const auto px = [&] (float v) { return box.getX() + v * s; };
+        const auto py = [&] (float v) { return box.getY() + v * s; };
+
+        auto stroke = [&] (const juce::Path& path, float thickness)
+        {
+            g.setColour (colour);
+            g.strokePath (path, juce::PathStrokeType (thickness * s,
+                                                      juce::PathStrokeType::curved,
+                                                      juce::PathStrokeType::rounded));
+        };
+
+        juce::Path page;
+        page.addRoundedRectangle (px (4.2f), py (2.2f), 9.6f * s, 13.6f * s, 1.8f * s);
+        stroke (page, 1.6f);
+
+        juce::Path lines;
+        lines.startNewSubPath (px (6.6f), py (6.2f));
+        lines.lineTo (px (11.4f), py (6.2f));
+        lines.startNewSubPath (px (6.6f), py (9.0f));
+        lines.lineTo (px (10.0f), py (9.0f));
+        lines.startNewSubPath (px (6.6f), py (11.8f));
+        lines.lineTo (px (11.4f), py (11.8f));
+        stroke (lines, 1.5f);
+    }
+
+    void paintProjectIcon (juce::Graphics& g, juce::Rectangle<float> box, juce::Colour colour)
+    {
+        const float s = juce::jmin (box.getWidth(), box.getHeight()) / 18.0f;
+        const auto px = [&] (float v) { return box.getX() + v * s; };
+        const auto py = [&] (float v) { return box.getY() + v * s; };
+
+        juce::Path folder;
+        folder.startNewSubPath (px (2.3f), py (5.1f));
+        folder.lineTo (px (6.9f), py (5.1f));
+        folder.lineTo (px (8.5f), py (6.9f));
+        folder.lineTo (px (15.7f), py (6.9f));
+        folder.lineTo (px (15.7f), py (14.9f));
+        folder.lineTo (px (2.3f), py (14.9f));
+        folder.closeSubPath();
+
+        g.setColour (colour);
+        g.strokePath (folder, juce::PathStrokeType (1.7f * s,
+                                                    juce::PathStrokeType::curved,
+                                                    juce::PathStrokeType::rounded));
+    }
+
+    void paintExportIcon (juce::Graphics& g, juce::Rectangle<float> box, juce::Colour colour)
+    {
+        const float s = juce::jmin (box.getWidth(), box.getHeight()) / 18.0f;
+        const auto px = [&] (float v) { return box.getX() + v * s; };
+        const auto py = [&] (float v) { return box.getY() + v * s; };
+
+        auto stroke = [&] (const juce::Path& path, float thickness)
+        {
+            g.setColour (colour);
+            g.strokePath (path, juce::PathStrokeType (thickness * s,
+                                                      juce::PathStrokeType::curved,
+                                                      juce::PathStrokeType::rounded));
+        };
+
+        juce::Path tray;
+        tray.startNewSubPath (px (2.8f), py (10.4f));
+        tray.lineTo (px (2.8f), py (15.0f));
+        tray.lineTo (px (15.2f), py (15.0f));
+        tray.lineTo (px (15.2f), py (10.4f));
+        stroke (tray, 1.7f);
+
+        juce::Path arrow;
+        arrow.startNewSubPath (px (9.0f), py (11.6f));
+        arrow.lineTo (px (9.0f), py (2.9f));
+        arrow.startNewSubPath (px (5.9f), py (6.0f));
+        arrow.lineTo (px (9.0f), py (2.9f));
+        arrow.lineTo (px (12.1f), py (6.0f));
+        stroke (arrow, 1.8f);
+    }
 }
 
 // ---------------------------------------------------------------------------
@@ -142,6 +291,18 @@ void ToolbarButton::setToggled (bool on)
     if (toggled != on)
     {
         toggled = on;
+        repaint();
+    }
+}
+
+void ToolbarButton::setProgress (bool active, float progress)
+{
+    progress = juce::jlimit (0.0f, 1.0f, progress);
+
+    if (progressActive != active || std::abs (progressValue - progress) > 0.001f)
+    {
+        progressActive = active;
+        progressValue = progress;
         repaint();
     }
 }
@@ -191,8 +352,33 @@ void ToolbarButton::paint (juce::Graphics& g)
 
         if (icon == Icon::gear)
             paintGearIcon (g, iconArea, iconColour);
-        else
+        else if (icon == Icon::undo || icon == Icon::redo)
             paintCurvedArrowIcon (g, iconArea, iconColour, icon == Icon::undo);
+        else if (icon == Icon::metronome)
+            paintMetronomeIcon (g, iconArea, iconColour);
+        else if (icon == Icon::monitor)
+            paintMonitorIcon (g, iconArea, iconColour);
+        else if (icon == Icon::hack)
+            paintHackIcon (g, iconArea, iconColour);
+        else if (icon == Icon::lyrics)
+            paintLyricsIcon (g, iconArea, iconColour);
+        else if (icon == Icon::project)
+            paintProjectIcon (g, iconArea, iconColour);
+        else if (icon == Icon::exportMix)
+            paintExportIcon (g, iconArea, iconColour);
+
+        if (progressActive)
+        {
+            const float barW = (float) getWidth() - 16.0f;
+            const float barX = 8.0f;
+            const float barY = (float) getHeight() - 3.6f;
+            const float barH = 1.6f;
+
+            g.setColour (iconColour.withAlpha (0.22f));
+            g.fillRoundedRectangle (barX, barY, barW, barH, 0.8f);
+            g.setColour (iconColour);
+            g.fillRoundedRectangle (barX, barY, barW * progressValue, barH, 0.8f);
+        }
 
         return;
     }
@@ -441,25 +627,28 @@ void BpmControl::mouseExit (const juce::MouseEvent&)
 // ---------------------------------------------------------------------------
 
 Toolbar::Toolbar()
-    : monitorButton ("Monitor"),
-      ampButton ("Hack"),
-      projectButton ("Project"),
-      lyricsButton ("Lyrics"),
-      exportButton ("Export"),
+    : monitorButton ("Monitor", ToolbarButton::Icon::monitor),
+      ampButton ("Hack", ToolbarButton::Icon::hack),
+      projectButton ("Project", ToolbarButton::Icon::project),
+      lyricsButton ("Lyrics", ToolbarButton::Icon::lyrics),
+      exportButton ("Export", ToolbarButton::Icon::exportMix),
       settingsButton ("Settings", ToolbarButton::Icon::gear),
       undoButton ("Undo", ToolbarButton::Icon::undo),
       redoButton ("Redo", ToolbarButton::Icon::redo),
-      metronomeButton ("Metronome"),
+      metronomeButton ("Metronome", ToolbarButton::Icon::metronome),
       metronomeVolumeKnob (juce::String(), toolbarStyle::controlAccent, 0.8f, false, false, 26.0f)
 {
     for (auto* b : { &monitorButton, &ampButton, &projectButton, &lyricsButton, &exportButton,
                      &settingsButton, &undoButton, &redoButton, &metronomeButton })
         addAndMakeVisible (*b);
 
+    monitorButton.setTooltip ("Toggle input monitoring for armed tracks");
     ampButton.setTooltip ("Open the Hack panel for the selected channel");
+    projectButton.setTooltip ("Open the project library panel");
     settingsButton.setTooltip ("Open the audio device and MIDI settings panel");
     lyricsButton.setTooltip ("Open the lyrics and notes side panel");
     exportButton.setTooltip ("Open the export panel (Mix / Stems)");
+    metronomeButton.setTooltip ("Toggle the metronome on/off (C)");
     undoButton.setTooltip ("Undo last edit (Ctrl+Z)");
     redoButton.setTooltip ("Redo undone edit (Ctrl+Shift+Z / Ctrl+Y)");
     undoButton.setEnabled (false);
@@ -591,11 +780,19 @@ void Toolbar::setExportState (bool active, float progress)
 {
     exporting = active;
     exportProgress = juce::jlimit (0.0f, 1.0f, progress);
+    exportButton.setProgress (active, exportProgress);
 
     if (active)
-        exportButton.setText ("Exporting " + juce::String ((int) std::lround (exportProgress * 100.0f)) + "%");
+    {
+        const auto message = "Exporting " + juce::String ((int) std::lround (exportProgress * 100.0f)) + "%";
+        exportButton.setText (message);
+        exportButton.setTooltip (message);
+    }
     else
+    {
         exportButton.setText ("Export");
+        exportButton.setTooltip ("Open the export panel (Mix / Stems)");
+    }
 
     resized();
     repaint();

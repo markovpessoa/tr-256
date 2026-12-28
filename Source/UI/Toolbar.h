@@ -11,17 +11,19 @@ namespace seis
 {
 
 /** Small pill button used in the top toolbar. Text buttons show an uppercase
-    label; icon buttons (gear, curved undo/redo arrows) are compact squares. */
+    label; icon buttons (command glyphs, gear, curved undo/redo arrows) are
+    compact squares with their names in the tooltip. */
 class ToolbarButton final : public juce::Component,
                             public juce::SettableTooltipClient
 {
 public:
-    enum class Icon { none, gear, undo, redo };
+    enum class Icon { none, gear, undo, redo, metronome, monitor, hack, lyrics, project, exportMix };
 
     explicit ToolbarButton (const juce::String& text, Icon iconToUse = Icon::none);
 
     void setText (const juce::String& newText);
     void setToggled (bool on);
+    void setProgress (bool active, float progress);
 
     int getPreferredWidth() const;
 
@@ -39,6 +41,8 @@ private:
     bool toggled { false };
     bool pressed { false };
     bool hover { false };
+    bool progressActive { false };
+    float progressValue { 0.0f };
 
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (ToolbarButton)
 };
