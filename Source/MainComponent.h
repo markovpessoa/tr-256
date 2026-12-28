@@ -295,6 +295,7 @@ private:
     bool spaceKeyHeld { false };
     bool rKeyHeld { false };
     bool cKeyHeld { false };
+    bool mKeyHeld { false };
     bool upKeyHeld { false };
     bool downKeyHeld { false };
     bool inKeyHeld { false };

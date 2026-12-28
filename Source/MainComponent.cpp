@@ -898,6 +898,18 @@ bool MainComponent::keyPressed (const juce::KeyPress& key)
         return true;
     }
 
+    if (! mods.isCommandDown() && ! mods.isAltDown()
+        && (character == 'm' || character == 'M'))
+    {
+        if (! mKeyHeld)
+        {
+            mKeyHeld = true;
+            monitorToggled();
+        }
+
+        return true;
+    }
+
     // [ / ] toggle IN / OUT, and , / . toggle PUNCH IN / PUNCH OUT, using the
     // same set-at-playhead / clear behavior as the waveform marker buttons.
     // AltGr (Ctrl+Alt) is allowed so layouts that type brackets with AltGr work.
@@ -1030,6 +1042,12 @@ bool MainComponent::keyStateChanged (bool)
         handled = true;
     }
 
+    if (mKeyHeld && ! juce::KeyPress::isKeyCurrentlyDown ('M'))
+    {
+        mKeyHeld = false;
+        handled = true;
+    }
+
     if (inKeyHeld && ! juce::KeyPress::isKeyCurrentlyDown ('['))
     {
         inKeyHeld = false;
@@ -1117,6 +1135,7 @@ void MainComponent::releaseAllHeldInputs()
     }
 
     cKeyHeld = false;
+    mKeyHeld = false;
     upKeyHeld = false;
     downKeyHeld = false;
     inKeyHeld = false;
