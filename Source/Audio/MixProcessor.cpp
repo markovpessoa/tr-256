@@ -415,7 +415,10 @@ void MixProcessor::processBlock (const MixSnapshot& snapshot,
         }
 
         d.compGainDb = compGain;
-        trackReductionDb[(size_t) t].store (juce::jmax (0.0f, -compGain), std::memory_order_relaxed);
+        // A muted (or solo-muted) channel is not audible: its compressor GR
+        // meter stays at zero instead of following the silent channel strip.
+        trackReductionDb[(size_t) t].store (audible ? juce::jmax (0.0f, -compGain) : 0.0f,
+                                           std::memory_order_relaxed);
         const float heldPeak = trackPeak[(size_t) t].load (std::memory_order_relaxed) * 0.88f;
         trackPeak[(size_t) t].store (juce::jmax (peak, heldPeak), std::memory_order_relaxed);
     }
