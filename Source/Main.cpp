@@ -2286,6 +2286,43 @@ void applyNativeTitleBarTheme (juce::ComponentPeer* peer, bool dark)
         SetWindowPos (hwnd, nullptr, 0, 0, 0, 0,
                       SWP_NOMOVE | SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE | SWP_FRAMECHANGED);
 }
+
+/** Brings the freshly created main window to the foreground even when the
+    process was started by a background shell/launcher: JUCE shows top-level
+    windows with SW_SHOWNA and only calls BringWindowToTop, which honours the
+    Windows foreground lock and can leave Seis behind the current window.
+    Attaching to the foreground thread's input queue lets SetForegroundWindow
+    and SetFocus activate the new window once on startup. */
+void forceWindowToForeground (HWND hwnd)
+{
+    if (hwnd == nullptr)
+        return;
+
+    const HWND foreground = GetForegroundWindow();
+    const DWORD foregroundThread = foreground != nullptr
+                                       ? GetWindowThreadProcessId (foreground, nullptr)
+                                       : 0;
+    const DWORD currentThread = GetCurrentThreadId();
+    const bool attach = foregroundThread != 0 && foregroundThread != currentThread;
+
+    if (attach)
+        AttachThreadInput (foregroundThread, currentThread, TRUE);
+
+    if (IsIconic (hwnd))
+        ShowWindow (hwnd, SW_RESTORE);
+    else
+        ShowWindow (hwnd, SW_SHOW);
+
+    SetWindowPos (hwnd, HWND_TOP, 0, 0, 0, 0,
+                  SWP_NOMOVE | SWP_NOSIZE | SWP_SHOWWINDOW);
+    BringWindowToTop (hwnd);
+    SetForegroundWindow (hwnd);
+    SetActiveWindow (hwnd);
+    SetFocus (hwnd);
+
+    if (attach)
+        AttachThreadInput (foregroundThread, currentThread, FALSE);
+}
 #endif
 
 class MainWindow final : public juce::DocumentWindow
@@ -2348,6 +2385,15 @@ public:
 
         setVisible (true);
         updateTitleBarTheme();
+
+        // Opening the app should bring it to the front instead of leaving it
+        // behind the shell/editor window that launched it.
+        toFront (true);
+
+       #if JUCE_WINDOWS
+        if (auto* peer = getPeer())
+            forceWindowToForeground (reinterpret_cast<HWND> (peer->getNativeHandle()));
+       #endif
 
         if (auto* rootContent = getContentComponent())
             rootContent->grabKeyboardFocus();
