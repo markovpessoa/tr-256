@@ -297,6 +297,10 @@ private:
     bool cKeyHeld { false };
     bool upKeyHeld { false };
     bool downKeyHeld { false };
+    bool inKeyHeld { false };
+    bool outKeyHeld { false };
+    bool punchInKeyHeld { false };
+    bool punchOutKeyHeld { false };
     std::array<bool, tracksPerBank> numberKeyHeld {};
     bool waveformScrubHeld { false };
     int scrubDirection { 0 };

@@ -450,7 +450,9 @@ a 1 brilhante; damping do Freeverb), no painel **em cima do master**.
   bordas) — os WAVs crus nunca são cortados. Os valores (`trimStart`/`trimEnd`,
   em segundos; `0` = início/fim da linha do tempo) ficam no `.rec` e são
   aplicados ao abrir o projeto; ao reabrir com IN/OUT salvos os botões já
-  aparecem acesos.
+  aparecem acesos. As teclas **[** e **]** fazem o mesmo toggle (marcam no
+  playhead quando o marcador está inativo e limpam o marcador correspondente
+  quando ativo, preservando o outro).
 - **PUNCH-IN**: o botão **PUNCH IN** (canto superior direito da waveform)
   arma/desarma um marcador de punch-in no ponto atual do playhead (linha e
   bandeira em **azul-marinho escuro** `#0c1b2e` com rótulo `PUNCH IN` na
@@ -490,7 +492,9 @@ a 1 brilhante; damping do Freeverb), no painel **em cima do master**.
   da camada nova é escrito em segundo plano e o `Pista N.wav` base permanece
   intacto. O punch-out precisa ficar depois do punch-in/playhead; caso
   contrário o REC é recusado com aviso. Os marcadores PUNCH IN e PUNCH OUT
-  continuam armados até serem desligados ou até trocar de projeto.
+  continuam armados até serem desligados ou até trocar de projeto. As teclas
+  **,** e **.** armam/desarmam PUNCH IN e PUNCH OUT no playhead,
+  respectivamente (mesmo toggle dos botões).
 
 ### Clipes de overdub (Solo)
 
@@ -1227,6 +1231,15 @@ a 1 brilhante; damping do Freeverb), no painel **em cima do master**.
 - **R** — inicia/encerra a gravação (precisa de pista armada).
 - **C** — liga/desliga o metrônomo (mesmo efeito do botão METRÔNOMO; não entra
   no undo/redo).
+- **[ / ]** — marcam **IN** / **OUT** no playhead quando inativos e limpam o
+  marcador correspondente quando ativos (o outro marcador é preservado); mesmo
+  efeito dos botões IN/OUT, incluindo a validação de áudio/mínimo de 20 ms e o
+  bloqueio durante gravação/exportação/salvamento. Tecla segurada não alterna
+  repetidamente; os marcadores continuam fora do undo/redo.
+- **, / .** — armam/desarmam **PUNCH IN** / **PUNCH OUT** no playhead, como os
+  botões da waveform (primeiro toque marca, segundo desliga; validações de
+  ordem punch-in/punch-out e áudio continuam). Tecla segurada não alterna
+  repetidamente.
 - **← / →** — REW/FFW contínuos enquanto segurados (10×; silenciam a reprodução
   durante o PLAY com fade); ignorados durante a gravação.
 - **↑ / ↓** — aumentam/diminuem o volume do **MONITOR OUT** em passos de **5%**
@@ -2364,6 +2377,8 @@ todas as pistas → soma no bus master + retorno do reverb (Freeverb com pré-de
 - **Setas ↑/↓ ajustam o MONITOR OUT - build e autotestes**: `MainComponent::keyPressed`/`keyStateChanged` passaram a tratar `upKey`/`downKey` com guardas `upKeyHeld`/`downKeyHeld` (um passo por toque; soltar libera em `keyStateChanged` e `releaseAllHeldInputs`): cada toque chama `adjustMonitorOut(±0,05)` que converte o valor atual via `monitorOutKnobForParam`, soma/subtrai 5% do knob com clamp 0..1, grava `monitorOutParamForKnob` em `parameters.masterMonitorOut`, sincroniza o `MasterStrip` (knob grande MONITOR OUT), persiste em `%APPDATA%\Seis\monitor-out.txt` via `monitorOutChanged()` e mostra `Monitor out: N%` no status. As setas ←/→ de REW/FFW não foram alteradas e não entram em undo/redo nem no `.rec`. Build Release OK e `--amp-selftest`, `--tuner-selftest`, `--clips-selftest`, `--drums-selftest` e `--sampled-selftest` passaram (`OVERALL: OK`); o teste ao vivo de teclado não foi executado para não sobrescrever a preferência global `monitor-out.txt` do usuário em `%APPDATA%\Seis`. README (MONITOR OUT e lista de atalhos) atualizado.
 
 - **Templates de projeto no painel PROJECT - autotestes e ao vivo**: adicionado `ProjectState::asTemplate(nome)` para gerar um template a partir do estado atual: mantém a configuração dos 12 canais (nomes, fontes, cores, EQ/HPF/compressor, faders, pans, mute/solo, `ampInsert`/HACK, modelo/knobs/cabinet/bypass, chorus/delay/sync), master, reverb, metrônomo e BPM; limpa clipes, camadas, durações, trim, letras/notas, zera o arquivo base para `Pista 1.wav`..`Pista 12.wav` e deixa `armed=false`/`hasClipsData=true`. No `ProjectsPanel`, a lista de projetos termina em y=768 e ganhou a seção **TEMPLATES** (divisor em y=780, contador `N TEMPLATES`, combo `Empty Project` + `<pasta-base>/Templates/*.rectpl` em y=816..844, campo de nome + **SAVE** em y=852..880, dica em y=886, **DELETE** habilitado só com template salvo). `MainComponent::saveCurrentAsTemplate` usa `captureHistoryState().asTemplate(nome)` e grava o JSON `SeisProject` schema 8 no `.rectpl` (mesmo nome sobrescreve; nome vazio recusa com `Type a template name first`); `createNewProject(nome, templateFile)` carrega o `.rectpl`, aplica `asTemplate`, grava o `.rec` inicial na pasta nova e chama o `loadProject` normal; `deleteTemplateRequested` confirma e move o `.rectpl` para `<pasta-base>/Backups`. Autoteste: `--clips-selftest` passou (`OVERALL: OK`) com a nova seção `[Project templates]` (`asTemplate` mantém canal/master/reverb/BPM, limpa áudio/clipes/camadas/durações/trim/letras/armed e faz round-trip JSON); `--amp-selftest`, `--tuner-selftest`, `--drums-selftest` e `--sampled-selftest` também passaram (`OVERALL: OK`). Teste ao vivo no build Release com projeto temporário `TemplateSourceTest` (pasta-base temporária `seis-undo-test`, sem tocar em `Documentos/Seis`, `%APPDATA%\Seis` nem `Samples/`): no painel PROJECT, a seção TEMPLATES apareceu com `Empty Project` e `DELETE` desabilitado; digitei `Band Template` e cliquei **SAVE** — foi criado `seis-undo-test/Templates/Band Template.rectpl` com `name=Band Template`, track1 `Lead Guitar`/`Pista 1.wav`/`inputSource=4` S.PIANO/`ampInsert=true`/`ampModel=2` CRUNCH/`ampBypass=true`/`channelColour=9`/`fader=0.42`, track2 `Bass`, `master.fader=0.33`, `reverb.time=0.72`, `bpm=144`, `trimStart/End=0`, `clips=[]`, `layers=[]`, `durationSeconds=0` e `lyrics=""`; o combo passou a mostrar `Band Template`, `DELETE` ficou ativo e o status mostrou `Template saved: Band Template`. Em seguida digitei `FromBandTemplate` no campo NEW PROJECT e cliquei **NEW PROJECT**: a pasta `FromBandTemplate` foi criada com `FromBandTemplate.rec` contendo o setup do template (`Lead Guitar`/`Pista 1.wav`/S.PIANO/HACK CRUNCH+bypass/cor 9/fader 0.42, `Bass`, master 0.33, reverb 0.72, BPM 144), `clips=[]`/`layers=[]`/`durationSeconds=0`, `trim=0`, `lyrics=""` e sem nenhum WAV copiado; o projeto abriu como **OPEN** e o status mostrou `Project created from template: Band Template`. Por fim, cliquei **DELETE** no template selecionado, confirmei no diálogo `Delete template` e o arquivo foi movido para `seis-undo-test/Backups/Band Template 2026-12-27 17-33-44.rectpl`; o combo voltou a `Empty Project`, o contador ficou `0 TEMPLATES`, `DELETE` voltou a ficar desabilitado e o status mostrou `Template moved to Backups: Band Template`. README (projeto/arquivos, painel PROJECT, autotestes, tabela de arquivos e este log) atualizado.
+
+- **Atalhos `[`/`]` para IN/OUT e `,`/`.` para PUNCH IN/PUNCH OUT - build, autotestes e ao vivo**: `MainComponent::keyPressed` passou a tratar os caracteres `[`, `]`, `,` e `.` (permitindo AltGr/Ctrl+Alt para layouts que digitem colchetes com AltGr e ignorando texto em edição via `isEditingText`) com debounce próprio (`inKeyHeld`, `outKeyHeld`, `punchInKeyHeld`, `punchOutKeyHeld`; soltura detectada em `keyStateChanged` com `KeyPress::isKeyCurrentlyDown` e limpa em `releaseAllHeldInputs`): `[`/`]` chamam `setTrimInAtPlayhead`/`setTrimOutAtPlayhead` (primeiro toque marca IN/OUT no playhead, segundo limpa o marcador preservando o outro, com as mesmas validações de áudio/mínimo 20 ms/bloqueio durante gravação-exportação-salvamento e fora do undo/redo) e `,`/`.` chamam `togglePunchIn`/`togglePunchOut` (mesmo toggle dos botões PUNCH IN/PUNCH OUT, com validações de ordem e áudio). Build Release OK e `--amp-selftest`, `--tuner-selftest`, `--clips-selftest`, `--drums-selftest` e `--sampled-selftest` passaram (`OVERALL: OK`). No teste ao vivo em projeto temporário `KeysMarkersTest` (cópia de `AmpSampleTest` com 2 WAVs, pasta-base temporária `seis-undo-test`, sem tocar em `Documentos/Seis`, `%APPDATA%\Seis` nem `Samples/`), com o playhead posicionado em 00:00.87 pela waveform: `]` ativou OUT (`trimEnd=0.8701` no `.rec`, botão OUT aceso, status `OUT set at 00:00.87`) e `]` novamente limpou (`trimEnd=0` no `.rec`, status `OUT cleared`, marcador some); `[` ativou IN (`trimStart=0.8701` no `.rec`, botão IN aceso, status `IN set at 00:00.87`, trecho anterior escurecido) e `[` novamente limpou (`trimStart=0`, status `IN cleared`); `,` armou PUNCH IN (rótulo/marcador PUNCH IN e botão aceso, status `Punch-in set at 00:00.87`) e `,` novamente desligou (`Punch-in off`); `.` armou PUNCH OUT (rótulo/marcador PUNCH OUT e botão aceso, status `Punch-out set at 00:00.87`) e `.` novamente desligou (`Punch-out off`). README (seções IN/OUT, PUNCH-IN/PUNCH-OUT, atalhos de teclado e este log) atualizado.
 
 ## Limitações conhecidas / ideias futuras
 - O simulador de amplificador (`AMP`) é um **insert por canal** minimalista e

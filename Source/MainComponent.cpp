@@ -898,6 +898,48 @@ bool MainComponent::keyPressed (const juce::KeyPress& key)
         return true;
     }
 
+    // [ / ] toggle IN / OUT, and , / . toggle PUNCH IN / PUNCH OUT, using the
+    // same set-at-playhead / clear behavior as the waveform marker buttons.
+    // AltGr (Ctrl+Alt) is allowed so layouts that type brackets with AltGr work.
+    const bool altGr = mods.isCommandDown() && mods.isAltDown();
+
+    if ((! mods.isCommandDown() || altGr)
+        && (character == '[' || character == ']'
+            || character == ',' || character == '.'))
+    {
+        if (character == '[')
+        {
+            if (! inKeyHeld)
+            {
+                inKeyHeld = true;
+                setTrimInAtPlayhead();
+            }
+        }
+        else if (character == ']')
+        {
+            if (! outKeyHeld)
+            {
+                outKeyHeld = true;
+                setTrimOutAtPlayhead();
+            }
+        }
+        else if (character == ',')
+        {
+            if (! punchInKeyHeld)
+            {
+                punchInKeyHeld = true;
+                togglePunchIn();
+            }
+        }
+        else if (! punchOutKeyHeld)
+        {
+            punchOutKeyHeld = true;
+            togglePunchOut();
+        }
+
+        return true;
+    }
+
     if (character == 'r' || character == 'R')
     {
         if (! rKeyHeld)
@@ -988,6 +1030,30 @@ bool MainComponent::keyStateChanged (bool)
         handled = true;
     }
 
+    if (inKeyHeld && ! juce::KeyPress::isKeyCurrentlyDown ('['))
+    {
+        inKeyHeld = false;
+        handled = true;
+    }
+
+    if (outKeyHeld && ! juce::KeyPress::isKeyCurrentlyDown (']'))
+    {
+        outKeyHeld = false;
+        handled = true;
+    }
+
+    if (punchInKeyHeld && ! juce::KeyPress::isKeyCurrentlyDown (','))
+    {
+        punchInKeyHeld = false;
+        handled = true;
+    }
+
+    if (punchOutKeyHeld && ! juce::KeyPress::isKeyCurrentlyDown ('.'))
+    {
+        punchOutKeyHeld = false;
+        handled = true;
+    }
+
     for (int slot = 0; slot < tracksPerBank; ++slot)
     {
         if (numberKeyHeld[(size_t) slot]
@@ -1053,6 +1119,10 @@ void MainComponent::releaseAllHeldInputs()
     cKeyHeld = false;
     upKeyHeld = false;
     downKeyHeld = false;
+    inKeyHeld = false;
+    outKeyHeld = false;
+    punchInKeyHeld = false;
+    punchOutKeyHeld = false;
     numberKeyHeld.fill (false);
 
     if (rewKeyHeld)
