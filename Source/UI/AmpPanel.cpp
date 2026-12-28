@@ -19,15 +19,19 @@ namespace
     // y=310 layout (the Hack insert button sits above the amp type selector and
     // the tuner moved down).
     constexpr float ampHeadShift = 80.0f;
+    constexpr float ampHeadTop = 310.0f;
+    constexpr float ampHeadHeight = 204.0f;
+    constexpr float ampGrilleTop = 408.0f;
+    constexpr float ampGrilleHeight = 92.0f;
 
     // Post-amp FX section sits immediately below the amp cabinet (no header
-    // text): two minimal, colour-coded racks.
-    constexpr float postFxRackTop = 654.0f;
-    constexpr float postFxRackHeight = 166.0f;
+    // text): two compact minimal, colour-coded racks.
+    constexpr float postFxRackTop = 604.0f;
+    constexpr float postFxRackHeight = 140.0f;
     constexpr float postFxRackGap = 12.0f;
     constexpr int postFxKnobCellWidth = 68;
     constexpr int postFxKnobHeight = 58;
-    constexpr int postFxKnobOffsetY = 74;
+    constexpr int postFxKnobOffsetY = 50;
 
     juce::Colour ampAccentColour()
     {
@@ -665,7 +669,8 @@ void AmpPanel::resized()
     // Input selector removed (the channel dropdown already owns the source):
     // the HACK OFF/ON insert activation button spans the full content width.
     ampInsertButton.setBounds (34, 148, 373, 30);
-    bypassButton.setBounds (300, 592, 76, 22);
+    bypassButton.setBounds (300, (int) (ampGrilleTop + ampGrilleHeight + ampHeadShift) - 34,
+                            76, 22);
 
     // Amp type selector row (CLEAN / CRUNCH / LEAD / BASS). The model lives
     // here; the amp insert itself is toggled by the AMP ON/OFF button above.
@@ -782,8 +787,9 @@ void AmpPanel::paint (juce::Graphics& g)
     g.addTransform (juce::AffineTransform::translation (0.0f, ampHeadShift));
 
     // Matches the 373 px width and x=34 of the CHORUS/DELAY racks; no shadow
-    // under the cabinet.
-    const juce::Rectangle<float> head (34.0f, 310.0f, 373.0f, 254.0f);
+    // under the cabinet (compact head with the model name kept only in the
+    // selector row above the tuner and in the channel status line).
+    const juce::Rectangle<float> head (34.0f, ampHeadTop, 373.0f, ampHeadHeight);
     const auto gold = juce::Colour (0xffc9a86a);
     const auto tolex = juce::Colour (0xff171514);
     const auto grilleDark = juce::Colour (0xff211c17);
@@ -813,7 +819,7 @@ void AmpPanel::paint (juce::Graphics& g)
                 controlFace.getWidth() - 20.0f, 1.0f);
 
     // Speaker grille cloth with woven cross-hatch (shorter cabinet).
-    const juce::Rectangle<float> grille (52.0f, 414.0f, 337.0f, 132.0f);
+    const juce::Rectangle<float> grille (52.0f, ampGrilleTop, 337.0f, ampGrilleHeight);
     g.setColour (grilleDark);
     g.fillRoundedRectangle (grille, 5.0f);
 
@@ -845,23 +851,17 @@ void AmpPanel::paint (juce::Graphics& g)
     g.setColour (gold.withAlpha (0.48f));
     g.drawRoundedRectangle (grille, 5.0f, 1.2f);
 
-    // Logo badge on the grille.
-    const juce::Rectangle<float> badge (grille.getCentreX() - 58.0f, grille.getY() + 28.0f, 116.0f, 34.0f);
+    // Logo badge on the grille (no model name drawn inside the amp head).
+    const juce::Rectangle<float> badge (grille.getCentreX() - 58.0f, grille.getY() + 10.0f, 116.0f, 32.0f);
     g.setColour (juce::Colour (0xff141210).withAlpha (0.86f));
     g.fillRoundedRectangle (badge, 5.0f);
     g.setColour (gold.withAlpha (0.70f));
     g.drawRoundedRectangle (badge, 5.0f, 1.2f);
     theme::drawText (g, "SEIS",
-                     { badge.getX(), badge.getY() - 2.0f, badge.getWidth(), badge.getHeight() },
+                     { badge.getX(), badge.getY() - 1.0f, badge.getWidth(), badge.getHeight() },
                      juce::Justification::centred,
-                     theme::font (theme::Weight::semibold, 19.0f, 0.22f),
+                     theme::font (theme::Weight::semibold, 18.0f, 0.22f),
                      cream);
-
-    theme::drawText (g, modelName,
-                     { grille.getX(), grille.getBottom() - 34.0f, grille.getWidth(), 22.0f },
-                     juce::Justification::centred,
-                     theme::font (theme::Weight::medium, 10.5f, 0.22f),
-                     gold.withAlpha (0.80f));
     } // headState
 
     // ---- Two minimal colour-coded post-amp racks (no section title) --------
