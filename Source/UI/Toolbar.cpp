@@ -24,6 +24,9 @@ namespace
         const juce::Colour buttonBorderActive{ 0xff3f3f3f };
         const juce::Colour buttonText        { 0xff333333 };
         const juce::Colour buttonTextHover   { 0xff1f1f1f };
+        const juce::Colour toggledAccent     { 0xff4f789b }; // low-saturation steel blue
+        const juce::Colour toggledAccentFill { 0xffe8eef3 };
+        const juce::Colour toggledAccentHover{ 0xfff0f4f8 };
         const juce::Colour barTextLight      { 0xffededed };
         const juce::Colour controlAccent     { 0xffa8a8a8 };
 
@@ -321,18 +324,24 @@ void ToolbarButton::paint (juce::Graphics& g)
     const auto area = getLocalBounds().toFloat().reduced (0.75f);
     const bool hovered = hover && isEnabled();
     const bool down = pressed && isEnabled();
+    const bool accentActive = toggled && ! toggledAccent.isTransparent();
 
-    // Toggled buttons use only neutral gray highlight (lighter fill + dark
-    // gray border) instead of accent colours; hover/pressed are grays too.
-    const auto fill = down ? toolbarStyle::buttonFillDown
-                           : (hovered ? toolbarStyle::buttonFillHover
-                                      : (toggled ? toolbarStyle::buttonFillActive
-                                                 : toolbarStyle::buttonFill));
-    const auto border = toggled ? toolbarStyle::buttonBorderActive
-                                : (hovered ? toolbarStyle::buttonBorderHover
-                                           : toolbarStyle::buttonBorder);
-    const auto textColour = (hovered || down) ? toolbarStyle::buttonTextHover
-                                               : toolbarStyle::buttonText;
+    // Toggled buttons use only neutral gray highlight (or the opt-in
+    // low-saturation blue accent for selected toggles); hover/pressed are grays.
+    const auto fill = accentActive ? (down ? toolbarStyle::buttonFillDown
+                                              : (hovered ? toolbarStyle::toggledAccentHover
+                                                         : toolbarStyle::toggledAccentFill))
+                                   : (down ? toolbarStyle::buttonFillDown
+                                           : (hovered ? toolbarStyle::buttonFillHover
+                                                      : (toggled ? toolbarStyle::buttonFillActive
+                                                                 : toolbarStyle::buttonFill)));
+    const auto border = accentActive ? toolbarStyle::toggledAccent
+                                     : (toggled ? toolbarStyle::buttonBorderActive
+                                                : (hovered ? toolbarStyle::buttonBorderHover
+                                                           : toolbarStyle::buttonBorder));
+    const auto textColour = accentActive ? toolbarStyle::toggledAccent
+                                         : ((hovered || down) ? toolbarStyle::buttonTextHover
+                                                              : toolbarStyle::buttonText);
     const float fillAlpha = isEnabled() ? 1.0f : 0.42f;
     const float textAlpha = isEnabled() ? 1.0f : 0.62f;
 
@@ -665,6 +674,8 @@ Toolbar::Toolbar()
             onMetronomeVolumeChanged (v);
     };
 
+    monitorButton.setToggledAccentColour (toolbarStyle::toggledAccent);
+    metronomeButton.setToggledAccentColour (toolbarStyle::toggledAccent);
     monitorButton.setToggled (true);
 
     monitorButton.onClick = [this]

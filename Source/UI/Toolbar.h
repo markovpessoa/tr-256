@@ -23,6 +23,7 @@ public:
 
     void setText (const juce::String& newText);
     void setToggled (bool on);
+    void setToggledAccentColour (juce::Colour colour) { toggledAccent = colour; }
     void setProgress (bool active, float progress);
 
     int getPreferredWidth() const;
@@ -43,6 +44,7 @@ private:
     bool hover { false };
     bool progressActive { false };
     float progressValue { 0.0f };
+    juce::Colour toggledAccent;
 
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (ToolbarButton)
 };
