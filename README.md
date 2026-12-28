@@ -395,15 +395,17 @@ a 1 brilhante; damping do Freeverb), no painel **em cima do master**.
     os rolos nem o som (o playback permanece silenciado até soltar). Se existir
     um `Som_Rolo.wav` na pasta de trabalho ou próxima ao executável (até 5
     níveis acima), ele substitui o `assets/transport-sounds/roll.wav` embutido.
-  - **STOP** para e volta o contador para 0.
+  - **STOP** para o transporte (inclusive gravação), finaliza a take se houver e
+    volta o contador para 0.
   - **PLAY** alterna play/pause; **PAUSE** pausa quando tocando e retoma quando
-    pausado; PLAY para automaticamente no fim da linha do tempo (ou no OUT
-    quando há trim).
+    pausado; durante a gravação, **PAUSE** (ou `Espaço`/PLAY) finaliza a take e
+    **pausa o playback** no ponto atual (o som para e o contador fica parado);
+    PLAY para automaticamente no fim da linha do tempo (ou no OUT quando há trim).
   - **REC** inicia/termina a gravação (precisa de ao menos uma pista armada) e
-    finaliza e salva as pistas gravadas. Pressionar **REC** (ou `R`/`Espaço`)
-    durante uma gravação encerra **somente a captura**: a take é finalizada e
-    salva e o transporte **continua em PLAY** do ponto atual, sem voltar o
-    contador para 0; **STOP**/**Esc** continuam parando e voltando a 0.
+    finaliza e salva as pistas gravadas. Pressionar **REC** (ou `R`) durante uma
+    gravação encerra **somente a captura**: a take é finalizada e salva e o
+    transporte **continua em PLAY** do ponto atual, sem voltar o contador para 0;
+    **PAUSE** para o playback (pausa) e **STOP**/**Esc** param e voltam a 0.
 - **LETRAS E ANOTAÇÕES**: o botão **LYRICS** na barra superior abre um
   **painel lateral direito real** (441 × 1080 lógicos), encostado na borda
   direita do painel principal e usando exatamente a arte
@@ -700,12 +702,14 @@ a 1 brilhante; damping do Freeverb), no painel **em cima do master**.
   entra no undo/redo: desfazer restaura os clipes originais anteriores à
   divisão e remove a nova camada/clipe (ou a base numa pista vazia) e refazer
   reaplica; camadas inalteradas não são regravadas nem geram backup.
-- **Parar a gravação sem parar o playback (punch-out pelo REC)**: com o
-  transporte em REC, pressionar **REC** (o botão de transporte, a tecla `R` ou
-  `Espaço`) finaliza a captura e a take (clipe/camada, histórico undo/redo e
+- **Parar a gravação: REC mantém o playback; PAUSE pausa; STOP para**: com o
+  transporte em REC, pressionar **REC** (o botão de transporte ou a tecla `R`)
+  finaliza a captura e a take (clipe/camada, histórico undo/redo e
   salvamento em segundo plano) e mantém o transporte em **PLAY** a partir da
   posição atual — o contador não volta para 0 e as demais pistas continuam
-  tocando. **STOP** e **Esc** continuam parando o transporte e voltando o
+  tocando. Pressionar **PAUSE** (ou `Espaço`) durante a gravação também finaliza
+  e salva a take, mas **pausa o playback** no ponto atual (som para e contador
+  fica no ponto); **STOP** e **Esc** finalizam, param o transporte e voltam o
   contador a 0.
 - **Punch-in/punch-out em camadas (não destrutivo)**: quando o REC é iniciado
   com **PUNCH IN** e/ou **PUNCH OUT** armados, cada pista armada grava em uma
@@ -1279,10 +1283,11 @@ a 1 brilhante; damping do Freeverb), no painel **em cima do master**.
   GRAVAR; pressionar de novo desarma, tecla segurada não alterna repetidamente
   e a ativação não entra no undo/redo (ignorada durante a gravação para não
   alterar a take em andamento).
-- **Espaço** — play/pause; durante a gravação, finaliza a take e segue em PLAY
-  do ponto atual (mesmo comportamento do REC).
+- **Espaço** — play/pause; durante a gravação, finaliza a take e **pausa** o
+  playback no ponto atual (mesmo comportamento de PAUSE; som para, contador
+  fica parado).
 - **R** — inicia/encerra a gravação (precisa de pista armada); encerrar durante a
-  gravação finaliza a take e mantém o playback até STOP/Esc.
+  gravação finaliza a take e mantém o playback em PLAY até PAUSE ou STOP/Esc.
 - **C** — liga/desliga o metrônomo (mesmo efeito do botão METRÔNOMO; não entra
   no undo/redo).
 - **M** — liga/desliga a monitoração das entradas (mesmo efeito do botão
@@ -1828,7 +1833,7 @@ preview.png                          prévia renderizada do skin Light
 preview-Analog_01.png                prévia renderizada do skin Analog_01
 Source/
   Main.cpp                           JUCEApplication, janela com proporção travada, --render-preview, --skin (compat; sempre Analog_01), --metronome-selftest, --piano-selftest, --sampled-selftest, --drums-selftest, --clips-selftest, --amp-selftest, --tuner-selftest
-  MainComponent.h/.cpp               Stage 1820x1080, skin fixo Analog_01 (Light dormente), timer 60 Hz, projeto, autosave, histórico undo/redo (até 50 passos, Ctrl+Z/Ctrl+Y; takes de gravação/overdub e punch com snapshot de áudio base/camadas + clipes/parâmetros/letras/nomes/BPM-volume, preservando SOLO/MUTE/GRAVAR/EQ IN/IN-OUT/PUNCH/GRID/fit e metrônomo on/off; persistido por projeto em `History/undo-history.json` + `History/audio/<hash>.wav`, recarregado ao abrir, gravado no autosave/undo/redo/fim de take/fechamento e podado por hash), biblioteca de projetos (painel lateral, scan de subpastas, criar/trocar/apagar com confirmação e Backups, templates em `<pasta-base>/Templates/*.rectpl` com SAVE/DELETE e criação de projeto a partir do template selecionado), comandos, atalhos (incluindo `;` para `[--]` e `/` para GRID), REC durante gravação finaliza a take e continua em PLAY (`finishRecordingKeepPlaying`; STOP/Esc continuam parando), ao finalizar take chama `splitClipsAtTime` nos limites capturados antes de adicionar o clipe novo (substituição não destrutiva em linha única, peças esquerda/meio/direita), IN/OUT/PUNCH IN/PUNCH OUT, clipes/Solo (mover, aparar, fatiar, duplicar, deletar, clip gain por Ctrl+arraste com preview ao vivo e commit undo/redo via `handleClipGainChanging`/`handleClipGainChanged`)
+  MainComponent.h/.cpp               Stage 1820x1080, skin fixo Analog_01 (Light dormente), timer 60 Hz, projeto, autosave, histórico undo/redo (até 50 passos, Ctrl+Z/Ctrl+Y; takes de gravação/overdub e punch com snapshot de áudio base/camadas + clipes/parâmetros/letras/nomes/BPM-volume, preservando SOLO/MUTE/GRAVAR/EQ IN/IN-OUT/PUNCH/GRID/fit e metrônomo on/off; persistido por projeto em `History/undo-history.json` + `History/audio/<hash>.wav`, recarregado ao abrir, gravado no autosave/undo/redo/fim de take/fechamento e podado por hash), biblioteca de projetos (painel lateral, scan de subpastas, criar/trocar/apagar com confirmação e Backups, templates em `<pasta-base>/Templates/*.rectpl` com SAVE/DELETE e criação de projeto a partir do template selecionado), comandos, atalhos (incluindo `;` para `[--]` e `/` para GRID), REC durante a gravação finaliza a take e continua em PLAY (`finishRecordingKeepPlaying`), PAUSE/Espaço finalizam a take e pausam o playback (`finishRecordingFromTransport(true)`), STOP/Esc param e voltam a 0, ao finalizar take chama `splitClipsAtTime` nos limites capturados antes de adicionar o clipe novo (substituição não destrutiva em linha única, peças esquerda/meio/direita), IN/OUT/PUNCH IN/PUNCH OUT, clipes/Solo (mover, aparar, fatiar, duplicar, deletar, clip gain por Ctrl+arraste com preview ao vivo e commit undo/redo via `handleClipGainChanging`/`handleClipGainChanged`)
   AppInfo.h
   Audio/
     MixSettings.h                    structs normalizados + mapeamentos (trim, fader, dB, Hz...); divisoes do delay sincronizado (`numDelaySyncDivisions=8`: 1/16, 1/8T, 1/16D, 1/8, 1/4T, 1/8D, 1/4, 1/2; default 3=1/8) e helpers `delaySyncTimeMsFor`/`delaySyncDivisionName`/normalizacao do knob
@@ -2492,6 +2497,8 @@ todas as pistas → soma no bus master + retorno do reverb (Freeverb com pré-de
 - **Botoes RENAME/DELETE do painel PROJECT trocados por icones - build, autotestes e ao vivo**: em `ProjectsPanel.cpp`, os botoes de texto de cada linha foram reduzidos de 62x24 para **30x24** (`rowDeleteWidth`/`rowRenameWidth = 30`, mesmo gap 6 e margem 8) e passaram a desenhar glifos vetoriais 14x14: **lapis** em creme para RENAME (`paintEditIcon`, corpo/cap em traco arredondado) e **lixeira** em coral para DELETE (`paintTrashIcon`, tampa/alca/corpo/duas nervuras em traco arredondado), mantendo os fundos/contornos translucidos (creme 0.10/0.38 e coral 0.13/0.45); o espaco livre para o nome do projeto aumentou (~64 px) e os hit-tests de `listBoxItemClicked` usam os mesmos retangulos reduzidos. Build Release OK e `--amp-selftest`, `--tuner-selftest`, `--clips-selftest`, `--drums-selftest` e `--sampled-selftest` passaram (`OVERALL: OK`). No teste ao vivo em `RecReplaceTest` com o painel PROJECT aberto (`seis-undo-test`, sem tocar em `Documentos/Seis`, `%APPDATA%\Seis` nem `Samples/`): a lista mostrou lapis e lixeira em cada linha sem textos RENAME/DELETE nem sobreposicao com os nomes; clicar no lapis da linha `AmpTest` abriu o dialogo `Rename project` com `AmpTest` preenchido, e clicar na lixeira abriu `Delete project` com a confirmacao habitual; ambos cancelados com Esc sem alterar projetos. README (painel PROJECT, paleta, tabela de arquivos e este log) atualizado.
 
 - **Etiqueta OPEN removida da linha do projeto aberto - build, autotestes e ao vivo**: em `ProjectsPanel::paintListBoxItem`, o texto `OPEN` e a reserva de 46 px (`tagWidth`) foram removidos; o projeto aberto continua destacado apenas pela cor verde (barra lateral de 3 px, ponto, nome e `CURRENT PROJECT` no topo), e o nome agora usa o espaco extra ate os icones de lapis/lixeira (`nameRight = renameLeft - 6`). Build Release OK e `--amp-selftest`, `--tuner-selftest`, `--clips-selftest`, `--drums-selftest` e `--sampled-selftest` passaram (`OVERALL: OK`). No teste ao vivo em `RecReplaceTest` com o painel PROJECT aberto (`seis-undo-test`, sem tocar em `Documentos/Seis`, `%APPDATA%\Seis` nem `Samples/`): rolando a lista ate `RecReplaceTest`, a linha aberta apareceu com barra/ponto/nome verdes e sem nenhum texto `OPEN`, com os nomes mais largos e os icones de lapis/lixeira alinhados a direita. README (painel PROJECT, paleta, tabela de arquivos e este log) atualizado.
+
+- **PAUSE e STOP durante gravacao param o playback (REC continua em PLAY) - build, autotestes e ao vivo**: `MainComponent::finishRecordingFromTransport(bool pausePlayback)` centralizou o encerramento de take: chama `engine.finishRecordingKeepPlaying()`, opcionalmente `engine.pause()`, `handleRecordingFinished()`, `syncArmButtons()` e atualiza o status (`Playing` ou `Paused`). `handleToggleRecord` (botao REC e tecla `R`) usa `pausePlayback=false` (continua em PLAY); o botao PAUSE e `handleTogglePlay` (botao PLAY/tecla Espaco) durante o estado recording passaram a usar `pausePlayback=true`, finalizando a take e deixando o transporte em **PAUSED** no ponto atual; STOP/Esc continuam usando `handleStop()`/`engine.stop()` (finalizam a take, param e voltam o contador a 0). Build Release OK e `--amp-selftest`, `--tuner-selftest`, `--clips-selftest`, `--drums-selftest` e `--sampled-selftest` passaram (`OVERALL: OK`). No teste ao vivo em `RecPauseStopTest` (WAV base de 6 s, pasta `seis-undo-test`, sem tocar em `Documentos/Seis`, `%APPDATA%\Seis` nem `Samples/`): REC + PAUSE encerrou a take (status `Paused`, contador congelado em `00:00:90` em duas capturas separadas por 700 ms, `Pista 1 camada 1.wav` salva, clipes da camada 0 divididos em `[0..0,906]`/`[0,906..6]` e take na camada 1 `[0..0,906]`); STOP voltou a `Stopped`/`00:00:00`; um segundo REC + STOP apos ~0,9 s tambem finalizou e salvou a take (`Pista 1 camada 2.wav`, camada 2 `[0..0,906]`), deixando o transporte parado e o contador em `00:00:00` estavel. README (transporte, secao de gravacao, atalhos Espaco/R, tabela de arquivos e este log) atualizado.
 
 ## Limitações conhecidas / ideias futuras
 - O simulador de amplificador (`AMP`) é um **insert por canal** minimalista e

@@ -82,6 +82,7 @@ private:
     void handleTransportRelease (TransportAction action);
     void handleTogglePlay();
     void handleToggleRecord();
+    void finishRecordingFromTransport (bool pausePlayback);
     void handleStop();
     void seekToNormalised (double normalised);
     void updateScrubDirection();

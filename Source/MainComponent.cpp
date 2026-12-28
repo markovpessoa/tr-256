@@ -1292,7 +1292,11 @@ void MainComponent::handleTransportPress (TransportAction action)
             engine.playTransportSound (true);
             const auto state = engine.getTransportState();
 
-            if (state == TransportState::playing)
+            if (state == TransportState::recording)
+            {
+                finishRecordingFromTransport (true);
+            }
+            else if (state == TransportState::playing)
             {
                 engine.pause();
                 stage->deck.flashStatus ("Paused", theme::colours::mute);
@@ -1338,15 +1342,36 @@ void MainComponent::syncArmButtons (TransportState state)
         strip->setArmEnabled (enabled);
 }
 
+void MainComponent::finishRecordingFromTransport (bool pausePlayback)
+{
+    engine.finishRecordingKeepPlaying();
+
+    if (pausePlayback)
+        engine.pause();
+
+    handleRecordingFinished();
+    syncArmButtons (engine.getTransportState());
+
+    if (pausePlayback)
+    {
+        stage->deck.flashStatus ("Paused", theme::colours::mute);
+        stage->toolbar.setStatus ("Paused", theme::colours::mute);
+    }
+    else
+    {
+        stage->toolbar.setStatus ("Playing", theme::colours::green);
+    }
+}
+
 void MainComponent::handleTogglePlay()
 {
     const auto state = engine.getTransportState();
 
     if (state == TransportState::recording)
     {
-        // Space during a recording ends the take and returns to PLAY (same
-        // punch-out behavior as REC); STOP/Esc still stops and rewinds.
-        handleToggleRecord();
+        // Space / PLAY / PAUSE during a recording finalizes the take and
+        // pauses playback (sound stops at the current position).
+        finishRecordingFromTransport (true);
         return;
     }
 
@@ -1372,12 +1397,9 @@ void MainComponent::handleToggleRecord()
 
     if (state == TransportState::recording)
     {
-        // Like the single-track Tape Recorder: REC during a take ends the
-        // recording only; the transport keeps playing from the current spot.
-        engine.finishRecordingKeepPlaying();
-        handleRecordingFinished();
-        syncArmButtons (engine.getTransportState());
-        stage->toolbar.setStatus ("Playing", theme::colours::green);
+        // Like the single-track Tape Recorder: REC during a take ends only
+        // the recording; the transport keeps playing from the current spot.
+        finishRecordingFromTransport (false);
         return;
     }
 
