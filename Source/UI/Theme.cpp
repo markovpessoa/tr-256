@@ -86,6 +86,20 @@ namespace
         }
     }
 
+    /** Applies the descriptive key and, when absent/invalid, the legacy
+        color-named alias. The descriptive key always wins when both exist. */
+    void applyColourKey (const juce::DynamicObject* obj, const char* key,
+                         const char* legacyKey, juce::Colour& target, bool& any)
+    {
+        if (obj == nullptr)
+            return;
+
+        if (legacyKey != nullptr)
+            applyColourKey (obj, legacyKey, target, any);
+
+        applyColourKey (obj, key, target, any);
+    }
+
     const juce::DynamicObject* sectionObject (const juce::DynamicObject* root, const char* name)
     {
         if (root == nullptr)
@@ -152,45 +166,45 @@ bool loadSkinColorsFile (const juce::File& colorsFile)
     if (auto* obj = sectionObject (root, "colours"))
     {
         applyColourKey (obj, "windowBackground", colours::windowBackground, any);
-        applyColourKey (obj, "bg", colours::bg, any);
-        applyColourKey (obj, "stroke", colours::stroke, any);
-        applyColourKey (obj, "stroke2", colours::stroke2, any);
-        applyColourKey (obj, "text", colours::text, any);
-        applyColourKey (obj, "mute", colours::mute, any);
-        applyColourKey (obj, "dim", colours::dim, any);
-        applyColourKey (obj, "coral", colours::coral, any);
-        applyColourKey (obj, "blue", colours::blue, any);
-        applyColourKey (obj, "green", colours::green, any);
-        applyColourKey (obj, "orange", colours::orange, any);
-        applyColourKey (obj, "tick", colours::tick, any);
-        applyColourKey (obj, "vuTicks", colours::vuTicks, any);
+        applyColourKey (obj, "panelBackground", "bg", colours::bg, any);
+        applyColourKey (obj, "border", "stroke", colours::stroke, any);
+        applyColourKey (obj, "borderSubtle", "stroke2", colours::stroke2, any);
+        applyColourKey (obj, "textPrimary", "text", colours::text, any);
+        applyColourKey (obj, "textMuted", "mute", colours::mute, any);
+        applyColourKey (obj, "surfaceInset", "dim", colours::dim, any);
+        applyColourKey (obj, "accentPrimary", "coral", colours::coral, any);
+        applyColourKey (obj, "accentSecondary", "blue", colours::blue, any);
+        applyColourKey (obj, "accentPositive", "green", colours::green, any);
+        applyColourKey (obj, "accentEffect", "orange", colours::orange, any);
+        applyColourKey (obj, "timelineTick", "tick", colours::tick, any);
+        applyColourKey (obj, "meterTick", "vuTicks", colours::vuTicks, any);
     }
 
     if (auto* obj = sectionObject (root, "light"))
     {
-        applyColourKey (obj, "panel", light::panel, any);
-        applyColourKey (obj, "knobMetalLight", light::knobMetalLight, any);
-        applyColourKey (obj, "knobMetalDark", light::knobMetalDark, any);
-        applyColourKey (obj, "controlFill", light::controlFill, any);
-        applyColourKey (obj, "ink", light::ink, any);
-        applyColourKey (obj, "muted", light::muted, any);
-        applyColourKey (obj, "line", light::line, any);
-        applyColourKey (obj, "orangeDisplay", light::orangeDisplay, any);
-        applyColourKey (obj, "waveformInk", light::waveformInk, any);
+        applyColourKey (obj, "panelBackground", "panel", light::panel, any);
+        applyColourKey (obj, "knobHighlight", "knobMetalLight", light::knobMetalLight, any);
+        applyColourKey (obj, "knobShadow", "knobMetalDark", light::knobMetalDark, any);
+        applyColourKey (obj, "controlBackground", "controlFill", light::controlFill, any);
+        applyColourKey (obj, "textPrimary", "ink", light::ink, any);
+        applyColourKey (obj, "textMuted", "muted", light::muted, any);
+        applyColourKey (obj, "divider", "line", light::line, any);
+        applyColourKey (obj, "displayText", "orangeDisplay", light::orangeDisplay, any);
+        applyColourKey (obj, "waveformTrace", "waveformInk", light::waveformInk, any);
         applyColourKey (obj, "waveformTrim", light::waveformTrim, any);
         applyColourKey (obj, "waveformPunch", light::waveformPunch, any);
-        applyColourKey (obj, "cream", light::cream, any);
+        applyColourKey (obj, "foreground", "cream", light::cream, any);
     }
 
     if (auto* obj = sectionObject (root, "dark"))
     {
-        applyColourKey (obj, "displayGreen", dark::displayGreen, any);
-        applyColourKey (obj, "displayGreenBright", dark::displayGreenBright, any);
-        applyColourKey (obj, "waveformInk", dark::waveformInk, any);
-        applyColourKey (obj, "counterRed", dark::counterRed, any);
-        applyColourKey (obj, "meterGreen", dark::meterGreen, any);
-        applyColourKey (obj, "meterYellow", dark::meterYellow, any);
-        applyColourKey (obj, "meterRed", dark::meterRed, any);
+        applyColourKey (obj, "displayText", "displayGreen", dark::displayGreen, any);
+        applyColourKey (obj, "displayHighlight", "displayGreenBright", dark::displayGreenBright, any);
+        applyColourKey (obj, "waveformTrace", "waveformInk", dark::waveformInk, any);
+        applyColourKey (obj, "counterText", "counterRed", dark::counterRed, any);
+        applyColourKey (obj, "meterLow", "meterGreen", dark::meterGreen, any);
+        applyColourKey (obj, "meterMid", "meterYellow", dark::meterYellow, any);
+        applyColourKey (obj, "meterHigh", "meterRed", dark::meterRed, any);
     }
 
     return any;
