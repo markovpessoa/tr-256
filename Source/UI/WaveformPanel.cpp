@@ -487,14 +487,15 @@ void WaveformPanel::applyCenteredPlayheadView (double normalisedPlayhead)
                                                           : defaultCenterSpanSeconds();
     const double span = juce::jlimit (minSpan, rangeSpan, desiredSpan);
     const double playheadSec = juce::jlimit (0.0, 1.0, normalisedPlayhead) * timelineSeconds;
-    const double start = juce::jlimit (rangeStart,
-                                       juce::jmax (rangeStart, rangeEnd - span),
-                                       playheadSec - span * 0.5);
+    double start = playheadSec - span * 0.5;
+
+    if (trimLocked)
+        start = juce::jlimit (rangeStart, juce::jmax (rangeStart, rangeEnd - span),
+                              playheadSec - span * 0.5);
 
     viewStartSeconds = start;
     viewEndSeconds = start + span;
-    viewFollowsTimeline = span >= timelineSeconds - 1.0e-5
-                          && start <= 1.0e-5;
+    viewFollowsTimeline = false;
 }
 
 float WaveformPanel::xForTime (double seconds) const noexcept
