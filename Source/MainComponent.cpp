@@ -397,6 +397,8 @@ public:
         toolbar.onAmpToggled = [this] { owner.toggleAmpPanel(); };
         toolbar.onSettings = [this] { owner.toggleSettingsPanel(); };
         toolbar.onMonitorToggled = [this] { owner.monitorToggled(); };
+        toolbar.onMixSlotSelected = [this] (int slot) { owner.selectMixSlot (slot); };
+        toolbar.onMixBypassToggled = [this] { owner.toggleMixBypass(); };
         toolbar.onMetronomeToggled = [this] { owner.metronomeToggled(); };
         toolbar.onBpmChanged = [this] (float bpm) { owner.metronomeBpmChanged (bpm); };
         toolbar.onMetronomeVolumeChanged = [this] (float volume) { owner.metronomeVolumeChanged (volume); };
@@ -650,6 +652,7 @@ MainComponent::MainComponent (Mode componentMode, const juce::File& startupProje
         snap.reverb = project.reverb;
         parameters.apply (snap);
         syncUiFromParameters();
+        resetMixSnapshots();
         stage->toolbar.setProjectName (project.projectName);
         stage->toolbar.setStatus ("Ready", theme::colours::mute);
         stage->toolbar.setCommandEnabled (false, false);
@@ -2992,6 +2995,7 @@ void MainComponent::applyHistoryState (const HistoryEntry& entry)
     syncWaveformMarkers();
     updateMarkerUi();
     syncClipOverlay (engine.getTransportState());
+    storeActiveMixSnapshot();
 
     peaksDirty = true;
     rawPeaksDirty = true;
@@ -3113,8 +3117,97 @@ bool MainComponent::redo()
     return true;
 }
 
+MixSnapshot MainComponent::captureMixSnapshot() const
+{
+    MixSnapshot snapshot = parameters.snapshot();
+    snapshot.bypass = false;
+    return snapshot;
+}
+
+void MainComponent::storeActiveMixSnapshot()
+{
+    if (activeMixSlot >= 0 && activeMixSlot < (int) mixSnapshots.size())
+        mixSnapshots[(size_t) activeMixSlot] = captureMixSnapshot();
+}
+
+void MainComponent::resetMixSnapshots()
+{
+    MixSnapshot current = captureMixSnapshot();
+    mixSnapshots[0] = current;
+    mixSnapshots[1] = current;
+    activeMixSlot = 0;
+    parameters.mixBypass.store (false, std::memory_order_relaxed);
+
+    if (stage != nullptr)
+    {
+        stage->toolbar.setMixSlot (activeMixSlot);
+        stage->toolbar.setMixBypass (false);
+    }
+}
+
+void MainComponent::applyMixSnapshot (const MixSnapshot& snapshot)
+{
+    MixSnapshot next = snapshot;
+    const MixSnapshot current = parameters.snapshot();
+
+    for (int t = 0; t < numTracks; ++t)
+    {
+        // Routing, arming and channel identity are not part of a mix snapshot.
+        next.tracks[(size_t) t].armed = current.tracks[(size_t) t].armed;
+        next.tracks[(size_t) t].inputSource = current.tracks[(size_t) t].inputSource;
+        next.tracks[(size_t) t].channelColour = current.tracks[(size_t) t].channelColour;
+    }
+
+    next.bypass = false;
+    parameters.apply (next);
+    syncUiFromParameters();
+    syncClipOverlay (engine.getTransportState());
+    peaksDirty = true;
+    markProjectDirty();
+}
+
+void MainComponent::selectMixSlot (int slot)
+{
+    slot = juce::jlimit (0, 1, slot);
+
+    if (slot == activeMixSlot)
+    {
+        if (stage != nullptr)
+            stage->toolbar.setMixSlot (activeMixSlot);
+
+        return;
+    }
+
+    storeActiveMixSnapshot();
+    activeMixSlot = slot;
+    applyMixSnapshot (mixSnapshots[(size_t) activeMixSlot]);
+
+    if (stage != nullptr)
+    {
+        stage->toolbar.setMixSlot (activeMixSlot);
+        stage->toolbar.setStatus (activeMixSlot == 0 ? "Mix A selected" : "Mix B selected",
+                                  theme::colours::mute);
+    }
+}
+
+void MainComponent::toggleMixBypass()
+{
+    const bool enabled = ! parameters.mixBypass.load (std::memory_order_relaxed);
+    parameters.mixBypass.store (enabled, std::memory_order_relaxed);
+
+    if (stage != nullptr)
+    {
+        stage->toolbar.setMixBypass (enabled);
+        stage->toolbar.setStatus (enabled
+                                      ? "Mix bypass ON (raw mix: mix processing bypassed)"
+                                      : "Mix bypass OFF",
+                                  theme::colours::mute);
+    }
+}
+
 void MainComponent::parametersChanged()
 {
+    storeActiveMixSnapshot();
     recordHistoryStep ("parameters", true);
     markProjectDirty();
     peaksDirty = true;
@@ -3124,12 +3217,14 @@ void MainComponent::parametersToggled()
 {
     // Solo / Mute / arm / EQ IN are activation states: persist them in the
     // project but keep them out of the undo/redo history.
+    storeActiveMixSnapshot();
     markProjectDirty();
     peaksDirty = true;
 }
 
 void MainComponent::reverbChanged()
 {
+    storeActiveMixSnapshot();
     recordHistoryStep ("reverb", true);
     markProjectDirty();
 }
@@ -3585,6 +3680,7 @@ void MainComponent::loadProject (const juce::File& requested, bool isInitial)
         stage->setChannelBank (0);
 
     syncUiFromParameters();
+    resetMixSnapshots();
     stage->exportPanel.setProjectFolder (projectFolder);
     stage->lyricsPanel.setContent (project.songLyrics);
     stage->toolbar.setProjectName (project.projectName);
@@ -4019,6 +4115,7 @@ void MainComponent::moveChannel (int slot, int direction)
     syncWaveformMarkers();
     updateMarkerUi();
     syncClipOverlay (engine.getTransportState());
+    storeActiveMixSnapshot();
 
     peaksDirty = true;
     rawPeaksDirty = true;

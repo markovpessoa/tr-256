@@ -278,6 +278,8 @@ void MixProcessor::processBlock (const MixSnapshot& snapshot,
     for (int t = 0; t < numTracks; ++t)
         anySolo = anySolo || snapshot.tracks[t].solo;
 
+    const bool bypass = snapshot.bypass;
+
     // ---- Per-track channel strips -----------------------------------------
     for (int t = 0; t < numTracks; ++t)
     {
@@ -315,7 +317,7 @@ void MixProcessor::processBlock (const MixSnapshot& snapshot,
             targetR = 0.0f;
         }
 
-        const float sendTarget = clamp01 (s.reverbSend);
+        const float sendTarget = bypass ? 0.0f : clamp01 (s.reverbSend);
 
         if (snapNext)
         {
@@ -333,6 +335,13 @@ void MixProcessor::processBlock (const MixSnapshot& snapshot,
         }
 
         updateTrackFilters (d, s);
+
+        if (bypass)
+        {
+            for (int ch = 0; ch < 2; ++ch)
+                for (int stage = 0; stage < 4; ++stage)
+                    d.filters[ch][stage].reset();
+        }
 
         const float threshold = compressorThresholdDbForKnob (s.compAmount);
         const float makeup = trackCompressorMakeupDb (threshold);
@@ -354,37 +363,44 @@ void MixProcessor::processBlock (const MixSnapshot& snapshot,
             float xl = srcL != nullptr ? srcL[i] * ig : 0.0f;
             float xr = srcR != nullptr ? srcR[i] * ig : 0.0f;
 
-            if (hpActive)
+            if (! bypass)
             {
-                xl = fL[0].process (xl);
-                xr = fR[0].process (xr);
-            }
+                if (hpActive)
+                {
+                    xl = fL[0].process (xl);
+                    xr = fR[0].process (xr);
+                }
 
-            if (eqActive)
+                if (eqActive)
+                {
+                    xl = fL[1].process (xl);
+                    xl = fL[2].process (xl);
+                    xl = fL[3].process (xl);
+                    xr = fR[1].process (xr);
+                    xr = fR[2].process (xr);
+                    xr = fR[3].process (xr);
+                }
+
+                // Compressor (fixed 4:1, 5 ms attack, 250 ms release).
+                const float detector = juce::jmax (std::abs (xl), std::abs (xr));
+                const float levelDb = juce::Decibels::gainToDecibels (detector, -100.0f);
+                float targetReduction = 0.0f;
+
+                if (levelDb > threshold)
+                    targetReduction = (threshold - levelDb) * 0.75f;
+
+                const float coeff = targetReduction < compGain ? trackCompAttackCoeff
+                                                               : trackCompReleaseCoeff;
+                compGain += (targetReduction - compGain) * coeff;
+
+                const float cg = juce::Decibels::decibelsToGain (compGain + makeup);
+                xl *= cg;
+                xr *= cg;
+            }
+            else
             {
-                xl = fL[1].process (xl);
-                xl = fL[2].process (xl);
-                xl = fL[3].process (xl);
-                xr = fR[1].process (xr);
-                xr = fR[2].process (xr);
-                xr = fR[3].process (xr);
+                compGain = 0.0f;
             }
-
-            // Compressor (fixed 4:1, 5 ms attack, 250 ms release).
-            const float detector = juce::jmax (std::abs (xl), std::abs (xr));
-            const float levelDb = juce::Decibels::gainToDecibels (detector, -100.0f);
-            float targetReduction = 0.0f;
-
-            if (levelDb > threshold)
-                targetReduction = (threshold - levelDb) * 0.75f;
-
-            const float coeff = targetReduction < compGain ? trackCompAttackCoeff
-                                                           : trackCompReleaseCoeff;
-            compGain += (targetReduction - compGain) * coeff;
-
-            const float cg = juce::Decibels::decibelsToGain (compGain + makeup);
-            xl *= cg;
-            xr *= cg;
 
             const float gl = d.gainL.getNextValue();
             const float gr = d.gainR.getNextValue();
@@ -414,16 +430,18 @@ void MixProcessor::processBlock (const MixSnapshot& snapshot,
                 peak = mag;
         }
 
-        d.compGainDb = compGain;
+        d.compGainDb = bypass ? 0.0f : compGain;
         // A muted (or solo-muted) channel is not audible: its compressor GR
         // meter stays at zero instead of following the silent channel strip.
-        trackReductionDb[(size_t) t].store (audible ? juce::jmax (0.0f, -compGain) : 0.0f,
-                                           std::memory_order_relaxed);
+        trackReductionDb[(size_t) t].store ((bypass || ! audible) ? 0.0f
+                                                                : juce::jmax (0.0f, -compGain),
+                                            std::memory_order_relaxed);
         const float heldPeak = trackPeak[(size_t) t].load (std::memory_order_relaxed) * 0.88f;
         trackPeak[(size_t) t].store (juce::jmax (peak, heldPeak), std::memory_order_relaxed);
     }
 
     // ---- Shared reverb return (pre-delay -> Freeverb -> return level) ------
+    if (! bypass)
     {
         const auto& rv = snapshot.reverb;
         const int ringSize = preDelayBuffer.getNumSamples();
@@ -470,6 +488,12 @@ void MixProcessor::processBlock (const MixSnapshot& snapshot,
             busR[i] += wetR[i] * returnGain;
         }
     }
+    else
+    {
+        reverb.reset();
+        preDelayBuffer.clear();
+        preDelayWriteIndex = 0;
+    }
 
     // ---- Master bus --------------------------------------------------------
     {
@@ -489,70 +513,92 @@ void MixProcessor::processBlock (const MixSnapshot& snapshot,
         else
             masterFader.setTargetValue (faderTarget);
 
-        float compGain = masterCompGainDb;
-        float limGain = limiterGain;
-
-        for (int i = 0; i < numSamples; ++i)
+        if (bypass)
         {
-            float xl = busL[i];
-            float xr = busR[i];
+            for (int ch = 0; ch < 2; ++ch)
+                for (int stage = 0; stage < 3; ++stage)
+                    masterFilters[ch][stage].reset();
 
-            // Master EQ: low shelf -> mid bell -> high shelf.
-            for (int stage = 0; stage < 3; ++stage)
+            masterCompGainDb = 0.0f;
+            limiterGain = 1.0f;
+
+            for (int i = 0; i < numSamples; ++i)
             {
-                xl = masterFilters[0][stage].process (xl);
-                xr = masterFilters[1][stage].process (xr);
+                const float fg = masterFader.getNextValue();
+                outLeft[i] = busL[i] * fg;
+                outRight[i] = busR[i] * fg;
             }
 
-            // Master compressor (4:1, 5 ms attack, 180 ms release, manual makeup).
-            const float detector = juce::jmax (std::abs (xl), std::abs (xr));
-            const float levelDb = juce::Decibels::gainToDecibels (detector, -100.0f);
-            float targetReduction = 0.0f;
-
-            if (levelDb > threshold)
-                targetReduction = (threshold - levelDb) * 0.75f;
-
-            const float coeff = targetReduction < compGain ? masterCompAttackCoeff
-                                                           : masterCompReleaseCoeff;
-            compGain += (targetReduction - compGain) * coeff;
-
-            const float cg = juce::Decibels::decibelsToGain (compGain + makeup);
-            xl *= cg;
-            xr *= cg;
-
-            // Tape saturation: blend of clean and normalized tanh drive.
-            if (satBlend > 0.0005f)
-            {
-                const float satL = std::tanh (xl * drive) / satTanhDrive;
-                const float satR = std::tanh (xr * drive) / satTanhDrive;
-                xl = xl * (1.0f - satBlend) + satL * satBlend;
-                xr = xr * (1.0f - satBlend) + satR * satBlend;
-            }
-
-            const float fg = masterFader.getNextValue();
-            xl *= fg;
-            xr *= fg;
-
-            // Brickwall limiter (-0.1 dBFS, instant attack, 80 ms release).
-            const float det = juce::jmax (std::abs (xl), std::abs (xr));
-            const float targetGain = det > limiterCeiling ? limiterCeiling / det : 1.0f;
-
-            if (targetGain < limGain)
-                limGain = targetGain;
-            else
-                limGain += (targetGain - limGain) * limiterReleaseCoeff;
-
-            outLeft[i] = xl * limGain;
-            outRight[i] = xr * limGain;
+            masterReductionDb.store (0.0f, std::memory_order_relaxed);
+            limiterReductionDb.store (0.0f, std::memory_order_relaxed);
         }
+        else
+        {
+            float compGain = masterCompGainDb;
+            float limGain = limiterGain;
 
-        masterCompGainDb = compGain;
-        limiterGain = limGain;
+            for (int i = 0; i < numSamples; ++i)
+            {
+                float xl = busL[i];
+                float xr = busR[i];
 
-        masterReductionDb.store (juce::jmax (0.0f, -compGain), std::memory_order_relaxed);
-        limiterReductionDb.store (juce::jmax (0.0f,
-                -juce::Decibels::gainToDecibels (limGain, -100.0f)),
-            std::memory_order_relaxed);
+                // Master EQ: low shelf -> mid bell -> high shelf.
+                for (int stage = 0; stage < 3; ++stage)
+                {
+                    xl = masterFilters[0][stage].process (xl);
+                    xr = masterFilters[1][stage].process (xr);
+                }
+
+                // Master compressor (4:1, 5 ms attack, 180 ms release, manual makeup).
+                const float detector = juce::jmax (std::abs (xl), std::abs (xr));
+                const float levelDb = juce::Decibels::gainToDecibels (detector, -100.0f);
+                float targetReduction = 0.0f;
+
+                if (levelDb > threshold)
+                    targetReduction = (threshold - levelDb) * 0.75f;
+
+                const float coeff = targetReduction < compGain ? masterCompAttackCoeff
+                                                               : masterCompReleaseCoeff;
+                compGain += (targetReduction - compGain) * coeff;
+
+                const float cg = juce::Decibels::decibelsToGain (compGain + makeup);
+                xl *= cg;
+                xr *= cg;
+
+                // Tape saturation: blend of clean and normalized tanh drive.
+                if (satBlend > 0.0005f)
+                {
+                    const float satL = std::tanh (xl * drive) / satTanhDrive;
+                    const float satR = std::tanh (xr * drive) / satTanhDrive;
+                    xl = xl * (1.0f - satBlend) + satL * satBlend;
+                    xr = xr * (1.0f - satBlend) + satR * satBlend;
+                }
+
+                const float fg = masterFader.getNextValue();
+                xl *= fg;
+                xr *= fg;
+
+                // Brickwall limiter (-0.1 dBFS, instant attack, 80 ms release).
+                const float det = juce::jmax (std::abs (xl), std::abs (xr));
+                const float targetGain = det > limiterCeiling ? limiterCeiling / det : 1.0f;
+
+                if (targetGain < limGain)
+                    limGain = targetGain;
+                else
+                    limGain += (targetGain - limGain) * limiterReleaseCoeff;
+
+                outLeft[i] = xl * limGain;
+                outRight[i] = xr * limGain;
+            }
+
+            masterCompGainDb = compGain;
+            limiterGain = limGain;
+
+            masterReductionDb.store (juce::jmax (0.0f, -compGain), std::memory_order_relaxed);
+            limiterReductionDb.store (juce::jmax (0.0f,
+                    -juce::Decibels::gainToDecibels (limGain, -100.0f)),
+                std::memory_order_relaxed);
+        }
     }
 
     snapNext = false;

@@ -645,14 +645,21 @@ Toolbar::Toolbar()
       settingsButton ("Settings", ToolbarButton::Icon::gear),
       undoButton ("Undo", ToolbarButton::Icon::undo),
       redoButton ("Redo", ToolbarButton::Icon::redo),
+      mixAButton ("Mix A"),
+      mixBButton ("Mix B"),
+      mixBypassButton ("Bypass"),
       metronomeButton ("Metronome", ToolbarButton::Icon::metronome),
       metronomeVolumeKnob (juce::String(), toolbarStyle::controlAccent, 0.8f, false, false, 26.0f)
 {
     for (auto* b : { &monitorButton, &ampButton, &projectButton, &lyricsButton, &exportButton,
-                     &settingsButton, &undoButton, &redoButton, &metronomeButton })
+                     &settingsButton, &undoButton, &redoButton, &mixAButton, &mixBButton,
+                     &mixBypassButton, &metronomeButton })
         addAndMakeVisible (*b);
 
     monitorButton.setTooltip ("Toggle input monitoring for armed tracks");
+    mixAButton.setTooltip ("Recall Mix A (edits update the active mix slot; A/B are session snapshots)");
+    mixBButton.setTooltip ("Recall Mix B (edits update the active mix slot; A/B are session snapshots)");
+    mixBypassButton.setTooltip ("Bypass all mix processing (EQ, compressor, amp/FX, reverb and master chain); faders, pans, mutes/solos and clip gain stay active");
     ampButton.setTooltip ("Open the Hack panel for the selected channel");
     projectButton.setTooltip ("Open the project library panel");
     settingsButton.setTooltip ("Open the audio device and MIDI settings panel");
@@ -676,10 +683,12 @@ Toolbar::Toolbar()
     };
 
     for (auto* b : { &monitorButton, &metronomeButton, &projectButton, &lyricsButton,
-                     &ampButton, &exportButton, &settingsButton })
+                     &ampButton, &exportButton, &settingsButton,
+                     &mixAButton, &mixBButton, &mixBypassButton })
         b->setToggledAccentColour (toolbarStyle::toggledAccent);
 
     monitorButton.setToggled (true);
+    mixAButton.setToggled (true);
 
     monitorButton.onClick = [this]
     {
@@ -694,6 +703,9 @@ Toolbar::Toolbar()
     settingsButton.onClick = [this] { if (onSettings != nullptr) onSettings(); };
     undoButton.onClick = [this] { if (onUndo != nullptr) onUndo(); };
     redoButton.onClick = [this] { if (onRedo != nullptr) onRedo(); };
+    mixAButton.onClick = [this] { if (onMixSlotSelected != nullptr) onMixSlotSelected (0); };
+    mixBButton.onClick = [this] { if (onMixSlotSelected != nullptr) onMixSlotSelected (1); };
+    mixBypassButton.onClick = [this] { if (onMixBypassToggled != nullptr) onMixBypassToggled(); };
     metronomeButton.onClick = [this] { if (onMetronomeToggled != nullptr) onMetronomeToggled(); };
     bpmControl.onBpmChanged = [this] (float bpm) { if (onBpmChanged != nullptr) onBpmChanged (bpm); };
 }
@@ -755,6 +767,18 @@ void Toolbar::setStatus (const juce::String& text, juce::Colour colour)
 void Toolbar::setMonitorOn (bool on)
 {
     monitorButton.setToggled (on);
+}
+
+void Toolbar::setMixSlot (int slot)
+{
+    const int clamped = juce::jlimit (0, 1, slot);
+    mixAButton.setToggled (clamped == 0);
+    mixBButton.setToggled (clamped == 1);
+}
+
+void Toolbar::setMixBypass (bool bypass)
+{
+    mixBypassButton.setToggled (bypass);
 }
 
 void Toolbar::setMetronomeOn (bool on)
@@ -874,6 +898,21 @@ void Toolbar::resized()
     const int monitorW = monitorButton.getPreferredWidth();
     x -= monitorW;
     monitorButton.setBounds (x, y, monitorW, h);
+
+    // Mix A / Mix B / global Bypass group to the left of the monitor toggle.
+    x -= 12;
+    const int mixGap = 4;
+    auto placeMixButton = [&] (ToolbarButton& button)
+    {
+        const int w = button.getPreferredWidth();
+        x -= w;
+        button.setBounds (x, y, w, h);
+        x -= mixGap;
+    };
+
+    placeMixButton (mixBypassButton);
+    placeMixButton (mixBButton);
+    placeMixButton (mixAButton);
 }
 
 void Toolbar::paint (juce::Graphics& g)
@@ -916,6 +955,8 @@ void Toolbar::paint (juce::Graphics& g)
                         (juce::Component*) &lyricsButton,
                         (juce::Component*) &exportButton, (juce::Component*) &settingsButton,
                         (juce::Component*) &undoButton, (juce::Component*) &redoButton,
+                        (juce::Component*) &mixAButton, (juce::Component*) &mixBButton,
+                        (juce::Component*) &mixBypassButton,
                         (juce::Component*) &metronomeButton,
                         (juce::Component*) &bpmControl, (juce::Component*) &metronomeVolumeKnob })
         if (comp->isVisible())

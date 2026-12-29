@@ -244,6 +244,10 @@ struct MixSnapshot
     TrackSettings tracks[numTracks];
     MasterSettings master;
     ReverbSettings reverb;
+    /** Transient processing flag from Parameters::mixBypass: bypasses the
+        channel/master processing chain while keeping faders, pans, mutes,
+        solos, input trim and clip gain. Not part of Mix A/B snapshots. */
+    bool bypass { false };
 
     void clampToRanges() noexcept
     {

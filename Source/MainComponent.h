@@ -113,6 +113,12 @@ private:
     void parametersChanged();
     void parametersToggled();
     void reverbChanged();
+    MixSnapshot captureMixSnapshot() const;
+    void storeActiveMixSnapshot();
+    void resetMixSnapshots();
+    void applyMixSnapshot (const MixSnapshot& snapshot);
+    void selectMixSlot (int slot);
+    void toggleMixBypass();
     void trackNameChanged (int index, const juce::String& name);
     void trackContextMenu (int index);
     void monitorToggled();
@@ -258,6 +264,8 @@ private:
     bool projectDirty { false };
     bool waveformTrimOnlyPreference { false };
     float waveformVerticalZoomPreference { 0.5f };
+    std::array<MixSnapshot, 2> mixSnapshots;
+    int activeMixSlot { 0 };
     bool lyricsPanelOpen { false };
     bool projectsPanelOpen { false };
     bool ampPanelOpen { false };

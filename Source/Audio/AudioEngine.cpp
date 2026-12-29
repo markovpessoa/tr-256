@@ -2369,7 +2369,7 @@ void AudioEngine::audioDeviceIOCallbackWithContext (const float* const* inputCha
                 // of the channel source (hardware, synth or sampled). BYPASS
                 // skips only the amp + cabinet; the post-amp chorus/delay
                 // still process the signal.
-                if (s.ampInsert && (armed || advancing))
+                if (s.ampInsert && ! snapshot.bypass && (armed || advancing))
                 {
                     if (s.ampBypass)
                     {

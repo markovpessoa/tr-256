@@ -113,6 +113,8 @@ public:
     void setProjectPanelOpen (bool open);
     void setStatus (const juce::String& text, juce::Colour colour = theme::colours::mute);
     void setMonitorOn (bool on);
+    void setMixSlot (int slot);
+    void setMixBypass (bool bypass);
     void setMetronomeOn (bool on);
     void setBpm (float bpm);
     void setMetronomeVolume (float volume);
@@ -131,6 +133,8 @@ public:
     std::function<void()> onAmpToggled;
     std::function<void()> onSettings;
     std::function<void()> onMonitorToggled;
+    std::function<void(int)> onMixSlotSelected;
+    std::function<void()> onMixBypassToggled;
     std::function<void()> onMetronomeToggled;
     std::function<void (float)> onBpmChanged;
     std::function<void (float)> onMetronomeVolumeChanged;
@@ -149,6 +153,9 @@ private:
     ToolbarButton settingsButton;
     ToolbarButton undoButton;
     ToolbarButton redoButton;
+    ToolbarButton mixAButton;
+    ToolbarButton mixBButton;
+    ToolbarButton mixBypassButton;
 
     ToolbarButton metronomeButton;
     BpmControl bpmControl;

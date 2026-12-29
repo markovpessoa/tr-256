@@ -170,6 +170,11 @@ struct Parameters
     std::atomic<float> metronomeBpm     { 120.0f };
     std::atomic<float> metronomeVolume  { 0.8f };
 
+    // Global mix bypass: bypasses channel EQ/HPF/compressor, amp insert and
+    // post-amp FX, reverb and master EQ/comp/sat/limiter while keeping faders,
+    // pans, mutes/solos, input trim and clip gain. Session-only.
+    std::atomic<bool>  mixBypass { false };
+
     MixSnapshot snapshot() const noexcept
     {
         MixSnapshot s;
@@ -190,6 +195,7 @@ struct Parameters
         s.reverb.preDelay = reverbPreDelay.load (std::memory_order_relaxed);
         s.reverb.tone     = reverbTone.load (std::memory_order_relaxed);
 
+        s.bypass = mixBypass.load (std::memory_order_relaxed);
         s.clampToRanges();
         return s;
     }
