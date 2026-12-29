@@ -2511,9 +2511,9 @@ private:
                                                 / (referenceContentHeight + (double) frameHeight));
     }
 
-    /** Grows/shrinks the window horizontally when the lyrics/notes panel is
-        toggled, keeping the same scale and extending to the right of the main
-        console while staying inside the display work area. */
+    /** Grows/shrinks the window horizontally when a side panel is toggled,
+        keeping the same scale and re-centering the window on its display work
+        area (instead of only extending to the right of the main console). */
     void updateWindowForContentAspect()
     {
         auto* content = dynamic_cast<seis::MainComponent*> (getContentComponent());
@@ -2551,9 +2551,12 @@ private:
         if (display != nullptr)
         {
             const auto workArea = display->userBounds.toNearestInt();
-            bounds.setX (juce::jlimit (workArea.getX(), juce::jmax (workArea.getX(), workArea.getRight() - newClientW),
+            bounds.setCentre (workArea.getCentre());
+            bounds.setX (juce::jlimit (workArea.getX(),
+                                       juce::jmax (workArea.getX(), workArea.getRight() - bounds.getWidth()),
                                        bounds.getX()));
-            bounds.setY (juce::jlimit (workArea.getY(), juce::jmax (workArea.getY(), workArea.getBottom() - newClientH),
+            bounds.setY (juce::jlimit (workArea.getY(),
+                                       juce::jmax (workArea.getY(), workArea.getBottom() - bounds.getHeight()),
                                        bounds.getY()));
         }
 
