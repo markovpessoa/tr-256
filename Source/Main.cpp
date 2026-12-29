@@ -2410,6 +2410,38 @@ public:
         juce::JUCEApplication::getInstance()->systemRequestedQuit();
     }
 
+    void activeWindowStatusChanged() override
+    {
+        juce::DocumentWindow::activeWindowStatusChanged();
+
+        if (! isActiveWindow())
+            return;
+
+        auto* content = getContentComponent();
+
+        if (content == nullptr)
+            return;
+
+        // Returning to the window via Alt+Tab, the taskbar or a native title
+        // bar click must restore keyboard focus without an extra click inside
+        // the console: unless a modal dialog is blocking this window, put the
+        // focus back on the main component and dismiss any side-panel editor.
+        juce::Component::SafePointer<juce::Component> safeContent (content);
+        juce::MessageManager::callAsync ([safeContent]() mutable
+        {
+            if (safeContent == nullptr || ! safeContent->isShowing())
+                return;
+
+            if (safeContent->isCurrentlyBlockedByAnotherModalComponent())
+                return;
+
+            if (juce::Component::getCurrentlyFocusedComponent() == safeContent)
+                return;
+
+            safeContent->grabKeyboardFocus();
+        });
+    }
+
 private:
     void updateTitleBarTheme()
     {

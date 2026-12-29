@@ -20,6 +20,16 @@
 #include "UI/TrackStrip.h"
 #include "UI/WaveformPanel.h"
 
+#if JUCE_WINDOWS
+ #ifndef NOMINMAX
+  #define NOMINMAX
+ #endif
+ #ifndef WIN32_LEAN_AND_MEAN
+  #define WIN32_LEAN_AND_MEAN
+ #endif
+ #include <windows.h>
+#endif
+
 namespace seis
 {
 
@@ -5700,6 +5710,30 @@ void MainComponent::timerCallback()
 {
     if (mode != Mode::live)
         return;
+
+   #if JUCE_WINDOWS
+    // Activating the window via Alt+Tab, the taskbar or a click on the native
+    // title bar can leave the Win32 window foreground without any focused
+    // JUCE component (GetFocus() == nullptr): restore keyboard focus to the
+    // console so the global shortcuts work without an extra click inside it.
+    if (auto* top = getTopLevelComponent())
+    {
+        if (auto* peer = top->getPeer())
+        {
+            auto* hwnd = reinterpret_cast<HWND> (peer->getNativeHandle());
+
+            if (hwnd != nullptr
+                && GetForegroundWindow() == hwnd
+                && ! isCurrentlyBlockedByAnotherModalComponent())
+            {
+                auto* focused = juce::Component::getCurrentlyFocusedComponent();
+
+                if (focused == nullptr || focused->getPeer() != peer)
+                    grabKeyboardFocus();
+            }
+        }
+    }
+   #endif
 
     const double nowMs = juce::Time::getMillisecondCounterHiRes();
     double dt = lastFrameMs > 0.0 ? (nowMs - lastFrameMs) / 1000.0 : 1.0 / 60.0;
