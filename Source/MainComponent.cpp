@@ -397,7 +397,7 @@ public:
         toolbar.onAmpToggled = [this] { owner.toggleAmpPanel(); };
         toolbar.onSettings = [this] { owner.toggleSettingsPanel(); };
         toolbar.onMonitorToggled = [this] { owner.monitorToggled(); };
-        toolbar.onMixSlotSelected = [this] (int slot) { owner.selectMixSlot (slot); };
+        toolbar.onMixABToggled = [this] { owner.selectMixSlot (owner.activeMixSlot == 0 ? 1 : 0); };
         toolbar.onMixBypassToggled = [this] { owner.toggleMixBypass(); };
         toolbar.onMetronomeToggled = [this] { owner.metronomeToggled(); };
         toolbar.onBpmChanged = [this] (float bpm) { owner.metronomeBpmChanged (bpm); };

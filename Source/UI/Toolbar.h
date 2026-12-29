@@ -133,7 +133,7 @@ public:
     std::function<void()> onAmpToggled;
     std::function<void()> onSettings;
     std::function<void()> onMonitorToggled;
-    std::function<void(int)> onMixSlotSelected;
+    std::function<void()> onMixABToggled;
     std::function<void()> onMixBypassToggled;
     std::function<void()> onMetronomeToggled;
     std::function<void (float)> onBpmChanged;
@@ -153,8 +153,7 @@ private:
     ToolbarButton settingsButton;
     ToolbarButton undoButton;
     ToolbarButton redoButton;
-    ToolbarButton mixAButton;
-    ToolbarButton mixBButton;
+    ToolbarButton mixABButton;
     ToolbarButton mixBypassButton;
 
     ToolbarButton metronomeButton;
