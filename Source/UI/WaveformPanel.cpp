@@ -487,11 +487,7 @@ void WaveformPanel::applyCenteredPlayheadView (double normalisedPlayhead)
                                                           : defaultCenterSpanSeconds();
     const double span = juce::jlimit (minSpan, rangeSpan, desiredSpan);
     const double playheadSec = juce::jlimit (0.0, 1.0, normalisedPlayhead) * timelineSeconds;
-    double start = playheadSec - span * 0.5;
-
-    if (trimLocked)
-        start = juce::jlimit (rangeStart, juce::jmax (rangeStart, rangeEnd - span),
-                              playheadSec - span * 0.5);
+    const double start = playheadSec - span * 0.5;
 
     viewStartSeconds = start;
     viewEndSeconds = start + span;
@@ -1546,7 +1542,8 @@ void WaveformPanel::paint (juce::Graphics& g)
     const bool hasTrimOut = trimEnd < 1.0 - 1.0e-6;
     const float inX = xForTime (trimStart * timelineSeconds);
     const float outX = xForTime (trimEnd * timelineSeconds);
-    const bool hideOutsideTrim = trimOnlyEnabled && timelineSeconds > 0.0
+    const bool hideOutsideTrim = trimOnlyEnabled && ! centerPlayheadEnabled
+                                 && timelineSeconds > 0.0
                                  && (hasTrimIn || hasTrimOut);
     const float trimClipLeft = hideOutsideTrim ? juce::jlimit (viewLeft, viewRight, inX) : viewLeft;
     const float trimClipRight = hideOutsideTrim ? juce::jlimit (viewLeft, viewRight, outX) : viewRight;
