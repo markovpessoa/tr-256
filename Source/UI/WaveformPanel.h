@@ -106,6 +106,12 @@ public:
     void toggleGrid();
     void setGridBpm (float bpm);
 
+    /** When enabled, keeps the playhead centered in the waveform display and
+        scrolls the waveform through it as playback/recording advances. */
+    void setCenterPlayheadEnabled (bool shouldCenter);
+    bool isCenterPlayheadEnabled() const noexcept { return centerPlayheadEnabled; }
+    void toggleCenterPlayhead();
+
     /** When enabled (and IN/OUT is marked), the waveform view zooms to fit
         exactly the IN..OUT region filling the display. Toggling off restores
         the previous view. */
@@ -223,6 +229,8 @@ private:
     double playheadSeconds() const noexcept;
     double visibleSpan() const noexcept;
     double minimumVisibleSpan() const noexcept;
+    double defaultCenterSpanSeconds() const noexcept;
+    void applyCenteredPlayheadView (double normalisedPlayhead);
     bool hasActiveTrim() const noexcept;
     void fitViewToTrimRange();
     void updateTrimOnlyButton();
@@ -296,6 +304,8 @@ private:
     bool punchOutMarkerVisible { false };
     bool gridEnabled { false };
     float gridBpm { 120.0f };
+    bool centerPlayheadEnabled { false };
+    double centerSpanSeconds { 0.0 };
     bool soloModeActive { false };
     double timelineSeconds { 0.0 };
     double viewStartSeconds { 0.0 };
@@ -304,6 +314,7 @@ private:
 
     WaveformZoomKnob zoomKnob;
     MarkerButton gridButton;
+    MarkerButton centerButton;
     MarkerButton trimOnlyButton;
     MarkerButton markInButton;
     MarkerButton markOutButton;

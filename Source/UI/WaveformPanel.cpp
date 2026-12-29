@@ -194,6 +194,7 @@ void WaveformZoomKnob::mouseWheelMove (const juce::MouseEvent& e,
 
 WaveformPanel::WaveformPanel()
     : gridButton ("GRID", waveformInkColour()),
+      centerButton ("CENTER", waveformInkColour()),
       trimOnlyButton ("[--]", waveformInkColour()),
       markInButton ("IN", waveformInkColour()),
       markOutButton ("OUT", waveformInkColour()),
@@ -213,7 +214,7 @@ WaveformPanel::WaveformPanel()
     };
     addAndMakeVisible (zoomKnob);
 
-    for (auto* button : { &gridButton, &trimOnlyButton, &markInButton,
+    for (auto* button : { &gridButton, &centerButton, &trimOnlyButton, &markInButton,
                           &markOutButton, &punchButton, &punchOutButton })
     {
         button->setOnOrangeSurface (true);
@@ -221,6 +222,7 @@ WaveformPanel::WaveformPanel()
     }
 
     gridButton.setTooltip ("Show minimalist bar/beat tick grid and enable bar snap (4/4 at the metronome BPM); hold Alt while dragging to bypass snap");
+    centerButton.setTooltip ("Keep the playhead centered and scroll the waveform through it during playback/recording");
     trimOnlyButton.setTooltip ("Zoom waveform to IN/OUT and limit playback/playhead to that range when on; when off the playhead can go before IN and playback runs the full timeline (requires IN and/or OUT marked)");
     trimOnlyButton.setMarkerEnabled (false);
     markInButton.setTooltip ("Set IN (trim start) at the playhead; click again to clear IN");
@@ -230,6 +232,7 @@ WaveformPanel::WaveformPanel()
     setTooltip (waveformTooltipText);
 
     gridButton.onClick = [this] { toggleGrid(); };
+    centerButton.onClick = [this] { toggleCenterPlayhead(); };
     trimOnlyButton.onClick = [this] { toggleTrimOnly(); };
     markInButton.onClick = [this] { if (onMarkIn != nullptr) onMarkIn(); };
     markOutButton.onClick = [this] { if (onMarkOut != nullptr) onMarkOut(); };
@@ -250,6 +253,51 @@ void WaveformPanel::setGridEnabled (bool shouldShow)
 void WaveformPanel::toggleGrid()
 {
     setGridEnabled (! gridEnabled);
+}
+
+void WaveformPanel::setCenterPlayheadEnabled (bool shouldCenter)
+{
+    if (centerPlayheadEnabled == shouldCenter)
+    {
+        centerButton.setActive (centerPlayheadEnabled);
+        return;
+    }
+
+    centerPlayheadEnabled = shouldCenter;
+    centerButton.setActive (centerPlayheadEnabled);
+
+    if (centerPlayheadEnabled)
+    {
+        const bool trimLocked = trimOnlyEnabled && hasActiveTrim();
+        const double rangeStart = trimLocked ? juce::jlimit (0.0, timelineSeconds, trimStart * timelineSeconds) : 0.0;
+        const double rangeEnd = trimLocked ? juce::jlimit (rangeStart, timelineSeconds, trimEnd * timelineSeconds) : timelineSeconds;
+        const double rangeSpan = rangeEnd - rangeStart;
+
+        if (rangeSpan > 1.0e-6)
+        {
+            const double currentSpan = visibleSpan();
+            const double minSpan = juce::jmin (minimumVisibleSpan(), rangeSpan);
+
+            if (currentSpan <= 1.0e-6 || currentSpan >= rangeSpan - 1.0e-5)
+                centerSpanSeconds = defaultCenterSpanSeconds();
+            else
+                centerSpanSeconds = currentSpan;
+
+            centerSpanSeconds = juce::jlimit (minSpan, rangeSpan, centerSpanSeconds);
+            applyCenteredPlayheadView (playheadNormalised);
+        }
+        else
+        {
+            centerSpanSeconds = 4.0;
+        }
+    }
+
+    repaint();
+}
+
+void WaveformPanel::toggleCenterPlayhead()
+{
+    setCenterPlayheadEnabled (! centerPlayheadEnabled);
 }
 
 void WaveformPanel::toggleTrimOnly()
@@ -286,6 +334,13 @@ void WaveformPanel::fitViewToTrimRange()
     viewStartSeconds = start;
     viewEndSeconds = end;
     viewFollowsTimeline = start <= 1.0e-5 && end >= timelineSeconds - 1.0e-5;
+
+    if (centerPlayheadEnabled)
+    {
+        centerSpanSeconds = defaultCenterSpanSeconds();
+        applyCenteredPlayheadView (playheadNormalised);
+    }
+
     repaint();
 }
 
@@ -355,6 +410,13 @@ void WaveformPanel::setTrimOnlyEnabled (bool shouldShow)
             repaint();
         }
     }
+
+    if (centerPlayheadEnabled)
+    {
+        centerSpanSeconds = defaultCenterSpanSeconds();
+        applyCenteredPlayheadView (playheadNormalised);
+        repaint();
+    }
 }
 
 double WaveformPanel::barGridSeconds() const noexcept
@@ -387,6 +449,52 @@ double WaveformPanel::visibleSpan() const noexcept
 double WaveformPanel::minimumVisibleSpan() const noexcept
 {
     return juce::jmin (timelineSeconds, 0.25);
+}
+
+double WaveformPanel::defaultCenterSpanSeconds() const noexcept
+{
+    if (timelineSeconds <= 1.0e-6)
+        return 4.0;
+
+    const bool trimLocked = trimOnlyEnabled && hasActiveTrim();
+    const double rangeStart = trimLocked ? juce::jlimit (0.0, timelineSeconds, trimStart * timelineSeconds) : 0.0;
+    const double rangeEnd = trimLocked ? juce::jlimit (rangeStart, timelineSeconds, trimEnd * timelineSeconds) : timelineSeconds;
+    const double rangeSpan = juce::jmax (1.0e-6, rangeEnd - rangeStart);
+
+    return juce::jmin (rangeSpan, juce::jlimit (1.0, 8.0, rangeSpan * 0.5));
+}
+
+void WaveformPanel::applyCenteredPlayheadView (double normalisedPlayhead)
+{
+    if (timelineSeconds <= 1.0e-6)
+    {
+        viewStartSeconds = 0.0;
+        viewEndSeconds = 0.0;
+        viewFollowsTimeline = true;
+        return;
+    }
+
+    const bool trimLocked = trimOnlyEnabled && hasActiveTrim();
+    const double rangeStart = trimLocked ? juce::jlimit (0.0, timelineSeconds, trimStart * timelineSeconds) : 0.0;
+    const double rangeEnd = trimLocked ? juce::jlimit (rangeStart, timelineSeconds, trimEnd * timelineSeconds) : timelineSeconds;
+    const double rangeSpan = rangeEnd - rangeStart;
+
+    if (rangeSpan <= 1.0e-6)
+        return;
+
+    const double minSpan = juce::jmin (minimumVisibleSpan(), rangeSpan);
+    const double desiredSpan = centerSpanSeconds > 1.0e-6 ? centerSpanSeconds
+                                                          : defaultCenterSpanSeconds();
+    const double span = juce::jlimit (minSpan, rangeSpan, desiredSpan);
+    const double playheadSec = juce::jlimit (0.0, 1.0, normalisedPlayhead) * timelineSeconds;
+    const double start = juce::jlimit (rangeStart,
+                                       juce::jmax (rangeStart, rangeEnd - span),
+                                       playheadSec - span * 0.5);
+
+    viewStartSeconds = start;
+    viewEndSeconds = start + span;
+    viewFollowsTimeline = span >= timelineSeconds - 1.0e-5
+                          && start <= 1.0e-5;
 }
 
 float WaveformPanel::xForTime (double seconds) const noexcept
@@ -426,6 +534,14 @@ void WaveformPanel::resetView()
 {
     panning = false;
 
+    if (centerPlayheadEnabled)
+    {
+        centerSpanSeconds = defaultCenterSpanSeconds();
+        applyCenteredPlayheadView (playheadNormalised);
+        repaint();
+        return;
+    }
+
     if (trimOnlyEnabled && hasActiveTrim())
     {
         fitViewToTrimRange();
@@ -458,6 +574,14 @@ void WaveformPanel::zoomAtX (float x, double zoomFactor)
     if (std::abs (newSpan - oldSpan) < 1.0e-9)
         return;
 
+    if (centerPlayheadEnabled)
+    {
+        centerSpanSeconds = newSpan;
+        applyCenteredPlayheadView (playheadNormalised);
+        repaint();
+        return;
+    }
+
     const float waveX = contentInset;
     const float waveW = (float) juce::jmax (0, getWidth()) - 2.0f * contentInset;
     const double anchorFraction = waveW > 1.0f
@@ -476,6 +600,9 @@ void WaveformPanel::zoomAtX (float x, double zoomFactor)
 
 void WaveformPanel::beginPan (const juce::MouseEvent& e)
 {
+    if (centerPlayheadEnabled)
+        return;
+
     panning = true;
     seeking = false;
     pendingClipClick = false;
@@ -1042,6 +1169,13 @@ void WaveformPanel::setTimelineSeconds (double seconds)
         viewEndSeconds = 0.0;
         viewFollowsTimeline = true;
     }
+    else if (centerPlayheadEnabled)
+    {
+        if (centerSpanSeconds <= 1.0e-6)
+            centerSpanSeconds = defaultCenterSpanSeconds();
+
+        applyCenteredPlayheadView (playheadNormalised);
+    }
     else if (viewFollowsTimeline || previous <= 1.0e-6)
     {
         viewStartSeconds = 0.0;
@@ -1059,10 +1193,19 @@ void WaveformPanel::setTimelineSeconds (double seconds)
         viewFollowsTimeline = span >= timelineSeconds - 1.0e-5 && start <= 1.0e-5;
     }
 
-    if (trimOnlyEnabled && hasActiveTrim())
-        fitViewToTrimRange();
-    else
+    if (centerPlayheadEnabled)
+    {
         updateTrimOnlyButton();
+        applyCenteredPlayheadView (playheadNormalised);
+    }
+    else if (trimOnlyEnabled && hasActiveTrim())
+    {
+        fitViewToTrimRange();
+    }
+    else
+    {
+        updateTrimOnlyButton();
+    }
 
     repaint();
 }
@@ -1080,6 +1223,7 @@ void WaveformPanel::refreshThemeColours()
     const auto waveformInk = waveformInkColour();
 
     gridButton.setAccentColour (waveformInk);
+    centerButton.setAccentColour (waveformInk);
     trimOnlyButton.setAccentColour (waveformInk);
     markInButton.setAccentColour (waveformInk);
     markOutButton.setAccentColour (waveformInk);
@@ -1096,13 +1240,15 @@ void WaveformPanel::resized()
     const float zoomW = 20.0f;
     const float zoomGap = 6.0f;
     const float gridW = 46.0f;
+    const float viewGap = 4.0f;
+    const float centerW = 54.0f;
     const float gridGap = 10.0f;
     const float onlyW = 34.0f;
     const float inW = 34.0f;
     const float outW = 36.0f;
     const float punchInW = 62.0f;
     const float punchOutW = 70.0f;
-    const float totalW = zoomW + zoomGap + gridW + gridGap
+    const float totalW = zoomW + zoomGap + gridW + viewGap + centerW + gridGap
                          + inW + gap + onlyW + gap + outW + gap + punchInW + gap + punchOutW;
     const float btnH = 18.0f;
     const float y = 3.0f;
@@ -1115,7 +1261,10 @@ void WaveformPanel::resized()
 
     gridButton.setBounds ((int) std::lround (x), (int) std::lround (y),
                           (int) std::lround (gridW), (int) std::lround (btnH));
-    x += gridW + gridGap;
+    x += gridW + viewGap;
+    centerButton.setBounds ((int) std::lround (x), (int) std::lround (y),
+                            (int) std::lround (centerW), (int) std::lround (btnH));
+    x += centerW + gridGap;
     markInButton.setBounds ((int) std::lround (x), (int) std::lround (y),
                             (int) std::lround (inW), (int) std::lround (btnH));
     x += inW + gap;
@@ -1139,16 +1288,30 @@ void WaveformPanel::setOverview (const std::vector<float>& peaks, double playhea
     // stored position is only advanced when repainting, so slow movement on
     // long timelines accumulates instead of being swallowed every tick.
     const double width = (double) juce::jmax (1, getWidth());
+    const double clampedPlayhead = juce::jlimit (0.0, 1.0, playheadPosition);
     const double visibleFraction = timelineSeconds > 1.0e-6
                                        ? juce::jlimit (1.0e-6, 1.0, visibleSpan() / timelineSeconds)
                                        : 1.0;
     const double onScreenWidth = width / visibleFraction;
-    const bool playheadMoved = std::abs (playheadPosition - playheadNormalised) * onScreenWidth >= 0.25;
+    const bool playheadMoved = std::abs (clampedPlayhead - playheadNormalised) * onScreenWidth >= 0.25;
     const double newOverviewSeconds = peaksTimelineSeconds > 0.0
                                           ? peaksTimelineSeconds
                                           : (peaks.empty() ? 0.0 : timelineSeconds);
+    bool viewMoved = false;
+
+    if (centerPlayheadEnabled && ! seeking)
+    {
+        const double oldViewStart = viewStartSeconds;
+        const double oldViewEnd = viewEndSeconds;
+
+        applyCenteredPlayheadView (clampedPlayhead);
+        viewMoved = std::abs (viewStartSeconds - oldViewStart) > 1.0e-9
+                    || std::abs (viewEndSeconds - oldViewEnd) > 1.0e-9;
+    }
+
     const bool changed = overviewPeaks != peaks
                          || playheadMoved
+                         || viewMoved
                          || hasAudio != hasAudioIn
                          || std::abs (newOverviewSeconds - overviewTimelineSeconds) > 1.0e-6;
 
@@ -1158,7 +1321,7 @@ void WaveformPanel::setOverview (const std::vector<float>& peaks, double playhea
 
     if (changed)
     {
-        playheadNormalised = playheadPosition;
+        playheadNormalised = clampedPlayhead;
         repaint();
     }
 }
