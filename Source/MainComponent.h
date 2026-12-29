@@ -113,6 +113,7 @@ private:
     void parametersChanged();
     void parametersToggled();
     void reverbChanged();
+    void gridChanged (bool enabled);
     MixSnapshot captureMixSnapshot() const;
     void storeActiveMixSnapshot();
     void resetMixSnapshots();

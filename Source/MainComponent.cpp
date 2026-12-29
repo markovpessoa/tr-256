@@ -433,6 +433,10 @@ public:
 
         deck.onPress = [this] (TransportAction action) { owner.handleTransportPress (action); };
         deck.onRelease = [this] (TransportAction action) { owner.handleTransportRelease (action); };
+        waveform.onGridChanged = [this] (bool enabled)
+        {
+            owner.gridChanged (enabled);
+        };
         waveform.onTrimOnlyChanged = [this] (bool on)
         {
             owner.persistWaveformTrimOnlyPreference (on);
@@ -2902,6 +2906,9 @@ void MainComponent::applyHistoryState (const HistoryEntry& entry)
     const double liveTrimStart = project.trimStartSeconds;
     const double liveTrimEnd = project.trimEndSeconds;
     const bool liveMetronomeEnabled = parameters.metronomeEnabled.load (std::memory_order_relaxed);
+    const bool liveGridEnabled = stage != nullptr
+                                     ? stage->waveform.isGridEnabled()
+                                     : project.gridEnabled;
 
     struct LiveTrackToggles
     {
@@ -2945,6 +2952,7 @@ void MainComponent::applyHistoryState (const HistoryEntry& entry)
     project.trimStartSeconds = liveTrimStart;
     project.trimEndSeconds = liveTrimEnd;
     project.metronomeEnabled = liveMetronomeEnabled;
+    project.gridEnabled = liveGridEnabled;
 
     MixSnapshot mix;
 
@@ -3298,6 +3306,15 @@ void MainComponent::reverbChanged()
 {
     storeActiveMixSnapshot();
     recordHistoryStep ("reverb", true);
+    markProjectDirty();
+}
+
+void MainComponent::gridChanged (bool enabled)
+{
+    if (mode != Mode::live)
+        return;
+
+    project.gridEnabled = enabled;
     markProjectDirty();
 }
 
@@ -3799,6 +3816,7 @@ void MainComponent::loadProject (const juce::File& requested, bool isInitial)
     stage->waveform.resetView();
     stage->waveform.setTrimOnlyEnabled (waveformTrimOnlyPreference);
     stage->waveform.setVerticalZoom (waveformVerticalZoomPreference);
+    stage->waveform.setGridEnabled (project.gridEnabled);
     loadHistoryFromProjectStore();
 }
 

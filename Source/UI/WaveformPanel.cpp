@@ -253,6 +253,9 @@ void WaveformPanel::setGridEnabled (bool shouldShow)
 void WaveformPanel::toggleGrid()
 {
     setGridEnabled (! gridEnabled);
+
+    if (onGridChanged != nullptr)
+        onGridChanged (gridEnabled);
 }
 
 void WaveformPanel::setCenterPlayheadEnabled (bool shouldCenter)

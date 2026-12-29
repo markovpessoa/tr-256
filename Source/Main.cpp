@@ -1632,6 +1632,31 @@ juce::String runClipsSelfTest()
                    + ", roundTrip=" + juce::String ((int) roundTrip));
     }
 
+    report << "\n[Grid persistence]\n";
+    {
+        auto state = seis::ProjectState::defaultForFolder (juce::File ("SeisGridTest"));
+        const bool defaultOff = ! state.gridEnabled;
+        state.gridEnabled = true;
+
+        seis::ProjectState loaded;
+        const bool roundTrip = loaded.fromJson (state.toJson()) && loaded.gridEnabled;
+
+        const juce::String legacyJson =
+            R"({"format":"SeisProject","schemaVersion":9,"name":"LegacyGrid","tracks":[]})";
+        seis::ProjectState legacy;
+        const bool legacyOff = legacy.fromJson (legacyJson) && ! legacy.gridEnabled;
+
+        const auto tpl = state.asTemplate ("Grid Template");
+        const bool templateOff = ! tpl.gridEnabled;
+
+        check ("gridEnabled defaults off, round-trips in schema 10 and templates reset it",
+               defaultOff && roundTrip && legacyOff && templateOff,
+               "defaultOff=" + juce::String ((int) defaultOff)
+                   + ", roundTrip=" + juce::String ((int) roundTrip)
+                   + ", legacyOff=" + juce::String ((int) legacyOff)
+                   + ", templateOff=" + juce::String ((int) templateOff));
+    }
+
     report << "\nOVERALL: " << (allOk ? "OK" : "FAIL") << "\n";
     return report;
 }

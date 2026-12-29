@@ -48,10 +48,11 @@ struct ProjectState
     // Schema 8 removes AMP from the source dropdown: ampInsert enables the
     // amp chain on any source (legacy inputSource 11..14 migrates to
     // ampInsert=true and inputSource=ampInput). Schema 9 adds per-clip gain
-    // ("gainDb" on clips, optional, default 0 dB = unity).
+    // ("gainDb" on clips, optional, default 0 dB = unity). Schema 10 adds the
+    // project-level grid state ("gridEnabled", optional, default false).
     // Older schemas and legacy amp sources 12..14 load with compatible
     // defaults and channels 7..12 defaulted.
-    static constexpr int currentSchemaVersion = 9;
+    static constexpr int currentSchemaVersion = 10;
 
     juce::String projectName;
     double sampleRate { 48000.0 };
@@ -63,6 +64,8 @@ struct ProjectState
     bool metronomeEnabled { false };
     float metronomeBpm { 120.0f };
     float metronomeVolume { 0.8f };
+    /** Waveform GRID button/snap state persisted per project (schema 10). */
+    bool gridEnabled { false };
     /** IN/OUT trim range in seconds (0 = timeline start/end). Playback and
         export stay inside it; the raw track WAVs are never trimmed. */
     double trimStartSeconds { 0.0 };

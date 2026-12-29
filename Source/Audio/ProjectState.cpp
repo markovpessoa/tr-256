@@ -241,6 +241,7 @@ juce::String ProjectState::toJson() const
     o->setProperty ("modifiedAt", modifiedAt);
     o->setProperty ("trimStart", trimStartSeconds);
     o->setProperty ("trimEnd", trimEndSeconds);
+    o->setProperty ("gridEnabled", gridEnabled);
     o->setProperty ("lyrics", songLyrics);
     o->setProperty ("notes", songNotes);
 
@@ -350,6 +351,7 @@ bool ProjectState::fromJson (const juce::String& json)
     modifiedAt = readString (*o, "modifiedAt");
     trimStartSeconds = juce::jmax (0.0, readNumber (*o, "trimStart", 0.0));
     trimEndSeconds = juce::jmax (0.0, readNumber (*o, "trimEnd", 0.0));
+    gridEnabled = readBool (*o, "gridEnabled", false);
     songLyrics = readString (*o, "lyrics");
     songNotes = readString (*o, "notes");
 
@@ -675,6 +677,7 @@ ProjectState ProjectState::asTemplate (const juce::String& templateName) const
     t.modifiedAt = now;
     t.trimStartSeconds = 0.0;
     t.trimEndSeconds = 0.0;
+    t.gridEnabled = false;
     t.songLyrics.clear();
     t.songNotes.clear();
     t.metronomeBpm = juce::jlimit (30.0f, 300.0f, t.metronomeBpm);

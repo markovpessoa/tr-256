@@ -182,6 +182,10 @@ public:
     /** True while the playhead is being dragged (used to fade playback). */
     std::function<void (bool)> onSeekScrubChanged;
 
+    /** Called when the user toggles the GRID (button or `/` shortcut), so the
+        project-level grid state can be persisted in the `.rec`. */
+    std::function<void (bool)> onGridChanged;
+
     /** Called when the user toggles the IN/OUT-only view ([--]) button via the
         UI, so the preference can be persisted. */
     std::function<void (bool)> onTrimOnlyChanged;
