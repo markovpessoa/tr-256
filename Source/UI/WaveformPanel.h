@@ -97,9 +97,10 @@ public:
     /** Independent punch-out marker (0..1) drawn in orange over the waveform. */
     void setPunchOutMarker (double normalisedPosition, bool visible);
 
-    /** Minimalist bar-only grid (4/4 at the metronome BPM) in the visor.
-        Enables snapping of clip edits to the bar grid too; holding Alt while
-        dragging bypasses it temporarily. */
+    /** Minimalist bar/beat tick grid (4/4 at the metronome BPM) drawn as
+        short ticks at the top/bottom edges of the visor. Enables snapping of
+        clip edits to the bar grid too; holding Alt while dragging bypasses it
+        temporarily. */
     void setGridEnabled (bool shouldShow);
     bool isGridEnabled() const noexcept { return gridEnabled; }
     void toggleGrid();

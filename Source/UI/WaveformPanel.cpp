@@ -220,7 +220,7 @@ WaveformPanel::WaveformPanel()
         addAndMakeVisible (*button);
     }
 
-    gridButton.setTooltip ("Show minimalist bar grid and enable snap to it (4/4 at the metronome BPM); hold Alt while dragging to bypass snap");
+    gridButton.setTooltip ("Show minimalist bar/beat tick grid and enable bar snap (4/4 at the metronome BPM); hold Alt while dragging to bypass snap");
     trimOnlyButton.setTooltip ("Zoom waveform to IN/OUT and limit playback/playhead to that range when on; when off the playhead can go before IN and playback runs the full timeline (requires IN and/or OUT marked)");
     trimOnlyButton.setMarkerEnabled (false);
     markInButton.setTooltip ("Set IN (trim start) at the playhead; click again to clear IN");
@@ -1467,29 +1467,55 @@ void WaveformPanel::paint (juce::Graphics& g)
         clipToTrimIfNeeded (g);
     }
 
-    // ---- Minimalist bar-only grid -------------------------------------------
+    // ---- Minimalist bar/beat tick grid --------------------------------------
     if (gridEnabled && timelineSeconds > 0.0)
     {
         const double bpm = (double) juce::jlimit (30.0f, 300.0f, gridBpm);
-        const double barSeconds = 4.0 * 60.0 / bpm;
-        const int firstBar = juce::jmax (0, (int) std::floor (viewStartSeconds / barSeconds + 1.0e-9));
-        const int lastBar = (int) std::floor (viewEndSeconds / barSeconds + 1.0e-9);
-        const float gridTop = 2.0f;
-        const float gridBottom = (float) getHeight() - 2.0f;
+        const double beatSeconds = 60.0 / bpm;
+        const double barSeconds = 4.0 * beatSeconds;
+        const double viewSpan = viewEndSeconds - viewStartSeconds;
+        const float height = (float) getHeight();
+        const float edgeInset = 2.0f;
+        const float barTickLength = juce::jlimit (8.0f, 13.0f, height * 0.16f);
+        const float beatTickLength = juce::jmax (4.0f, barTickLength * 0.55f);
+        const float beatSpacingPx = viewSpan > 1.0e-9
+                                        ? (float) (beatSeconds / viewSpan) * waveW
+                                        : 0.0f;
+        const bool showBeatTicks = beatSpacingPx >= 6.0f;
+        const auto gridColour = dark ? theme::dark::waveformInk
+                                     : theme::light::waveformInk;
 
-        g.setColour (dark ? theme::dark::waveformInk.withAlpha (0.22f)
-                          : theme::light::waveformInk.withAlpha (0.22f));
-
-        for (int bar = firstBar; bar <= lastBar; ++bar)
+        auto drawEdgeTick = [&] (double timeSeconds, float length, float thickness, float alpha)
         {
-            const double barTime = (double) bar * barSeconds;
-            const float x = xForTime (barTime);
+            const float x = xForTime (timeSeconds);
 
             if (x < viewLeft - 0.5f || x > viewRight + 0.5f)
-                continue;
+                return;
 
-            g.drawLine (x, gridTop, x, gridBottom, 1.0f);
+            g.setColour (gridColour.withAlpha (alpha));
+            g.drawLine (x, edgeInset, x, edgeInset + length, thickness);
+            g.drawLine (x, height - edgeInset - length, x, height - edgeInset, thickness);
+        };
+
+        if (showBeatTicks)
+        {
+            const int firstBeat = juce::jmax (0, (int) std::floor (viewStartSeconds / beatSeconds + 1.0e-9));
+            const int lastBeat = (int) std::floor (viewEndSeconds / beatSeconds + 1.0e-9);
+
+            for (int beat = firstBeat; beat <= lastBeat; ++beat)
+            {
+                if (beat % 4 == 0)
+                    continue;
+
+                drawEdgeTick ((double) beat * beatSeconds, beatTickLength, 1.0f, 0.26f);
+            }
         }
+
+        const int firstBar = juce::jmax (0, (int) std::floor (viewStartSeconds / barSeconds + 1.0e-9));
+        const int lastBar = (int) std::floor (viewEndSeconds / barSeconds + 1.0e-9);
+
+        for (int bar = firstBar; bar <= lastBar; ++bar)
+            drawEdgeTick ((double) bar * barSeconds, barTickLength, 1.3f, 0.52f);
     }
 
     // ---- Solo clip lanes ----------------------------------------------------
