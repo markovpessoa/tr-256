@@ -17,6 +17,13 @@ namespace
         "Waveform: mouse wheel zooms horizontally, middle-button drag pans, "
         "double-click fits the whole timeline";
 
+    /** Active waveform-screen controls share the waveform trace colour so they
+        follow the skin/colors.json waveform tone instead of a fixed accent. */
+    juce::Colour waveformInkColour()
+    {
+        return skin3d::isDark() ? theme::dark::waveformInk : theme::light::waveformInk;
+    }
+
     float waveTopFor (float panelHeight, float waveHeight)
     {
         // Vertically centred inside the full-width display window, filling it
@@ -186,12 +193,12 @@ void WaveformZoomKnob::mouseWheelMove (const juce::MouseEvent& e,
 }
 
 WaveformPanel::WaveformPanel()
-    : gridButton ("GRID", theme::colours::green),
-      trimOnlyButton ("[--]", theme::colours::green),
-      markInButton ("IN", theme::colours::green),
-      markOutButton ("OUT", theme::colours::green),
-      punchButton ("PUNCH IN", theme::colours::green),
-      punchOutButton ("PUNCH OUT", theme::colours::green)
+    : gridButton ("GRID", waveformInkColour()),
+      trimOnlyButton ("[--]", waveformInkColour()),
+      markInButton ("IN", waveformInkColour()),
+      markOutButton ("OUT", waveformInkColour()),
+      punchButton ("PUNCH IN", waveformInkColour()),
+      punchOutButton ("PUNCH OUT", waveformInkColour())
 {
     setMouseCursor (juce::MouseCursor::PointingHandCursor);
 
@@ -1070,12 +1077,14 @@ void WaveformPanel::setMarkerButtonsEnabled (bool shouldEnable)
 
 void WaveformPanel::refreshThemeColours()
 {
-    gridButton.setAccentColour (theme::colours::green);
-    trimOnlyButton.setAccentColour (theme::colours::green);
-    markInButton.setAccentColour (theme::colours::green);
-    markOutButton.setAccentColour (theme::colours::green);
-    punchButton.setAccentColour (theme::colours::green);
-    punchOutButton.setAccentColour (theme::colours::green);
+    const auto waveformInk = waveformInkColour();
+
+    gridButton.setAccentColour (waveformInk);
+    trimOnlyButton.setAccentColour (waveformInk);
+    markInButton.setAccentColour (waveformInk);
+    markOutButton.setAccentColour (waveformInk);
+    punchButton.setAccentColour (waveformInk);
+    punchOutButton.setAccentColour (waveformInk);
     zoomKnob.repaint();
     repaint();
 }

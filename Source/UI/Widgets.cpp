@@ -1029,8 +1029,8 @@ void MarkerButton::paint (juce::Graphics& g)
         if (active)
         {
             fill = dark.interpolatedWith (accent, 0.22f).withAlpha (0.96f);
-            border = accent.brighter (0.20f);
-            textColour = accent.brighter (0.32f);
+            border = accent;
+            textColour = accent;
         }
 
         g.setColour (fill.withMultipliedAlpha (alpha));
