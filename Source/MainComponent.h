@@ -241,6 +241,7 @@ private:
     AudioEngine engine;
     SeisLookAndFeel lookAndFeel;
     std::unique_ptr<Stage> stage;
+    std::unique_ptr<juce::MouseListener> mainAreaFocusMouseListener;
     std::unique_ptr<juce::TooltipWindow> tooltipWindow;
 
     ProjectState project;

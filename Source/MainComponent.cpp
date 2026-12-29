@@ -616,6 +616,61 @@ public:
     int channelBank { 0 };
 };
 
+/** Clicking anywhere in the main console while a side drawer is open returns
+    keyboard focus from the drawer's text fields to the main component, so the
+    global shortcuts work again without closing the drawer. Clicks inside the
+    drawer or inside a main-panel text editor are left alone. */
+class MainAreaFocusMouseListener final : public juce::MouseListener
+{
+public:
+    MainAreaFocusMouseListener (MainComponent& ownerToUse, Stage& stageToUse)
+        : owner (ownerToUse), stage (stageToUse)
+    {
+    }
+
+    void mouseDown (const juce::MouseEvent& e) override
+    {
+        if (! owner.isSidePanelOpen())
+            return;
+
+        auto* leaf = e.originalComponent;
+
+        if (leaf == nullptr || isInsideSidePanel (leaf))
+            return;
+
+        for (auto* c = leaf; c != nullptr; c = c->getParentComponent())
+            if (dynamic_cast<juce::TextEditor*> (c) != nullptr)
+                return;
+
+        auto* focused = juce::Component::getCurrentlyFocusedComponent();
+
+        if (focused == nullptr || isInsideSidePanel (focused))
+            owner.grabKeyboardFocus();
+    }
+
+private:
+    static bool isWithin (const juce::Component* child, const juce::Component* ancestor)
+    {
+        for (auto* c = child; c != nullptr; c = c->getParentComponent())
+            if (c == ancestor)
+                return true;
+
+        return false;
+    }
+
+    bool isInsideSidePanel (const juce::Component* component) const
+    {
+        return isWithin (component, &stage.projectsPanel)
+               || isWithin (component, &stage.lyricsPanel)
+               || isWithin (component, &stage.ampPanel)
+               || isWithin (component, &stage.settingsPanel)
+               || isWithin (component, &stage.exportPanel);
+    }
+
+    MainComponent& owner;
+    Stage& stage;
+};
+
 // ===========================================================================
 // MainComponent
 // ===========================================================================
@@ -634,6 +689,8 @@ MainComponent::MainComponent (Mode componentMode, const juce::File& startupProje
 
     stage = std::make_unique<Stage> (*this, parameters, engine);
     addAndMakeVisible (*stage);
+    mainAreaFocusMouseListener = std::make_unique<MainAreaFocusMouseListener> (*this, *stage);
+    stage->addMouseListener (mainAreaFocusMouseListener.get(), true);
     tooltipWindow = std::make_unique<juce::TooltipWindow> (this, 700);
 
     if (mode == Mode::preview)
@@ -728,8 +785,13 @@ MainComponent::~MainComponent()
     exporter.reset();
     fileChooser.reset();
     tooltipWindow.reset();
+
+    if (stage != nullptr && mainAreaFocusMouseListener != nullptr)
+        stage->removeMouseListener (mainAreaFocusMouseListener.get());
+
     engine.close();
     stage.reset();
+    mainAreaFocusMouseListener.reset();
     setLookAndFeel (nullptr);
     juce::LookAndFeel::setDefaultLookAndFeel (nullptr);
 }
