@@ -155,6 +155,10 @@ public:
         return recordingOverflow.exchange (false, std::memory_order_acq_rel);
     }
 
+    /** Empty projects (no audio/clips yet, including projects just created
+        from a template) still expose this timeline length so the user can
+        start playback to test the metronome and see the grid. */
+    static constexpr double emptyProjectTimelineSeconds = 8.0;
     double getTimelineLengthSeconds() const noexcept;
     bool isRecording() const noexcept { return getTransportState() == TransportState::recording; }
     bool isPlaying() const noexcept { return getTransportState() == TransportState::playing; }

@@ -3609,7 +3609,13 @@ void MainComponent::loadProject (const juce::File& requested, bool isInitial)
     parameters.metronomeVolume.store (juce::jlimit (0.0f, 1.0f, project.metronomeVolume), std::memory_order_relaxed);
 
     for (int t = 0; t < numTracks; ++t)
+    {
         engine.clearTrack (t);
+        // Drop clips from the project being left before reading durations for
+        // the new project; otherwise an empty new project could inherit the
+        // previous timeline length as placeholder clips.
+        engine.setTrackClips (t, std::vector<TrackClip>());
+    }
 
     juce::String importError;
 

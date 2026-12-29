@@ -1147,7 +1147,14 @@ double AudioEngine::getTimelineLengthSeconds() const noexcept
     for (int t = 0; t < numTracks; ++t)
         length = juce::jmax (length, getTrackDurationSeconds (t));
 
-    if (transportState.load (std::memory_order_relaxed) == TransportState::recording)
+    const bool recording = transportState.load (std::memory_order_relaxed)
+                           == TransportState::recording;
+
+    if (length <= 1.0e-9)
+        return juce::jmax (emptyProjectTimelineSeconds,
+                           recording ? playheadSeconds.load (std::memory_order_relaxed) : 0.0);
+
+    if (recording)
         length = juce::jmax (length, playheadSeconds.load (std::memory_order_relaxed));
 
     return length;
