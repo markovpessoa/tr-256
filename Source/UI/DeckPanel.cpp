@@ -151,25 +151,39 @@ void CounterPanel::paint (juce::Graphics& g)
     const float fontHeight = 100.0f * juce::jmin ((bounds.getWidth() * 0.76f) / referenceW,
                                                  (bounds.getHeight() * 0.63f) / referenceH);
 
+    // GlyphArrangement's layout box includes the font's side bearings and
+    // ascent/descent, which sit a few pixels off-centre from the visible
+    // segments. Measure that optical offset on the reference digits so the
+    // lit counter and ghost stay aligned to the centre of the black window.
+    const auto displayFont = theme::displayFont (fontHeight);
+    juce::GlyphArrangement referenceArrangement;
+    referenceArrangement.addLineOfText (displayFont, "00:00:00", 0.0f, 0.0f);
+    const auto referenceLayout = referenceArrangement.getBoundingBox (0, -1, true);
+    juce::Path referencePath;
+    referenceArrangement.createPath (referencePath);
+    const auto referenceInk = referencePath.getBounds();
+    const float opticalDx = referenceLayout.getCentreX() - referenceInk.getCentreX();
+    const float opticalDy = referenceLayout.getCentreY() - referenceInk.getCentreY();
+
     // Dim "00:00:00" ghost segments behind the live reading, like the unlit
     // segments of a 7-segment display.
     {
         juce::GlyphArrangement ghostArrangement;
-        ghostArrangement.addLineOfText (theme::displayFont (fontHeight), "00:00:00", 0.0f, 0.0f);
+        ghostArrangement.addLineOfText (displayFont, "00:00:00", 0.0f, 0.0f);
         const auto ghostLayout = ghostArrangement.getBoundingBox (0, -1, true);
         ghostArrangement.moveRangeOfGlyphs (0, -1,
-                                            bounds.getCentreX() - ghostLayout.getCentreX(),
-                                            bounds.getCentreY() - ghostLayout.getCentreY());
+                                            bounds.getCentreX() - ghostLayout.getCentreX() + opticalDx,
+                                            bounds.getCentreY() - ghostLayout.getCentreY() + opticalDy);
         g.setColour (orange.withMultipliedBrightness (0.46f).withAlpha (0.92f));
         ghostArrangement.draw (g);
     }
 
     juce::GlyphArrangement arrangement;
-    arrangement.addLineOfText (theme::displayFont (fontHeight), counterText, 0.0f, 0.0f);
+    arrangement.addLineOfText (displayFont, counterText, 0.0f, 0.0f);
     const auto layout = arrangement.getBoundingBox (0, -1, true);
     arrangement.moveRangeOfGlyphs (0, -1,
-                                   bounds.getCentreX() - layout.getCentreX(),
-                                   bounds.getCentreY() - layout.getCentreY());
+                                   bounds.getCentreX() - layout.getCentreX() + opticalDx,
+                                   bounds.getCentreY() - layout.getCentreY() + opticalDy);
 
     juce::Path textPath;
     arrangement.createPath (textPath);
@@ -408,8 +422,10 @@ void DeckPanel::resized()
                             skin3d::vuRightCenter.y - (float) (skin3d::deckCanvasY + vuRight.getY()) });
     }
 
-    // Counter display: canvas x=1147.48..1758.98, y=707.44..854.11.
-    counter.setBounds (47, 652, 612, 147);
+    // Counter display: the baked black window in the Analog_01 faceplate spans
+    // canvas x≈1142..1762, y≈703..852; this overlay keeps the previous 612x147
+    // logical size but is centred on that visible window.
+    counter.setBounds (46, 649, 612, 147);
 
     // Transport keys: exported state bitmaps aligned pixel-exactly with the
     // baked keys in the light faceplate (export_ui/coordenadas_imagens.txt,
