@@ -138,7 +138,8 @@ v3.0 only (`AGPL-3.0-only`)**. See [`LICENSE`](LICENSE).
 Third-party components and assets keep their own licenses. See
 [`THIRD_PARTY_NOTICES.md`](THIRD_PARTY_NOTICES.md),
 [`LICENSES/`](LICENSES/), and
-[`assets/samples/CREDITS.txt`](assets/samples/CREDITS.txt).
+[`assets/samples/CREDITS.txt`](assets/samples/CREDITS.txt). The project's
+original artwork, skins, and icon are covered by the project license.
 
 When distributing binaries, include the license and notice files. To build an
 AGPL-compliant source archive containing the exact JUCE 9.0.7 source tree, run:
