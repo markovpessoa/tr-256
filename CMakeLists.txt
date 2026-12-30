@@ -43,7 +43,7 @@ juce_add_binary_data(TR256Data
         assets/fonts/Rubik-Regular.ttf
         assets/fonts/Rubik-Medium.ttf
         assets/fonts/Rubik-SemiBold.ttf
-        assets/fonts/DigitalDisplay.ttf
+        assets/fonts/DSEG7ClassicBold.ttf
         assets/transport-sounds/click-press.wav
         assets/transport-sounds/click-release.wav
         assets/transport-sounds/roll.wav

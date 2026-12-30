@@ -38,10 +38,10 @@ Full attribution and change notices are in
   Authors (https://github.com/googlefonts/rubik). License: **SIL Open Font
   License 1.1**. License text:
   [`LICENSES/OFL-1.1-Rubik.txt`](LICENSES/OFL-1.1-Rubik.txt).
-- **Digital Display** (`assets/fonts/DigitalDisplay.ttf`) — see
-  [`digital_display/LicenseInfo.url`](digital_display/LicenseInfo.url).
-  The redistribution terms for this font still need to be confirmed or the
-  font replaced before publishing a public source/binary release.
+- **DSEG7 Classic Bold** (keshikan/DSEG v0.46, DSEG7-Classic) — Copyright
+  (c) 2017, keshikan (http://www.keshikan.net), with Reserved Font Name "DSEG".
+  License: **SIL Open Font License 1.1**. License text:
+  [`LICENSES/OFL-1.1-DSEG7.txt`](LICENSES/OFL-1.1-DSEG7.txt).
 
 ## Project assets
 

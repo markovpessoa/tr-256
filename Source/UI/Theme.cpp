@@ -229,7 +229,7 @@ juce::Font font (Weight weight, float height, float tracking)
 juce::Font displayFont (float height)
 {
     static const juce::Typeface::Ptr digital = juce::Typeface::createSystemTypefaceFor (
-        tr256::assets::DigitalDisplay_ttf, (size_t) tr256::assets::DigitalDisplay_ttfSize);
+        tr256::assets::DSEG7ClassicBold_ttf, (size_t) tr256::assets::DSEG7ClassicBold_ttfSize);
 
     return juce::Font (juce::FontOptions (digital).withHeight (height));
 }

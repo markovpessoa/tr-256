@@ -141,7 +141,7 @@ void CounterPanel::paint (juce::Graphics& g)
     const juce::Colour orange = skin3d::isDark() ? theme::dark::counterRed
                                                 : theme::colours::orange;
 
-    // Digital Display 7-segment font sized to fit the baked black window and
+    // DSEG7 Classic Bold 7-segment font sized to fit the baked black window and
     // centred using the glyph bounds; soft orange glow like an LCD panel.
     const juce::String referenceText ("88:88:88");
     const auto referenceFont = theme::displayFont (100.0f);
