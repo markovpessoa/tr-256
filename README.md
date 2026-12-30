@@ -10,7 +10,7 @@ contador, waveform, transporte e retorno de reverb.
 
 ![Interface do Seis](preview.png)
 
-A interface usa o tema **Analog_01** (`assets/ui3d-Analog_01` como fallback embutido, pasta externa `skins/Analog_01`): console escuro em carvão com knobs 3D coloridos (pastas de cor x 100 quadros, 75x74 px, posicionados pelo `areas_clique.svg`), faders dos canais pelo `fader-path-ch1..6` do mesmo SVG, medidor **Bus Comp** estilo SSL com agulha no compressor do master, master com **GAIN OUT** (knob azul), medidores **OUT** (saída estéreo) e **GR** (limiter gain reduction) e **MONITOR OUT** (knob grande azul de 125x125 px, `Knob-azul-grande`), janelas e medidores em recessos escuros, displays de nome de pista em **verde de display antigo**, waveform em **marrom claro** (`#c4a484`), contador de tempo em **vermelho**, medidores de LED no esquema clássico **verde / amarelo / vermelho**, cap de fader próprio e botões de transporte/comp-meter próprios; a barra de título Windows fica **cinza escuro**.
+A interface usa o tema **Analog_01** (`assets/ui3d-Analog_01` como fallback embutido, pasta externa `skins/Analog_01`): console escuro em carvão com knobs 3D coloridos (pastas de cor x 100 quadros, 75x74 px, posicionados pelo `ui_layout.svg`), faders dos canais pelo `fader-path-ch1..6` do mesmo SVG, medidor **Bus Comp** estilo SSL com agulha no compressor do master, master com **GAIN OUT** (knob azul), medidores **OUT** (saída estéreo) e **GR** (limiter gain reduction) e **MONITOR OUT** (knob grande azul de 125x125 px, `Knob-azul-grande`), janelas e medidores em recessos escuros, displays de nome de pista em **verde de display antigo**, waveform em **marrom claro** (`#c4a484`), contador de tempo em **vermelho**, medidores de LED no esquema clássico **verde / amarelo / vermelho**, cap de fader próprio e botões de transporte/comp-meter próprios; a barra de título Windows fica **cinza escuro**.
 
 O tema **Light** foi temporariamente retirado da aplicação para ser refeito depois: não existe mais a opção `LIGHT` no SETTINGS, o seletor de skin foi removido, `--skin` (inclusive `--skin light`) sempre abre no Analog_01 e `skin.txt` é ignorado. Os assets antigos (`assets/ui3d`, `export_ui-def`) e o código dormente continuam no repositório apenas como referência até o Light ser refeito. O painel **INFO** (botão na barra superior, traseira ilustrada/guia e atalho `Esc`) também foi removido, junto com os assets `backplate.png`.
 
@@ -129,7 +129,7 @@ Cada pista tem:
   ele usa o medidor **Bus Comp** estilo SSL assado no novo fundo (escala
   `0, 4, 8, 12, 16, 20 COMPRESSION`; 0 = sem redução à esquerda, 20 dB à
   direita): o JUCE desenha apenas a **agulha** vetorial (branca, sem
-  contorno/sombra) a partir do pivô `bus-comp-center` do `areas_clique.svg`,
+  contorno/sombra) a partir do pivô `bus-comp-center` do `ui_layout.svg`,
   recortada pela área `bus-comp-screen`, com comprimento proporcional à
   distância pivô–topo da tela e ângulo **calibrado por trechos nos seis ticks
   impressos**: 0 dB = `−46,5°`, 4 dB = `−28,9°`, 8 dB = `−10,95°`, 12 dB =
@@ -165,7 +165,7 @@ Cada pista tem:
   na coluna de pixels exata de cada trilho (mapeamento novo do SVG/render) e o
   curso vertical acompanha o trilho (canais e master 698..916 px lógicos no
   fallback; no Analog_01 com `fader-path-chN`/`fader-path-master` no
-  `areas_clique.svg`, o **centro do cap** segue os limites Y mínimo/máximo e o
+  `ui_layout.svg`, o **centro do cap** segue os limites Y mínimo/máximo e o
   centro X desse path — topo = valor 1, base = valor 0).
   0,707 ≈ unidade; canais vão até +6 dB (1,0) e o fader/GAIN OUT do master vai
   até +12 dB (1,0). No Analog_01 o cap de 56×80 tem o corpo centrado
@@ -272,7 +272,7 @@ a 1 brilhante; damping do Freeverb), no painel **em cima do master**.
   comprimento) com ballistics (ataque rápido, retorno lento), pivotando nos
   pontos `VU-center-L`/`VU-center-R` do mapeamento. O
   retângulo de cada agulha é limitado pelas áreas de tela `UV-L`/`UV-R` do
-  `areas_clique.svg` (no Analog_01 elas cobrem só o vidro/face visível, então
+  `ui_layout.svg` (no Analog_01 elas cobrem só o vidro/face visível, então
   a parte de baixo da agulha — o pivô fica abaixo da tela — é cortada como no
   medidor Bus Comp; no Light o SVG mantém a janela completa original de
   295 × 203 px lógicos). Os VUs leem o pico do master pós-limiter (antes do
@@ -1503,14 +1503,14 @@ a 1 brilhante; damping do Freeverb), no painel **em cima do master**.
   `master gain out - <cor>` e `master monitor out - <cor>` (aceita
   `azul grande`/`azul-grande`; o app lê o arquivo a cada carga/F5 e usa os
   padrões acima se ele faltar).
-  O posicionamento dos knobs vem do **`areas_clique.svg`**: cada controle é
+  O posicionamento dos knobs vem do **`ui_layout.svg`** (legado `areas_clique.svg`): cada controle é
   associado ao seu hitbox (`knob-input-chN`, `knobs-hpf-chN`,
   `knobs-eq-hi/mid/low/comp-chN`, `knobs-reverb/pan-chN`, `knob-reverb-level/time/predelay/tone`,
   `knob-eq-hi-master`, `knob-eq-low-master`, `knob-comp-master`,
   `knob-sat-master`, `knob-gain-out`, `knob-monitor-out`) e o PNG é desenhado
   **centralizado no centro desse hitbox** pelo pivô real do sprite (37,5;36
   nos quadros 75×74 e 63;61 nos quadros 125×125 do `Knob-azul-grande`, não
-  mais pelo Bounds do `coordenadas_imagens.txt`). Controles sem path no SVG
+  mais pelo Bounds do `image_placements.txt` (legado `coordenadas_imagens.txt`)). Controles sem path no SVG
   externo (como o antigo MID do master, o fader master e o medidor L/R no
   layout novo) ficam ocultos; o mapeamento continua valendo pelo SVG embutido
   de fallback. O medidor de saída **OUT** usa o retângulo `output meter` (o id
@@ -1524,10 +1524,10 @@ a 1 brilhante; damping do Freeverb), no painel **em cima do master**.
   recortadas pelas caixas `UV-L`/`UV-R` (com pivôs `VU-center-L/R`). O **COMP** dos canais fica visível no espaço
   entre a coluna de LEDs/escala e o rótulo COMP. O botão **Eq IN** usa
   `Eq-in-button/Eq-in-button_{inactive,pressed,active}.png` (32×45 px),
-  posicionado pelo Bounds `X=88, Y=324` do `coordenadas_imagens.txt` repetido
+  posicionado pelo Bounds `X=88, Y=324` do `image_placements.txt` repetido
   nas seis colunas visíveis pelo passo dos canais (o mesmo layout serve aos
   dois bancos), e alterna o EQ de 3 bandas de cada
-  pista (veja a seção da mesa). O fader também usa o **`areas_clique.svg`**:
+  pista (veja a seção da mesa). O fader também usa o **`ui_layout.svg`**:
   os paths `fader-path-ch1..6` definem o centro X e os limites Y mínimo/máximo
   do **centro do cap** (o cap é desenhado em volta desse centro; topo do path =
   valor 1, base do path = valor 0), com fallback para os trilhos medidos em
@@ -1560,8 +1560,9 @@ a 1 brilhante; damping do Freeverb), no painel **em cima do master**.
   entao a barra permanece cinza escuro. **Sobrescrita externa:** ao lado do
   `Seis.exe` (ou na pasta de trabalho), o app procura `skins/Analog_01` (também aceita os nomes legados `skins/teste` e
   `skins/test`). Se a pasta existir, cada PNG/arquivo encontrado nela substitui
-  o embutido — o layout bruto do export é aceito (`background_completo.png`,
-  `areas_clique.svg`, `Cores dos knobs.txt`, `Fader/Fader_0162.png` ou
+  o embutido — o layout bruto do export é aceito (`background.png`/legado
+  `background_completo.png`, `ui_layout.svg`/legado `areas_clique.svg`,
+  `image_placements.txt`/legado `coordenadas_imagens.txt`, `Cores dos knobs.txt`, `Fader/Fader_0162.png` ou
   `knob-fader.png`, `REW/REW_inactive.png`…, `ch-rec-button/`, `ch-mute-button/`,
   `ch-solo-button/` (ou os nomes legados `rec-button/`, `mute-button/`,
   `solo-button/`), `Eq-in-button/`, `Knob-preto/branco/vermelho/verde/azul/amarelo/`, `Tape/`,
@@ -1569,18 +1570,23 @@ a 1 brilhante; damping do Freeverb), no painel **em cima do master**.
   `knob-master-com_*`/`knob-rmaster-eq-mid_*`). Arquivos ausentes continuam
   vindo do executável; se a pasta externa não existir (ou faltar a nova
   estrutura), o fallback embutido atualizado continua funcional: fundo novo
-  1820×1080, `areas_clique.svg` embutido para o mapeamento, cap 56×80 e
+  1820×1080, `areas_clique.svg` embutido (legado) para o mapeamento, cap 56×80 e
   19 séries × 100 quadros transparentes de knobs (75×74 px; `MONITOR OUT`
-  remapeado de `Knob-azul-grande` 0003..0101). Para atualizar
+  remapeado de `Knob-azul-grande` 0003..0101). Os nomes novos em inglês são a
+  primeira escolha (`background.png`, `side-panel.png`/`Side-Panel.png`,
+  `ui_layout.svg`, `image_placements.txt`); os nomes antigos em português ficam
+  como fallback legado. O parser de `image_placements.txt` aceita os rótulos em
+  inglês `Element:`/`Bounds:`/`Width=`/`Height=` e também os legados
+  `Elemento:`/`Largura=`/`Altura=`. Para atualizar
   imagens basta substituir os PNGs e reiniciar; com o app aberto, **F5**
   recarrega os assets, o SVG e `Cores dos knobs.txt` (os caches são
   invalidados) e alternar o skin também relê a pasta externa. As duas artes são embutidas separadamente (`SeisData` e
   `SeisDataAnalog01`), incluindo a arte do painel lateral
-  `Painel-lateral.png` de cada skin; os quadros de tape usam RCDATA IDs 1000+
+  (`side-panel.png` externo novo ou legado `Painel-lateral.png`) de cada skin; os quadros de tape usam RCDATA IDs 1000+
   no Light e 7000+ no Analog_01, os knobs Analog_01 usam IDs 5000..6899
   (19 séries) e o comp-meter 6900..6929.
 - Observações sobre o pacote `export_ui-def/` atual (o que não veio mapeado):
-  - `areas_clique.svg` traz **um** hitbox `Rec mute solo-bt-chN` por pista
+  - `ui_layout.svg` traz **um** hitbox `Rec mute solo-bt-chN` por pista
     (caixa de ~25,64 px do botão de cima), embora o fundo tenha **três**
     botões em relevo por canal; as origens dos sprites novos (33×33/34,
     x = 152/303/455/607/758/910 e y = 704/738/773) foram medidas direto do
@@ -1592,7 +1598,7 @@ a 1 brilhante; damping do Freeverb), no painel **em cima do master**.
   - os paths `track-name-1..6` do SVG foram reexportados e agora acompanham os
     recessos claros do fundo atual (`x 53,62..189,01`, `y 68,25..98,07`, etc.);
     o app usa esses valores em `trackNameBounds`.
-  - `coordenadas_imagens.txt` informa largura 102 para **STOP**, mas os PNGs
+  - `image_placements.txt` informa largura 102 para **STOP**, mas os PNGs
     exportados `STOP_*.png` têm 103×76 px; o app usa a largura real do bitmap
     (103 px) para alinhar pixel a pixel. As demais teclas têm 102×76 px.
   - não há arquivos para os overlays desenhados pelo próprio app (traços dos
@@ -1618,7 +1624,7 @@ a 1 brilhante; damping do Freeverb), no painel **em cima do master**.
     (`PROJECT`, nome do projeto e status) ficam em **cinza muito claro**
     (`#ededed`); no **Light** continuam em grafite para contraste sobre o metal
     claro.
-  - `coordenadas_imagens.txt` e `areas_clique.svg` listam só **uma** região
+  - `image_placements.txt` e `ui_layout.svg` listam só **uma** região
     `comp-meter` para o compressor da pista 1, embora o fundo tenha a coluna de
     LEDs nos seis canais; a exportação externa atual traz 30 quadros de
     `17×74 px` (recorte só dos LEDs, sem os rótulos), e o app posiciona a
@@ -1931,8 +1937,8 @@ assets/
   ui3d/fader.png                     cap 3D do fader (63x89, de export_ui-def/Fader/Fader_0162.png com alfa)
   ui3d/tape/Tape_0001..0139.png      139 quadros da animação dos carretéis (628x391, embutidos como RCDATA)
   ui3d/{rew,stop,play,pause,ffw,rec}_{inactive,pressed,active}.png  estados das teclas 3D do skin Light
-  ui3d-Analog_01/faceplate.png       fundo 3D atual do skin Analog_01 (1820x1080, cópia do background_completo.png externo)
-  ui3d-Analog_01/areas_clique.svg    mapeamento SVG atual do Analog_01 embutido como fallback
+  ui3d-Analog_01/faceplate.png       fundo 3D atual do skin Analog_01 (1820x1080; externo novo `background.png`/legado `background_completo.png`)
+  ui3d-Analog_01/areas_clique.svg    mapeamento SVG atual do Analog_01 embutido como fallback legado (externo novo `ui_layout.svg`)
   ui3d-Analog_01/fader.png           cap 3D do fader Analog_01 (56x80, de Fader/Fader_0162.png com alfa)
   ui3d-Analog_01/tape/Tape_0001..0139.png  139 quadros legados da animação dos carretéis (RCDATA IDs 7000+)
   ui3d-Analog_01/knobs/<19 séries atuais>/<série>_0001..0100.png  19 séries × 100 quadros de knobs 75×74 (MONITOR OUT 125×125 remapeado de Knob-azul-grande 0003..0101; RCDATA IDs 5000..6899; fallback quando a pasta externa não está presente)
@@ -1968,7 +1974,7 @@ Source/
     Transport.h
   UI/
     Theme.h/.cpp                     paleta escura dos paineis + paleta clara do redesign (metal, tinta, visor laranja) e acentos com contraste em superficie clara; cores mutaveis em runtime e loader de `colors.json` (secoes `colours`/`light`/`dark`, chaves descritivas sem nome de cor com aliases legados, hex `#RGB`/`#RRGGBB`/`#AARRGGBB`) com reset para os padroes e fallback de chaves/arquivo invalido
-    Skin3D.h/.cpp                    canvas 1820x1080 (+441 do painel lateral quando aberto), coordenadas dos layouts Light (zigue-zague) e Analog_01 (knobs 3D atuais: `areas_clique.svg` externo ou embutido + pastas de cor lidas de `Cores dos knobs.txt`, incluindo `Knob-azul-grande` 125×125 mapeado de 0003..0101, faders pelo `fader-path-ch1..6`/`fader-path-master`, medidor Bus Comp `bus-comp-screen`/`bus-comp-center`, display `Limiter Gain reduction`, telas/pivôs dos VUs `UV-L`/`UV-R`/`VU-center-L/R`, pivôs reais dos sprites 75×74/125×125), paleta de 12 cores de canal (`channelColourForIndex`/`channelColourNameForIndex`, indices 0..11; `clipColourForTrack` delega para 0..11; as seis coordenadas de layout são reaproveitadas por banco), skin fixo Analog_01 (Light dormente; setActiveSkin forca Analog_01), recarga de `colors.json` do skin em `setActiveSkin`/`reloadExternalAssets` (F5), carga das imagens embutidas (2 faceplates, SVG do Analog_01, painel lateral Painel-lateral.png de cada skin, caps, botões, tape, knobs/comp-meter) com sprites transparentes e separação dos recursos RCDATA; cache completo dos 139 quadros de tape (`TapeFrameCache`, limpo por geração no F5) com pré-carregamento em thread de baixa prioridade
+    Skin3D.h/.cpp                    canvas 1820x1080 (+441 do painel lateral quando aberto), coordenadas dos layouts Light (zigue-zague) e Analog_01 (knobs 3D atuais: `ui_layout.svg` externo ou embutido + pastas de cor lidas de `Cores dos knobs.txt`, incluindo `Knob-azul-grande` 125×125 mapeado de 0003..0101, faders pelo `fader-path-ch1..6`/`fader-path-master`, medidor Bus Comp `bus-comp-screen`/`bus-comp-center`, display `Limiter Gain reduction`, telas/pivôs dos VUs `UV-L`/`UV-R`/`VU-center-L/R`, pivôs reais dos sprites 75×74/125×125), paleta de 12 cores de canal (`channelColourForIndex`/`channelColourNameForIndex`, indices 0..11; `clipColourForTrack` delega para 0..11; as seis coordenadas de layout são reaproveitadas por banco), skin fixo Analog_01 (Light dormente; setActiveSkin forca Analog_01), recarga de `colors.json` do skin em `setActiveSkin`/`reloadExternalAssets` (F5), carga das imagens embutidas (2 faceplates, SVG do Analog_01, painel lateral `side-panel.png`/`Painel-lateral.png` de cada skin, caps, botões, tape, knobs/comp-meter) com sprites transparentes e separação dos recursos RCDATA; nomes externos novos `background.png`, `side-panel.png`, `ui_layout.svg`, `image_placements.txt` (legados `background_completo.png`, `Painel-lateral.png`, `areas_clique.svg`, `coordenadas_imagens.txt` também aceitos); cache completo dos 139 quadros de tape (`TapeFrameCache`, limpo por geração no F5) com pré-carregamento em thread de baixa prioridade
     Widgets.h/.cpp                   Knob (Light: traço curto em grafite; Analog_01: quadro da sequência exportada de 100 imagens conforme o valor), Fader com cap 3D (geometria por skin e curso opcional pelo `fader-path-*`), BusCompMeter (agulha do medidor Bus Comp do master Analog_01, recortada por `bus-comp-screen` e pivotada em `bus-comp-center`, 0..20 dB calibrada pelos ticks impressos 0/4/8/12/16/20 dB), LimiterGrMeter (barra vertical de 12 LEDs vermelhos, 0..12 dB, acendendo de cima para baixo no display `GR` do limiter), OutputMeter (medidor de saída estéreo L/R de duas colunas × 12 segmentos verde/amarelo/vermelho na fenda `output meter` do Analog_01), LedMeter (laranja no Light; verde/amarelo/vermelho no Analog_01), GrLeds (4 pontos no Light/master legado; sequência comp-meter de 30 quadros nos canais Analog_01 calibrada em 3/6/10/14/20 dB), MarkerButton (pílula escura sobre laranja, contorno dark ou estilo neutro creme/cinza nos painéis laterais), ChannelBankButton (seta larga 46x16 dentro da base do canal, y lógico 922..938, na primeira/última coluna para trocar banco 1-6/7-12, com hover/pressed e estado desabilitado), MiniToggleButton, EqInButton (sprites externos `Eq-in-button` para ligar/desligar o EQ de 3 bandas por pista), InlineName, InputBadge (azul escurecido no Light / verde de display no Analog_01; dropdown de fonte com 11 opcoes: chevron, menu INPUTS/INSTRUMENTS/DRUMS com dicas de notas GM, sem grupo AMPS, item marcado)
     TrackStrip.h/.cpp                overlay da pista sobre a coluna 3D (8 knobs por skin, fader 698..916 ou `fader-path-chN` do SVG limitando o centro do cap, medidor no recesso claro de 18 px, M/S/rec nos 3 recessos medidos, botão Eq IN no Bounds X=88,Y=324, numero da pista em quadrado arredondado 18x18 do numero do canal como componente clicavel `ChannelColourBadge` que abre o callout `ChannelColourPalette` (grade 6x2 com 12 cores predefinidas, visto na cor atual, tooltip com o nome, fecha em escolha/clique fora/Esc e devolve o foco ao painel principal), duas setinhas vetoriais 22x13 logo abaixo do display (esquerda/direita) que chamam `MainComponent::moveChannel` para trocar o canal com o vizinho (seta apagada nas pontas 1/12); o layout usa o slot físico `index % 6` e há 12 instâncias de TrackStrip (6 visíveis por banco), nome/entrada mapeados por `trackNameBounds` do SVG/fundo, medidor de compressor no Analog_01; no Analog_01 usa os sprites novos `ch-rec/mute/solo-button` externos ou embutidos alinhados ao fundo atual, trilhos/botões/medidores próprios do export)
     MasterStrip.h/.cpp               overlay do master 3D (Light: HIGH/MID/LOW/COMP/SAT, 4 LEDs de GR, fader e 2 medidores L/R; Analog_01 atual: COMP/LOW/HIGH/SAT com medidor Bus Comp `BusCompMeter`, GAIN OUT ligado ao `fader`, monitorOut no knob grande `Knob-azul-grande`, medidor de saída estéreo `OutputMeter` na fenda `output meter`, display GR do limiter com `LimiterGrMeter` de cima para baixo, MID/fader/medidores L/R antigos ocultos quando o SVG indica o layout novo)
@@ -2645,6 +2651,8 @@ todas as pistas → soma no bus master + retorno do reverb (Freeverb com pré-de
 - **Contador centralizado de verdade na janela preta do display - build, autotestes e ao vivo**: no teste ao vivo anterior o contador ficava alguns pixels fora do centro da janela renderizada. Causa: `CounterPanel::paint` centralizava pela caixa de layout do `GlyphArrangement` (folgas laterais e ascent/descent da fonte), que não coincide com o centro óptico dos segmentos, e `DeckPanel::resized` posicionava o overlay em `(47, 652, 612, 147)` enquanto a janela preta do faceplate Analog_01 tem centro em ≈ `(1452, 777.5)` no canvas (não `(1453, 780.5)`). Correções em `Source/UI/DeckPanel.cpp`: o overlay passou para `(46, 649, 612, 147)` para casar com a janela visível, e `CounterPanel::paint` calcula `opticalDx/opticalDy = centro da caixa de layout - centro dos contornos reais` sobre `00:00:00` e aplica o mesmo deslocamento ao fantasma e ao contador vivo, mantendo as células fixas (sem tremer entre valores). Build Release OK; `--amp-selftest`, `--tuner-selftest`, `--clips-selftest`, `--drums-selftest` e `--sampled-selftest` passaram (`OVERALL: OK`). Teste ao vivo em `RecReplaceTest` (pasta temporária): em repouso (`00:00:00`) a caixa dos pixels acesos ficou com centro geométrico `(1398.50, 695.00)` na captura 1920x1080, idêntico ao centro geométrico da janela preta visível `(1398.50, 695.00)` (antes ficava em `(1395.0, 697.5)`, ~3,5 px à esquerda e ~2,5 px abaixo); com o contador em `00:00:86` os dígitos vivos e o fantasma continuaram alinhados no mesmo centro. README (seção Contador e este log) atualizado; nenhum arquivo de `Documentos/Seis` ou preferência de `%APPDATA%\Seis` foi alterado.
 
 - **Giro dos carretéis: cache completo, pré-carregamento e sincronia com o vblank - build, autotestes e ao vivo**: causa da diferença em relação ao viewport do Blender: `skin3d::tapeFrame` usava um cache LRU de apenas 24 quadros para um loop de 139, então no PLAY cada quadro pedido faltava no cache e o PNG 628×391 era decodificado na thread de UI (~77 decodificações/s a 200°/s), somado ao timer de 16 ms do JUCE (62,5 Hz, não alinhado ao vblank de 60 Hz do monitor) e à amostragem da sequência exportada. Correções: `Skin3D.cpp` agora mantém `TapeFrameCache` com todos os 139 quadros decodificados (limpo por geração no F5) e inicia um pré-carregamento em segundo plano com prioridade baixa na primeira pintura (fallback síncrono se o usuário pedir um quadro antes de ele chegar); `MainComponent` passou a dirigir `runUiFrame` por `juce::VBlankAttachment` no vblank do monitor, mantendo o timer de 60 Hz apenas como fallback quando não há vblank (critério de 80 ms sem callback). Build Release OK; `--amp-selftest`, `--tuner-selftest`, `--clips-selftest`, `--drums-selftest` e `--sampled-selftest` passaram (`OVERALL: OK`). Teste ao vivo em `ReelFinal` (cópia temporária de `RecReplaceTest`): o pré-carregamento completou em ~2 s após a janela abrir (working set 125 MB em t+1 s, 242 MB em t+2 s, 375 MB em t+3 s e estável em ~379 MB em t+4/5 s, ou seja ~130 MB pelo cache completo dos 139 quadros); com um log temporário (depois removido) o laço de UI marcou exatamente 60 frames a cada 1000 ms no monitor de 60 Hz; em PLAY, duas capturas separadas por 250 ms diferiram em 18,1% dos pixels da janela do tape (18.1%, `meanAbsSum=17,7`), confirmando o giro, e após STOP + 1,8 s duas capturas separadas por 400 ms ficaram idênticas (`0%` de diferença, carretéis assentados); **F5** recarregou os assets sem fechar o app e o cache voltou a ~381 MB após o novo pré-carregamento. README (Deck/transporte, tabela de arquivos e este log) atualizado; nenhum arquivo de `Documentos/Seis`, `%APPDATA%\Seis` ou `Samples/` foi alterado.
+
+- **Arquivos de skin em inglês (`ui_layout.svg`, `image_placements.txt`, `background.png`, `side-panel.png`) - build, autotestes e ao vivo**: `Skin3D.cpp` passou a procurar primeiro os nomes novos em inglês na pasta externa do skin e, como fallback legado, os nomes antigos (`areas_clique.svg`, `coordenadas_imagens.txt`, `background_completo.png`/`faceplate.png`, `Painel-lateral.png`/`lyrics_panel.png`). O parser de `image_placements.txt` passou a aceitar os rótulos ingleses `Element:`, `Bounds:`, `Width=` e `Height=` além dos antigos `Elemento:`, `Largura=` e `Altura=`; o parser de `ui_layout.svg` é o mesmo independente do nome do arquivo. Comentários e documentação atualizados para os nomes novos, mantendo a referência ao SVG embutido legado em `assets/ui3d-Analog_01/areas_clique.svg`. Build Release OK; `--amp-selftest`, `--tuner-selftest`, `--clips-selftest`, `--drums-selftest` e `--sampled-selftest` passaram (`OVERALL: OK`). Teste ao vivo com a pasta externa `build/windows-vs2026/bin/skins/Analog_01` contendo `background.png`, `side-panel.png`, `ui_layout.svg` e `image_placements.txt`: o app abriu com o novo faceplate e os controles posicionados pelo `ui_layout.svg` novo, o painel PROJECT abriu normalmente usando o `side-panel.png`, e **F5** recarregou os assets sem fechar o app. README (seções de arquivos do skin, estrutura e este log) atualizado; nenhum arquivo de `Documentos/Seis`, `%APPDATA%\Seis` ou `Samples/` foi alterado.
 
 ## Limitações conhecidas / ideias futuras
 - O simulador de amplificador (`AMP`) é um **insert por canal** minimalista e

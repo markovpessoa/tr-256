@@ -377,13 +377,13 @@ void DeckPanel::resized()
     // 3D faceplate skin: children are positioned over the baked glass windows
     // (tape frames, VUs, display and transport keys), in local deck coordinates
     // (DeckPanel canvas origin = 1100, 55), from the new export mapping
-    // (export_ui/areas_clique.svg and coordenadas_imagens.txt).
+    // (export_ui/ui_layout.svg and image_placements.txt).
     reels.setBounds ((int) std::lround (skin3d::tapeWindowCanvasX) - skin3d::deckCanvasX,
                      (int) std::lround (skin3d::tapeWindowCanvasY) - skin3d::deckCanvasY,
                      (int) std::lround (skin3d::tapeWindowWidth),
                      (int) std::lround (skin3d::tapeWindowHeight));
 
-    // VU glass screens and pivots from areas_clique.svg (`UV-L`/`UV-R` limit
+    // VU glass screens and pivots from ui_layout.svg (`UV-L`/`UV-R` limit
     // the needle clipping area; `VU-center-L/R` are the pivots). The Light
     // external SVG has the full original windows, while Analog_01 now limits
     // each box to the visible face so the needle stem below the screen is
@@ -428,7 +428,7 @@ void DeckPanel::resized()
     counter.setBounds (46, 649, 612, 147);
 
     // Transport keys: exported state bitmaps aligned pixel-exactly with the
-    // baked keys in the light faceplate (export_ui/coordenadas_imagens.txt,
+    // baked keys in the light faceplate (export_ui/image_placements.txt,
     // deck-local origin 1100,55). STOP's exported bitmap is 103 px wide even
     // though the mapping text lists 102 px; the bitmap width wins.
     TransportButton* buttons[6] = { &rewButton, &stopButton, &playButton,

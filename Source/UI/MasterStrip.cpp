@@ -182,7 +182,7 @@ void MasterStrip::resized()
     placeKnob (satKnob,        skin3d::KnobSeries::masterSat,  skin3d::masterSatCenter);
 
     // New master output controls only exist in the updated Analog_01 layout
-    // (`knob-gain-out` / `knob-monitor-out` in areas_clique.svg). Keep them
+    // (`knob-gain-out` / `knob-monitor-out` in ui_layout.svg). Keep them
     // hidden in the Light skin and in older Analog_01 mappings.
     if (skin == skin3d::Skin::analog01)
     {
@@ -199,7 +199,7 @@ void MasterStrip::resized()
     // pixel column. The Analog_01 faceplate bakes one wider black meter slot
     // for the master (29.60 px); the stereo L/R bars share it side by side
     // (12 px each, 2 px gap, ~2 px inset from each edge). When
-    // areas_clique.svg provides fader-path-master, its X centre and Y limits
+    // ui_layout.svg provides fader-path-master, its X centre and Y limits
     // drive the cap centre. The updated Analog_01 master replaced the fader
     // with the GAIN OUT knob and removed Meter-Master, so those legacy
     // overlays are hidden when the SVG mapping says they are absent.

@@ -109,7 +109,7 @@ public:
 
     /** Explicit cap-centre travel range in component-local Y coordinates
         (top = value 1, bottom = value 0). Used when the fader path comes from
-        areas_clique.svg so the cap centre follows the path limits. */
+        ui_layout.svg so the cap centre follows the path limits. */
     void setSkinCenterTravel (float topCenterY, float bottomCenterY);
     void clearSkinCenterTravel() noexcept;
 

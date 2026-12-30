@@ -679,7 +679,7 @@ void TrackStrip::resized()
 
     // Fader / meter / arm-mute-solo area below the baked PAN label. The
     // exported cap bitmap is centred on the measured groove column of the
-    // faceplate (fader hit area y=698.44..915.91). When areas_clique.svg
+    // faceplate (fader hit area y=698.44..915.91). When ui_layout.svg
     // provides fader-path-chN, the cap centre follows the box's X centre and
     // its top/bottom Y limits.
     const auto capLayout = skin3d::faderCapLayout (skin);
@@ -767,7 +767,7 @@ void TrackStrip::resized()
     }
 
     // Name / input source inside the rendered light track-name recess
-    // (export_ui/areas_clique.svg track-name-1..6, matching the background).
+    // (export_ui/ui_layout.svg track-name-1..6, matching the background).
     // The left gutter holds the channel number; the badge keeps 7 px from the
     // recess's right edge.
     const auto nameBox = skin3d::trackNameBounds (channel);

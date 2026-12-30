@@ -117,7 +117,43 @@ namespace
         if (dir == juce::File())
             return {};
 
-        for (const auto* name : { "background_completo.png", "faceplate.png", "Untitled.png" })
+        for (const auto* name : { "background.png", "background_completo.png", "faceplate.png", "Untitled.png" })
+        {
+            const auto file = dir.getChildFile (name);
+
+            if (file.existsAsFile())
+                return file;
+        }
+
+        return {};
+    }
+
+    juce::File externalUiLayoutFile (Skin skin)
+    {
+        const auto dir = externalSkinDirectory (skin);
+
+        if (dir == juce::File())
+            return {};
+
+        for (const auto* name : { "ui_layout.svg", "areas_clique.svg" })
+        {
+            const auto file = dir.getChildFile (name);
+
+            if (file.existsAsFile())
+                return file;
+        }
+
+        return {};
+    }
+
+    juce::File externalImagePlacementsFile (Skin skin)
+    {
+        const auto dir = externalSkinDirectory (skin);
+
+        if (dir == juce::File())
+            return {};
+
+        for (const auto* name : { "image_placements.txt", "coordenadas_imagens.txt" })
         {
             const auto file = dir.getChildFile (name);
 
@@ -153,7 +189,7 @@ namespace
         if (dir == juce::File())
             return {};
 
-        for (const auto* name : { "Painel-lateral.png", "lyrics_panel.png" })
+        for (const auto* name : { "side-panel.png", "Side-Panel.png", "Painel-lateral.png", "lyrics_panel.png" })
         {
             const auto file = dir.getChildFile (name);
 
@@ -237,49 +273,56 @@ namespace
             loadedGeneration = assetGeneration;
             bounds = { 88, 324, 32, 45 };
 
-            const auto dir = externalSkinDirectory (Skin::analog01);
+            const auto file = externalImagePlacementsFile (Skin::analog01);
 
-            if (dir != juce::File())
+            if (file.existsAsFile())
             {
-                const auto file = dir.getChildFile ("coordenadas_imagens.txt");
+                bool inEqIn = false;
+                const auto lines = juce::StringArray::fromLines (file.loadFileAsString());
 
-                if (file.existsAsFile())
+                for (auto line : lines)
                 {
-                    bool inEqIn = false;
-                    const auto lines = juce::StringArray::fromLines (file.loadFileAsString());
+                    line = line.trim();
 
-                    for (auto line : lines)
+                    if (line.startsWithIgnoreCase ("Element:") || line.startsWithIgnoreCase ("Elemento:"))
                     {
-                        line = line.trim();
-
-                        if (line.startsWithIgnoreCase ("Elemento:"))
+                        const int colon = line.indexOfChar (':');
+                        inEqIn = colon >= 0
+                                 && line.substring (colon + 1).trim().equalsIgnoreCase ("Eq-in-button");
+                    }
+                    else if (inEqIn && line.startsWithIgnoreCase ("Bounds:"))
+                    {
+                        auto readInt = [&line] (const juce::String& key, int fallback)
                         {
-                            inEqIn = line.substring (9).trim().equalsIgnoreCase ("Eq-in-button");
-                        }
-                        else if (inEqIn && line.startsWithIgnoreCase ("Bounds:"))
+                            const int index = line.indexOfIgnoreCase (key);
+
+                            if (index < 0)
+                                return fallback;
+
+                            return line.substring (index + key.length())
+                                       .trimStart()
+                                       .getIntValue();
+                        };
+
+                        auto readDimension = [&line, &readInt] (const char* primaryKey,
+                                                                const char* legacyKey,
+                                                                int fallback)
                         {
-                            auto readInt = [&line] (const juce::String& key, int fallback)
-                            {
-                                const int index = line.indexOfIgnoreCase (key);
+                            const juce::String primary (primaryKey);
+                            const juce::String legacy (legacyKey);
+                            return readInt (line.indexOfIgnoreCase (primary) >= 0 ? primary : legacy,
+                                            fallback);
+                        };
 
-                                if (index < 0)
-                                    return fallback;
+                        const int x = readInt ("X=", 88);
+                        const int y = readInt ("Y=", 324);
+                        const int w = readDimension ("Width=", "Largura=", 32);
+                        const int h = readDimension ("Height=", "Altura=", 45);
 
-                                return line.substring (index + key.length())
-                                           .trimStart()
-                                           .getIntValue();
-                            };
+                        if (w > 0 && h > 0)
+                            bounds = { x, y, w, h };
 
-                            const int x = readInt ("X=", 88);
-                            const int y = readInt ("Y=", 324);
-                            const int w = readInt ("Largura=", 32);
-                            const int h = readInt ("Altura=", 45);
-
-                            if (w > 0 && h > 0)
-                                bounds = { x, y, w, h };
-
-                            inEqIn = false;
-                        }
+                        inEqIn = false;
                     }
                 }
             }
@@ -546,9 +589,9 @@ namespace
     }
 
     // -----------------------------------------------------------------------
-    // areas_clique.svg parser: knob sprites are centered on the hitbox centers
+    // ui_layout.svg parser: knob sprites are centered on the hitbox centers
     // declared in the SVG and fader travel follows the `fader-path-*` boxes
-    // instead of using the old coordenadas_imagens Bounds.
+    // instead of using the old image_placements Bounds.
     // -----------------------------------------------------------------------
     struct SvgPathBounds
     {
@@ -631,16 +674,11 @@ namespace
             for (int i = 0; i < 2; ++i)
             {
                 const auto targetSkin = i == 0 ? Skin::light : Skin::analog01;
-                const auto dir = externalSkinDirectory (targetSkin);
+                const auto file = externalUiLayoutFile (targetSkin);
 
-                if (dir != juce::File())
-                {
-                    const auto file = dir.getChildFile ("areas_clique.svg");
-
-                    if (file.existsAsFile())
-                        if (auto xml = juce::parseXML (file))
-                            collectSvgPaths (*xml, maps[(size_t) i]);
-                }
+                if (file.existsAsFile())
+                    if (auto xml = juce::parseXML (file))
+                        collectSvgPaths (*xml, maps[(size_t) i]);
 
                 // Embedded Analog_01 fallback mapping (assets/ui3d-Analog_01/
                 // areas_clique.svg) keeps the bundled skin aligned with the

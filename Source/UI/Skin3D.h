@@ -36,7 +36,7 @@ enum class KnobSeries
 juce::Image knobFrame (KnobSeries series, float normalizedValue);
 
 /** Bounds of an Analog_01 knob sprite in canvas coordinates, centered on the
-    knob hitbox read from the external areas_clique.svg (channel is 0..5 for
+    knob hitbox read from the external ui_layout.svg (channel is 0..5 for
     track knobs; ignored for reverb/master controls). Empty when the SVG or
     the external knob artwork is unavailable, so callers can fall back to the
     legacy Bounds mapping. */
@@ -72,7 +72,7 @@ inline juce::Rectangle<int> stripBounds (int trackIndex) noexcept
     return { center - 76, 55, 152, 887 };
 }
 
-/** Track-name recesses from the updated export_ui/areas_clique.svg
+/** Track-name recesses from the updated export_ui/ui_layout.svg
     (`track-name-1..6`, matching the light recessed windows of the latest
     background_completo.png). */
 inline juce::Rectangle<float> trackNameBounds (int trackIndex) noexcept
@@ -91,7 +91,7 @@ struct KnobCenter
 };
 
 /** Light skin channel knobs in zig-zag order: INPUT, HPF, HIGH, MID, LOW,
-    COMP, REVERB, PAN, from export_ui-def/areas_clique.svg. */
+    COMP, REVERB, PAN, from export_ui-def/ui_layout.svg. */
 inline constexpr KnobCenter channelKnobCentersLight[6][8] = {
     {
         { 89.84f, 156.75f }, { 149.57f, 223.00f },
@@ -193,7 +193,7 @@ inline float knobOverlayBox (Skin skin) noexcept
 }
 
 /** Top-left placement (canvas coordinates) taken from the Analog_01 export
-    coordenadas_imagens.txt Bounds for each unique knob. Channel bounds
+    image_placements.txt Bounds for each unique knob. Channel bounds
     correspond to channel 4 and are shifted by the channel offsets below. */
 inline KnobCenter analog01KnobBoundsTopLeft (KnobSeries series) noexcept
 {
@@ -273,7 +273,7 @@ inline constexpr KnobCenter masterSatCenter { 1008.70f, 620.91f };
 inline constexpr KnobCenter masterGainOutCenter { 1041.76f, 735.36f };
 inline constexpr KnobCenter masterMonitorOutCenter { 1041.76f, 851.81f };
 
-/** VU needle pivots (export_ui/areas_clique.svg VU-center-L/R) and needle
+/** VU needle pivots (export_ui/ui_layout.svg VU-center-L/R) and needle
     radius to the printed scale arc. */
 struct VuCenter
 {
@@ -291,7 +291,7 @@ inline juce::Rectangle<int> deckBounds() noexcept     { return { 1100, 55, 690, 
 inline juce::Rectangle<int> waveformBounds() noexcept { return { 59, 957, 1702, 86 }; }
 
 /** Baked title/header bar to the right of "Multitrack Tape Recorder"
-    (export_ui/areas_clique.svg id="top-bar"), where the command toolbar is
+    (export_ui/ui_layout.svg id="top-bar"), where the command toolbar is
     overlaid. */
 inline juce::Rectangle<int> topBarBounds() noexcept   { return { 276, 11, 1490, 35 }; }
 
@@ -328,7 +328,7 @@ inline float masterFaderCenterX (Skin skin) noexcept
     return skin == Skin::analog01 ? masterFaderCanvasXAnalog01 : masterFaderCanvasX;
 }
 
-/** Fader travel read from the external areas_clique.svg (`fader-path-ch1..6`
+/** Fader travel read from the external ui_layout.svg (`fader-path-ch1..6`
     and `fader-path-master`). The fader cap centre follows [topY, bottomY]
     along centerX (topY = value 1, bottomY = value 0 in logical canvas
     coordinates). */
@@ -339,7 +339,7 @@ struct FaderTrackLayout
     float bottomY;
 };
 
-/** Reads the external areas_clique.svg fader path for the selected skin.
+/** Reads the external ui_layout.svg fader path for the selected skin.
     Returns false when the SVG or the path is unavailable so callers keep the
     legacy measured fader bounds. */
 bool svgFaderTrack (Skin skin, bool master, int channel, FaderTrackLayout& out);
@@ -348,12 +348,12 @@ bool svgFaderTrack (Skin skin, bool master, int channel, FaderTrackLayout& out);
     Limiter Gain reduction). Returns false when the id is absent. */
 bool svgPathBounds (Skin skin, const juce::String& id, juce::Rectangle<float>& out);
 
-/** True when an external areas_clique.svg was parsed for the selected skin
+/** True when an external ui_layout.svg was parsed for the selected skin
     (so missing hitboxes mean "no control in this skin layout" instead of
     falling back to the legacy embedded coordinates). */
 bool hasSvgMapping (Skin skin);
 
-/** SSL-style Bus Comp meter geometry from the external areas_clique.svg:
+/** SSL-style Bus Comp meter geometry from the external ui_layout.svg:
     `bus-comp-screen` is the clip rectangle and `bus-comp-center` the needle
     pivot (in logical canvas coordinates). */
 struct BusCompMeterLayout
@@ -365,7 +365,7 @@ struct BusCompMeterLayout
 bool svgBusCompMeter (Skin skin, BusCompMeterLayout& out);
 
 /** VU screen clipping boxes (`UV-L`/`UV-R`) and needle pivots
-    (`VU-center-L/R`) from the external areas_clique.svg. The screen boxes
+    (`VU-center-L/R`) from the external ui_layout.svg. The screen boxes
     include only the visible meter face so the needle's lower part (pivot
     below the screen) is clipped like the Bus Comp meter. */
 struct VuMeterLayout
@@ -483,7 +483,7 @@ inline float channelButtonCenterY (Skin skin, int row) noexcept
     return skin == Skin::analog01 ? channelButtonCanvasYAnalog01[r] : channelButtonCanvasY[r];
 }
 
-/** Transport button placement from export_ui/coordenadas_imagens.txt (canvas
+/** Transport button placement from export_ui/image_placements.txt (canvas
     px). STOP is exported 103 px wide while the text file lists 102 px, so the
     actual bitmap width is used to keep the keys pixel-aligned. */
 inline constexpr int transportButtonCanvasX[6] = { 1137, 1242, 1348, 1457, 1564, 1672 };
@@ -535,7 +535,7 @@ const juce::Image& channelButtonImage (ChannelButton button, bool pressed, bool 
 juce::Rectangle<float> channelButtonSpriteBounds (Skin skin, ChannelButton button, int channel);
 
 /** Canvas placement of the optional external Eq IN button for a channel
-    (Analog_01): uses the Eq-in-button Bounds from coordenadas_imagens.txt
+    (Analog_01): uses the Eq-in-button Bounds from image_placements.txt
     for channel 1 and repeats it across the six strips. Empty when the skin
     has no Eq-in-button artwork. */
 juce::Rectangle<int> eqInButtonSpriteBounds (Skin skin, int channel);
