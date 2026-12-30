@@ -124,9 +124,33 @@ Source/
   UI/                           tape deck, channel strips, master, waveform,
                                 side panels, toolbar, skin/asset loading
 assets/                         fonts, icons, embedded skin artwork, sample packs
+LICENSES/                       third-party license texts
+scripts/                        release/source packaging helpers
 CMakeLists.txt                  build targets, embedded resources
 CMakePresets.json               Windows/Linux CMake presets
 ```
+
+## License
+
+TR-256 is free software licensed under the **GNU Affero General Public License
+v3.0 only (`AGPL-3.0-only`)**. See [`LICENSE`](LICENSE).
+
+Third-party components and assets keep their own licenses. See
+[`THIRD_PARTY_NOTICES.md`](THIRD_PARTY_NOTICES.md),
+[`LICENSES/`](LICENSES/), and
+[`assets/samples/CREDITS.txt`](assets/samples/CREDITS.txt).
+
+When distributing binaries, include the license and notice files. To build an
+AGPL-compliant source archive containing the exact JUCE 9.0.7 source tree, run:
+
+```powershell
+.\scripts\make-source-release.ps1
+```
+
+## Donations
+
+TR-256 is free and open source, with no paid tier or locked features. Optional
+donations help support maintenance and new features.
 
 ## Notes
 

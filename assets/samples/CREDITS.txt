@@ -7,7 +7,8 @@ and modified/assembled in FLAC format by Roberto for the FreePats project.
 
   Original: Salamander Grand Piano V2/V3 (Yamaha C5), author Alexander Holm
   License:  Creative Commons Attribution 3.0 Unported (CC-BY 3.0)
-            http://creativecommons.org/licenses/by/3.0/
+            https://creativecommons.org/licenses/by/3.0/
+            Full license text: LICENSES/CC-BY-3.0.txt
   Source:   http://freepats.zenvoid.org/Piano/acoustic-grand-piano.html
   Changes:  only the 480 main piano note regions were considered; 6 of the
             16 velocity layers were kept (original layers 1, 4, 7, 10, 13 and
@@ -27,19 +28,26 @@ assets/samples/bass.pack is a compact derivative of the Finger Bass YR
   Source:  http://freepats.zenvoid.org/ElectricGuitar/clean-electric-bass.html#BassYR
   License: CC0 1.0 Universal (public domain dedication)
            https://creativecommons.org/publicdomain/zero/1.0/
+           Full license text: LICENSES/CC0-1.0.txt
   Changes: 12 single-layer note samples mixed to mono, converted to 16-bit
            FLAC at 32 kHz and packed into TR256PK1 with zone tables.
 
 assets/samples/kick.pack, snare.pack, hihat.pack, toms.pack and cymbals.pack
-are built from the 46 WAV files in the workspace drum folder
-(Arquivos Multitrack/Samples/Drums):
+are compact derivatives of MuldjordKit (FreePats stereo SFZ+FLAC version
+2020-10-18):
 
-  Source files: stack of stereo 24-bit 44.1 kHz WAV recordings named
-  Kick_v1..v5, Snare_v1..v5, SnareOpen_v1..v5, SnareChost_v1..v2,
-  CrossStick_v1..v2, HHC_v1..v3, HHF_v1..v2, HHO_v1..v3, Tom1/2/3_v1..v3,
-  Crash1/2/3_v1..v2, RideEdge_v1..v2 and RideBell_v1..v2.
-  License/attribution: follow the terms of the original Drums folder; no
-  separate license file was included with those source WAVs at build time.
+  Original kit: MuldjordKit, created by Lars Muldjord
+                https://www.muldjord.com/ and https://www.drumgizmo.org/
+  FreePats stereo version assembled by roberto@zenvoid.org for the FreePats
+  project: http://freepats.zenvoid.org/
+  License: Creative Commons Attribution 4.0 International (CC-BY 4.0)
+           https://creativecommons.org/licenses/by/4.0/
+           Full license text: LICENSES/CC-BY-4.0.txt
+  Source files: 46 WAV files from the FreePats stereo kit: Kick_v1..v5,
+                Snare_v1..v5, SnareOpen_v1..v5, SnareChost_v1..v2,
+                CrossStick_v1..v2, HHC_v1..v3, HHF_v1..v2, HHO_v1..v3,
+                Tom1/2/3_v1..v3, Crash1/2/3_v1..v2, RideEdge_v1..v2 and
+                RideBell_v1..v2.
   Changes: each source WAV was mixed to mono, gain-normalised per kit piece to
            a target peak (retaining the relative v1..vN dynamics), converted
            to 16-bit mono 44.1 kHz FLAC without trimming and packed into five
@@ -53,6 +61,6 @@ are built from the 46 WAV files in the workspace drum folder
            bands so repeated hits vary naturally; both notes of each alias pair
            trigger the same samples without pitch shift.
 
-The original FLAC/SFZ source folders used to build the piano/bass packs are
-kept in Samples/ in the workspace (not required at runtime); the drum WAVs are
-kept in the Arquivos Multitrack/Samples/Drums folder.
+The original FLAC/SFZ source folders used to build the piano/bass/drum packs
+are kept in Samples/ in the workspace (not required at runtime); the source
+FLAC files and SFZ mappings are distributed under the licenses stated above.

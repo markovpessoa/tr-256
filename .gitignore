@@ -2,6 +2,7 @@ build/
 *.log
 *.pdb
 *.ilk
+TR-256-source.zip
 .vs/
 out/
 
