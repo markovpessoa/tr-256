@@ -3,6 +3,7 @@ build/
 *.pdb
 *.ilk
 TR-256-source.zip
+dist/
 .vs/
 out/
 

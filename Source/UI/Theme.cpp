@@ -121,7 +121,7 @@ void resetSkinColors()
     colours::dim              = juce::Colour (0xff2a2e42);
     colours::coral            = juce::Colour (0xfff0455e);
     colours::blue             = juce::Colour (0xff5b8cff);
-    colours::green            = juce::Colour (0xff2fe3a2);
+    colours::green            = juce::Colour (0xff36df63);
     colours::orange           = juce::Colour (0xfff0884a);
     colours::tick             = juce::Colour (0xff4a506b);
     colours::vuTicks          = juce::Colour (0xff6a7190);
@@ -141,8 +141,8 @@ void resetSkinColors()
 
     dark::displayGreen        = juce::Colour (0xff5ef07f);
     dark::displayGreenBright  = juce::Colour (0xffa8ffbc);
-    dark::waveformInk         = juce::Colour (0xffc4a484);
-    dark::counterRed          = juce::Colour (0xffff3b30);
+    dark::waveformInk         = juce::Colour (0xff9e6c4a);
+    dark::counterRed          = juce::Colour (0xffff4436);
     dark::meterGreen          = juce::Colour (0xff36df63);
     dark::meterYellow         = juce::Colour (0xffffd23f);
     dark::meterRed            = juce::Colour (0xffff4436);

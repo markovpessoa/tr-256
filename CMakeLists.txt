@@ -1,5 +1,8 @@
 cmake_minimum_required(VERSION 3.22)
 
+cmake_policy(SET CMP0091 NEW)
+set(CMAKE_MSVC_RUNTIME_LIBRARY "MultiThreaded$<$<CONFIG:Debug>:Debug>")
+
 project(TR256
     VERSION 0.1.0
     DESCRIPTION "TR-256 - gravador de fita multipista de 12 canais"
@@ -111,7 +114,10 @@ juce_add_binary_data(TR256DataAnalog01
         assets/ui3d-Analog_01/ch-mute-button/ch-mute-button_active.png
         assets/ui3d-Analog_01/ch-solo-button/ch-solo-button_inactive.png
         assets/ui3d-Analog_01/ch-solo-button/ch-solo-button_pressed.png
-        assets/ui3d-Analog_01/ch-solo-button/ch-solo-button_active.png)
+        assets/ui3d-Analog_01/ch-solo-button/ch-solo-button_active.png
+        assets/ui3d-Analog_01/Eq-in-button/Eq-in-button_inactive.png
+        assets/ui3d-Analog_01/Eq-in-button/Eq-in-button_pressed.png
+        assets/ui3d-Analog_01/Eq-in-button/Eq-in-button_active.png)
 
 if(WIN32)
     # Embed every available Tape_XXXX.png animation frame as RCDATA

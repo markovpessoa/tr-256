@@ -29,12 +29,11 @@ try {
     $thirdParty = Join-Path $tree "third_party"
     New-Item -ItemType Directory -Force -Path $thirdParty | Out-Null
     $juceDest = Join-Path $thirdParty "JUCE"
-    Copy-Item -LiteralPath $juceSource -Destination $juceDest -Recurse -Force
-
-    $juceGit = Join-Path $juceDest ".git"
-    if (Test-Path $juceGit) {
-        Remove-Item -LiteralPath $juceGit -Recurse -Force
+    $null = robocopy $juceSource $juceDest /E /XD ".git" /NFL /NDL /NJH /NJS /NP
+    if ($LASTEXITCODE -ge 8) {
+        throw "Failed to copy third_party/JUCE (robocopy exit code $LASTEXITCODE)."
     }
+    $global:LASTEXITCODE = 0
 
     $outputDirectory = Split-Path -Parent $outputPath
     if (-not [string]::IsNullOrWhiteSpace($outputDirectory)) {

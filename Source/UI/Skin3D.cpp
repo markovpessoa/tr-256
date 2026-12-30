@@ -1468,7 +1468,7 @@ const juce::Image& buttonImage (ButtonIcon icon, bool pressed, bool active)
 
 const juce::Image& embeddedChannelButtonImage (ChannelButton button, int stateIndex)
 {
-    static std::array<juce::Image, 9> images;
+    static std::array<juce::Image, 12> images;
     static int loadedGeneration = -1;
 
     if (loadedGeneration != assetGeneration)
@@ -1477,13 +1477,13 @@ const juce::Image& embeddedChannelButtonImage (ChannelButton button, int stateIn
         loadedGeneration = assetGeneration;
     }
 
-    const int b = juce::jlimit (0, 2, (int) button);
+    const int b = juce::jlimit (0, 3, (int) button);
     const int s = juce::jlimit (0, 2, stateIndex);
     const int index = b * 3 + s;
 
     if (images[(size_t) index].isNull())
     {
-        static const void* const data[9] = {
+        static const void* const data[12] = {
             assets_analog01::chrecbutton_inactive_png,
             assets_analog01::chrecbutton_pressed_png,
             assets_analog01::chrecbutton_active_png,
@@ -1492,9 +1492,12 @@ const juce::Image& embeddedChannelButtonImage (ChannelButton button, int stateIn
             assets_analog01::chmutebutton_active_png,
             assets_analog01::chsolobutton_inactive_png,
             assets_analog01::chsolobutton_pressed_png,
-            assets_analog01::chsolobutton_active_png
+            assets_analog01::chsolobutton_active_png,
+            assets_analog01::Eqinbutton_inactive_png,
+            assets_analog01::Eqinbutton_pressed_png,
+            assets_analog01::Eqinbutton_active_png
         };
-        static const size_t sizes[9] = {
+        static const size_t sizes[12] = {
             (size_t) assets_analog01::chrecbutton_inactive_pngSize,
             (size_t) assets_analog01::chrecbutton_pressed_pngSize,
             (size_t) assets_analog01::chrecbutton_active_pngSize,
@@ -1503,7 +1506,10 @@ const juce::Image& embeddedChannelButtonImage (ChannelButton button, int stateIn
             (size_t) assets_analog01::chmutebutton_active_pngSize,
             (size_t) assets_analog01::chsolobutton_inactive_pngSize,
             (size_t) assets_analog01::chsolobutton_pressed_pngSize,
-            (size_t) assets_analog01::chsolobutton_active_pngSize
+            (size_t) assets_analog01::chsolobutton_active_pngSize,
+            (size_t) assets_analog01::Eqinbutton_inactive_pngSize,
+            (size_t) assets_analog01::Eqinbutton_pressed_pngSize,
+            (size_t) assets_analog01::Eqinbutton_active_pngSize
         };
 
         images[(size_t) index] = decodePng (data[index], sizes[index]);
@@ -1569,7 +1575,7 @@ const juce::Image& channelButtonImage (ChannelButton button, bool pressed, bool 
             external != juce::File())
             images[(size_t) index] = decodeImageFile (external);
 
-        if (images[(size_t) index].isNull() && skin == Skin::analog01 && buttonIndex <= 2)
+        if (images[(size_t) index].isNull() && skin == Skin::analog01 && buttonIndex <= 3)
             images[(size_t) index] = embeddedChannelButtonImage (button, stateIndex);
     }
 
@@ -1653,23 +1659,6 @@ juce::Rectangle<int> eqInButtonSpriteBounds (Skin skin, int channel)
     if (skin != Skin::analog01)
         return {};
 
-    const auto dir = externalSkinDirectory (skin);
-
-    if (dir == juce::File())
-        return {};
-
-    bool hasSprite = false;
-
-    for (int state = 0; state < 3; ++state)
-        if (externalChannelButtonFile (skin, 3, state) != juce::File())
-        {
-            hasSprite = true;
-            break;
-        }
-
-    if (! hasSprite)
-        return {};
-
     int width = 0;
     int height = 0;
 
@@ -1686,14 +1675,13 @@ juce::Rectangle<int> eqInButtonSpriteBounds (Skin skin, int channel)
 
     for (int state = 0; state < 3 && width <= 0; ++state)
     {
-        if (auto external = externalChannelButtonFile (skin, 3, state);
-            external != juce::File())
+        const auto& image = channelButtonImage (ChannelButton::eqIn,
+                                                state == 1, state == 2);
+
+        if (! image.isNull())
         {
-            if (auto image = decodeImageFile (external); ! image.isNull())
-            {
-                width = image.getWidth();
-                height = image.getHeight();
-            }
+            width = image.getWidth();
+            height = image.getHeight();
         }
     }
 

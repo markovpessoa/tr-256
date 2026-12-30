@@ -36,6 +36,8 @@ cmake --build --preset windows-vs2026-release
 
 If `cmake` is not on `PATH`, run it from the Visual Studio Developer PowerShell or use the full path to the CMake executable bundled with Visual Studio.
 
+Release builds link the MSVC runtime statically (`/MT`), so `TR-256.exe` has no Visual C++ Redistributable dependency; only standard Windows system DLLs are required.
+
 The output executable is:
 
 ```text
