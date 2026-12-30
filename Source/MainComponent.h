@@ -76,6 +76,8 @@ private:
     friend class Stage;
 
     void timerCallback() override;
+    void runUiFrame (double nowMs);
+    void onDisplayVBlank (double timestampSec);
 
     // ---- Transport callbacks (from the deck / toolbar) ---------------------
     void handleTransportPress (TransportAction action);
@@ -255,6 +257,8 @@ private:
     static constexpr int overviewBins = 1024;
 
     double lastFrameMs { 0.0 };
+    double lastVBlankTickMs { -1.0 };
+    std::unique_ptr<juce::VBlankAttachment> vBlankAttachment;
     double lastOverviewMs { 0.0 };
     double lastChangeMs { 0.0 };
     double lastDeviceCheckMs { 0.0 };

@@ -3,7 +3,7 @@
 #include <array>
 #include <cmath>
 #include <cstdlib>
-#include <deque>
+#include <memory>
 #include <string>
 #include <unordered_map>
 #include <vector>
@@ -1711,43 +1711,114 @@ int tapeLoopFrameCount()
     return loops[(size_t) index];
 }
 
-juce::Image tapeFrame (int frameNumber)
+namespace
 {
-    if (frameNumber < 1 || frameNumber > availableTapeFrameCount())
-        return {};
-
-    static std::unordered_map<int, juce::Image> cache;
-    static std::deque<int> cacheOrder;
-    static int loadedGeneration = -1;
-
-    if (loadedGeneration != assetGeneration)
+    struct TapeFrameCache
     {
-        cache.clear();
-        cacheOrder.clear();
-        loadedGeneration = assetGeneration;
+        juce::CriticalSection lock;
+        std::unordered_map<int, juce::Image> frames;
+        int generation { -1 };
+        bool preloadStarted { false };
+
+        static int keyFor (Skin skin, int frameNumber)
+        {
+            return (skin == Skin::analog01 ? 100000 : 0) + frameNumber;
+        }
+    };
+
+    std::shared_ptr<TapeFrameCache> tapeFrameCache()
+    {
+        static auto cache = std::make_shared<TapeFrameCache>();
+        return cache;
     }
 
-    constexpr size_t maxCachedFrames = 24;
-    const int cacheKey = (activeSkin() == Skin::analog01 ? 100000 : 0) + frameNumber;
+    void startTapeFramePreload (const std::shared_ptr<TapeFrameCache>& cache,
+                                Skin skin, int generation, int frameCount)
+    {
+        {
+            const juce::ScopedLock sl (cache->lock);
 
-    if (const auto it = cache.find (cacheKey); it != cache.end())
-        return it->second;
+            if (cache->generation != generation || cache->preloadStarted)
+                return;
 
-    auto image = decodeTapeFrame (activeSkin(), frameNumber);
+            cache->preloadStarted = true;
+        }
+
+        juce::Thread::launch (juce::Thread::Priority::low,
+                              [cache, skin, generation, frameCount]
+        {
+            for (int n = 1; n <= frameCount; ++n)
+            {
+                const int key = TapeFrameCache::keyFor (skin, n);
+
+                {
+                    const juce::ScopedLock sl (cache->lock);
+
+                    if (cache->generation != generation)
+                        return;
+
+                    if (cache->frames.find (key) != cache->frames.end())
+                        continue;
+                }
+
+                auto image = decodeTapeFrame (skin, n);
+
+                if (image.isNull())
+                    continue;
+
+                const juce::ScopedLock sl (cache->lock);
+
+                if (cache->generation != generation)
+                    return;
+
+                cache->frames.emplace (key, std::move (image));
+            }
+        });
+    }
+}
+
+juce::Image tapeFrame (int frameNumber)
+{
+    const int available = availableTapeFrameCount();
+
+    if (frameNumber < 1 || frameNumber > available)
+        return {};
+
+    const auto skin = activeSkin();
+    const int generation = assetGeneration;
+    const int key = TapeFrameCache::keyFor (skin, frameNumber);
+    auto cache = tapeFrameCache();
+
+    {
+        const juce::ScopedLock sl (cache->lock);
+
+        if (cache->generation != generation)
+        {
+            cache->frames.clear();
+            cache->generation = generation;
+            cache->preloadStarted = false;
+        }
+
+        if (const auto it = cache->frames.find (key); it != cache->frames.end())
+            return it->second;
+    }
+
+    // Fill the cache in the background so the first playback loop doesn't
+    // decode PNGs on the UI thread. If the user starts playing immediately,
+    // the requested frame is still decoded synchronously as a fallback.
+    startTapeFramePreload (cache, skin, generation, available);
+
+    auto image = decodeTapeFrame (skin, frameNumber);
 
     if (image.isNull())
         return {};
 
-    while (cacheOrder.size() >= maxCachedFrames)
-    {
-        const int old = cacheOrder.front();
-        cacheOrder.pop_front();
-        cache.erase (old);
-    }
+    const juce::ScopedLock sl (cache->lock);
 
-    cache.emplace (cacheKey, image);
-    cacheOrder.push_back (cacheKey);
-    return image;
+    if (cache->generation != generation)
+        return image;
+
+    return cache->frames.emplace (key, std::move (image)).first->second;
 }
 
 juce::Image knobFrame (KnobSeries series, float normalizedValue)

@@ -777,12 +777,15 @@ MainComponent::MainComponent (Mode componentMode, const juce::File& startupProje
 
     lastFrameMs = juce::Time::getMillisecondCounterHiRes();
     lastDeviceCheckMs = lastFrameMs;
-    startTimerHz (60);
+    vBlankAttachment = std::make_unique<juce::VBlankAttachment> (
+        this, [this] (double timestampSec) { onDisplayVBlank (timestampSec); });
+    startTimerHz (60); // fallback if display vblank callbacks are unavailable
 }
 
 MainComponent::~MainComponent()
 {
     stopTimer();
+    vBlankAttachment.reset();
 
     if (mode == Mode::live)
     {
@@ -5729,6 +5732,30 @@ void MainComponent::timerCallback()
     if (mode != Mode::live)
         return;
 
+    const double nowMs = juce::Time::getMillisecondCounterHiRes();
+
+    // When the display vblank callbacks are running they drive every UI frame
+    // at the exact monitor refresh rate; keep the timer as a fallback for
+    // minimized/remote/no-display situations where vblanks are not delivered.
+    if (lastVBlankTickMs > 0.0 && nowMs - lastVBlankTickMs < 80.0)
+        return;
+
+    runUiFrame (nowMs);
+}
+
+void MainComponent::onDisplayVBlank (double timestampSec)
+{
+    if (mode != Mode::live)
+        return;
+
+    const double nowMs = timestampSec > 0.0 ? timestampSec * 1000.0
+                                            : juce::Time::getMillisecondCounterHiRes();
+    lastVBlankTickMs = nowMs;
+    runUiFrame (nowMs);
+}
+
+void MainComponent::runUiFrame (double nowMs)
+{
    #if JUCE_WINDOWS
     // Activating the window via Alt+Tab, the taskbar or a click on the native
     // title bar can leave the Win32 window foreground without any focused
@@ -5753,7 +5780,6 @@ void MainComponent::timerCallback()
     }
    #endif
 
-    const double nowMs = juce::Time::getMillisecondCounterHiRes();
     double dt = lastFrameMs > 0.0 ? (nowMs - lastFrameMs) / 1000.0 : 1.0 / 60.0;
     lastFrameMs = nowMs;
     dt = juce::jlimit (0.0, 0.1, dt);
