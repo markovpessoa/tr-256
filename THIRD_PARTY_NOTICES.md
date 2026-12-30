@@ -45,12 +45,7 @@ Full attribution and change notices are in
 
 ## Project assets
 
-The Blender-rendered skin artwork, icons, previews, and the TR-256 application
-icon were created for this project and are licensed with TR-256 under
-`AGPL-3.0-only` unless otherwise noted.
-
-## Pending source/license confirmation before public release
-
-- `assets/transport-sounds/roll.wav`, `click-press.wav`, and
-  `click-release.wav` — confirm these are original or replace them with
-  original/CC0 sound assets.
+The Blender-rendered skin artwork, icons, previews, the TR-256 application
+icon, and the transport sounds (`assets/transport-sounds/roll.wav`,
+`click-press.wav`, and `click-release.wav`) were created for this project and
+are licensed with TR-256 under `AGPL-3.0-only` unless otherwise noted.
