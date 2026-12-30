@@ -148,8 +148,8 @@ void CounterPanel::paint (juce::Graphics& g)
     const auto referenceBounds = juce::GlyphArrangement::getStringBounds (referenceFont, referenceText);
     const float referenceW = juce::jmax (1.0f, referenceBounds.getWidth());
     const float referenceH = juce::jmax (1.0f, referenceBounds.getHeight());
-    const float fontHeight = 100.0f * juce::jmin ((bounds.getWidth() * 0.76f) / referenceW,
-                                                 (bounds.getHeight() * 0.63f) / referenceH);
+    const float fontHeight = 100.0f * juce::jmin ((bounds.getWidth() * 0.70f) / referenceW,
+                                                 (bounds.getHeight() * 0.58f) / referenceH);
 
     // GlyphArrangement's layout box includes the font's side bearings and
     // ascent/descent, which sit a few pixels off-centre from the visible
@@ -165,8 +165,8 @@ void CounterPanel::paint (juce::Graphics& g)
     const float opticalDx = referenceLayout.getCentreX() - referenceInk.getCentreX();
     const float opticalDy = referenceLayout.getCentreY() - referenceInk.getCentreY();
 
-    // Dim "00:00:00" ghost segments behind the live reading, like the unlit
-    // segments of a 7-segment display.
+    // Subtle dim "00:00:00" ghost segments behind the live reading, like the
+    // unlit segments of a 7-segment display.
     {
         juce::GlyphArrangement ghostArrangement;
         ghostArrangement.addLineOfText (displayFont, "00:00:00", 0.0f, 0.0f);
@@ -174,7 +174,7 @@ void CounterPanel::paint (juce::Graphics& g)
         ghostArrangement.moveRangeOfGlyphs (0, -1,
                                             bounds.getCentreX() - ghostLayout.getCentreX() + opticalDx,
                                             bounds.getCentreY() - ghostLayout.getCentreY() + opticalDy);
-        g.setColour (orange.withMultipliedBrightness (0.46f).withAlpha (0.92f));
+        g.setColour (orange.withMultipliedBrightness (0.40f).withAlpha (0.72f));
         ghostArrangement.draw (g);
     }
 
