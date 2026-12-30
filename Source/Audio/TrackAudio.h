@@ -1,6 +1,7 @@
 #pragma once
 
 #include <atomic>
+#include <cstdint>
 #include <memory>
 #include <vector>
 
@@ -10,23 +11,29 @@ namespace tr256
 {
 
 /**
-    RAM buffer for one track, stored in fixed-size stereo chunks so the audio
-    thread never allocates and the message thread can grow the capacity ahead
-    of the playhead while recording.
+    Audio storage for one track layer.
 
-    Each chunk keeps 16384 samples per channel: [0, chunkSamples) is the left
-    channel and [chunkSamples, 2*chunkSamples) the right one. Structural
-    changes (clear / ensureCapacity / resample / load) must happen while the
-    engine's structural lock is held and the audio callback is not touching
-    the buffer.
+    Two backing modes are supported:
+    - RAM: fixed-size stereo float chunks (the audio thread never allocates and
+      the message thread can grow the capacity ahead of the playhead).
+    - Read-only memory-mapped PCM WAV: project WAVs are mapped from disk so
+      long recordings do not consume RAM. Any mutating operation materializes
+      the mapped content into RAM chunks first (copy-on-write).
+
+    Each RAM chunk keeps 16384 samples per channel: [0, chunkSamples) is the
+    left channel and [chunkSamples, 2*chunkSamples) the right one. Structural
+    changes (clear / ensureCapacity / resample / load / materialize) must
+    happen while the engine's structural lock is held and the audio callback is
+    not touching the buffer.
 */
 class TrackAudio
 {
 public:
     static constexpr int chunkSamples = 16384;
-    static constexpr int maxChunks = 16384; // ~93 min at 48 kHz
+    static constexpr int maxChunks = 16384; // RAM fallback/edit limit (~93 min at 48 kHz)
 
     TrackAudio() { chunks.reserve (1024); }
+    ~TrackAudio();
 
     /** Allocates zero-filled chunks without touching the track: lets the
         message thread do the expensive allocation outside the engine's audio
@@ -37,7 +44,7 @@ public:
         the sample data; used under the engine's structural lock). */
     void appendChunks (std::vector<std::unique_ptr<float[]>>&& extra);
 
-    /** Releases every chunk: the track becomes empty. */
+    /** Releases every chunk and any mapped file: the track becomes empty. */
     void clear();
 
     /** Grows the capacity (zero-filled chunks) without changing the length. */
@@ -45,6 +52,9 @@ public:
 
     juce::int64 getCapacitySamples() const noexcept
     {
+        if (mapped != nullptr)
+            return ((getLengthSamples() + chunkSamples - 1) / chunkSamples) * chunkSamples;
+
         return (juce::int64) chunks.size() * (juce::int64) chunkSamples;
     }
 
@@ -71,6 +81,17 @@ public:
 
     bool hasAudio() const noexcept { return getLengthSamples() > 0; }
 
+    /** True when the samples live in a read-only memory-mapped WAV file. */
+    bool isFileBacked() const noexcept { return mapped != nullptr; }
+
+    /** Mapped source file, or an empty File for RAM-backed audio. */
+    juce::File getSourceFile() const noexcept;
+
+    /** Maps a 16/24/32-bit PCM mono/stereo WAV at targetSampleRate instead of
+        loading it into RAM. Returns false (leaving the track empty) when the
+        file format or sample rate is not supported by the mapped path. */
+    bool loadWavMapped (const juce::File& file, double targetSampleRate, juce::String& error);
+
     /** Real-time safe. Writes stereo samples starting at startSample, growing
         the visible length as needed. Returns how many samples fit in the
         already allocated capacity (0 when the buffer is full). */
@@ -90,7 +111,8 @@ public:
     void resampleTo (double newSampleRate);
 
     /** Replaces the content with a WAV file, converted to targetSampleRate.
-        Mono files are duplicated to stereo. */
+        Mono files are duplicated to stereo. Uses the mapped path when the
+        file is PCM and already at targetSampleRate. */
     bool loadWav (const juce::File& file, double targetSampleRate, juce::String& error);
 
     /** Peak magnitude (both channels) over [startSample, endSample), probing
@@ -101,13 +123,15 @@ public:
     void swapWith (TrackAudio& other) noexcept
     {
         chunks.swap (other.chunks);
+        mapped.swap (other.mapped);
         const auto mine = lengthSamples.exchange (other.lengthSamples.load (std::memory_order_relaxed),
                                                   std::memory_order_relaxed);
         other.lengthSamples.store (mine, std::memory_order_relaxed);
         std::swap (sampleRate, other.sampleRate);
     }
 
-    /** Deep copy of the current audio (used by recording undo/redo snapshots). */
+    /** Deep copy of the current audio (used by recording undo/redo snapshots).
+        Mapped audio is shared read-only instead of being copied into RAM. */
     std::unique_ptr<TrackAudio> clone() const;
 
     /** Exact content comparison of the valid sample range (used to skip
@@ -115,16 +139,15 @@ public:
     bool contentEquals (const TrackAudio& other) const noexcept;
 
 private:
+    struct MappedWav;
+
     float* chunkPtr (int index) const noexcept { return chunks[(size_t) index].get(); }
 
-    inline float sampleAt (int channel, juce::int64 index) const noexcept
-    {
-        const auto ci = (int) (index / chunkSamples);
-        const auto off = (int) (index % chunkSamples);
-        return chunks[(size_t) ci].get()[channel * chunkSamples + off];
-    }
+    float sampleAt (int channel, juce::int64 index) const noexcept;
+    void materializeMapped();
 
     std::vector<std::unique_ptr<float[]>> chunks;
+    std::shared_ptr<MappedWav> mapped;
     std::atomic<juce::int64> lengthSamples { 0 };
     double sampleRate { 48000.0 };
 

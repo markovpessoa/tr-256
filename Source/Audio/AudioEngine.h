@@ -14,6 +14,7 @@
 #include "MixProcessor.h"
 #include "Parameters.h"
 #include "SampledInstrument.h"
+#include "StreamingRecorder.h"
 #include "TrackAudio.h"
 #include "Transport.h"
 #include "VirtualPiano.h"
@@ -231,9 +232,13 @@ public:
                             juce::int64 offsetSamples = 0,
                             const juce::String& fileName = {}) const;
 
-    /** Called from the UI timer while recording to grow the RAM buffers ahead
-        of the playhead on the message thread (never allocates in the callback). */
-    void ensureRecordingHeadroom();
+    /** Message shown after a failed finalize of a streamed recording take. */
+    juce::String consumeRecordingFinalizeError() noexcept
+    {
+        auto message = recordingFinalizeError;
+        recordingFinalizeError.clear();
+        return message;
+    }
 
     // ---- Project folder and tracks -----------------------------------------
     void setProjectFolder (const juce::File& folder) { projectFolder = folder; }
@@ -279,7 +284,9 @@ public:
     // ---- Background WAV save -------------------------------------------------
     bool isSavingTracks() const noexcept { return savingActive.load (std::memory_order_acquire); }
     bool consumeSaveFinished (juce::String& message, std::vector<int>& savedTracks);
-    bool waitForSaveToFinish (int milliseconds);
+    /** Waits for async edited-track saves (milliseconds < 0 waits forever).
+        Pass -1 on shutdown so a long save is never abandoned halfway. */
+    bool waitForSaveToFinish (int milliseconds = -1);
 
     // ---- Telemetry (lock-free, read by the UI timer) -------------------------
     float getTrackPeak (int track) const noexcept { return mixProcessor.getTrackPeak (track); }
@@ -355,15 +362,6 @@ private:
         ExtraLayer& operator= (const ExtraLayer&) = delete;
     };
 
-    struct PendingPunchLayer
-    {
-        int index { 0 };
-        juce::int64 offsetSamples { 0 };
-        juce::String fileName;
-        std::unique_ptr<TrackAudio> audio;
-        std::vector<std::unique_ptr<float[]>> preallocatedChunks;
-    };
-
     struct SaveTarget
     {
         int track { 0 };
@@ -373,24 +371,39 @@ private:
         bool removeIfEmpty { false }; // remove when the layer has no audio
     };
 
+    struct RecordingPlan
+    {
+        std::vector<StreamingRecorder::Target> targets;
+        std::array<int, numTracks> targetLayers {};
+        std::array<juce::int64, numTracks> layerOffsets {};
+        std::array<juce::String, numTracks> layerFileNames;
+    };
+
     void prepare (double newSampleRate, int newBlockSize);
     void loadMidiChoiceFromStateFile();
     void openSavedMidiInput();
     bool openMidiDevice (const juce::MidiDeviceInfo& info);
     void closeMidiInput();
-    void startRecordingLocked (double fromSeconds,
-                               std::array<std::vector<std::unique_ptr<float[]>>, numTracks>& preallocatedBase,
-                               std::array<PendingPunchLayer, numTracks>& pendingPunchLayers);
+
+    /** Builds the per-armed-track targets (destination file, layer, leading
+        silence) without touching shared state. */
+    bool buildRecordingPlan (double captureStartSeconds,
+                             bool forceNewLayers, RecordingPlan& plan,
+                             std::unique_ptr<StreamingRecorder>& newRecorder,
+                             juce::String& error);
+
+    void startRecordingLocked (double fromSeconds, RecordingPlan& plan,
+                               std::unique_ptr<StreamingRecorder> newRecorder);
     /** Drops any layers created by the current (empty/aborted) take. */
     void discardNewRecordingLayers();
+    /** Publishes the streamed WAV files, installs mapped audio and cleans up. */
+    void finalizeStreamingTake (bool capturedAnything);
 
     TrackAudio* getLayerAudioPtr (int track, int layer) noexcept;
     const TrackAudio* getLayerAudioPtr (int track, int layer) const noexcept;
     juce::int64 getLayerOffsetSamples (int track, int layer) const noexcept;
     int getMaxLayerIndex (int track) const noexcept;
     int getNextLayerIndex (int track) const noexcept;
-    int writeLayerBlock (int track, int layer, juce::int64 absoluteStartSample,
-                         const float* left, const float* right, int numSamples) noexcept;
     void resolveTrackBlock (int track, juce::int64 startSample, float* dstL, float* dstR,
                             int numSamples, double sr) noexcept;
 
@@ -425,7 +438,6 @@ private:
     void swapTrackSlotsLocked (int a, int b);
     void beginSaveTracks (const std::vector<int>& list);
     void beginSaveTargets (const std::vector<SaveTarget>& targets);
-    void beginSaveOfArmedTracks();
     bool saveTrackLayerToFile (int track, int layer, const juce::File& destination,
                                juce::String& error) const;
     bool removeTrackLayerFile (const juce::File& destination, juce::String& error) const;
@@ -546,6 +558,9 @@ private:
 
     bool suppressDeviceSave { false };
     juce::File projectFolder;
+
+    std::unique_ptr<StreamingRecorder> recorder;
+    juce::String recordingFinalizeError;
 
     std::unique_ptr<SaveThread> saveThread;
     std::atomic<bool> savingActive { false };

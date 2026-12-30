@@ -14,6 +14,8 @@
 #include "Audio/Metronome.h"
 #include "Audio/ProjectState.h"
 #include "Audio/SampledInstrument.h"
+#include "Audio/StreamingRecorder.h"
+#include "Audio/TrackAudio.h"
 #include "Audio/Tuner.h"
 #include "Audio/VirtualPiano.h"
 #include "MainComponent.h"
@@ -2261,6 +2263,169 @@ juce::String runAmpSelfTest()
     return report;
 }
 
+/** Offline check of the disk-streaming recorder and memory-mapped playback:
+    stream two tracks (one with leading silence), verify WAV content, mapped
+    read-back, copy-on-write on edit, clone sharing and cancel cleanup. */
+juce::String runRecordingSelfTest()
+{
+    juce::String report;
+    bool allOk = true;
+
+    auto check = [&] (const juce::String& name, bool ok, const juce::String& detail = {})
+    {
+        report << (ok ? "PASS  " : "FAIL  ") << name;
+
+        if (detail.isNotEmpty())
+            report << "  (" << detail << ")";
+
+        report << "\n";
+        allOk = allOk && ok;
+    };
+
+    const double sr = 48000.0;
+    constexpr int totalFrames = 12000;
+    constexpr int leadingFrames = 137;
+    const auto root = juce::File::getSpecialLocation (juce::File::tempDirectory)
+                          .getChildFile ("tr256-recording-selftest-"
+                                         + juce::String::toHexString (juce::Time::currentTimeMillis()));
+    root.deleteRecursively();
+    root.createDirectory();
+
+    std::vector<float> left (totalFrames), right (totalFrames);
+
+    for (int i = 0; i < totalFrames; ++i)
+    {
+        left[(size_t) i] = 0.5f * (float) std::sin (2.0 * 3.141592653589793 * 440.0 * i / sr);
+        right[(size_t) i] = 0.25f * (float) std::cos (2.0 * 3.141592653589793 * 330.0 * i / sr);
+    }
+
+    const auto dest0 = root.getChildFile ("Pista 1.wav");
+    const auto dest1 = root.getChildFile ("Pista 2 camada 2.wav");
+
+    std::vector<tr256::StreamingRecorder::Target> targets;
+    targets.push_back ({ 0, 0, dest0, leadingFrames });
+    targets.push_back ({ 1, 2, dest1, 0 });
+
+    std::vector<tr256::StreamingRecorder::Result> results;
+    juce::String error;
+    bool pushOk = true;
+
+    {
+        tr256::StreamingRecorder recorder (sr, targets);
+        check ("start writer thread", recorder.start (error), error);
+
+        for (int pos = 0; pos < totalFrames; pos += 257)
+        {
+            const int count = juce::jmin (257, totalFrames - pos);
+
+            if (! recorder.pushBlock (0, left.data() + pos, right.data() + pos, count))
+                pushOk = false;
+
+            if (! recorder.pushBlock (1, left.data() + pos, right.data() + pos, count))
+                pushOk = false;
+        }
+
+        const bool finishOk = recorder.finish (results, error);
+        check ("push blocks without overflow", pushOk && ! recorder.hasOverflow());
+        check ("finish drains and closes WAVs", finishOk && error.isEmpty(), error);
+        check ("two results", (int) results.size() == 2);
+    }
+
+    if (results.size() == 2)
+    {
+        const auto& r0 = results[0];
+        const auto& r1 = results[1];
+        check ("captured frame counts", r0.capturedFrames == totalFrames && r1.capturedFrames == totalFrames,
+               juce::String (r0.capturedFrames) + "/" + juce::String (r1.capturedFrames));
+        check ("temporary WAVs exist", r0.tempFile.existsAsFile() && r1.tempFile.existsAsFile());
+
+        const bool moved0 = r0.tempFile.moveFileTo (dest0);
+        const bool moved1 = r1.tempFile.moveFileTo (dest1);
+        check ("publish WAVs", moved0 && moved1);
+
+        tr256::TrackAudio mapped0;
+        tr256::TrackAudio mapped1;
+        juce::String loadError;
+        const bool loaded0 = mapped0.loadWav (dest0, sr, loadError);
+        const bool loaded1 = mapped1.loadWav (dest1, sr, loadError);
+        check ("load mapped base layer", loaded0 && mapped0.isFileBacked(),
+               "error=" + loadError + " len=" + juce::String (mapped0.getLengthSamples()));
+        check ("load mapped extra layer", loaded1 && mapped1.isFileBacked(),
+               "error=" + loadError + " len=" + juce::String (mapped1.getLengthSamples()));
+        check ("mapped lengths include leading silence",
+               mapped0.getLengthSamples() == totalFrames + leadingFrames
+                   && mapped1.getLengthSamples() == totalFrames);
+
+        std::vector<float> outL (totalFrames), outR (totalFrames);
+        mapped1.readBlock (0, outL.data(), outR.data(), totalFrames);
+        float maxDiff = 0.0f;
+
+        for (int i = 0; i < totalFrames; ++i)
+        {
+            maxDiff = juce::jmax (maxDiff, std::abs (outL[(size_t) i] - left[(size_t) i]));
+            maxDiff = juce::jmax (maxDiff, std::abs (outR[(size_t) i] - right[(size_t) i]));
+        }
+
+        check ("mapped 24-bit read matches input", maxDiff < 2.0e-5f,
+               "maxDiff=" + juce::String (maxDiff, 8));
+
+        std::vector<float> preL (leadingFrames), preR (leadingFrames);
+        mapped0.readBlock (0, preL.data(), preR.data(), leadingFrames);
+        float preMax = 0.0f;
+
+        for (int i = 0; i < leadingFrames; ++i)
+            preMax = juce::jmax (preMax, std::abs (preL[(size_t) i]), std::abs (preR[(size_t) i]));
+
+        check ("base leading silence is zero", preMax == 0.0f);
+        mapped0.readBlock (leadingFrames, outL.data(), outR.data(), 1024);
+        check ("base audio starts after leading silence",
+               std::abs (outL[0] - left[0]) < 2.0e-5f);
+
+        auto sharedClone = mapped1.clone();
+        check ("clone of mapped audio shares file backing",
+               sharedClone != nullptr && sharedClone->isFileBacked()
+                   && sharedClone->getLengthSamples() == mapped1.getLengthSamples());
+
+        auto edited = mapped1.clone();
+        edited->clearRange (1000, 1200);
+
+        std::vector<float> editedL (256), editedR (256);
+        edited->readBlock (1000, editedL.data(), editedR.data(), 200);
+        float editedMax = 0.0f;
+
+        for (int i = 0; i < 200; ++i)
+            editedMax = juce::jmax (editedMax, std::abs (editedL[(size_t) i]), std::abs (editedR[(size_t) i]));
+
+        check ("edit materializes copy-on-write",
+               ! edited->isFileBacked() && editedMax == 0.0f);
+
+        mapped1.readBlock (1000, editedL.data(), editedR.data(), 200);
+        float originalDiff = 0.0f;
+
+        for (int i = 0; i < 200; ++i)
+            originalDiff = juce::jmax (originalDiff, std::abs (editedL[(size_t) i] - left[1000 + i]));
+
+        check ("editing clone leaves mapped original intact", originalDiff < 2.0e-5f);
+    }
+
+    const auto cancelDest = root.getChildFile ("cancel.wav");
+    const auto cancelTemp = root.getChildFile ("cancel.wav.recording");
+    {
+        tr256::StreamingRecorder cancelled (sr, { { 0, 0, cancelDest, 0 } });
+        juce::String cancelError;
+        const bool started = cancelled.start (cancelError);
+        cancelled.pushBlock (0, left.data(), right.data(), 512);
+        cancelled.cancel();
+        check ("cancel removes temporary WAV",
+               started && !cancelDest.existsAsFile() && !cancelTemp.existsAsFile(),
+               cancelError);
+    }
+
+    root.deleteRecursively();
+    report << "\nOVERALL: " << (allOk ? "OK" : "FAIL") << "\n";
+    return report;
+}
+
 #if JUCE_WINDOWS
  #ifndef NOMINMAX
   #define NOMINMAX
@@ -2631,6 +2796,14 @@ public:
         {
             const auto file = juce::File::getCurrentWorkingDirectory().getChildFile ("amp-selftest.txt");
             file.replaceWithText (runAmpSelfTest());
+            quit();
+            return;
+        }
+
+        if (arguments.contains ("--recording-selftest"))
+        {
+            const auto file = juce::File::getCurrentWorkingDirectory().getChildFile ("recording-selftest.txt");
+            file.replaceWithText (runRecordingSelfTest());
             quit();
             return;
         }

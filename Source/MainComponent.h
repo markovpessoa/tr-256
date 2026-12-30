@@ -166,6 +166,9 @@ private:
         std::shared_ptr<TrackAudio> audio;
         /** WAV file name inside <project>/History/audio for persisted snapshots. */
         juce::String storedAudioFile;
+        /** Project WAV file name referenced directly (recorded layers are not
+            duplicated into History/audio until an undo/redo needs them). */
+        juce::String projectAudioFile;
     };
 
     struct HistoryEntry
@@ -181,7 +184,6 @@ private:
     };
 
     ProjectState captureHistoryState();
-    void appendRecordingTrackAudioSnapshot (HistoryEntry& entry, int track);
     void resetHistory();
     void loadHistoryFromProjectStore();
     void recordHistoryStep (const juce::String& tag, bool coalesce = false);
@@ -196,6 +198,7 @@ private:
     juce::File historyStoreFile() const;
     juce::File historyAudioFile (const juce::String& storedFile) const;
     bool materializeHistoryAudio (HistoryEntry& entry, juce::String& error) const;
+    bool preserveHistoryProjectAudio (HistoryEntry& entry, juce::String& error);
     bool writePersistedHistory (juce::String& error);
     void flushPersistedHistory();
     void clearPersistedHistory();

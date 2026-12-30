@@ -204,6 +204,7 @@ set(TR256_SOURCES
     Source/Audio/MixProcessor.cpp
     Source/Audio/ProjectState.cpp
     Source/Audio/SampledInstrument.cpp
+    Source/Audio/StreamingRecorder.cpp
     Source/Audio/TrackAudio.cpp
     Source/Audio/Tuner.cpp
     Source/Audio/VirtualPiano.cpp
