@@ -2,6 +2,8 @@
 
 TR-256 is a 12-track tape-style recorder for Windows, written in C++17 with JUCE 9 and CMake. It combines a non-destructive multitrack workflow with a hardware-inspired tape deck, mixer, waveform/clip editor, built-in instruments, amp modeling, and mix export.
 
+![TR-256 recorder interface](preview-Analog_01(2).png)
+
 ## Features
 
 - **12 channels in 2 banks of 6** — six channel strips and the master section are visible at a time; switching banks only changes the view, while audio, editing, and export always cover all 12 channels.
