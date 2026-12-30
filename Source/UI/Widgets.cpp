@@ -9,7 +9,7 @@
 
 #include "../Audio/MixSettings.h"
 
-namespace seis
+namespace tr256
 {
 
 float meterNormFromPeak (float linearPeak) noexcept
@@ -1481,4 +1481,4 @@ void InputBadge::mouseUp (const juce::MouseEvent& e)
     }
 }
 
-} // namespace seis
+} // namespace tr256

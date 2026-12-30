@@ -2,7 +2,7 @@
 
 #include "Skin3D.h"
 
-namespace seis
+namespace tr256
 {
 
 namespace
@@ -668,4 +668,4 @@ void ProjectsPanel::paintOverChildren (juce::Graphics& g)
     }
 }
 
-} // namespace seis
+} // namespace tr256

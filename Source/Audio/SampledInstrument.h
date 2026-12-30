@@ -5,14 +5,14 @@
 
 #include <juce_audio_basics/juce_audio_basics.h>
 
-namespace seis
+namespace tr256
 {
 
 /**
     Lightweight sample-based virtual instrument using juce::Synthesiser.
 
     Samples and their key/velocity zones come from compact embedded packs
-    ("SEISPK01": header + table of FLAC blobs + zone table) generated from the
+    ("TR256PK1": header + table of FLAC blobs + zone table) generated from the
     CC-BY 3.0 Salamander Grand Piano V3 (FreePats FLAC edition), the CC0
     Finger Bass YR set and the drum WAVs in the workspace Drums folder. Each
     16-bit FLAC sample is decoded once, outside the audio callback, into a
@@ -117,4 +117,4 @@ private:
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (SampledInstrument)
 };
 
-} // namespace seis
+} // namespace tr256

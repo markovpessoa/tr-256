@@ -6,7 +6,7 @@
 #include "../Audio/ClipEditing.h"
 #include "Skin3D.h"
 
-namespace seis
+namespace tr256
 {
 
 namespace
@@ -2408,4 +2408,4 @@ void WaveformPanel::mouseDoubleClick (const juce::MouseEvent& e)
         resetView();
 }
 
-} // namespace seis
+} // namespace tr256

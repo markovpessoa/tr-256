@@ -2,7 +2,7 @@
 
 #include <juce_core/juce_core.h>
 
-namespace seis
+namespace tr256
 {
 
 /** Transport modes of the 12-track tape machine. */
@@ -27,4 +27,4 @@ inline juce::String toString (TransportState state)
     return "STOPPED";
 }
 
-} // namespace seis
+} // namespace tr256

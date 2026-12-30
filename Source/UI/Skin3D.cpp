@@ -8,8 +8,8 @@
 #include <unordered_map>
 #include <vector>
 
-#include <SeisData.h>
-#include <SeisDataAnalog01.h>
+#include <TR256Data.h>
+#include <TR256DataAnalog01.h>
 
 #include "../Audio/ProjectState.h"
 #include "Theme.h"
@@ -24,7 +24,7 @@
  #include <windows.h>
 #endif
 
-namespace seis::skin3d
+namespace tr256::skin3d
 {
 
 namespace
@@ -1988,4 +1988,4 @@ juce::Image compMeterFrame (float reductionDb)
     return sprite;
 }
 
-} // namespace seis::skin3d
+} // namespace tr256::skin3d

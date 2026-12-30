@@ -5,7 +5,7 @@
 
 #include <juce_gui_basics/juce_gui_basics.h>
 
-#include <SeisData.h>
+#include <TR256Data.h>
 
 #include "AppInfo.h"
 #include "Audio/AmpPostFx.h"
@@ -40,7 +40,7 @@ bool applySkinArgument (const juce::StringArray& arguments)
         {
             // Light theme retired: --skin (including --skin light) is kept as
             // an accepted alias and always selects Analog_01.
-            seis::skin3d::setActiveSkin (seis::skin3d::Skin::analog01);
+            tr256::skin3d::setActiveSkin (tr256::skin3d::Skin::analog01);
             applied = true;
         }
     }
@@ -50,8 +50,8 @@ bool applySkinArgument (const juce::StringArray& arguments)
 
 juce::Image loadAppIcon()
 {
-    juce::MemoryInputStream stream (seis::assets::seisicon_png,
-                                    (size_t) seis::assets::seisicon_pngSize, false);
+    juce::MemoryInputStream stream (tr256::assets::tr256icon_png,
+                                    (size_t) tr256::assets::tr256icon_pngSize, false);
     juce::PNGImageFormat png;
     return png.decodeImage (stream);
 }
@@ -61,7 +61,7 @@ juce::Image loadAppIcon()
 juce::String runTunerSelfTest()
 {
     juce::String report;
-    report << "Seis tuner self-test\n";
+    report << "TR-256 tuner self-test\n";
     bool allOk = true;
 
     auto check = [&] (const juce::String& label, bool ok, const juce::String& detail)
@@ -101,7 +101,7 @@ juce::String runTunerSelfTest()
 
     auto analyse = [] (const std::vector<float>& samples, double sampleRate)
     {
-        return seis::TunerAnalyzer::analyse (samples.data(), (int) samples.size(), sampleRate);
+        return tr256::TunerAnalyzer::analyse (samples.data(), (int) samples.size(), sampleRate);
     };
 
     {
@@ -118,9 +118,9 @@ juce::String runTunerSelfTest()
         const auto r = analyse (samples, 48000.0);
         check ("A4 440 Hz at 48 kHz",
                r.hasSignal && r.hasPitch && r.midiNote == 69
-                   && seis::TunerAnalyzer::noteName (r.midiNote) == "A4"
+                   && tr256::TunerAnalyzer::noteName (r.midiNote) == "A4"
                    && std::abs (r.cents) < 1.5f && std::abs (r.frequencyHz - 440.0f) < 0.6f,
-               "note=" + seis::TunerAnalyzer::noteName (r.midiNote)
+               "note=" + tr256::TunerAnalyzer::noteName (r.midiNote)
                    + " freq=" + juce::String (r.frequencyHz, 3)
                    + " cents=" + juce::String (r.cents, 2)
                    + " conf=" + juce::String (r.confidence, 2));
@@ -131,9 +131,9 @@ juce::String runTunerSelfTest()
         const auto r = analyse (samples, 44100.0);
         check ("E2 82.41 Hz at 44.1 kHz",
                r.hasSignal && r.hasPitch && r.midiNote == 40
-                   && seis::TunerAnalyzer::noteName (r.midiNote) == "E2"
+                   && tr256::TunerAnalyzer::noteName (r.midiNote) == "E2"
                    && std::abs (r.cents) < 2.0f && std::abs (r.frequencyHz - 82.4069f) < 0.25f,
-               "note=" + seis::TunerAnalyzer::noteName (r.midiNote)
+               "note=" + tr256::TunerAnalyzer::noteName (r.midiNote)
                    + " freq=" + juce::String (r.frequencyHz, 3)
                    + " cents=" + juce::String (r.cents, 2));
     }
@@ -144,7 +144,7 @@ juce::String runTunerSelfTest()
         check ("E2 +17 cents with harmonics at 48 kHz",
                r.hasSignal && r.hasPitch && r.midiNote == 40
                    && std::abs (r.cents - 17.0f) < 3.0f,
-               "note=" + seis::TunerAnalyzer::noteName (r.midiNote)
+               "note=" + tr256::TunerAnalyzer::noteName (r.midiNote)
                    + " freq=" + juce::String (r.frequencyHz, 3)
                    + " cents=" + juce::String (r.cents, 2));
     }
@@ -154,9 +154,9 @@ juce::String runTunerSelfTest()
         const auto r = analyse (samples, 48000.0);
         check ("B3 246.94 Hz with harmonics at 48 kHz",
                r.hasSignal && r.hasPitch && r.midiNote == 59
-                   && seis::TunerAnalyzer::noteName (r.midiNote) == "B3"
+                   && tr256::TunerAnalyzer::noteName (r.midiNote) == "B3"
                    && std::abs (r.cents) < 2.5f,
-               "note=" + seis::TunerAnalyzer::noteName (r.midiNote)
+               "note=" + tr256::TunerAnalyzer::noteName (r.midiNote)
                    + " freq=" + juce::String (r.frequencyHz, 3)
                    + " cents=" + juce::String (r.cents, 2));
     }
@@ -166,9 +166,9 @@ juce::String runTunerSelfTest()
         const auto r = analyse (samples, 48000.0);
         check ("A2 110 Hz with harmonics at 48 kHz",
                r.hasSignal && r.hasPitch && r.midiNote == 45
-                   && seis::TunerAnalyzer::noteName (r.midiNote) == "A2"
+                   && tr256::TunerAnalyzer::noteName (r.midiNote) == "A2"
                    && std::abs (r.cents) < 2.0f,
-               "note=" + seis::TunerAnalyzer::noteName (r.midiNote)
+               "note=" + tr256::TunerAnalyzer::noteName (r.midiNote)
                    + " freq=" + juce::String (r.frequencyHz, 3)
                    + " cents=" + juce::String (r.cents, 2));
     }
@@ -182,11 +182,11 @@ juce::String runTunerSelfTest()
     }
 
     check ("scientific note names",
-           seis::TunerAnalyzer::noteName (60) == "C4"
-               && seis::TunerAnalyzer::noteName (61) == "C#4"
-               && seis::TunerAnalyzer::noteName (69) == "A4"
-               && seis::TunerAnalyzer::noteName (70) == "A#4"
-               && seis::TunerAnalyzer::noteName (-1) == "--",
+           tr256::TunerAnalyzer::noteName (60) == "C4"
+               && tr256::TunerAnalyzer::noteName (61) == "C#4"
+               && tr256::TunerAnalyzer::noteName (69) == "A4"
+               && tr256::TunerAnalyzer::noteName (70) == "A#4"
+               && tr256::TunerAnalyzer::noteName (-1) == "--",
            "60=C4 61=C#4 69=A4 70=A#4 invalid=--");
 
     report << "\nOVERALL: " << (allOk ? "OK" : "FAIL") << "\n";
@@ -222,7 +222,7 @@ juce::String runMetronomeSelfTest()
     };
 
     juce::String report;
-    report << "Seis metronome self-test (sr=" << sr << ")\n";
+    report << "TR-256 metronome self-test (sr=" << sr << ")\n";
 
     for (const auto& sc : scenarios)
     {
@@ -231,7 +231,7 @@ juce::String runMetronomeSelfTest()
         std::vector<float> left ((size_t) totalFrames, 0.0f);
         std::vector<float> right ((size_t) totalFrames, 0.0f);
 
-        seis::Metronome metro;
+        tr256::Metronome metro;
         metro.prepare (sr);
         constexpr int block = 512;
 
@@ -333,7 +333,7 @@ juce::String runPianoSelfTest()
         left.assign ((size_t) total, 0.0f);
         right.assign ((size_t) total, 0.0f);
 
-        seis::VirtualPiano piano;
+        tr256::VirtualPiano piano;
         piano.prepare (sr);
         juce::AudioBuffer<float> buffer (2, block);
 
@@ -397,7 +397,7 @@ juce::String runPianoSelfTest()
     };
 
     juce::String report;
-    report << "Seis virtual piano self-test (sr=" << sr << ", block=" << block << ")\n";
+    report << "TR-256 virtual piano self-test (sr=" << sr << ", block=" << block << ")\n";
 
     bool allOk = true;
 
@@ -525,14 +525,14 @@ juce::String runSampledSelfTest()
 
     using EventList = std::vector<Event>;
 
-    seis::SampledInstrument piano (24, 0.46f, 0.60f, 0.20f, 0.0015f, false);
-    seis::SampledInstrument bass (12, 0.45f, 1.10f, 0.25f, 0.0020f, true);
-    const bool pianoLoaded = piano.loadFromPackedMemory (seis::assets::piano_pack,
-                                                          (size_t) seis::assets::piano_packSize);
-    const bool bassLoaded = bass.loadFromPackedMemory (seis::assets::bass_pack,
-                                                        (size_t) seis::assets::bass_packSize);
+    tr256::SampledInstrument piano (24, 0.46f, 0.60f, 0.20f, 0.0015f, false);
+    tr256::SampledInstrument bass (12, 0.45f, 1.10f, 0.25f, 0.0020f, true);
+    const bool pianoLoaded = piano.loadFromPackedMemory (tr256::assets::piano_pack,
+                                                          (size_t) tr256::assets::piano_packSize);
+    const bool bassLoaded = bass.loadFromPackedMemory (tr256::assets::bass_pack,
+                                                        (size_t) tr256::assets::bass_packSize);
 
-    auto render = [&] (seis::SampledInstrument& instrument, double seconds, EventList events,
+    auto render = [&] (tr256::SampledInstrument& instrument, double seconds, EventList events,
                        std::vector<float>& left, std::vector<float>& right)
     {
         std::stable_sort (events.begin(), events.end(),
@@ -594,7 +594,7 @@ juce::String runSampledSelfTest()
     };
 
     juce::String report;
-    report << "Seis sampled instruments self-test (sr=" << sr << ", block=" << block << ")\n";
+    report << "TR-256 sampled instruments self-test (sr=" << sr << ", block=" << block << ")\n";
 
     bool allOk = true;
 
@@ -704,16 +704,16 @@ juce::String runDrumsSelfTest()
 
     using EventList = std::vector<Event>;
 
-    seis::SampledInstrument kick (10, 1.0f, 0.25f, 0.05f, 0.0004f, false, seis::SampledInstrument::Mode::drums);
-    seis::SampledInstrument snare (10, 1.0f, 0.25f, 0.05f, 0.0004f, false, seis::SampledInstrument::Mode::drums);
-    seis::SampledInstrument hiHat (12, 1.0f, 0.25f, 0.05f, 0.0004f, false, seis::SampledInstrument::Mode::hiHat);
-    seis::SampledInstrument toms (10, 1.0f, 0.25f, 0.05f, 0.0004f, false, seis::SampledInstrument::Mode::drums);
-    seis::SampledInstrument cymbal (16, 1.0f, 0.25f, 0.05f, 0.0004f, false, seis::SampledInstrument::Mode::drums);
+    tr256::SampledInstrument kick (10, 1.0f, 0.25f, 0.05f, 0.0004f, false, tr256::SampledInstrument::Mode::drums);
+    tr256::SampledInstrument snare (10, 1.0f, 0.25f, 0.05f, 0.0004f, false, tr256::SampledInstrument::Mode::drums);
+    tr256::SampledInstrument hiHat (12, 1.0f, 0.25f, 0.05f, 0.0004f, false, tr256::SampledInstrument::Mode::hiHat);
+    tr256::SampledInstrument toms (10, 1.0f, 0.25f, 0.05f, 0.0004f, false, tr256::SampledInstrument::Mode::drums);
+    tr256::SampledInstrument cymbal (16, 1.0f, 0.25f, 0.05f, 0.0004f, false, tr256::SampledInstrument::Mode::drums);
 
     struct Kit
     {
         const char* name;
-        seis::SampledInstrument* instrument;
+        tr256::SampledInstrument* instrument;
         const void* pack;
         size_t packSize;
         int expectedSamples;
@@ -722,11 +722,11 @@ juce::String runDrumsSelfTest()
     };
 
     std::vector<Kit> kits = {
-        { "KICK",   &kick,   seis::assets::kick_pack,    (size_t) seis::assets::kick_packSize,    5,  10,  { 35, 36 } },
-        { "SNARE",  &snare,  seis::assets::snare_pack,   (size_t) seis::assets::snare_packSize,   14, 14,  { 37, 38, 40 } },
-        { "HI-HAT", &hiHat,  seis::assets::hihat_pack,   (size_t) seis::assets::hihat_packSize,   8,  8,   { 42, 44, 46 } },
-        { "TOMS",   &toms,   seis::assets::toms_pack,    (size_t) seis::assets::toms_packSize,    9,  18,  { 41, 43, 45, 47, 48, 50 } },
-        { "CYMBAL", &cymbal, seis::assets::cymbals_pack, (size_t) seis::assets::cymbals_packSize, 10, 14,  { 49, 51, 52, 53, 55, 57, 59 } },
+        { "KICK",   &kick,   tr256::assets::kick_pack,    (size_t) tr256::assets::kick_packSize,    5,  10,  { 35, 36 } },
+        { "SNARE",  &snare,  tr256::assets::snare_pack,   (size_t) tr256::assets::snare_packSize,   14, 14,  { 37, 38, 40 } },
+        { "HI-HAT", &hiHat,  tr256::assets::hihat_pack,   (size_t) tr256::assets::hihat_packSize,   8,  8,   { 42, 44, 46 } },
+        { "TOMS",   &toms,   tr256::assets::toms_pack,    (size_t) tr256::assets::toms_packSize,    9,  18,  { 41, 43, 45, 47, 48, 50 } },
+        { "CYMBAL", &cymbal, tr256::assets::cymbals_pack, (size_t) tr256::assets::cymbals_packSize, 10, 14,  { 49, 51, 52, 53, 55, 57, 59 } },
     };
 
     std::vector<bool> loaded;
@@ -734,7 +734,7 @@ juce::String runDrumsSelfTest()
     for (auto& kit : kits)
         loaded.push_back (kit.instrument->loadFromPackedMemory (kit.pack, kit.packSize));
 
-    auto render = [&] (seis::SampledInstrument& instrument, double seconds, EventList events,
+    auto render = [&] (tr256::SampledInstrument& instrument, double seconds, EventList events,
                        std::vector<float>& left, std::vector<float>& right)
     {
         std::stable_sort (events.begin(), events.end(),
@@ -796,7 +796,7 @@ juce::String runDrumsSelfTest()
     };
 
     juce::String report;
-    report << "Seis GM drum instruments self-test (sr=" << sr << ", block=" << block << ")\n";
+    report << "TR-256 GM drum instruments self-test (sr=" << sr << ", block=" << block << ")\n";
 
     bool allOk = true;
 
@@ -887,7 +887,7 @@ juce::String runDrumsSelfTest()
         struct OneShotCase
         {
             const char* name;
-            seis::SampledInstrument* instrument;
+            tr256::SampledInstrument* instrument;
             int note;
         };
 
@@ -963,7 +963,7 @@ juce::String runDrumsSelfTest()
     // Hi-hat choke: closed / pedal hi-hat stops a ringing open hi-hat voice.
     report << "\n[Hi-hat choke]\n";
     {
-        auto advance = [&] (seis::SampledInstrument& instrument, int numSamples,
+        auto advance = [&] (tr256::SampledInstrument& instrument, int numSamples,
                             const juce::MidiMessage* firstMessage)
         {
             juce::AudioBuffer<float> buffer (2, block);
@@ -1061,11 +1061,11 @@ juce::String runDrumsSelfTest()
     source-offset sound mapping, neighbour clamping and grid snap). */
 juce::String runClipsSelfTest()
 {
-    using namespace seis::clipedit;
-    using seis::TrackClip;
+    using namespace tr256::clipedit;
+    using tr256::TrackClip;
 
     juce::String report;
-    report << "Seis clip editing self-test\n";
+    report << "TR-256 clip editing self-test\n";
 
     bool allOk = true;
 
@@ -1260,14 +1260,14 @@ juce::String runClipsSelfTest()
 
     report << "\n[Channel colours]\n";
     {
-        std::array<juce::Colour, (size_t) seis::numChannelColours> palette;
+        std::array<juce::Colour, (size_t) tr256::numChannelColours> palette;
         bool distinct = true;
         bool namesOk = true;
 
-        for (int i = 0; i < seis::numChannelColours; ++i)
+        for (int i = 0; i < tr256::numChannelColours; ++i)
         {
-            palette[(size_t) i] = seis::skin3d::channelColourForIndex (i);
-            namesOk = namesOk && juce::String (seis::skin3d::channelColourNameForIndex (i)).isNotEmpty();
+            palette[(size_t) i] = tr256::skin3d::channelColourForIndex (i);
+            namesOk = namesOk && juce::String (tr256::skin3d::channelColourNameForIndex (i)).isNotEmpty();
 
             for (int j = 0; j < i; ++j)
                 if (palette[(size_t) i] == palette[(size_t) j])
@@ -1280,27 +1280,27 @@ juce::String runClipsSelfTest()
 
         bool legacyDefaults = true;
 
-        for (int t = 0; t < seis::numTracks; ++t)
+        for (int t = 0; t < tr256::numTracks; ++t)
             legacyDefaults = legacyDefaults
-                              && seis::skin3d::clipColourForTrack (t)
-                                     == seis::skin3d::channelColourForIndex (t);
+                              && tr256::skin3d::clipColourForTrack (t)
+                                     == tr256::skin3d::channelColourForIndex (t);
 
         check ("track 1..12 defaults map to palette 0..11",
                legacyDefaults
-                   && seis::skin3d::channelColourForIndex (-5) == palette[0]
-                   && seis::skin3d::channelColourForIndex (99) == palette[11],
+                   && tr256::skin3d::channelColourForIndex (-5) == palette[0]
+                   && tr256::skin3d::channelColourForIndex (99) == palette[11],
                "clamped out-of-range indices");
 
-        auto state = seis::ProjectState::defaultForFolder (juce::File ("SeisColourTest"));
+        auto state = tr256::ProjectState::defaultForFolder (juce::File ("TR-256ColourTest"));
         bool defaultsOk = true;
 
-        for (int t = 0; t < seis::numTracks; ++t)
+        for (int t = 0; t < tr256::numTracks; ++t)
             defaultsOk = defaultsOk && state.tracks[(size_t) t].settings.channelColour == t;
 
         state.tracks[0].settings.channelColour = 11;
         state.tracks[4].settings.channelColour = 9;
 
-        seis::ProjectState loaded;
+        tr256::ProjectState loaded;
         const bool parsed = loaded.fromJson (state.toJson());
         const bool roundTrip = parsed
                                && loaded.tracks[0].settings.channelColour == 11
@@ -1308,11 +1308,11 @@ juce::String runClipsSelfTest()
                                && loaded.tracks[2].settings.channelColour == 2;
 
         const juce::String legacyJson =
-            R"({"format":"SeisProject","schemaVersion":4,"name":"Legacy","tracks":[{},{},{"name":"T3","parameters":{"inputSource":1}}]})";
-        seis::ProjectState legacy;
+            R"({"format":"TR256Project","schemaVersion":4,"name":"Legacy","tracks":[{},{},{"name":"T3","parameters":{"inputSource":1}}]})";
+        tr256::ProjectState legacy;
         bool legacyOk = legacy.fromJson (legacyJson);
 
-        for (int t = 0; t < seis::numTracks; ++t)
+        for (int t = 0; t < tr256::numTracks; ++t)
             legacyOk = legacyOk && legacy.tracks[(size_t) t].settings.channelColour == t;
 
         check ("channelColour defaults per track, round-trips and clamps",
@@ -1327,16 +1327,16 @@ juce::String runClipsSelfTest()
 
     report << "\n[Channel order]\n";
     {
-        auto state = seis::ProjectState::defaultForFolder (juce::File ("SeisMoveTest"));
+        auto state = tr256::ProjectState::defaultForFolder (juce::File ("TR-256MoveTest"));
         bool defaultsOk = true;
 
-        for (int t = 0; t < seis::numTracks; ++t)
+        for (int t = 0; t < tr256::numTracks; ++t)
             defaultsOk = defaultsOk
                          && state.tracks[(size_t) t].audioFile
-                                == seis::ProjectState::defaultAudioFileName (t);
+                                == tr256::ProjectState::defaultAudioFileName (t);
 
         std::swap (state.tracks[0], state.tracks[1]);
-        seis::ProjectState loaded;
+        tr256::ProjectState loaded;
         const bool roundTrip = loaded.fromJson (state.toJson())
                                && loaded.tracks[0].audioFile == "Pista 2.wav"
                                && loaded.tracks[1].audioFile == "Pista 1.wav"
@@ -1351,15 +1351,15 @@ juce::String runClipsSelfTest()
     report << "\n[12 channels]\n";
     {
         check ("machine has 12 tracks in two banks of 6",
-               seis::numTracks == 12 && seis::tracksPerBank == 6
-                   && seis::numChannelBanks == 2,
-               "numTracks=" + juce::String (seis::numTracks)
-                   + ", banks=" + juce::String (seis::numChannelBanks));
+               tr256::numTracks == 12 && tr256::tracksPerBank == 6
+                   && tr256::numChannelBanks == 2,
+               "numTracks=" + juce::String (tr256::numTracks)
+                   + ", banks=" + juce::String (tr256::numChannelBanks));
 
-        const auto state = seis::ProjectState::defaultForFolder (juce::File ("Seis12Test"));
+        const auto state = tr256::ProjectState::defaultForFolder (juce::File ("TR-25612Test"));
         bool defaultsOk = true;
 
-        for (int t = 0; t < seis::numTracks; ++t)
+        for (int t = 0; t < tr256::numTracks; ++t)
             defaultsOk = defaultsOk
                          && state.tracks[(size_t) t].name
                                 == (juce::String ("Ch ") + juce::String (t + 1))
@@ -1373,8 +1373,8 @@ juce::String runClipsSelfTest()
                    + ", track12=" + state.tracks[11].name + "/" + state.tracks[11].audioFile);
 
         const juce::String legacySix =
-            R"({"format":"SeisProject","schemaVersion":5,"name":"Legacy6","tracks":[{},{},{},{},{},{}]})";
-        seis::ProjectState legacy;
+            R"({"format":"TR256Project","schemaVersion":5,"name":"Legacy6","tracks":[{},{},{},{},{},{}]})";
+        tr256::ProjectState legacy;
         const bool legacyOk = legacy.fromJson (legacySix)
                               && legacy.tracks[0].name == "Ch 1"
                               && legacy.tracks[5].audioFile == "Pista 6.wav"
@@ -1392,37 +1392,37 @@ juce::String runClipsSelfTest()
 
     report << "\n[Delay sync settings]\n";
     {
-        auto state = seis::ProjectState::defaultForFolder (juce::File ("SeisDelaySyncTest"));
+        auto state = tr256::ProjectState::defaultForFolder (juce::File ("TR-256DelaySyncTest"));
         const bool defaultsOk = ! state.tracks[0].settings.ampDelaySync
                                 && state.tracks[0].settings.ampDelayDivision
-                                       == seis::defaultAmpDelayDivision;
+                                       == tr256::defaultAmpDelayDivision;
         state.tracks[0].settings.ampDelaySync = true;
         state.tracks[0].settings.ampDelayDivision = 6; // 1/4
         state.tracks[1].settings.ampDelayDivision = 99; // clamps to last
 
-        seis::ProjectState loaded;
+        tr256::ProjectState loaded;
         const bool parsed = loaded.fromJson (state.toJson());
         const bool roundTrip = parsed
                                && loaded.tracks[0].settings.ampDelaySync
                                && loaded.tracks[0].settings.ampDelayDivision == 6
                                && loaded.tracks[1].settings.ampDelayDivision
-                                      == seis::numDelaySyncDivisions - 1;
+                                      == tr256::numDelaySyncDivisions - 1;
 
         const juce::String legacyJson =
-            R"({"format":"SeisProject","schemaVersion":5,"name":"LegacyDelay","tracks":[{"parameters":{"ampDelayTime":0.5}}]})";
-        seis::ProjectState legacy;
+            R"({"format":"TR256Project","schemaVersion":5,"name":"LegacyDelay","tracks":[{"parameters":{"ampDelayTime":0.5}}]})";
+        tr256::ProjectState legacy;
         const bool legacyOk = legacy.fromJson (legacyJson)
                               && ! legacy.tracks[0].settings.ampDelaySync
                               && legacy.tracks[0].settings.ampDelayDivision
-                                     == seis::defaultAmpDelayDivision;
+                                     == tr256::defaultAmpDelayDivision;
 
         const bool timesOk =
-            std::abs (seis::delaySyncTimeMsFor (3, 120.0f) - 250.0f) < 0.01f
-            && std::abs (seis::delaySyncTimeMsFor (6, 120.0f) - 500.0f) < 0.01f
-            && std::abs (seis::delaySyncTimeMsFor (3, 60.0f) - 500.0f) < 0.01f
-            && std::abs (seis::delaySyncTimeMsFor (5, 120.0f) - 375.0f) < 0.01f
-            && seis::delaySyncDivisionIndexForNormalised (1.0f)
-                   == seis::numDelaySyncDivisions - 1;
+            std::abs (tr256::delaySyncTimeMsFor (3, 120.0f) - 250.0f) < 0.01f
+            && std::abs (tr256::delaySyncTimeMsFor (6, 120.0f) - 500.0f) < 0.01f
+            && std::abs (tr256::delaySyncTimeMsFor (3, 60.0f) - 500.0f) < 0.01f
+            && std::abs (tr256::delaySyncTimeMsFor (5, 120.0f) - 375.0f) < 0.01f
+            && tr256::delaySyncDivisionIndexForNormalised (1.0f)
+                   == tr256::numDelaySyncDivisions - 1;
 
         check ("delay sync flag/division defaults, round-trips, clamps and BPM mapping",
                defaultsOk && roundTrip && legacyOk && timesOk,
@@ -1434,29 +1434,29 @@ juce::String runClipsSelfTest()
 
     report << "\n[Amp insert]\n";
     {
-        auto state = seis::ProjectState::defaultForFolder (juce::File ("SeisAmpInsertTest"));
+        auto state = tr256::ProjectState::defaultForFolder (juce::File ("TR-256AmpInsertTest"));
         const bool defaultOff = ! state.tracks[0].settings.ampInsert;
         state.tracks[0].settings.ampInsert = true;
         state.tracks[0].settings.ampModel = 3;
         state.tracks[0].settings.inputSource = 4; // S.PIANO + amp insert
 
-        seis::ProjectState loaded;
+        tr256::ProjectState loaded;
         const bool roundTrip = loaded.fromJson (state.toJson())
                                && loaded.tracks[0].settings.ampInsert
                                && loaded.tracks[0].settings.ampModel == 3
                                && loaded.tracks[0].settings.inputSource == 4;
 
         const juce::String legacySchema7 =
-            R"({"format":"SeisProject","schemaVersion":7,"name":"LegacyAmp7","tracks":[{"parameters":{"inputSource":11,"ampInput":1,"ampModel":2,"ampGain":0.6}}]})";
-        seis::ProjectState legacy7;
+            R"({"format":"TR256Project","schemaVersion":7,"name":"LegacyAmp7","tracks":[{"parameters":{"inputSource":11,"ampInput":1,"ampModel":2,"ampGain":0.6}}]})";
+        tr256::ProjectState legacy7;
         const bool legacy7Ok = legacy7.fromJson (legacySchema7)
                                && legacy7.tracks[0].settings.ampInsert
                                && legacy7.tracks[0].settings.inputSource == 1
                                && legacy7.tracks[0].settings.ampModel == 2;
 
         const juce::String legacySchema4 =
-            R"({"format":"SeisProject","schemaVersion":4,"name":"LegacyAmp4","tracks":[{"parameters":{"inputSource":13}}]})";
-        seis::ProjectState legacy4;
+            R"({"format":"TR256Project","schemaVersion":4,"name":"LegacyAmp4","tracks":[{"parameters":{"inputSource":13}}]})";
+        tr256::ProjectState legacy4;
         const bool legacy4Ok = legacy4.fromJson (legacySchema4)
                                && legacy4.tracks[0].settings.ampInsert
                                && legacy4.tracks[0].settings.inputSource == 0
@@ -1472,49 +1472,49 @@ juce::String runClipsSelfTest()
 
     report << "\n[Clip gain]\n";
     {
-        seis::TrackClip clip (0.0, 4.0, 0);
+        tr256::TrackClip clip (0.0, 4.0, 0);
         const bool defaultUnity = std::abs (clip.gainDb) < 1.0e-6f;
-        const bool helpersOk = std::abs (seis::clampClipGainDb (99.0f) - seis::clipGainMaxDb) < 1.0e-4f
-                               && std::abs (seis::clampClipGainDb (-99.0f) - seis::clipGainMinDb) < 1.0e-4f
-                               && std::abs (seis::clipGainNormalised (0.0f) - 0.5f) < 1.0e-4f
-                               && std::abs (seis::clipGainLinearForDb (6.0206f) - 2.0f) < 0.001f
-                               && seis::clipGainDbText (6.0f) == "+6.0 dB"
-                               && seis::clipGainDbText (0.0f) == "0.0 dB";
+        const bool helpersOk = std::abs (tr256::clampClipGainDb (99.0f) - tr256::clipGainMaxDb) < 1.0e-4f
+                               && std::abs (tr256::clampClipGainDb (-99.0f) - tr256::clipGainMinDb) < 1.0e-4f
+                               && std::abs (tr256::clipGainNormalised (0.0f) - 0.5f) < 1.0e-4f
+                               && std::abs (tr256::clipGainLinearForDb (6.0206f) - 2.0f) < 0.001f
+                               && tr256::clipGainDbText (6.0f) == "+6.0 dB"
+                               && tr256::clipGainDbText (0.0f) == "0.0 dB";
 
-        auto state = seis::ProjectState::defaultForFolder (juce::File ("SeisClipGainTest"));
+        auto state = tr256::ProjectState::defaultForFolder (juce::File ("TR-256ClipGainTest"));
         state.tracks[0].clips.emplace_back (0.0, 4.0, 0);
         state.tracks[0].clips[0].gainDb = 6.0f;
         state.tracks[0].clips.emplace_back (4.0, 8.0, 0);
         state.tracks[0].clips[1].gainDb = -3.5f;
 
-        seis::ProjectState loaded;
+        tr256::ProjectState loaded;
         const bool roundTrip = loaded.fromJson (state.toJson())
                                && loaded.tracks[0].clips.size() == 2
                                && std::abs (loaded.tracks[0].clips[0].gainDb - 6.0f) < 1.0e-4f
                                && std::abs (loaded.tracks[0].clips[1].gainDb + 3.5f) < 1.0e-4f;
 
         const juce::String legacySchema8 =
-            R"({"format":"SeisProject","schemaVersion":8,"name":"LegacyGain","tracks":[{"clips":[{"start":0,"end":2,"layer":0}]}]})";
-        seis::ProjectState legacy;
+            R"({"format":"TR256Project","schemaVersion":8,"name":"LegacyGain","tracks":[{"clips":[{"start":0,"end":2,"layer":0}]}]})";
+        tr256::ProjectState legacy;
         const bool legacyOk = legacy.fromJson (legacySchema8)
                               && legacy.tracks[0].clips.size() == 1
                               && std::abs (legacy.tracks[0].clips[0].gainDb) < 1.0e-6f;
 
         const juce::String clampJson =
-            R"({"format":"SeisProject","schemaVersion":9,"name":"GainClamp","tracks":[{"clips":[{"start":0,"end":2,"layer":0,"gainDb":99}]}]})";
-        seis::ProjectState clampedLoad;
+            R"({"format":"TR256Project","schemaVersion":9,"name":"GainClamp","tracks":[{"clips":[{"start":0,"end":2,"layer":0,"gainDb":99}]}]})";
+        tr256::ProjectState clampedLoad;
         const bool clampOk = clampedLoad.fromJson (clampJson)
                              && clampedLoad.tracks[0].clips.size() == 1
-                             && std::abs (clampedLoad.tracks[0].clips[0].gainDb - seis::clipGainMaxDb)
+                             && std::abs (clampedLoad.tracks[0].clips[0].gainDb - tr256::clipGainMaxDb)
                                     < 1.0e-4f;
 
-        std::vector<seis::TrackClip> edits { seis::TrackClip (0.0, 4.0, 0) };
+        std::vector<tr256::TrackClip> edits { tr256::TrackClip (0.0, 4.0, 0) };
         edits[0].gainDb = -3.0f;
-        const bool sliced = seis::clipedit::sliceClip (edits, 0, 2.0)
+        const bool sliced = tr256::clipedit::sliceClip (edits, 0, 2.0)
                             && edits.size() == 2
                             && std::abs (edits[0].gainDb + 3.0f) < 1.0e-4f
                             && std::abs (edits[1].gainDb + 3.0f) < 1.0e-4f;
-        const int dup = seis::clipedit::duplicateClip (edits, 0, 0.0);
+        const int dup = tr256::clipedit::duplicateClip (edits, 0, 0.0);
         const bool duplicated = dup >= 0 && dup < (int) edits.size()
                                 && std::abs (edits[(size_t) dup].gainDb + 3.0f) < 1.0e-4f;
 
@@ -1531,10 +1531,10 @@ juce::String runClipsSelfTest()
 
     report << "\n[Clip replace split]\n";
     {
-        std::vector<seis::TrackClip> clips { seis::TrackClip (0.0, 6.0, 0) };
+        std::vector<tr256::TrackClip> clips { tr256::TrackClip (0.0, 6.0, 0) };
         clips[0].gainDb = -2.5f;
-        seis::clipedit::splitClipsAtTime (clips, 2.0);
-        seis::clipedit::splitClipsAtTime (clips, 3.0);
+        tr256::clipedit::splitClipsAtTime (clips, 2.0);
+        tr256::clipedit::splitClipsAtTime (clips, 3.0);
 
         const bool threePieces = clips.size() == 3
                                  && std::abs (clips[0].startSeconds) < 1.0e-6
@@ -1562,7 +1562,7 @@ juce::String runClipsSelfTest()
 
     report << "\n[Project templates]\n";
     {
-        auto state = seis::ProjectState::defaultForFolder (juce::File ("SeisTemplateTest"));
+        auto state = tr256::ProjectState::defaultForFolder (juce::File ("TR-256TemplateTest"));
         auto& track = state.tracks[0];
         track.name = "Lead Guitar";
         track.audioFile = "Pista 7.wav";
@@ -1575,7 +1575,7 @@ juce::String runClipsSelfTest()
         track.settings.fader = 0.42f;
         track.settings.armed = true;
         track.clips.emplace_back (0.0, 2.0);
-        seis::TrackLayerInfo layer;
+        tr256::TrackLayerInfo layer;
         layer.index = 1;
         layer.file = "Pista 7 camada 1.wav";
         layer.offsetSeconds = 0.5;
@@ -1597,10 +1597,10 @@ juce::String runClipsSelfTest()
                      && std::abs (tpl.master.fader - 0.33f) < 1.0e-6f
                      && std::abs (tpl.reverb.time - 0.72f) < 1.0e-6f;
 
-        for (int t = 0; t < seis::numTracks; ++t)
+        for (int t = 0; t < tr256::numTracks; ++t)
         {
             const auto& tr = tpl.tracks[(size_t) t];
-            clean = clean && tr.audioFile == seis::ProjectState::defaultAudioFileName (t)
+            clean = clean && tr.audioFile == tr256::ProjectState::defaultAudioFileName (t)
                     && tr.durationSeconds == 0.0 && tr.clips.empty() && tr.layers.empty()
                     && ! tr.settings.armed && tr.hasClipsData;
         }
@@ -1614,7 +1614,7 @@ juce::String runClipsSelfTest()
                                && kept.settings.channelColour == 9
                                && std::abs (kept.settings.fader - 0.42f) < 1.0e-6f;
 
-        seis::ProjectState loaded;
+        tr256::ProjectState loaded;
         const bool roundTrip = loaded.fromJson (tpl.toJson())
                                && loaded.projectName == "Band Template"
                                && loaded.tracks[0].name == "Lead Guitar"
@@ -1634,16 +1634,16 @@ juce::String runClipsSelfTest()
 
     report << "\n[Grid persistence]\n";
     {
-        auto state = seis::ProjectState::defaultForFolder (juce::File ("SeisGridTest"));
+        auto state = tr256::ProjectState::defaultForFolder (juce::File ("TR-256GridTest"));
         const bool defaultOff = ! state.gridEnabled;
         state.gridEnabled = true;
 
-        seis::ProjectState loaded;
+        tr256::ProjectState loaded;
         const bool roundTrip = loaded.fromJson (state.toJson()) && loaded.gridEnabled;
 
         const juce::String legacyJson =
-            R"({"format":"SeisProject","schemaVersion":9,"name":"LegacyGrid","tracks":[]})";
-        seis::ProjectState legacy;
+            R"({"format":"TR256Project","schemaVersion":9,"name":"LegacyGrid","tracks":[]})";
+        tr256::ProjectState legacy;
         const bool legacyOff = legacy.fromJson (legacyJson) && ! legacy.gridEnabled;
 
         const auto tpl = state.asTemplate ("Grid Template");
@@ -1670,7 +1670,7 @@ juce::String runAmpSelfTest()
     constexpr int block = 256;
 
     juce::String report;
-    report << "Seis amp simulator self-test (sr=" << sr << ")\n";
+    report << "TR-256 amp simulator self-test (sr=" << sr << ")\n";
 
     bool allOk = true;
 
@@ -1697,7 +1697,7 @@ juce::String runAmpSelfTest()
         outL.assign ((size_t) total, 0.0f);
         outR.assign ((size_t) total, 0.0f);
 
-        seis::AmpSim amp;
+        tr256::AmpSim amp;
         amp.prepare (sr);
 
         for (int pos = 0; pos < total; pos += block)
@@ -1767,11 +1767,11 @@ juce::String runAmpSelfTest()
         return count > 0 ? (float) std::abs (sum / (double) count) : 0.0f;
     };
 
-    const seis::TrackSettings defaults;
+    const tr256::TrackSettings defaults;
 
     report << "\n[Models at default controls, 220 Hz sine, amp 0.25]\n";
 
-    for (int model = 0; model < seis::numAmpModels; ++model)
+    for (int model = 0; model < tr256::numAmpModels; ++model)
     {
         std::vector<float> l, r;
         render (model, defaults.ampCab, false,
@@ -1786,7 +1786,7 @@ juce::String runAmpSelfTest()
         const bool ok = allFinite (l) && allFinite (r) && rmsV > 0.015f
                         && peak < 3.0f && dc < 0.005f && lrDiff < 1.0e-7f;
 
-        check (juce::String (seis::AmpSim::modelName (model)) + " default",
+        check (juce::String (tr256::AmpSim::modelName (model)) + " default",
                ok,
                "rms=" + juce::String (rmsV, 4) + ", peak=" + juce::String (peak, 3)
                    + ", |DC|=" + juce::String (dc, 5)
@@ -1892,9 +1892,9 @@ juce::String runAmpSelfTest()
             mono[(size_t) i] = 0.5f * (inL[(size_t) i] + inR[(size_t) i]);
         }
 
-        seis::AmpSim direct;
+        tr256::AmpSim direct;
         direct.prepare (sr);
-        seis::AmpSim insert;
+        tr256::AmpSim insert;
         insert.prepare (sr);
 
         for (int pos = 0; pos < total; pos += block)
@@ -1920,7 +1920,7 @@ juce::String runAmpSelfTest()
     {
         const int total = (int) std::llround (1.15 * sr);
 
-        auto renderFx = [&] (seis::AmpPostFx& fx, const seis::AmpPostFxSettings& settings,
+        auto renderFx = [&] (tr256::AmpPostFx& fx, const tr256::AmpPostFxSettings& settings,
                              const std::vector<float>& inL, const std::vector<float>& inR,
                              std::vector<float>& outL, std::vector<float>& outR)
         {
@@ -1934,13 +1934,13 @@ juce::String runAmpSelfTest()
             }
         };
 
-        const auto baseFx = seis::ampPostFxSettingsFor (defaults);
+        const auto baseFx = tr256::ampPostFxSettingsFor (defaults);
 
         // AmpPostFx holds ~1 MB of fixed delay lines, so keep the DSP
         // instances on the heap in the self-test (the real app already does).
         auto makeFx = [&]
         {
-            auto fx = std::make_unique<seis::AmpPostFx>();
+            auto fx = std::make_unique<tr256::AmpPostFx>();
             fx->prepare (sr);
             return fx;
         };
@@ -1949,7 +1949,7 @@ juce::String runAmpSelfTest()
                                 bool delayOn, float delayTime, float delayFeedback, float delayTone,
                                 float delayMix)
         {
-            seis::AmpPostFxSettings st = baseFx;
+            tr256::AmpPostFxSettings st = baseFx;
             st.chorusOn = chorusOn;
             st.chorusRate = chorusRate;
             st.chorusDepth = chorusDepth;
@@ -2204,12 +2204,12 @@ juce::String runAmpSelfTest()
                        + juce::String (slowRPeak, 3));
 
             check ("delay sync time helper maps divisions/BPM",
-                   std::abs (seis::delaySyncTimeMsFor (3, 120.0f) - 250.0f) < 0.01f
-                       && std::abs (seis::delaySyncTimeMsFor (6, 120.0f) - 500.0f) < 0.01f
-                       && std::abs (seis::delaySyncTimeMsFor (3, 60.0f) - 500.0f) < 0.01f,
-                   "1/8@120=" + juce::String (seis::delaySyncTimeMsFor (3, 120.0f), 2)
-                       + ", 1/4@120=" + juce::String (seis::delaySyncTimeMsFor (6, 120.0f), 2)
-                       + ", 1/8@60=" + juce::String (seis::delaySyncTimeMsFor (3, 60.0f), 2));
+                   std::abs (tr256::delaySyncTimeMsFor (3, 120.0f) - 250.0f) < 0.01f
+                       && std::abs (tr256::delaySyncTimeMsFor (6, 120.0f) - 500.0f) < 0.01f
+                       && std::abs (tr256::delaySyncTimeMsFor (3, 60.0f) - 500.0f) < 0.01f,
+                   "1/8@120=" + juce::String (tr256::delaySyncTimeMsFor (3, 120.0f), 2)
+                       + ", 1/4@120=" + juce::String (tr256::delaySyncTimeMsFor (6, 120.0f), 2)
+                       + ", 1/8@60=" + juce::String (tr256::delaySyncTimeMsFor (3, 60.0f), 2));
         }
 
         {
@@ -2315,7 +2315,7 @@ void applyNativeTitleBarTheme (juce::ComponentPeer* peer, bool dark)
 /** Brings the freshly created main window to the foreground even when the
     process was started by a background shell/launcher: JUCE shows top-level
     windows with SW_SHOWNA and only calls BringWindowToTop, which honours the
-    Windows foreground lock and can leave Seis behind the current window.
+    Windows foreground lock and can leave TR-256 behind the current window.
     Attaching to the foreground thread's input queue lets SetForegroundWindow
     and SetFocus activate the new window once on startup. */
 void forceWindowToForeground (HWND hwnd)
@@ -2355,12 +2355,12 @@ class MainWindow final : public juce::DocumentWindow
 public:
     explicit MainWindow (const juce::String& title,
                          const juce::File& startupProjectFolder = juce::File())
-        : juce::DocumentWindow (title, seis::theme::colours::windowBackground,
+        : juce::DocumentWindow (title, tr256::theme::colours::windowBackground,
                                 juce::DocumentWindow::allButtons)
     {
         setUsingNativeTitleBar (true);
 
-        auto* content = new seis::MainComponent (seis::MainComponent::Mode::live, startupProjectFolder);
+        auto* content = new tr256::MainComponent (tr256::MainComponent::Mode::live, startupProjectFolder);
         setContentOwned (content, true);
         content->onContentAspectChanged = [this] { updateWindowForContentAspect(); };
 
@@ -2386,8 +2386,8 @@ public:
         // Logical canvas: 1820 x 1080 (the full Blender 3D background image;
         // its baked header bar carries the command toolbar). Opens at scale 0.8
         // (1456 x 864 content).
-        constexpr double canvasW = (double) seis::MainComponent::canvasWidth;
-        constexpr double canvasH = (double) seis::MainComponent::canvasHeight;
+        constexpr double canvasW = (double) tr256::MainComponent::canvasWidth;
+        constexpr double canvasH = (double) tr256::MainComponent::canvasHeight;
         double scale = 0.8;
 
         if (auto* display = juce::Desktop::getInstance().getDisplays().getPrimaryDisplay())
@@ -2472,7 +2472,7 @@ private:
     {
        #if JUCE_WINDOWS
         if (auto* peer = getPeer())
-            applyNativeTitleBarTheme (peer, seis::skin3d::isDark());
+            applyNativeTitleBarTheme (peer, tr256::skin3d::isDark());
        #endif
     }
 
@@ -2493,7 +2493,7 @@ private:
 
     void updateConstrainerAspect()
     {
-        auto* content = dynamic_cast<seis::MainComponent*> (getContentComponent());
+        auto* content = dynamic_cast<tr256::MainComponent*> (getContentComponent());
         auto* boundsConstrainer = getConstrainer();
 
         if (content == nullptr || boundsConstrainer == nullptr)
@@ -2516,7 +2516,7 @@ private:
         area (instead of only extending to the right of the main console). */
     void updateWindowForContentAspect()
     {
-        auto* content = dynamic_cast<seis::MainComponent*> (getContentComponent());
+        auto* content = dynamic_cast<tr256::MainComponent*> (getContentComponent());
 
         if (content == nullptr)
             return;
@@ -2570,11 +2570,11 @@ private:
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (MainWindow)
 };
 
-class SeisApplication final : public juce::JUCEApplication
+class TR256Application final : public juce::JUCEApplication
 {
 public:
-    const juce::String getApplicationName() override { return seis::app::name; }
-    const juce::String getApplicationVersion() override { return seis::app::version; }
+    const juce::String getApplicationName() override { return tr256::app::name; }
+    const juce::String getApplicationVersion() override { return tr256::app::version; }
     // Single-instance by default; --allow-multiple lets automated tests and
     // offline selftests run beside a user instance without stealing its lock.
     bool moreThanOneInstanceAllowed() override
@@ -2671,9 +2671,9 @@ public:
         // Live startup: restore the last skin chosen in SETTINGS
         // unless an explicit --skin argument overrides it for this session.
         if (! skinFromCommandLine)
-            seis::skin3d::setActiveSkin (seis::skin3d::readPersistedSkin());
+            tr256::skin3d::setActiveSkin (tr256::skin3d::readPersistedSkin());
 
-        mainWindow = std::make_unique<MainWindow> ("Seis - 12-track tape recorder", startupProjectFolder);
+        mainWindow = std::make_unique<MainWindow> ("TR-256 - 12-track tape recorder", startupProjectFolder);
     }
 
     void shutdown() override
@@ -2692,7 +2692,7 @@ private:
     static void renderPreview (const juce::StringArray& arguments, int flagIndex)
     {
         // Load the active skin's optional colors.json for the offline preview.
-        seis::skin3d::setActiveSkin (seis::skin3d::activeSkin());
+        tr256::skin3d::setActiveSkin (tr256::skin3d::activeSkin());
 
         auto destination = juce::File::getCurrentWorkingDirectory().getChildFile ("preview.png");
 
@@ -2700,8 +2700,8 @@ private:
             destination = juce::File::getCurrentWorkingDirectory()
                               .getChildFile (arguments[flagIndex + 1]);
 
-        int width = seis::MainComponent::canvasWidth;
-        int height = seis::MainComponent::canvasHeight;
+        int width = tr256::MainComponent::canvasWidth;
+        int height = tr256::MainComponent::canvasHeight;
 
         if (flagIndex + 3 < arguments.size())
         {
@@ -2715,7 +2715,7 @@ private:
             }
         }
 
-        seis::MainComponent component (seis::MainComponent::Mode::preview);
+        tr256::MainComponent component (tr256::MainComponent::Mode::preview);
         component.setSize (width, height);
         component.preparePreviewSnapshot();
 
@@ -2737,4 +2737,4 @@ private:
 
 } // namespace
 
-START_JUCE_APPLICATION (SeisApplication)
+START_JUCE_APPLICATION (TR256Application)

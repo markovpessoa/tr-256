@@ -8,7 +8,7 @@
 #include "Audio/Parameters.h"
 #include "Widgets.h"
 
-namespace seis
+namespace tr256
 {
 
 class ChannelColourBadge;
@@ -80,4 +80,4 @@ private:
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (TrackStrip)
 };
 
-} // namespace seis
+} // namespace tr256

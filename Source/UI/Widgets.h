@@ -8,7 +8,7 @@
 #include "Skin3D.h"
 #include "Theme.h"
 
-namespace seis
+namespace tr256
 {
 
 /** Maps a linear peak to the 0..1 LED meter scale (-48 dB .. +3 dB). */
@@ -447,4 +447,4 @@ private:
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (InputBadge)
 };
 
-} // namespace seis
+} // namespace tr256

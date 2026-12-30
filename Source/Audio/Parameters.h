@@ -5,7 +5,7 @@
 
 #include "MixSettings.h"
 
-namespace seis
+namespace tr256
 {
 
 /**
@@ -223,4 +223,4 @@ struct Parameters
     }
 };
 
-} // namespace seis
+} // namespace tr256

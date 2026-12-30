@@ -8,7 +8,7 @@
 #include "Audio/Tuner.h"
 #include "Skin3D.h"
 
-namespace seis
+namespace tr256
 {
 
 namespace
@@ -857,7 +857,7 @@ void AmpPanel::paint (juce::Graphics& g)
     g.fillRoundedRectangle (badge, 5.0f);
     g.setColour (gold.withAlpha (0.70f));
     g.drawRoundedRectangle (badge, 5.0f, 1.2f);
-    theme::drawText (g, "SEIS",
+    theme::drawText (g, "TR-256",
                      { badge.getX(), badge.getY() - 1.0f, badge.getWidth(), badge.getHeight() },
                      juce::Justification::centred,
                      theme::font (theme::Weight::semibold, 18.0f, 0.22f),
@@ -922,4 +922,4 @@ void AmpPanel::paint (juce::Graphics& g)
                      cream.withAlpha (0.50f));
 }
 
-} // namespace seis
+} // namespace tr256

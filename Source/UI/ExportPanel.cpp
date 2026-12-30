@@ -4,7 +4,7 @@
 
 #include "Skin3D.h"
 
-namespace seis
+namespace tr256
 {
 
 namespace
@@ -390,4 +390,4 @@ void ExportPanel::paint (juce::Graphics& g)
                      cream.withAlpha (0.50f));
 }
 
-} // namespace seis
+} // namespace tr256

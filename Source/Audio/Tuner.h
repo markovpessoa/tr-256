@@ -2,7 +2,7 @@
 
 #include <juce_core/juce_core.h>
 
-namespace seis
+namespace tr256
 {
 
 /** One chromatic-tuner analysis result from a block of mono input. */
@@ -35,4 +35,4 @@ public:
     static juce::String noteName (int midiNote);
 };
 
-} // namespace seis
+} // namespace tr256

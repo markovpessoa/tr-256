@@ -7,7 +7,7 @@
 
 #include "Skin3D.h"
 
-namespace seis
+namespace tr256
 {
 
 namespace
@@ -820,4 +820,4 @@ void TrackStrip::paint (juce::Graphics& g)
     juce::ignoreUnused (g);
 }
 
-} // namespace seis
+} // namespace tr256

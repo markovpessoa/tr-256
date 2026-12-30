@@ -4,7 +4,7 @@
 #include <cmath>
 #include <limits>
 
-namespace seis::clipedit
+namespace tr256::clipedit
 {
 
 namespace
@@ -326,4 +326,4 @@ void sortClips (std::vector<TrackClip>& clips)
     std::sort (clips.begin(), clips.end(), clipLess);
 }
 
-} // namespace seis::clipedit
+} // namespace tr256::clipedit

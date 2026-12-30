@@ -18,7 +18,7 @@
 #include "Transport.h"
 #include "VirtualPiano.h"
 
-namespace seis
+namespace tr256
 {
 
 /**
@@ -558,4 +558,4 @@ private:
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (AudioEngine)
 };
 
-} // namespace seis
+} // namespace tr256

@@ -2,7 +2,7 @@
 
 #include <array>
 
-namespace seis
+namespace tr256
 {
 
 /** Normalised post-amp FX controls (per channel, all 0..1 + enable flags). */
@@ -110,4 +110,4 @@ private:
     bool paramsPrimed { false };
 };
 
-} // namespace seis
+} // namespace tr256

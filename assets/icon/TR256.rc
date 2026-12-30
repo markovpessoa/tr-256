@@ -1,0 +1,2 @@
+#define IDI_TR256_ICON 1
+IDI_TR256_ICON ICON "tr256.ico"

@@ -9,7 +9,7 @@
 #include "AmpSim.h"
 #include "AudioEngine.h"
 
-namespace seis
+namespace tr256
 {
 
 namespace
@@ -18,7 +18,7 @@ namespace
 }
 
 MixdownExporter::MixdownExporter()
-    : juce::Thread ("Seis mixdown export")
+    : juce::Thread ("TR-256 mixdown export")
 {
 }
 
@@ -254,7 +254,7 @@ void MixdownExporter::run()
 // ---------------------------------------------------------------------------
 
 StemExporter::StemExporter()
-    : juce::Thread ("Seis stem export")
+    : juce::Thread ("TR-256 stem export")
 {
 }
 
@@ -480,4 +480,4 @@ void StemExporter::run()
     finish ({ true, {}, outputs });
 }
 
-} // namespace seis
+} // namespace tr256

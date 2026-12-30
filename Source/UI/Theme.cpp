@@ -1,8 +1,8 @@
 #include "Theme.h"
 
-#include <SeisData.h>
+#include <TR256Data.h>
 
-namespace seis::theme
+namespace tr256::theme
 {
 
 namespace
@@ -10,11 +10,11 @@ namespace
     juce::Typeface::Ptr typefaceFor (Weight weight)
     {
         static const juce::Typeface::Ptr regular = juce::Typeface::createSystemTypefaceFor (
-            seis::assets::RubikRegular_ttf, (size_t) seis::assets::RubikRegular_ttfSize);
+            tr256::assets::RubikRegular_ttf, (size_t) tr256::assets::RubikRegular_ttfSize);
         static const juce::Typeface::Ptr medium = juce::Typeface::createSystemTypefaceFor (
-            seis::assets::RubikMedium_ttf, (size_t) seis::assets::RubikMedium_ttfSize);
+            tr256::assets::RubikMedium_ttf, (size_t) tr256::assets::RubikMedium_ttfSize);
         static const juce::Typeface::Ptr semibold = juce::Typeface::createSystemTypefaceFor (
-            seis::assets::RubikSemiBold_ttf, (size_t) seis::assets::RubikSemiBold_ttfSize);
+            tr256::assets::RubikSemiBold_ttf, (size_t) tr256::assets::RubikSemiBold_ttfSize);
 
         switch (weight)
         {
@@ -229,7 +229,7 @@ juce::Font font (Weight weight, float height, float tracking)
 juce::Font displayFont (float height)
 {
     static const juce::Typeface::Ptr digital = juce::Typeface::createSystemTypefaceFor (
-        seis::assets::DigitalDisplay_ttf, (size_t) seis::assets::DigitalDisplay_ttfSize);
+        tr256::assets::DigitalDisplay_ttf, (size_t) tr256::assets::DigitalDisplay_ttfSize);
 
     return juce::Font (juce::FontOptions (digital).withHeight (height));
 }
@@ -273,4 +273,4 @@ void drawSectionTitle (juce::Graphics& g, juce::Rectangle<float> area,
               juce::Justification::centredLeft, f, colours::mute);
 }
 
-} // namespace seis::theme
+} // namespace tr256::theme

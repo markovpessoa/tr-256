@@ -8,7 +8,7 @@
 #include "Theme.h"
 #include "Widgets.h"
 
-namespace seis
+namespace tr256
 {
 
 /**
@@ -87,4 +87,4 @@ private:
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (ExportPanel)
 };
 
-} // namespace seis
+} // namespace tr256

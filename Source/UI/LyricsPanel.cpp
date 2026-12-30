@@ -2,7 +2,7 @@
 
 #include "Skin3D.h"
 
-namespace seis
+namespace tr256
 {
 
 namespace
@@ -144,4 +144,4 @@ void LyricsPanel::paint (juce::Graphics& g)
                      cream.withAlpha (0.58f));
 }
 
-} // namespace seis
+} // namespace tr256

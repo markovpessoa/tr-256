@@ -3,7 +3,7 @@
 #include <algorithm>
 #include <cmath>
 
-namespace seis
+namespace tr256
 {
 
 namespace
@@ -262,4 +262,4 @@ void AmpSim::processStereoSum (int modelIndex,
              monoScratch, outL, outR, numSamples);
 }
 
-} // namespace seis
+} // namespace tr256

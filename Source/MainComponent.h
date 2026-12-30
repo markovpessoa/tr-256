@@ -15,7 +15,7 @@
 #include "UI/ReverbPanel.h"
 #include "UI/Skin3D.h"
 
-namespace seis
+namespace tr256
 {
 
 class Stage;
@@ -147,7 +147,7 @@ private:
     juce::File monitorOutPreferenceFile() const;
     float readMonitorOutPreference() const;
     void persistMonitorOutPreference (float value);
-    static bool isSeisProjectFolder (const juce::File& folder);
+    static bool isTR256ProjectFolder (const juce::File& folder);
     std::vector<juce::File> scanLibraryProjects() const;
     void loadProject (const juce::File& folder, bool isInitial);
     void saveProjectNow();
@@ -242,7 +242,7 @@ private:
 
     Parameters parameters;
     AudioEngine engine;
-    SeisLookAndFeel lookAndFeel;
+    TR256LookAndFeel lookAndFeel;
     std::unique_ptr<Stage> stage;
     std::unique_ptr<juce::MouseListener> mainAreaFocusMouseListener;
     std::unique_ptr<juce::TooltipWindow> tooltipWindow;
@@ -337,4 +337,4 @@ private:
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (MainComponent)
 };
 
-} // namespace seis
+} // namespace tr256

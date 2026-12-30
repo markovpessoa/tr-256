@@ -7,7 +7,7 @@
 
 #include "MixSettings.h"
 
-namespace seis
+namespace tr256
 {
 
 /**
@@ -134,4 +134,4 @@ private:
     JUCE_DECLARE_NON_COPYABLE (MixProcessor)
 };
 
-} // namespace seis
+} // namespace tr256

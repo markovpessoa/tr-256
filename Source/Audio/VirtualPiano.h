@@ -2,7 +2,7 @@
 
 #include <juce_audio_basics/juce_audio_basics.h>
 
-namespace seis
+namespace tr256
 {
 
 /**
@@ -45,4 +45,4 @@ private:
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (VirtualPiano)
 };
 
-} // namespace seis
+} // namespace tr256

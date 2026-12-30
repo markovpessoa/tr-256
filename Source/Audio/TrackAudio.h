@@ -6,7 +6,7 @@
 
 #include <juce_audio_formats/juce_audio_formats.h>
 
-namespace seis
+namespace tr256
 {
 
 /**
@@ -131,4 +131,4 @@ private:
     JUCE_DECLARE_NON_COPYABLE (TrackAudio)
 };
 
-} // namespace seis
+} // namespace tr256

@@ -5,7 +5,7 @@
 #include "Audio/Parameters.h"
 #include "Widgets.h"
 
-namespace seis
+namespace tr256
 {
 
 /** Master strip: global 3-band EQ, compressor (Threshold/makeup), tape
@@ -54,4 +54,4 @@ private:
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (MasterStrip)
 };
 
-} // namespace seis
+} // namespace tr256

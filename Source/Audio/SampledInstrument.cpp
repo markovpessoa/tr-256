@@ -7,7 +7,7 @@
 
 #include <juce_audio_formats/juce_audio_formats.h>
 
-namespace seis
+namespace tr256
 {
 
 namespace
@@ -375,7 +375,7 @@ bool SampledInstrument::loadFromPackedMemory (const void* data, size_t size)
 
     const auto* bytes = static_cast<const juce::uint8*> (data);
 
-    if (std::memcmp (bytes, "SEISPK01", 8) != 0)
+    if (std::memcmp (bytes, "TR256PK1", 8) != 0)
         return false;
 
     auto rd32 = [bytes] (size_t offset) noexcept -> juce::uint32
@@ -541,4 +541,4 @@ void SampledInstrument::renderNextBlock (juce::AudioBuffer<float>& output,
     synth.renderNextBlock (output, midi, 0, n);
 }
 
-} // namespace seis
+} // namespace tr256

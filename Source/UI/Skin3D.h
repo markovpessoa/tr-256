@@ -2,7 +2,7 @@
 
 #include <juce_gui_basics/juce_gui_basics.h>
 
-namespace seis::skin3d
+namespace tr256::skin3d
 {
 
 /** Faceplate skins. Analog_01 is the only active skin while the Light theme
@@ -42,7 +42,7 @@ juce::Image knobFrame (KnobSeries series, float normalizedValue);
     legacy Bounds mapping. */
 juce::Rectangle<int> analog01KnobSpriteBounds (KnobSeries series, int channel);
 
-/** Skin preference file (app data folder / Seis / skin.txt). While Light is
+/** Skin preference file (app data folder / TR-256 / skin.txt). While Light is
     retired, readPersistedSkin always returns Analog_01 and persistSkin writes
     "Analog_01". */
 juce::File skinPreferenceFile();
@@ -549,4 +549,4 @@ juce::Image tapeFrame (int frameNumber);
     calibration (anchors 3/6/10/14/20 dB -> 1..5 LEDs; frames 1..30). */
 juce::Image compMeterFrame (float reductionDb);
 
-} // namespace seis::skin3d
+} // namespace tr256::skin3d

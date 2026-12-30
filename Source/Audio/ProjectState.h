@@ -8,7 +8,7 @@
 #include "Clip.h"
 #include "MixSettings.h"
 
-namespace seis
+namespace tr256
 {
 
 /** Per-track data stored in the project file. */
@@ -112,4 +112,4 @@ struct ProjectState
     static juce::File previousProjectBackupFor (const juce::File& projectFile);
 };
 
-} // namespace seis
+} // namespace tr256

@@ -1,6 +1,6 @@
 #pragma once
 
-namespace seis
+namespace tr256
 {
 
 /**
@@ -105,4 +105,4 @@ private:
     float dcY1 { 0.0f };
 };
 
-} // namespace seis
+} // namespace tr256

@@ -7,7 +7,7 @@
 #include "Theme.h"
 #include "Widgets.h"
 
-namespace seis
+namespace tr256
 {
 
 /** Right-side panel attached next to the 1820x1080 console, using the skin's
@@ -43,4 +43,4 @@ private:
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (LyricsPanel)
 };
 
-} // namespace seis
+} // namespace tr256

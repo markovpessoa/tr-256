@@ -8,7 +8,7 @@
 #include "../Audio/Clip.h"
 #include "Widgets.h"
 
-namespace seis
+namespace tr256
 {
 
 /** Compact vertical-zoom dial shown beside the waveform GRID button. It is
@@ -328,4 +328,4 @@ private:
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (WaveformPanel)
 };
 
-} // namespace seis
+} // namespace tr256

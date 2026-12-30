@@ -1,6 +1,6 @@
 #include "Metronome.h"
 
-namespace seis
+namespace tr256
 {
 
 namespace
@@ -135,4 +135,4 @@ void Metronome::process (float* left, float* right, int numSamples,
     renderVoice (left, right, cursor, numSamples);
 }
 
-} // namespace seis
+} // namespace tr256

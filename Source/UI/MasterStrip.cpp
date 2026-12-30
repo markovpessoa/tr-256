@@ -4,7 +4,7 @@
 
 #include "Skin3D.h"
 
-namespace seis
+namespace tr256
 {
 
 namespace
@@ -329,4 +329,4 @@ void MasterStrip::paint (juce::Graphics&)
     // Fully baked by the 3D faceplate; child overlays draw the live parts.
 }
 
-} // namespace seis
+} // namespace tr256

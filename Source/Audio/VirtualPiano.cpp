@@ -2,7 +2,7 @@
 
 #include <cmath>
 
-namespace seis
+namespace tr256
 {
 
 namespace
@@ -220,4 +220,4 @@ void VirtualPiano::renderNextBlock (juce::AudioBuffer<float>& output,
     synth.renderNextBlock (output, midi, 0, n);
 }
 
-} // namespace seis
+} // namespace tr256

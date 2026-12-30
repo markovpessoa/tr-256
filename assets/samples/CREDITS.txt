@@ -1,4 +1,4 @@
-Seis embedded sampled instruments
+TR-256 embedded sampled instruments
 =================================
 
 assets/samples/piano.pack is a compact derivative of the Salamander Grand
@@ -14,7 +14,7 @@ and modified/assembled in FLAC format by Roberto for the FreePats project.
             16, remapped to cover velocities 1..127); samples were mixed to
             mono, converted to 16-bit FLAC at 48 kHz, trimmed at about -55 dB
             relative to the peak with a cap of 6 s and a 0.20 s fade-out, and
-            packed into the SEISPK01 binary pack with zone tables. Release
+            packed into the TR256PK1 binary pack with zone tables. Release
             noises, harmonic resonance samples and pedal noises were not
             included. This attribution must be kept with redistributions of
             the pack/executable.
@@ -28,7 +28,7 @@ assets/samples/bass.pack is a compact derivative of the Finger Bass YR
   License: CC0 1.0 Universal (public domain dedication)
            https://creativecommons.org/publicdomain/zero/1.0/
   Changes: 12 single-layer note samples mixed to mono, converted to 16-bit
-           FLAC at 32 kHz and packed into SEISPK01 with zone tables.
+           FLAC at 32 kHz and packed into TR256PK1 with zone tables.
 
 assets/samples/kick.pack, snare.pack, hihat.pack, toms.pack and cymbals.pack
 are built from the 46 WAV files in the workspace drum folder
@@ -43,7 +43,7 @@ are built from the 46 WAV files in the workspace drum folder
   Changes: each source WAV was mixed to mono, gain-normalised per kit piece to
            a target peak (retaining the relative v1..vN dynamics), converted
            to 16-bit mono 44.1 kHz FLAC without trimming and packed into five
-           SEISPK01 packs with zone tables. Mapping to the General MIDI
+           TR256PK1 packs with zone tables. Mapping to the General MIDI
            percussion map: kick 35/36 = Kick_v1..v5; snare 37 = CrossStick,
            38 = SnareChost_v1..v2 (low velocities) + Snare_v1..v5,
            40 = SnareOpen_v1..v5; hi-hat 42 = HHC, 44 = HHF, 46 = HHO;

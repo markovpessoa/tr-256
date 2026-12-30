@@ -5,7 +5,7 @@
 
 #include "AmpPostFx.h"
 
-namespace seis
+namespace tr256
 {
 
 inline constexpr int numTracks = 12;
@@ -362,4 +362,4 @@ inline float reverbRoomSizeForTime (float u) noexcept
     return clamp01 (u);
 }
 
-} // namespace seis
+} // namespace tr256

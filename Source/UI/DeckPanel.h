@@ -8,7 +8,7 @@
 #include "Audio/Transport.h"
 #include "Widgets.h"
 
-namespace seis
+namespace tr256
 {
 
 enum class TransportAction { rew, stop, play, pause, ff, rec };
@@ -153,4 +153,4 @@ private:
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (DeckPanel)
 };
 
-} // namespace seis
+} // namespace tr256

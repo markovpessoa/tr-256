@@ -8,13 +8,13 @@
 #include "Theme.h"
 #include "Widgets.h"
 
-namespace seis
+namespace tr256
 {
 
 /**
     Right-side project-library panel attached next to the 1820x1080 console
     (same 441x1080 slot and skin artwork as the lyrics drawer): shows the
-    chosen library folder, lets the user change it, lists the Seis projects
+    chosen library folder, lets the user change it, lists the TR-256 projects
     inside it (click to open / switch) and creates a new project folder with
     the NEW PROJECT button. Toggled from the PROJECT toolbar button; mutually
     exclusive with the lyrics panel.
@@ -96,4 +96,4 @@ private:
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (ProjectsPanel)
 };
 
-} // namespace seis
+} // namespace tr256

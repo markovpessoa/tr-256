@@ -4,7 +4,7 @@
 
 #include "Theme.h"
 
-namespace seis
+namespace tr256
 {
 
 namespace
@@ -27,12 +27,12 @@ namespace
     }
 }
 
-SeisLookAndFeel::SeisLookAndFeel()
+TR256LookAndFeel::TR256LookAndFeel()
 {
     refreshThemeColours();
 }
 
-void SeisLookAndFeel::refreshThemeColours()
+void TR256LookAndFeel::refreshThemeColours()
 {
     namespace c = theme::colours;
 
@@ -88,17 +88,17 @@ void SeisLookAndFeel::refreshThemeColours()
     setColour (juce::Slider::rotarySliderOutlineColourId, c::stroke);
 }
 
-juce::Font SeisLookAndFeel::getPopupMenuFont()
+juce::Font TR256LookAndFeel::getPopupMenuFont()
 {
     return theme::font (theme::Weight::medium, 11.0f, 0.03f);
 }
 
-int SeisLookAndFeel::getPopupMenuBorderSize()
+int TR256LookAndFeel::getPopupMenuBorderSize()
 {
     return menuBorderSize;
 }
 
-void SeisLookAndFeel::drawPopupMenuBackground (juce::Graphics& g, int width, int height)
+void TR256LookAndFeel::drawPopupMenuBackground (juce::Graphics& g, int width, int height)
 {
     // The popup window is opaque on Windows, so the rounded card sits on the
     // window background colour (the unpainted corners blend into the app).
@@ -111,7 +111,7 @@ void SeisLookAndFeel::drawPopupMenuBackground (juce::Graphics& g, int width, int
     g.drawRoundedRectangle (area, 6.0f, 1.0f);
 }
 
-void SeisLookAndFeel::drawCallOutBoxBackground (juce::CallOutBox& box,
+void TR256LookAndFeel::drawCallOutBoxBackground (juce::CallOutBox& box,
                                                 juce::Graphics& g,
                                                 const juce::Path& path,
                                                 juce::Image& cachedImage)
@@ -134,7 +134,7 @@ void SeisLookAndFeel::drawCallOutBoxBackground (juce::CallOutBox& box,
                                               juce::PathStrokeType::rounded));
 }
 
-void SeisLookAndFeel::drawPopupMenuItem (juce::Graphics& g,
+void TR256LookAndFeel::drawPopupMenuItem (juce::Graphics& g,
                                          const juce::Rectangle<int>& area,
                                          bool isSeparator,
                                          bool isActive,
@@ -188,7 +188,7 @@ void SeisLookAndFeel::drawPopupMenuItem (juce::Graphics& g,
                      getPopupMenuFont(), baseText.withMultipliedAlpha (fade));
 }
 
-void SeisLookAndFeel::drawPopupMenuSectionHeader (juce::Graphics& g,
+void TR256LookAndFeel::drawPopupMenuSectionHeader (juce::Graphics& g,
                                                   const juce::Rectangle<int>& area,
                                                   const juce::String& sectionName)
 {
@@ -203,7 +203,7 @@ void SeisLookAndFeel::drawPopupMenuSectionHeader (juce::Graphics& g,
                      juce::Justification::centredLeft, menuSectionFont(), theme::colours::mute);
 }
 
-void SeisLookAndFeel::getIdealPopupMenuItemSize (const juce::String& text,
+void TR256LookAndFeel::getIdealPopupMenuItemSize (const juce::String& text,
                                                  bool isSeparator,
                                                  int standardMenuItemHeight,
                                                  int& idealWidth,
@@ -222,7 +222,7 @@ void SeisLookAndFeel::getIdealPopupMenuItemSize (const juce::String& text,
                  + menuTextLeft + menuTextRight + 4;
 }
 
-void SeisLookAndFeel::getIdealPopupMenuSectionHeaderSizeWithOptions (const juce::String& text,
+void TR256LookAndFeel::getIdealPopupMenuSectionHeaderSizeWithOptions (const juce::String& text,
                                                                      int standardMenuItemHeight,
                                                                      int& idealWidth,
                                                                      int& idealHeight,
@@ -235,4 +235,4 @@ void SeisLookAndFeel::getIdealPopupMenuSectionHeaderSizeWithOptions (const juce:
                  + menuTextLeft + 10;
 }
 
-} // namespace seis
+} // namespace tr256

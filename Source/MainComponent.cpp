@@ -30,7 +30,7 @@
  #include <windows.h>
 #endif
 
-namespace seis
+namespace tr256
 {
 
 namespace
@@ -2614,7 +2614,7 @@ bool MainComponent::writePersistedHistory (juce::String& error)
 
     juce::var rootVar (new juce::DynamicObject());
     auto* root = rootVar.getDynamicObject();
-    root->setProperty ("format", "SeisUndoHistory");
+    root->setProperty ("format", "TR256UndoHistory");
     root->setProperty ("schemaVersion", historyStoreSchemaVersion);
     root->setProperty ("current", entryToVar (historyCurrentState));
 
@@ -2721,7 +2721,7 @@ void MainComponent::loadHistoryFromProjectStore()
         const auto* root = parsed.getDynamicObject();
 
         if (root != nullptr
-            && root->getProperty ("format").toString() == "SeisUndoHistory"
+            && root->getProperty ("format").toString() == "TR256UndoHistory"
             && (int) readJsonNumber (*root, "schemaVersion", 0) == historyStoreSchemaVersion)
         {
             auto parseEntry = [this] (const juce::var& value, HistoryEntry& out) -> bool
@@ -3879,7 +3879,7 @@ void MainComponent::saveProjectNow()
 // Commands
 // ---------------------------------------------------------------------------
 
-bool MainComponent::isSeisProjectFolder (const juce::File& folder)
+bool MainComponent::isTR256ProjectFolder (const juce::File& folder)
 {
     if (! folder.isDirectory())
         return false;
@@ -3915,7 +3915,7 @@ std::vector<juce::File> MainComponent::scanLibraryProjects() const
         if (folder == libraryRootFolder)
             continue;
 
-        if (isSeisProjectFolder (folder))
+        if (isTR256ProjectFolder (folder))
             result.push_back (folder);
     }
 
@@ -4760,7 +4760,7 @@ void MainComponent::renameProjectRequested (const juce::File& requestedFolder)
                              && folder.getParentDirectory().getFullPathName()
                                     .equalsIgnoreCase (libraryRootFolder.getFullPathName());
 
-    if (! folder.isDirectory() || ! directChild || ! isSeisProjectFolder (folder))
+    if (! folder.isDirectory() || ! directChild || ! isTR256ProjectFolder (folder))
     {
         refreshProjectsPanel();
         stage->projectsPanel.setStatus ("Project folder not found", theme::colours::coral);
@@ -4832,7 +4832,7 @@ bool MainComponent::renameProjectTo (const juce::File& requestedFolder, const ju
                              && folder.getParentDirectory().getFullPathName()
                                     .equalsIgnoreCase (libraryRootFolder.getFullPathName());
 
-    if (! folder.isDirectory() || ! directChild || ! isSeisProjectFolder (folder))
+    if (! folder.isDirectory() || ! directChild || ! isTR256ProjectFolder (folder))
     {
         refreshProjectsPanel();
         stage->projectsPanel.setStatus ("Project folder not found", theme::colours::coral);
@@ -5005,7 +5005,7 @@ void MainComponent::deleteProjectRequested (const juce::File& requestedFolder)
                              && folder.getParentDirectory().getFullPathName()
                                     .equalsIgnoreCase (libraryRootFolder.getFullPathName());
 
-    if (! folder.isDirectory() || ! directChild || ! isSeisProjectFolder (folder))
+    if (! folder.isDirectory() || ! directChild || ! isTR256ProjectFolder (folder))
     {
         refreshProjectsPanel();
         stage->projectsPanel.setStatus ("Project folder not found", theme::colours::coral);
@@ -6068,4 +6068,4 @@ void MainComponent::runUiFrame (double nowMs)
         saveProjectNow();
 }
 
-} // namespace seis
+} // namespace tr256

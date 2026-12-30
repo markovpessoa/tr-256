@@ -2,7 +2,7 @@
 
 #include <juce_gui_basics/juce_gui_basics.h>
 
-namespace seis
+namespace tr256
 {
 
 /** Converts a UTF-8 literal to juce::String (accented Portuguese labels). */
@@ -106,4 +106,4 @@ void drawSectionTitle (juce::Graphics& g, juce::Rectangle<float> area,
                        const juce::String& title, juce::Colour dotColour);
 
 } // namespace theme
-} // namespace seis
+} // namespace tr256

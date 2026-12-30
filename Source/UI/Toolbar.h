@@ -7,7 +7,7 @@
 #include "Theme.h"
 #include "Widgets.h"
 
-namespace seis
+namespace tr256
 {
 
 /** Small pill button used in the top toolbar. Text buttons show an uppercase
@@ -175,4 +175,4 @@ private:
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (Toolbar)
 };
 
-} // namespace seis
+} // namespace tr256

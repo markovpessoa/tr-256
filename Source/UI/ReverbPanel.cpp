@@ -4,7 +4,7 @@
 
 #include "Skin3D.h"
 
-namespace seis
+namespace tr256
 {
 
 namespace
@@ -138,4 +138,4 @@ void ReverbPanel::resized()
     titleArea = {};
 }
 
-} // namespace seis
+} // namespace tr256

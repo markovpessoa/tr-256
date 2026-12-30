@@ -4,7 +4,7 @@
 
 #include <juce_core/juce_core.h>
 
-namespace seis
+namespace tr256
 {
 
 inline constexpr float clipGainMinDb = -24.0f;
@@ -84,4 +84,4 @@ struct TrackLayerInfo
     double offsetSeconds { 0.0 };
 };
 
-} // namespace seis
+} // namespace tr256

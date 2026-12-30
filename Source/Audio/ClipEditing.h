@@ -4,7 +4,7 @@
 
 #include "Clip.h"
 
-namespace seis::clipedit
+namespace tr256::clipedit
 {
 
 inline constexpr double minClipSeconds = 0.02;
@@ -51,4 +51,4 @@ void splitClipsAtTime (std::vector<TrackClip>& clips, double seconds);
 /** Sorts clips by layer then start time (same order used by projects). */
 void sortClips (std::vector<TrackClip>& clips);
 
-} // namespace seis::clipedit
+} // namespace tr256::clipedit

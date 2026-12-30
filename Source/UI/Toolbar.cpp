@@ -4,7 +4,7 @@
 
 #include "Skin3D.h"
 
-namespace seis
+namespace tr256
 {
 
 namespace
@@ -1028,4 +1028,4 @@ void Toolbar::paint (juce::Graphics& g)
     }
 }
 
-} // namespace seis
+} // namespace tr256

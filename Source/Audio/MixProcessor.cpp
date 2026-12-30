@@ -2,7 +2,7 @@
 
 #include <cmath>
 
-namespace seis
+namespace tr256
 {
 
 namespace
@@ -604,4 +604,4 @@ void MixProcessor::processBlock (const MixSnapshot& snapshot,
     snapNext = false;
 }
 
-} // namespace seis
+} // namespace tr256

@@ -1,8 +1,8 @@
 cmake_minimum_required(VERSION 3.22)
 
-project(Seis
+project(TR256
     VERSION 0.1.0
-    DESCRIPTION "Seis - gravador de fita multipista de 6 pistas"
+    DESCRIPTION "TR-256 - gravador de fita multipista de 12 canais"
     LANGUAGES C CXX)
 
 if(WIN32)
@@ -28,17 +28,17 @@ endif()
 
 add_subdirectory("${JUCE_DIR}" "${CMAKE_BINARY_DIR}/JUCE" EXCLUDE_FROM_ALL)
 
-juce_add_gui_app(Seis
-    PRODUCT_NAME "Seis"
+juce_add_gui_app(TR256
+    PRODUCT_NAME "TR-256"
     COMPANY_NAME "Markov Audio"
-    BUNDLE_ID "com.markovaudio.seis"
+    BUNDLE_ID "com.markovaudio.tr256"
     VERSION ${PROJECT_VERSION}
     NEEDS_CURL FALSE
     NEEDS_WEB_BROWSER FALSE)
 
-juce_add_binary_data(SeisData
-    HEADER_NAME "SeisData.h"
-    NAMESPACE seis::assets
+juce_add_binary_data(TR256Data
+    HEADER_NAME "TR256Data.h"
+    NAMESPACE tr256::assets
     SOURCES
         assets/fonts/Rubik-Regular.ttf
         assets/fonts/Rubik-Medium.ttf
@@ -47,7 +47,7 @@ juce_add_binary_data(SeisData
         assets/transport-sounds/click-press.wav
         assets/transport-sounds/click-release.wav
         assets/transport-sounds/roll.wav
-        assets/icon/seisicon.png
+        assets/icon/tr256icon.png
         assets/ui3d/faceplate.png
         assets/ui3d/lyrics_panel.png
         assets/ui3d/fader.png
@@ -77,9 +77,9 @@ juce_add_binary_data(SeisData
         assets/samples/toms.pack
         assets/samples/cymbals.pack)
 
-juce_add_binary_data(SeisDataAnalog01
-    HEADER_NAME "SeisDataAnalog01.h"
-    NAMESPACE seis::assets_analog01
+juce_add_binary_data(TR256DataAnalog01
+    HEADER_NAME "TR256DataAnalog01.h"
+    NAMESPACE tr256::assets_analog01
     SOURCES
         assets/ui3d-Analog_01/faceplate.png
         assets/ui3d-Analog_01/areas_clique.svg
@@ -116,44 +116,44 @@ juce_add_binary_data(SeisDataAnalog01
 if(WIN32)
     # Embed every available Tape_XXXX.png animation frame as RCDATA
     # (default Light skin: id = 1000 + frame; Analog_01: id = 7000 + frame).
-    file(GLOB SEIS_TAPE_FRAMES CONFIGURE_DEPENDS
+    file(GLOB TR256_TAPE_FRAMES CONFIGURE_DEPENDS
         "${CMAKE_CURRENT_SOURCE_DIR}/assets/ui3d/tape/Tape_*.png")
-    list(SORT SEIS_TAPE_FRAMES)
-    file(GLOB SEIS_TAPE_FRAMES_ANALOG CONFIGURE_DEPENDS
+    list(SORT TR256_TAPE_FRAMES)
+    file(GLOB TR256_TAPE_FRAMES_ANALOG CONFIGURE_DEPENDS
         "${CMAKE_CURRENT_SOURCE_DIR}/assets/ui3d-Analog_01/tape/Tape_*.png")
-    list(SORT SEIS_TAPE_FRAMES_ANALOG)
-    set(SEIS_TAPE_RC "${CMAKE_CURRENT_BINARY_DIR}/seis_tape_resources.rc")
-    file(WRITE "${SEIS_TAPE_RC}" "// Generated from assets/ui3d/tape and assets/ui3d-Analog_01/tape\n")
-    foreach(frame_file IN LISTS SEIS_TAPE_FRAMES)
+    list(SORT TR256_TAPE_FRAMES_ANALOG)
+    set(TR256_TAPE_RC "${CMAKE_CURRENT_BINARY_DIR}/tr256_tape_resources.rc")
+    file(WRITE "${TR256_TAPE_RC}" "// Generated from assets/ui3d/tape and assets/ui3d-Analog_01/tape\n")
+    foreach(frame_file IN LISTS TR256_TAPE_FRAMES)
         get_filename_component(frame_name "${frame_file}" NAME_WE)
         string(REGEX REPLACE "^Tape_0*" "" frame_number "${frame_name}")
         if(frame_number STREQUAL "")
             set(frame_number 0)
         endif()
         math(EXPR frame_id "1000 + ${frame_number}")
-        file(APPEND "${SEIS_TAPE_RC}" "${frame_id} RCDATA \"${frame_file}\"\n")
+        file(APPEND "${TR256_TAPE_RC}" "${frame_id} RCDATA \"${frame_file}\"\n")
     endforeach()
-    foreach(frame_file IN LISTS SEIS_TAPE_FRAMES_ANALOG)
+    foreach(frame_file IN LISTS TR256_TAPE_FRAMES_ANALOG)
         get_filename_component(frame_name "${frame_file}" NAME_WE)
         string(REGEX REPLACE "^Tape_0*" "" frame_number "${frame_name}")
         if(frame_number STREQUAL "")
             set(frame_number 0)
         endif()
         math(EXPR frame_id "7000 + ${frame_number}")
-        file(APPEND "${SEIS_TAPE_RC}" "${frame_id} RCDATA \"${frame_file}\"\n")
+        file(APPEND "${TR256_TAPE_RC}" "${frame_id} RCDATA \"${frame_file}\"\n")
     endforeach()
 
     # Analog_01 knob rotation sequences: 19 dedicated series x 100 frames,
     # RCDATA IDs 5000..6899 (index * 100 + frame - 1 + 5000).
-    set(SEIS_ANALOG_KNOB_SERIES
+    set(TR256_ANALOG_KNOB_SERIES
         knob-input knob-HPF knob-eq-hi knob-eq-mid knob-eq-low
         knob-comp knob-ch-reverb knob-ch-pan
         knob-reverb-level knob-reverb-time knob-reverb-pre-delay knob-reverb-tone
         knob-master-eq-hi knob-master-eq-mid knob-master-eq-low
         knob-master-comp knob-master-sat
         knob-master-gain-out knob-master-monitor-out)
-    set(seis_analog_series_index 0)
-    foreach(knob_series IN LISTS SEIS_ANALOG_KNOB_SERIES)
+    set(tr256_analog_series_index 0)
+    foreach(knob_series IN LISTS TR256_ANALOG_KNOB_SERIES)
         file(GLOB knob_frame_files CONFIGURE_DEPENDS
             "${CMAKE_CURRENT_SOURCE_DIR}/assets/ui3d-Analog_01/knobs/${knob_series}/${knob_series}_*.png")
         list(SORT knob_frame_files)
@@ -164,17 +164,17 @@ if(WIN32)
             if(frame_number STREQUAL "")
                 set(frame_number 1)
             endif()
-            math(EXPR frame_id "4999 + ${seis_analog_series_index} * 100 + ${frame_number}")
-            file(APPEND "${SEIS_TAPE_RC}" "${frame_id} RCDATA \"${frame_file}\"\n")
+            math(EXPR frame_id "4999 + ${tr256_analog_series_index} * 100 + ${frame_number}")
+            file(APPEND "${TR256_TAPE_RC}" "${frame_id} RCDATA \"${frame_file}\"\n")
         endforeach()
-        math(EXPR seis_analog_series_index "${seis_analog_series_index} + 1")
+        math(EXPR tr256_analog_series_index "${tr256_analog_series_index} + 1")
     endforeach()
 
     # Analog_01 compressor LED meter: 30 frames, RCDATA IDs 6900..6929.
-    file(GLOB SEIS_ANALOG_COMP_METER_FRAMES CONFIGURE_DEPENDS
+    file(GLOB TR256_ANALOG_COMP_METER_FRAMES CONFIGURE_DEPENDS
         "${CMAKE_CURRENT_SOURCE_DIR}/assets/ui3d-Analog_01/comp-meter/comp-meter_*.png")
-    list(SORT SEIS_ANALOG_COMP_METER_FRAMES)
-    foreach(frame_file IN LISTS SEIS_ANALOG_COMP_METER_FRAMES)
+    list(SORT TR256_ANALOG_COMP_METER_FRAMES)
+    foreach(frame_file IN LISTS TR256_ANALOG_COMP_METER_FRAMES)
         get_filename_component(frame_name "${frame_file}" NAME_WE)
         string(REGEX REPLACE "^.*_" "" frame_number "${frame_name}")
         string(REGEX REPLACE "^0*" "" frame_number "${frame_number}")
@@ -182,11 +182,11 @@ if(WIN32)
             set(frame_number 1)
         endif()
         math(EXPR frame_id "6899 + ${frame_number}")
-        file(APPEND "${SEIS_TAPE_RC}" "${frame_id} RCDATA \"${frame_file}\"\n")
+        file(APPEND "${TR256_TAPE_RC}" "${frame_id} RCDATA \"${frame_file}\"\n")
     endforeach()
 endif()
 
-set(SEIS_SOURCES
+set(TR256_SOURCES
     Source/Main.cpp
     Source/MainComponent.cpp
     Source/Audio/AmpPostFx.cpp
@@ -217,16 +217,16 @@ set(SEIS_SOURCES
     Source/UI/WaveformPanel.cpp
     Source/UI/Widgets.cpp)
 
-target_sources(Seis PRIVATE ${SEIS_SOURCES})
+target_sources(TR256 PRIVATE ${TR256_SOURCES})
 if(WIN32)
-    target_sources(Seis PRIVATE assets/icon/Seis.rc "${SEIS_TAPE_RC}")
+    target_sources(TR256 PRIVATE assets/icon/TR256.rc "${TR256_TAPE_RC}")
 endif()
-target_include_directories(Seis PRIVATE Source)
+target_include_directories(TR256 PRIVATE Source)
 
-target_compile_features(Seis PRIVATE cxx_std_17)
+target_compile_features(TR256 PRIVATE cxx_std_17)
 
-target_compile_definitions(Seis PRIVATE
-    SEIS_VERSION="${PROJECT_VERSION}"
+target_compile_definitions(TR256 PRIVATE
+    TR256_VERSION="${PROJECT_VERSION}"
     JUCE_WEB_BROWSER=0
     JUCE_USE_CURL=0
     JUCE_MODAL_LOOPS_PERMITTED=0
@@ -235,9 +235,9 @@ target_compile_definitions(Seis PRIVATE
     JUCE_USE_WINRT_MIDI=0
     JUCE_ASIO=1)
 
-target_link_libraries(Seis PRIVATE
-    SeisData
-    SeisDataAnalog01
+target_link_libraries(TR256 PRIVATE
+    TR256Data
+    TR256DataAnalog01
     juce::juce_audio_basics
     juce::juce_audio_devices
     juce::juce_audio_formats
@@ -247,15 +247,15 @@ target_link_libraries(Seis PRIVATE
     juce::juce_recommended_warning_flags)
 
 if(WIN32)
-    target_link_libraries(Seis PRIVATE dwmapi)
+    target_link_libraries(TR256 PRIVATE dwmapi)
 endif()
 
 if(MSVC)
-    target_compile_options(Seis PRIVATE /utf-8 /permissive- /Zc:__cplusplus)
-    set_property(DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}" PROPERTY VS_STARTUP_PROJECT Seis)
+    target_compile_options(TR256 PRIVATE /utf-8 /permissive- /Zc:__cplusplus)
+    set_property(DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}" PROPERTY VS_STARTUP_PROJECT TR256)
 endif()
 
-set_target_properties(Seis PROPERTIES
+set_target_properties(TR256 PROPERTIES
     RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/bin"
     RUNTIME_OUTPUT_DIRECTORY_DEBUG "${CMAKE_BINARY_DIR}/bin"
     RUNTIME_OUTPUT_DIRECTORY_RELEASE "${CMAKE_BINARY_DIR}/bin"

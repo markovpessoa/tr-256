@@ -4,7 +4,7 @@
 #include "../Audio/AudioEngine.h"
 #include "Skin3D.h"
 
-namespace seis
+namespace tr256
 {
 
 namespace
@@ -291,7 +291,7 @@ void SettingsPanel::paint (juce::Graphics& g)
 
     g.setFont (theme::font (theme::Weight::regular, 10.5f, 0.01f));
     g.setColour (cream.withAlpha (0.72f));
-    g.drawFittedText ("Driver, audio device, channels, sample rate, buffer and MIDI input are saved automatically in %APPDATA%\\Seis\\audio-device.xml.",
+    g.drawFittedText ("Driver, audio device, channels, sample rate, buffer and MIDI input are saved automatically in %APPDATA%\\TR-256\\audio-device.xml.",
                       info.withTrimmedTop (34.0f).withTrimmedLeft (14.0f)
                           .withTrimmedRight (14.0f).withTrimmedBottom (50.0f).toNearestInt(),
                       juce::Justification::topLeft, 4, 0.92f);
@@ -307,11 +307,11 @@ void SettingsPanel::paint (juce::Graphics& g)
                           .withTrimmedRight (14.0f).withTrimmedBottom (10.0f).toNearestInt(),
                       juce::Justification::topLeft, 3, 0.92f);
 
-    theme::drawText (g, "Seis v" + juce::String (app::version) + " - settings panel",
+    theme::drawText (g, "TR-256 v" + juce::String (app::version) + " - settings panel",
                      { left, (float) (getHeight() - 40), contentWidth, 18.0f },
                      juce::Justification::centredLeft,
                      theme::font (theme::Weight::regular, 10.0f, 0.02f),
                      cream.withAlpha (0.50f));
 }
 
-} // namespace seis
+} // namespace tr256

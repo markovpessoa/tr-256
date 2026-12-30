@@ -2,16 +2,16 @@
 
 #include <juce_gui_basics/juce_gui_basics.h>
 
-namespace seis
+namespace tr256
 {
 
 /** LookAndFeel for the standard JUCE widgets (audio settings window, editors,
-    popup menus) using the same dark palette as the Seis panel. */
-class SeisLookAndFeel final : public juce::LookAndFeel_V4
+    popup menus) using the same dark palette as the TR-256 panel. */
+class TR256LookAndFeel final : public juce::LookAndFeel_V4
 {
 public:
-    SeisLookAndFeel();
-    ~SeisLookAndFeel() override = default;
+    TR256LookAndFeel();
+    ~TR256LookAndFeel() override = default;
 
     /** Re-applies the theme palette to the standard JUCE widget colours. */
     void refreshThemeColours();
@@ -58,4 +58,4 @@ public:
                                                         const juce::PopupMenu::Options& options) override;
 };
 
-} // namespace seis
+} // namespace tr256

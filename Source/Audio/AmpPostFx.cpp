@@ -5,7 +5,7 @@
 
 #include "MixSettings.h"
 
-namespace seis
+namespace tr256
 {
 
 namespace
@@ -260,4 +260,4 @@ void AmpPostFx::process (const AmpPostFxSettings& settings,
     delayToneCurrent = targetToneHz;
 }
 
-} // namespace seis
+} // namespace tr256

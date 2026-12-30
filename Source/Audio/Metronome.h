@@ -4,7 +4,7 @@
 #include <cmath>
 #include <cstdint>
 
-namespace seis
+namespace tr256
 {
 
 /**
@@ -58,4 +58,4 @@ private:
     double sampleRate { 44100.0 };
 };
 
-} // namespace seis
+} // namespace tr256

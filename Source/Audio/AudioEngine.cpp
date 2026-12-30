@@ -1,6 +1,6 @@
 #include "AudioEngine.h"
 
-#include <SeisData.h>
+#include <TR256Data.h>
 
 #include <algorithm>
 #include <cmath>
@@ -8,7 +8,7 @@
 
 #include "ProjectState.h"
 
-namespace seis
+namespace tr256
 {
 
 namespace
@@ -105,7 +105,7 @@ class AudioEngine::SaveThread final : public juce::Thread
 {
 public:
     SaveThread (AudioEngine& engineToUse, std::vector<SaveTarget> targetsToSave)
-        : juce::Thread ("Seis track saver"),
+        : juce::Thread ("TR-256 track saver"),
           engine (engineToUse),
           targets (std::move (targetsToSave))
     {
@@ -222,9 +222,9 @@ AudioEngine::~AudioEngine()
 
 void AudioEngine::loadTransportSounds()
 {
-    decodeClickSound (seis::assets::clickpress_wav, seis::assets::clickpress_wavSize,
+    decodeClickSound (tr256::assets::clickpress_wav, tr256::assets::clickpress_wavSize,
                       pressSound.samples, pressSound.sampleRate);
-    decodeClickSound (seis::assets::clickrelease_wav, seis::assets::clickrelease_wavSize,
+    decodeClickSound (tr256::assets::clickrelease_wav, tr256::assets::clickrelease_wavSize,
                       releaseSound.samples, releaseSound.sampleRate);
 
     // REW/FFW roll sound: prefer a replaceable Som_Rolo.wav in the working
@@ -276,7 +276,7 @@ void AudioEngine::loadTransportSounds()
         juce::AudioBuffer<float> buffer;
         double rate = 44100.0;
 
-        if (decodeClickSound (seis::assets::roll_wav, seis::assets::roll_wavSize, buffer, rate))
+        if (decodeClickSound (tr256::assets::roll_wav, tr256::assets::roll_wavSize, buffer, rate))
         {
             rollSound.samples = std::move (buffer);
             rollSound.sampleRate = rate;
@@ -427,7 +427,7 @@ void AudioEngine::mixTransportSounds (float* left, float* right,
 juce::File AudioEngine::getDeviceStateFile() const
 {
     return juce::File::getSpecialLocation (juce::File::userApplicationDataDirectory)
-               .getChildFile ("Seis")
+               .getChildFile ("TR-256")
                .getChildFile ("audio-device.xml");
 }
 
@@ -442,20 +442,20 @@ juce::String AudioEngine::open()
     // message thread while audio is running. (Preview mode never calls open().)
     if (! sampledInstrumentsLoaded)
     {
-        sampledPiano.loadFromPackedMemory (seis::assets::piano_pack,
-                                           (size_t) seis::assets::piano_packSize);
-        sampledBass.loadFromPackedMemory (seis::assets::bass_pack,
-                                          (size_t) seis::assets::bass_packSize);
-        drumKick.loadFromPackedMemory (seis::assets::kick_pack,
-                                       (size_t) seis::assets::kick_packSize);
-        drumSnare.loadFromPackedMemory (seis::assets::snare_pack,
-                                        (size_t) seis::assets::snare_packSize);
-        drumHiHat.loadFromPackedMemory (seis::assets::hihat_pack,
-                                        (size_t) seis::assets::hihat_packSize);
-        drumToms.loadFromPackedMemory (seis::assets::toms_pack,
-                                       (size_t) seis::assets::toms_packSize);
-        drumCymbal.loadFromPackedMemory (seis::assets::cymbals_pack,
-                                         (size_t) seis::assets::cymbals_packSize);
+        sampledPiano.loadFromPackedMemory (tr256::assets::piano_pack,
+                                           (size_t) tr256::assets::piano_packSize);
+        sampledBass.loadFromPackedMemory (tr256::assets::bass_pack,
+                                          (size_t) tr256::assets::bass_packSize);
+        drumKick.loadFromPackedMemory (tr256::assets::kick_pack,
+                                       (size_t) tr256::assets::kick_packSize);
+        drumSnare.loadFromPackedMemory (tr256::assets::snare_pack,
+                                        (size_t) tr256::assets::snare_packSize);
+        drumHiHat.loadFromPackedMemory (tr256::assets::hihat_pack,
+                                        (size_t) tr256::assets::hihat_packSize);
+        drumToms.loadFromPackedMemory (tr256::assets::toms_pack,
+                                       (size_t) tr256::assets::toms_packSize);
+        drumCymbal.loadFromPackedMemory (tr256::assets::cymbals_pack,
+                                         (size_t) tr256::assets::cymbals_packSize);
         sampledInstrumentsLoaded = true;
     }
 
@@ -3269,4 +3269,4 @@ int AudioEngine::copyLatestTunerInput (int inputIndex, float* destination, int m
     return available;
 }
 
-} // namespace seis
+} // namespace tr256

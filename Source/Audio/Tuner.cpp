@@ -4,7 +4,7 @@
 #include <cmath>
 #include <vector>
 
-namespace seis
+namespace tr256
 {
 
 namespace
@@ -191,4 +191,4 @@ juce::String TunerAnalyzer::noteName (int midiNote)
     return juce::String (names[midiNote % 12]) + juce::String (octave);
 }
 
-} // namespace seis
+} // namespace tr256

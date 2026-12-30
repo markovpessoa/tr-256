@@ -4,7 +4,7 @@
 
 #include "../AppInfo.h"
 
-namespace seis
+namespace tr256
 {
 
 namespace
@@ -166,13 +166,13 @@ juce::String ProjectState::defaultAudioFileName (int index)
 
 juce::File ProjectState::appDataFolder()
 {
-    return juce::File::getSpecialLocation (juce::File::userApplicationDataDirectory).getChildFile ("Seis");
+    return juce::File::getSpecialLocation (juce::File::userApplicationDataDirectory).getChildFile ("TR-256");
 }
 
 juce::File ProjectState::defaultProjectFolder()
 {
     const auto base = juce::File::getSpecialLocation (juce::File::userDocumentsDirectory)
-                          .getChildFile ("Seis");
+                          .getChildFile ("TR-256");
 
     // Keep using an existing legacy default folder if present (so an existing
     // project/library is never hidden); otherwise create the English default.
@@ -228,7 +228,7 @@ juce::String ProjectState::toJson() const
     juce::var root (new juce::DynamicObject());
     auto* o = root.getDynamicObject();
 
-    o->setProperty ("format", "SeisProject");
+    o->setProperty ("format", "TR256Project");
     o->setProperty ("schemaVersion", currentSchemaVersion);
     o->setProperty ("appVersion", app::version);
     o->setProperty ("model", app::model);
@@ -335,7 +335,7 @@ bool ProjectState::fromJson (const juce::String& json)
 
     auto* o = parsed.getDynamicObject();
 
-    if (o == nullptr || readString (*o, "format") != "SeisProject")
+    if (o == nullptr || readString (*o, "format") != "TR256Project")
         return false;
 
     const auto version = (int) readNumber (*o, "schemaVersion", 0);
@@ -700,4 +700,4 @@ ProjectState ProjectState::asTemplate (const juce::String& templateName) const
     return t;
 }
 
-} // namespace seis
+} // namespace tr256

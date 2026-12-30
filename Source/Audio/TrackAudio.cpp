@@ -3,7 +3,7 @@
 #include <algorithm>
 #include <cmath>
 
-namespace seis
+namespace tr256
 {
 
 std::vector<std::unique_ptr<float[]>> TrackAudio::allocateZeroedChunks (int count)
@@ -374,4 +374,4 @@ float TrackAudio::peakInRange (juce::int64 startSample, juce::int64 endSample, i
     return peak;
 }
 
-} // namespace seis
+} // namespace tr256
