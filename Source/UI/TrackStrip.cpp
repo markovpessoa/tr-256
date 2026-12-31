@@ -962,7 +962,7 @@ void TrackStrip::paint (juce::Graphics& g)
         return;
 
     g.setColour (juce::Colour (0xffffd84a));
-    g.drawRoundedRectangle (nameDisplayArea.reduced (0.5f), 4.0f, 1.75f);
+    g.drawRoundedRectangle (nameDisplayArea.reduced (0.5f), 6.0f, 1.75f);
 }
 
 void TrackStrip::mouseDown (const juce::MouseEvent& e)
