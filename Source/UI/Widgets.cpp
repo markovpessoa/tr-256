@@ -416,37 +416,31 @@ void Fader::paint (juce::Graphics& g)
     }
 }
 
-float Fader::valueFromY (float y) const noexcept
+float Fader::travelRangePixels() const noexcept
 {
     if (customCenterTravel)
-    {
-        const float range = centerTravelBottom - centerTravelTop;
-        return clamp01 ((centerTravelBottom - y) / range);
-    }
+        return juce::jmax (1.0f, centerTravelBottom - centerTravelTop);
 
     const float effectiveThumb = skin3D ? (float) juce::jmax (1, skin3d::faderCap().getHeight())
                                         : thumbHeight;
     const float topInset = skin3D && skin3d::isDark() ? 5.5f : 0.0f;
-    const float travel = juce::jmax (1.0f, (float) getHeight() - effectiveThumb - topInset);
-    const float relative = (y - topInset - effectiveThumb * 0.5f) / travel;
-    return clamp01 (1.0f - relative);
-}
-
-void Fader::setFromMouse (float y)
-{
-    setValue (valueFromY (y), true);
+    return juce::jmax (1.0f, (float) getHeight() - effectiveThumb - topInset);
 }
 
 void Fader::mouseDown (const juce::MouseEvent& e)
 {
     dragging = true;
-    setFromMouse (e.position.y);
+    dragStartY = e.position.y;
+    dragStartValue = value;
 }
 
 void Fader::mouseDrag (const juce::MouseEvent& e)
 {
-    if (dragging)
-        setFromMouse (e.position.y);
+    if (! dragging)
+        return;
+
+    const float delta = (dragStartY - e.position.y) / travelRangePixels();
+    setValue (dragStartValue + delta, true);
 }
 
 void Fader::mouseUp (const juce::MouseEvent&)

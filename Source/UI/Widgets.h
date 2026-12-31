@@ -128,14 +128,15 @@ public:
     void mouseWheelMove (const juce::MouseEvent&, const juce::MouseWheelDetails&) override;
 
 private:
-    float valueFromY (float y) const noexcept;
-    void setFromMouse (float y);
+    float travelRangePixels() const noexcept;
 
     juce::Colour accent;
     float value;
     float defaultValue;
     float centerTravelTop { 0.0f };
     float centerTravelBottom { 0.0f };
+    float dragStartY { 0.0f };
+    float dragStartValue { 0.0f };
     bool dragging { false };
     bool skin3D { false };
     bool customCenterTravel { false };
