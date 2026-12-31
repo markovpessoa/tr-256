@@ -611,19 +611,41 @@ void TrackStrip::notifyToggled()
         onToggleChanged();
 }
 
+float TrackStrip::getControlValue (Control control) const noexcept
+{
+    const auto& track = params.tracks[(size_t) index];
+
+    switch (control)
+    {
+        case Control::inputGain:  return track.inputGain.load (std::memory_order_relaxed);
+        case Control::highPass:   return track.highPass.load (std::memory_order_relaxed);
+        case Control::eqHigh:     return track.eqHigh.load (std::memory_order_relaxed);
+        case Control::eqMid:      return track.eqMid.load (std::memory_order_relaxed);
+        case Control::eqLow:      return track.eqLow.load (std::memory_order_relaxed);
+        case Control::compAmount: return track.compAmount.load (std::memory_order_relaxed);
+        case Control::reverbSend: return track.reverbSend.load (std::memory_order_relaxed);
+        case Control::pan:        return track.pan.load (std::memory_order_relaxed);
+        case Control::fader:      return track.fader.load (std::memory_order_relaxed);
+    }
+
+    return 0.0f;
+}
+
 void TrackStrip::setControlFromUi (Control control, float value)
 {
-    setControlValue (control, value);
+    const float previous = getControlValue (control);
+    const float clamped = juce::jlimit (0.0f, 1.0f, value);
+    setControlValue (control, clamped);
 
     if (onControlChanged != nullptr)
-        onControlChanged (index, control, value);
+        onControlChanged (index, control, clamped - previous);
     else
         notifyChanged();
 }
 
 void TrackStrip::applyLinkedControl (Control control, float value)
 {
-    setControlValue (control, value);
+    setControlValue (control, juce::jlimit (0.0f, 1.0f, value));
 }
 
 void TrackStrip::setControlValue (Control control, float value)

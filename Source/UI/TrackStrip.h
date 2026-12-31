@@ -51,6 +51,7 @@ public:
 
     /** Applies a linked fader/knob value without firing onControlChanged. */
     void applyLinkedControl (Control control, float value);
+    float getControlValue (Control control) const noexcept;
 
     std::function<void()> onParameterChanged;
     std::function<void()> onToggleChanged;
@@ -62,7 +63,8 @@ public:
     std::function<void (int, int)> onMoveRequested;
     /** Shift+left-click on the channel name display. */
     std::function<void (int)> onSelectionToggled;
-    /** A continuous channel-strip control (knob or fader) changed by the user. */
+    /** A continuous channel-strip control (knob or fader) changed by the user.
+        The float is the relative delta since the previous value. */
     std::function<void (int, Control, float)> onControlChanged;
 
     void paint (juce::Graphics&) override;

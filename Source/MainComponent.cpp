@@ -443,14 +443,19 @@ public:
             {
                 toggleTrackSelection (index);
             };
-            strip->onControlChanged = [this] (int source, TrackStrip::Control control, float value)
+            strip->onControlChanged = [this] (int source, TrackStrip::Control control, float delta)
             {
                 if (source >= 0 && source < numTracks && selectedTracks[(size_t) source])
                 {
                     for (int t = 0; t < numTracks; ++t)
-                        if (t != source && selectedTracks[(size_t) t]
-                            && strips[(size_t) t] != nullptr)
-                            strips[(size_t) t]->applyLinkedControl (control, value);
+                    {
+                        if (t == source || ! selectedTracks[(size_t) t]
+                            || strips[(size_t) t] == nullptr)
+                            continue;
+
+                        const float current = strips[(size_t) t]->getControlValue (control);
+                        strips[(size_t) t]->applyLinkedControl (control, current + delta);
+                    }
                 }
 
                 owner.parametersChanged();
