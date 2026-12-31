@@ -386,6 +386,70 @@ AmpPanel::AmpPanel (Parameters& parameters, AudioEngine& engine)
     delayToneKnob.setTooltip ("Post-amp delay tone: 0.8-8 kHz low-pass in the feedback path (double-click resets to ~2.8 kHz)");
     delayMixKnob.setTooltip ("Post-amp delay blend: 0 = dry, 100% = full delay (double-click resets to 20%)");
 
+    static constexpr float ampDriveBaseDb[4] = { -10.0f, -4.0f, 2.0f, -10.0f };
+    static constexpr float ampDriveRangeDb[4] = { 30.0f, 38.0f, 42.0f, 30.0f };
+
+    gainKnob.setValueFormatter ([this] (float v)
+    {
+        const int model = juce::jlimit (0, numAmpModels - 1,
+                                        params.tracks[(size_t) trackIndex].ampModel.load (std::memory_order_relaxed));
+        return valueFormat::signedDb (ampDriveBaseDb[model] + v * ampDriveRangeDb[model]);
+    });
+    bassKnob.setValueFormatter ([] (float v)
+    {
+        return valueFormat::signedDb ((v - 0.5f) * 24.0f);
+    });
+    midKnob.setValueFormatter ([] (float v)
+    {
+        return valueFormat::signedDb ((v - 0.5f) * 24.0f);
+    });
+    trebleKnob.setValueFormatter ([] (float v)
+    {
+        return valueFormat::signedDb ((v - 0.5f) * 24.0f);
+    });
+    presenceKnob.setValueFormatter ([] (float v)
+    {
+        return valueFormat::signedDb ((v - 0.5f) * 18.0f);
+    });
+    masterKnob.setValueFormatter ([] (float v) { return valueFormat::percent (v); });
+    chorusRateKnob.setValueFormatter ([] (float v)
+    {
+        return valueFormat::hz (AmpPostFx::chorusRateMinHz
+                                + v * (AmpPostFx::chorusRateMaxHz - AmpPostFx::chorusRateMinHz));
+    });
+    chorusDepthKnob.setValueFormatter ([] (float v)
+    {
+        return valueFormat::ms (v * AmpPostFx::chorusDepthMaxMs, 1);
+    });
+    chorusMixKnob.setValueFormatter ([] (float v) { return valueFormat::percent (v); });
+    delayTimeKnob.setValueFormatter ([this] (float v)
+    {
+        const auto& track = params.tracks[(size_t) trackIndex];
+
+        if (track.ampDelaySync.load (std::memory_order_relaxed))
+        {
+            const int division = delaySyncDivisionIndexForNormalised (v);
+            const float ms = delaySyncTimeMsFor (
+                division, params.metronomeBpm.load (std::memory_order_relaxed));
+            return juce::String (delaySyncDivisionName (division))
+                   + " (" + juce::String (juce::roundToInt (ms)) + " ms)";
+        }
+
+        return valueFormat::ms (AmpPostFx::delayMinMs
+                                    + v * (AmpPostFx::delayMaxMs - AmpPostFx::delayMinMs),
+                                0);
+    });
+    delayFeedbackKnob.setValueFormatter ([] (float v)
+    {
+        return valueFormat::percent (v * AmpPostFx::delayFeedbackMax);
+    });
+    delayToneKnob.setValueFormatter ([] (float v)
+    {
+        return valueFormat::hz (AmpPostFx::delayToneMinHz
+                                * std::pow (AmpPostFx::delayToneMaxHz / AmpPostFx::delayToneMinHz, v));
+    });
+    delayMixKnob.setValueFormatter ([] (float v) { return valueFormat::percent (v); });
+
     gainKnob.onValueChange = [this] (float v)
     {
         params.tracks[(size_t) trackIndex].ampGain.store (v, std::memory_order_relaxed);

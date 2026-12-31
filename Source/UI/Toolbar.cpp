@@ -674,6 +674,8 @@ Toolbar::Toolbar()
     metronomeVolumeKnob.setLightSurface (true);
     metronomeVolumeKnob.setTooltip ("Metronome volume (0 to 100%): drag up/down, "
                                     "mouse wheel or double-click = 80%");
+    metronomeVolumeKnob.setValueTipName ("Metronome volume");
+    metronomeVolumeKnob.setValueFormatter ([] (float v) { return valueFormat::percent (v); });
     metronomeVolumeKnob.onValueChange = [this] (float v)
     {
         if (onMetronomeVolumeChanged != nullptr)

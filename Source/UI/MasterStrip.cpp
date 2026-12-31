@@ -66,6 +66,23 @@ MasterStrip::MasterStrip (Parameters& parameters)
     addAndMakeVisible (limiterMeter);
     limiterMeter.setVisible (false);
 
+    eqHighKnob.setValueFormatter ([] (float v) { return valueFormat::signedDb (eqDbForKnob (v)); });
+    eqMidKnob.setValueFormatter ([] (float v) { return valueFormat::signedDb (eqDbForKnob (v)); });
+    eqLowKnob.setValueFormatter ([] (float v) { return valueFormat::signedDb (eqDbForKnob (v)); });
+    compThreshKnob.setValueFormatter ([] (float v)
+    {
+        return valueFormat::signedDb (compressorThresholdDbForKnob (v));
+    });
+    satKnob.setValueFormatter ([] (float v) { return valueFormat::percent (v); });
+    gainOutKnob.setValueFormatter ([] (float v)
+    {
+        return valueFormat::gainDb (masterFaderGainForValue (v));
+    });
+    monitorOutKnob.setValueFormatter ([] (float v)
+    {
+        return valueFormat::gainDb (monitorOutGainForValue (v));
+    });
+
     eqHighKnob.onValueChange = [this] (float v) { params.masterEqHigh.store (v, std::memory_order_relaxed); notifyChanged(); };
     eqMidKnob.onValueChange = [this] (float v) { params.masterEqMid.store (v, std::memory_order_relaxed); notifyChanged(); };
     eqLowKnob.onValueChange = [this] (float v) { params.masterEqLow.store (v, std::memory_order_relaxed); notifyChanged(); };

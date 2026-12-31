@@ -21,6 +21,73 @@ float meterNormFromPeak (float linearPeak) noexcept
     return juce::jlimit (0.0f, 1.0f, (db + 48.0f) / 51.0f);
 }
 
+namespace valueFormat
+{
+    juce::String signedDb (float db)
+    {
+        if (! std::isfinite (db) || db <= -99.0f)
+            return "-inf dB";
+
+        auto text = juce::String (db, 1);
+
+        if (db > 0.05f)
+            text = "+" + text;
+
+        return text + " dB";
+    }
+
+    juce::String gainDb (float linearGain)
+    {
+        if (linearGain <= 1.0e-6f)
+            return "-inf dB";
+
+        return signedDb (juce::Decibels::gainToDecibels (linearGain));
+    }
+
+    juce::String hz (float frequencyHz)
+    {
+        frequencyHz = juce::jmax (0.0f, frequencyHz);
+
+        if (frequencyHz < 10.0f)
+            return juce::String (frequencyHz, 2) + " Hz";
+
+        if (frequencyHz < 1000.0f)
+            return juce::String (juce::roundToInt (frequencyHz)) + " Hz";
+
+        return juce::String (frequencyHz / 1000.0f, 1) + " kHz";
+    }
+
+    juce::String ms (float milliseconds, int decimals)
+    {
+        return juce::String (juce::jmax (0.0f, milliseconds), decimals) + " ms";
+    }
+
+    juce::String percent (float normalisedValue)
+    {
+        return juce::String (juce::roundToInt (juce::jlimit (0.0f, 1.0f, normalisedValue) * 100.0f))
+               + "%";
+    }
+
+    juce::String pan (float normalisedValue)
+    {
+        const float position = (juce::jlimit (0.0f, 1.0f, normalisedValue) - 0.5f) * 200.0f;
+
+        if (std::abs (position) < 0.5f)
+            return "C";
+
+        return juce::String (position < 0.0f ? "L " : "R ")
+               + juce::String (juce::roundToInt (std::abs (position))) + "%";
+    }
+}
+
+namespace
+{
+    std::function<void (const juce::String&, juce::Point<int>)> knobTipShow;
+    std::function<void()> knobTipHide;
+    juce::uint64 knobTipSerial = 0;
+    juce::uint64 activeKnobTipToken = 0;
+}
+
 // ---------------------------------------------------------------------------
 // Knob
 // ---------------------------------------------------------------------------
@@ -39,6 +106,70 @@ Knob::Knob (const juce::String& captionText, juce::Colour accentColour,
                                  : diameter;
     setMouseCursor (juce::MouseCursor::UpDownResizeCursor);
     setOpaque (false);
+}
+
+void Knob::setValueTipCallbacks (std::function<void (const juce::String&, juce::Point<int>)> show,
+                                 std::function<void()> hide)
+{
+    knobTipShow = std::move (show);
+    knobTipHide = std::move (hide);
+
+    if (knobTipShow == nullptr)
+        activeKnobTipToken = 0;
+}
+
+void Knob::showValueTip()
+{
+    if (knobTipShow == nullptr)
+        return;
+
+    const auto valueText = valueFormatter != nullptr ? valueFormatter (value)
+                                                     : valueFormat::percent (value);
+    const auto label = valueTipName.isNotEmpty() ? valueTipName : caption;
+    const auto tip = label.isNotEmpty() ? label + ": " + valueText : valueText;
+
+    valueTipToken = ++knobTipSerial;
+    activeKnobTipToken = valueTipToken;
+
+    const auto screenPos = juce::Desktop::getInstance()
+                               .getMainMouseSource()
+                               .getScreenPosition()
+                               .roundToInt();
+    knobTipShow (tip, screenPos);
+}
+
+void Knob::hideValueTip()
+{
+    if (valueTipToken == 0)
+        return;
+
+    if (activeKnobTipToken == valueTipToken)
+    {
+        if (knobTipHide != nullptr)
+            knobTipHide();
+
+        activeKnobTipToken = 0;
+    }
+
+    valueTipToken = 0;
+}
+
+void Knob::scheduleValueTipHide()
+{
+    if (valueTipToken == 0)
+        return;
+
+    const auto token = valueTipToken;
+    juce::Timer::callAfterDelay (900, [token]
+    {
+        if (activeKnobTipToken == token)
+        {
+            if (knobTipHide != nullptr)
+                knobTipHide();
+
+            activeKnobTipToken = 0;
+        }
+    });
 }
 
 void Knob::setValue (float newValue, bool notify)
@@ -266,6 +397,7 @@ void Knob::mouseDown (const juce::MouseEvent& e)
     dragging = true;
     dragStartY = e.position.y;
     dragStartValue = value;
+    showValueTip();
 }
 
 void Knob::mouseDrag (const juce::MouseEvent& e)
@@ -276,16 +408,20 @@ void Knob::mouseDrag (const juce::MouseEvent& e)
     const float range = e.mods.isShiftDown() ? 700.0f : 140.0f;
     const float delta = (dragStartY - e.position.y) / range;
     setValue (dragStartValue + delta, true);
+    showValueTip();
 }
 
 void Knob::mouseUp (const juce::MouseEvent&)
 {
     dragging = false;
+    hideValueTip();
 }
 
 void Knob::mouseDoubleClick (const juce::MouseEvent&)
 {
     setValue (defaultValue, true);
+    showValueTip();
+    scheduleValueTipHide();
 }
 
 void Knob::mouseWheelMove (const juce::MouseEvent& e, const juce::MouseWheelDetails& wheel)
@@ -293,6 +429,8 @@ void Knob::mouseWheelMove (const juce::MouseEvent& e, const juce::MouseWheelDeta
     const float step = e.mods.isShiftDown() ? 0.01f : 0.04f;
     const float delta = std::abs (wheel.deltaY) > 0.0f ? wheel.deltaY : wheel.deltaX;
     setValue (value + delta * step, true);
+    showValueTip();
+    scheduleValueTipHide();
 }
 
 // ---------------------------------------------------------------------------

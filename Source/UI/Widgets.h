@@ -1,6 +1,7 @@
 #pragma once
 
 #include <functional>
+#include <utility>
 
 #include <juce_gui_basics/juce_gui_basics.h>
 
@@ -14,12 +15,37 @@ namespace tr256
 /** Maps a linear peak to the 0..1 LED meter scale (-48 dB .. +3 dB). */
 float meterNormFromPeak (float linearPeak) noexcept;
 
+/** Formatting helpers for the transient parameter tooltips shown while a
+    knob is dragged or adjusted with the wheel. */
+namespace valueFormat
+{
+    juce::String signedDb (float db);
+    juce::String gainDb (float linearGain);
+    juce::String hz (float frequencyHz);
+    juce::String ms (float milliseconds, int decimals = 1);
+    juce::String percent (float normalisedValue);
+    juce::String pan (float normalisedValue);
+}
+
 /** Knob drawn like the HTML panel: ticks, value arc, ring, pointer and caption.
     Horizontal drag up/down (140 px = full range), double-click resets. */
 class Knob final : public juce::Component,
                    public juce::SettableTooltipClient
 {
 public:
+    /** Text of the transient value tooltip while the knob is being adjusted. */
+    using ValueFormatter = std::function<juce::String (float)>;
+
+    /** Installs the window callbacks used to display/hide the value tooltip. */
+    static void setValueTipCallbacks (std::function<void (const juce::String&, juce::Point<int>)> show,
+                                      std::function<void()> hide);
+
+    /** Optional custom name shown before the value in the transient tooltip
+        (defaults to the knob caption). */
+    void setValueTipName (const juce::String& name) { valueTipName = name; }
+
+    /** Maps the normalised 0..1 knob value to its display text. */
+    void setValueFormatter (ValueFormatter formatter) { valueFormatter = std::move (formatter); }
     /** showCaption = false hides the caption and makes the component just the
         knob (diameter) tall; customDiameter overrides the 38/46 px presets
         (used by the compact metronome volume knob in the toolbar). */
@@ -72,7 +98,14 @@ public:
     void mouseWheelMove (const juce::MouseEvent&, const juce::MouseWheelDetails&) override;
 
 private:
+    void showValueTip();
+    void hideValueTip();
+    void scheduleValueTipHide();
+
     juce::String caption;
+    juce::String valueTipName;
+    ValueFormatter valueFormatter;
+    juce::uint64 valueTipToken { 0 };
     juce::Colour accent;
     float value;
     float defaultValue;

@@ -454,6 +454,22 @@ TrackStrip::TrackStrip (int trackIndex, Parameters& parameters)
 
     auto& tp = params.tracks[(size_t) index];
 
+    inputKnob.setValueFormatter ([] (float v) { return valueFormat::gainDb (inputGainForKnob (v)); });
+    hpKnob.setValueFormatter ([] (float v)
+    {
+        return v <= 0.0005f ? juce::String ("Off")
+                            : valueFormat::hz (highPassHzForKnob (v));
+    });
+    highKnob.setValueFormatter ([] (float v) { return valueFormat::signedDb (eqDbForKnob (v)); });
+    midKnob.setValueFormatter ([] (float v) { return valueFormat::signedDb (eqDbForKnob (v)); });
+    lowKnob.setValueFormatter ([] (float v) { return valueFormat::signedDb (eqDbForKnob (v)); });
+    compKnob.setValueFormatter ([] (float v)
+    {
+        return valueFormat::signedDb (compressorThresholdDbForKnob (v));
+    });
+    reverbKnob.setValueFormatter ([] (float v) { return valueFormat::percent (v); });
+    panKnob.setValueFormatter ([] (float v) { return valueFormat::pan (v); });
+
     inputKnob.onValueChange = [this] (float v) { setControlFromUi (Control::inputGain, v); };
     hpKnob.onValueChange = [this] (float v) { setControlFromUi (Control::highPass, v); };
     highKnob.onValueChange = [this] (float v) { setControlFromUi (Control::eqHigh, v); };

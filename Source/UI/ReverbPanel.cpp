@@ -30,6 +30,14 @@ ReverbPanel::ReverbPanel (Parameters& parameters)
     preDelayKnob.setSkinKnobSeries (skin3d::KnobSeries::reverbPreDelay);
     toneKnob.setSkinKnobSeries (skin3d::KnobSeries::reverbTone);
 
+    levelKnob.setValueFormatter ([] (float v) { return valueFormat::percent (v); });
+    timeKnob.setValueFormatter ([] (float v) { return valueFormat::percent (v); });
+    preDelayKnob.setValueFormatter ([] (float v)
+    {
+        return valueFormat::ms (reverbPreDelayMsForKnob (v), 0);
+    });
+    toneKnob.setValueFormatter ([] (float v) { return valueFormat::percent (v); });
+
     levelKnob.onValueChange = [this] (float v)
     {
         params.reverbLevel.store (v, std::memory_order_relaxed);

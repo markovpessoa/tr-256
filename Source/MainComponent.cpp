@@ -799,6 +799,18 @@ MainComponent::MainComponent (Mode componentMode, const juce::File& startupProje
     mainAreaFocusMouseListener = std::make_unique<MainAreaFocusMouseListener> (*this, *stage);
     stage->addMouseListener (mainAreaFocusMouseListener.get(), true);
     tooltipWindow = std::make_unique<juce::TooltipWindow> (this, 700);
+    Knob::setValueTipCallbacks (
+        [safe = juce::Component::SafePointer<MainComponent> (this)]
+        (const juce::String& text, juce::Point<int> screenPos)
+        {
+            if (safe != nullptr && safe->tooltipWindow != nullptr)
+                safe->tooltipWindow->displayTip (screenPos, text);
+        },
+        [safe = juce::Component::SafePointer<MainComponent> (this)]
+        {
+            if (safe != nullptr && safe->tooltipWindow != nullptr)
+                safe->tooltipWindow->hideTip();
+        });
 
     if (mode == Mode::preview)
     {
@@ -906,6 +918,7 @@ MainComponent::~MainComponent()
 
     exporter.reset();
     fileChooser.reset();
+    Knob::setValueTipCallbacks ({}, {});
     tooltipWindow.reset();
 
     if (stage != nullptr && mainAreaFocusMouseListener != nullptr)
