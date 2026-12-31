@@ -131,17 +131,17 @@ void LyricsPanel::paint (juce::Graphics& g)
     g.fillRect (left, 78.0f, contentWidth, 1.0f);
 
     theme::drawText (g, "Saved automatically with the project.",
-                     { left, (float) (getHeight() - 40), contentWidth - 96.0f, 18.0f },
+                     { left, (float) (getHeight() - 42), contentWidth - 112.0f, 20.0f },
                      juce::Justification::centredLeft,
-                     theme::font (theme::Weight::regular, 10.5f, 0.03f),
-                     cream.withAlpha (0.58f));
+                     theme::font (theme::Weight::regular, 12.0f, 0.03f),
+                     cream.withAlpha (0.62f));
 
     const auto count = juce::String (editor.getText().length()) + " chars";
     theme::drawText (g, count,
-                     { left, (float) (getHeight() - 40), contentWidth, 18.0f },
+                     { left, (float) (getHeight() - 42), contentWidth, 20.0f },
                      juce::Justification::centredRight,
-                     theme::font (theme::Weight::regular, 10.5f, 0.04f),
-                     cream.withAlpha (0.58f));
+                     theme::font (theme::Weight::regular, 12.0f, 0.04f),
+                     cream.withAlpha (0.62f));
 }
 
 } // namespace tr256

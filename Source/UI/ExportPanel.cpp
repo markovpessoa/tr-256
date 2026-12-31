@@ -267,10 +267,10 @@ void ExportPanel::resized()
     stemsButton.setBounds (left + modeW + gap, 118, contentWidth - modeW - gap, 32);
 
     const int actionW = 255;
-    chooseFolderButton.setBounds (left, 470, actionW, 32);
-    defaultFolderButton.setBounds (left + actionW + 10, 470, contentWidth - actionW - 10, 32);
+    chooseFolderButton.setBounds (left, 510, actionW, 32);
+    defaultFolderButton.setBounds (left + actionW + 10, 510, contentWidth - actionW - 10, 32);
 
-    exportButton.setBounds (left, 540, contentWidth, 42);
+    exportButton.setBounds (left, 578, contentWidth, 42);
 }
 
 void ExportPanel::paint (juce::Graphics& g)
@@ -315,7 +315,7 @@ void ExportPanel::paint (juce::Graphics& g)
                      cream.withAlpha (0.52f));
 
     // Format description card.
-    const juce::Rectangle<float> info (left, 166.0f, contentWidth, 134.0f);
+    const juce::Rectangle<float> info (left, 166.0f, contentWidth, 176.0f);
     g.setColour (juce::Colours::black.withAlpha (0.26f));
     g.fillRoundedRectangle (info, 8.0f);
     g.setColour (cream.withAlpha (0.12f));
@@ -328,21 +328,21 @@ void ExportPanel::paint (juce::Graphics& g)
                      theme::font (theme::Weight::semibold, 9.5f, 0.12f),
                      modeAccent (mode).withAlpha (0.92f));
 
-    g.setFont (theme::font (theme::Weight::regular, 10.5f, 0.01f));
-    g.setColour (cream.withAlpha (0.76f));
+    g.setFont (theme::font (theme::Weight::regular, 12.5f, 0.01f));
+    g.setColour (cream.withAlpha (0.80f));
     g.drawFittedText (stems ? stemsDescription() : mixDescription(),
-                      info.withTrimmedTop (34.0f).withTrimmedLeft (14.0f)
-                          .withTrimmedRight (14.0f).withTrimmedBottom (12.0f).toNearestInt(),
-                      juce::Justification::topLeft, 6, 0.94f);
+                      juce::Rectangle<int> ((int) info.getX() + 14, (int) info.getY() + 34,
+                                            (int) info.getWidth() - 28, 130),
+                      juce::Justification::topLeft, 7, 0.90f);
 
     theme::drawText (g, "DESTINATION FOLDER",
-                     { left, 322.0f, contentWidth, 14.0f },
+                     { left, 362.0f, contentWidth, 14.0f },
                      juce::Justification::centredLeft,
                      theme::font (theme::Weight::medium, 9.5f, 0.12f),
                      cream.withAlpha (0.52f));
 
     // Destination card: tag (default/custom) + full folder path.
-    const juce::Rectangle<float> dest (left, 346.0f, contentWidth, 110.0f);
+    const juce::Rectangle<float> dest (left, 386.0f, contentWidth, 110.0f);
     g.setColour (juce::Colours::black.withAlpha (0.26f));
     g.fillRoundedRectangle (dest, 8.0f);
     g.setColour (cream.withAlpha (hasCustomFolder() ? 0.20f : 0.12f));
@@ -358,15 +358,15 @@ void ExportPanel::paint (juce::Graphics& g)
     const auto path = getDestinationFolder() == juce::File()
                           ? juce::String ("(no project folder)")
                           : getDestinationFolder().getFullPathName();
-    g.setFont (theme::font (theme::Weight::regular, 10.5f, 0.01f));
-    g.setColour (cream.withAlpha (0.86f));
+    g.setFont (theme::font (theme::Weight::regular, 12.0f, 0.01f));
+    g.setColour (cream.withAlpha (0.88f));
     g.drawFittedText (path,
                       dest.withTrimmedTop (34.0f).withTrimmedLeft (14.0f)
                           .withTrimmedRight (14.0f).withTrimmedBottom (10.0f).toNearestInt(),
-                      juce::Justification::topLeft, 4, 0.92f);
+                      juce::Justification::topLeft, 4, 0.90f);
 
     // Progress bar and status under the export button.
-    const juce::Rectangle<float> progressTrack (left, 594.0f, contentWidth, 4.0f);
+    const juce::Rectangle<float> progressTrack (left, 634.0f, contentWidth, 4.0f);
     g.setColour (cream.withAlpha (0.12f));
     g.fillRoundedRectangle (progressTrack, 2.0f);
 
@@ -377,17 +377,17 @@ void ExportPanel::paint (juce::Graphics& g)
         g.fillRoundedRectangle (progressTrack.withWidth (juce::jmax (2.0f, fillWidth)), 2.0f);
     }
 
-    g.setFont (theme::font (theme::Weight::medium, 10.0f, 0.02f));
+    g.setFont (theme::font (theme::Weight::medium, 12.0f, 0.02f));
     g.setColour (statusColour);
     g.drawFittedText (statusText,
-                      juce::Rectangle<int> ((int) left, 606, (int) contentWidth, 34),
-                      juce::Justification::centredLeft, 2, 0.92f);
+                      juce::Rectangle<int> ((int) left, 646, (int) contentWidth, 38),
+                      juce::Justification::centredLeft, 2, 0.90f);
 
-    theme::drawText (g, "Export panel - default folders are mix and stem inside the project.",
-                     { left, (float) (getHeight() - 40), contentWidth, 18.0f },
-                     juce::Justification::centredLeft,
-                     theme::font (theme::Weight::regular, 10.0f, 0.02f),
-                     cream.withAlpha (0.50f));
+    g.setFont (theme::font (theme::Weight::regular, 12.0f, 0.02f));
+    g.setColour (cream.withAlpha (0.56f));
+    g.drawFittedText ("Export panel - default folders are mix and stem inside the project.",
+                      juce::Rectangle<int> ((int) left, getHeight() - 54, (int) contentWidth, 38),
+                      juce::Justification::centredLeft, 2, 0.90f);
 }
 
 } // namespace tr256

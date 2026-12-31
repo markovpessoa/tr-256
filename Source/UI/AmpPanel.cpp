@@ -915,11 +915,11 @@ void AmpPanel::paint (juce::Graphics& g)
                          delayRackColour().withAlpha (s.ampDelayOn ? 0.82f : 0.42f));
     }
 
-    theme::drawText (g, "Amp panel - values are saved with the project and included in undo/redo.",
-                     { left, (float) (getHeight() - 40), contentWidth, 18.0f },
-                     juce::Justification::centredLeft,
-                     theme::font (theme::Weight::regular, 10.0f, 0.02f),
-                     cream.withAlpha (0.50f));
+    g.setFont (theme::font (theme::Weight::regular, 12.0f, 0.02f));
+    g.setColour (cream.withAlpha (0.56f));
+    g.drawFittedText ("Amp panel - values are saved with the project and included in undo/redo.",
+                      juce::Rectangle<int> ((int) left, getHeight() - 54, (int) contentWidth, 38),
+                      juce::Justification::centredLeft, 2, 0.90f);
 }
 
 } // namespace tr256

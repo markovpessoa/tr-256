@@ -201,10 +201,10 @@ void SettingsPanel::resized()
     const int refreshWidth = 100;
     const int gap = 8;
 
-    midiCombo.setBounds (contentLeft, midiTop + 42,
+    midiCombo.setBounds (contentLeft, midiTop + 56,
                          contentWidth - refreshWidth - gap, 28);
     midiRefreshButton.setBounds (contentLeft + contentWidth - refreshWidth,
-                                 midiTop + 42, refreshWidth, 28);
+                                 midiTop + 56, refreshWidth, 28);
     applyCompactSelectorFonts (selector);
 }
 
@@ -259,25 +259,25 @@ void SettingsPanel::paint (juce::Graphics& g)
                      theme::font (theme::Weight::medium, 9.5f, 0.12f),
                      cream.withAlpha (0.52f));
 
-    theme::drawText (g, "USB controller - Note On/Off + sustain (CC64) for the virtual instruments",
-                     { left, (float) (midiTop + 16), contentWidth, 16.0f },
-                     juce::Justification::centredLeft,
-                     theme::font (theme::Weight::regular, 9.5f, 0.01f),
-                     cream.withAlpha (0.58f));
+    g.setFont (theme::font (theme::Weight::regular, 12.5f, 0.01f));
+    g.setColour (cream.withAlpha (0.64f));
+    g.drawFittedText ("USB controller - Note On/Off + sustain (CC64) for the virtual instruments",
+                      juce::Rectangle<int> ((int) left, midiTop + 16, (int) contentWidth, 36),
+                      juce::Justification::topLeft, 2, 0.90f);
 
     const bool open = engine.getCurrentMidiInputIdentifier().isNotEmpty();
     const auto dotColour = activityShown ? theme::colours::green
                                          : (open ? theme::colours::blue : theme::colours::stroke);
-    theme::drawDot (g, { left + 4.0f, (float) (midiTop + 98) }, 7.0f, dotColour);
+    theme::drawDot (g, { left + 4.0f, (float) (midiTop + 116) }, 7.0f, dotColour);
 
     theme::drawText (g, midiStatus,
-                     { left + 16.0f, (float) (midiTop + 90), contentWidth - 16.0f, 16.0f },
+                     { left + 16.0f, (float) (midiTop + 107), contentWidth - 16.0f, 20.0f },
                      juce::Justification::centredLeft,
-                     theme::font (theme::Weight::medium, 10.0f, 0.03f),
+                     theme::font (theme::Weight::medium, 11.5f, 0.03f),
                      open ? cream : cream.withAlpha (0.58f));
 
     // Info card.
-    const juce::Rectangle<float> info (left, 666.0f, contentWidth, 154.0f);
+    const juce::Rectangle<float> info (left, 666.0f, contentWidth, 190.0f);
     g.setColour (juce::Colours::black.withAlpha (0.26f));
     g.fillRoundedRectangle (info, 8.0f);
     g.setColour (cream.withAlpha (0.12f));
@@ -289,29 +289,29 @@ void SettingsPanel::paint (juce::Graphics& g)
                      theme::font (theme::Weight::semibold, 9.5f, 0.12f),
                      cream.withAlpha (0.72f));
 
-    g.setFont (theme::font (theme::Weight::regular, 10.5f, 0.01f));
-    g.setColour (cream.withAlpha (0.72f));
+    g.setFont (theme::font (theme::Weight::regular, 12.5f, 0.01f));
+    g.setColour (cream.withAlpha (0.76f));
     g.drawFittedText ("Driver, audio device, channels, sample rate, buffer and MIDI input are saved automatically in %APPDATA%\\TR-256\\audio-device.xml.",
-                      info.withTrimmedTop (34.0f).withTrimmedLeft (14.0f)
-                          .withTrimmedRight (14.0f).withTrimmedBottom (50.0f).toNearestInt(),
-                      juce::Justification::topLeft, 4, 0.92f);
+                      juce::Rectangle<int> ((int) info.getX() + 14, (int) info.getY() + 34,
+                                            (int) info.getWidth() - 28, 68),
+                      juce::Justification::topLeft, 4, 0.90f);
 
     theme::drawText (g, "BUILT-IN VIRTUAL INSTRUMENTS",
-                     { info.getX() + 14.0f, info.getY() + 86.0f, info.getWidth() - 28.0f, 16.0f },
+                     { info.getX() + 14.0f, info.getY() + 112.0f, info.getWidth() - 28.0f, 16.0f },
                      juce::Justification::centredLeft,
                      theme::font (theme::Weight::semibold, 9.5f, 0.12f),
                      cream.withAlpha (0.72f));
 
     g.drawFittedText ("PIANO, S.PIANO, S.BASS, KICK, SNARE, HI-HAT, TOMS and CYMBAL receive MIDI from the input selected above.",
-                      info.withTrimmedTop (106.0f).withTrimmedLeft (14.0f)
-                          .withTrimmedRight (14.0f).withTrimmedBottom (10.0f).toNearestInt(),
-                      juce::Justification::topLeft, 3, 0.92f);
+                      juce::Rectangle<int> ((int) info.getX() + 14, (int) info.getY() + 134,
+                                            (int) info.getWidth() - 28, 46),
+                      juce::Justification::topLeft, 3, 0.90f);
 
     theme::drawText (g, "TR-256 v" + juce::String (app::version) + " - settings panel",
-                     { left, (float) (getHeight() - 40), contentWidth, 18.0f },
+                     { left, (float) (getHeight() - 42), contentWidth, 20.0f },
                      juce::Justification::centredLeft,
-                     theme::font (theme::Weight::regular, 10.0f, 0.02f),
-                     cream.withAlpha (0.50f));
+                     theme::font (theme::Weight::regular, 11.5f, 0.02f),
+                     cream.withAlpha (0.55f));
 }
 
 } // namespace tr256

@@ -527,7 +527,7 @@ void ProjectsPanel::resized()
 
     newNameEditor.setBounds (sidePadding, h - 124, contentW, 32);
     newProjectButton.setBounds (sidePadding, h - 84, contentW, 32);
-    statusArea = { sidePadding, h - 42, contentW, 16 };
+    statusArea = { sidePadding, h - 44, contentW, 20 };
 }
 
 void ProjectsPanel::paint (juce::Graphics& g)
@@ -592,10 +592,10 @@ void ProjectsPanel::paint (juce::Graphics& g)
     g.drawFittedText (pathText, libraryPathArea, juce::Justification::centredLeft, 2, 0.78f);
 
     theme::drawText (g, "Each project is a subfolder in this folder.",
-                     { x, 210.0f, contentRW, 15.0f },
+                     { x, 207.0f, contentRW, 20.0f },
                      juce::Justification::centredLeft,
-                     theme::font (theme::Weight::regular, 9.3f, 0.02f),
-                     cream.withAlpha (0.55f));
+                     theme::font (theme::Weight::regular, 12.0f, 0.02f),
+                     cream.withAlpha (0.60f));
 
     g.setColour (cream.withAlpha (0.14f));
     g.fillRect (x, 280.0f, contentRW, 1.0f);
@@ -623,11 +623,11 @@ void ProjectsPanel::paint (juce::Graphics& g)
                      { x + contentRW - 130.0f, templatesDividerY + 12.0f, 130.0f, 16.0f },
                      juce::Justification::centredRight, labelFont, mutedCream);
 
-    theme::drawText (g, "New projects use the selected template (channel setup, no audio).",
-                     { x, (float) getHeight() - 194.0f, contentRW, 14.0f },
-                     juce::Justification::centredLeft,
-                     theme::font (theme::Weight::regular, 9.3f, 0.02f),
-                     cream.withAlpha (0.50f));
+    g.setFont (theme::font (theme::Weight::regular, 11.5f, 0.02f));
+    g.setColour (cream.withAlpha (0.56f));
+    g.drawFittedText ("New projects use the selected template (channel setup, no audio).",
+                      juce::Rectangle<int> ((int) x, getHeight() - 197, (int) contentRW, 28),
+                      juce::Justification::topLeft, 2, 0.90f);
 
     const float bottomDividerY = (float) (getHeight() - 166);
     g.setColour (cream.withAlpha (0.14f));
@@ -637,8 +637,8 @@ void ProjectsPanel::paint (juce::Graphics& g)
                      { x, (float) (getHeight() - 154), contentRW, 16.0f },
                      juce::Justification::centredLeft, labelFont, mutedCream);
 
-    g.setFont (theme::font (theme::Weight::medium, 10.5f, 0.03f));
-    g.setColour (statusColour == theme::colours::mute ? cream.withAlpha (0.68f) : statusColour);
+    g.setFont (theme::font (theme::Weight::medium, 11.5f, 0.03f));
+    g.setColour (statusColour == theme::colours::mute ? cream.withAlpha (0.70f) : statusColour);
     g.drawFittedText (statusText, statusArea, juce::Justification::centredLeft, 1, 0.85f);
 }
 
@@ -653,18 +653,18 @@ void ProjectsPanel::paintOverChildren (juce::Graphics& g)
 
     theme::drawText (g, hasFolder ? "No projects in this folder yet."
                                   : "Choose a library folder first.",
-                     { area.getX(), area.getCentreY() - 18.0f, area.getWidth(), 18.0f },
+                     { area.getX(), area.getCentreY() - 24.0f, area.getWidth(), 22.0f },
                      juce::Justification::centred,
-                     theme::font (theme::Weight::medium, 12.0f, 0.04f),
-                     cream.withAlpha (0.58f));
+                     theme::font (theme::Weight::medium, 13.5f, 0.04f),
+                     cream.withAlpha (0.64f));
 
     if (hasFolder)
     {
         theme::drawText (g, "Type a name below and click NEW PROJECT.",
-                         { area.getX(), area.getCentreY() + 4.0f, area.getWidth(), 18.0f },
+                         { area.getX(), area.getCentreY() + 2.0f, area.getWidth(), 20.0f },
                          juce::Justification::centred,
-                         theme::font (theme::Weight::regular, 10.5f, 0.02f),
-                         cream.withAlpha (0.45f));
+                         theme::font (theme::Weight::regular, 12.5f, 0.02f),
+                         cream.withAlpha (0.52f));
     }
 }
 
