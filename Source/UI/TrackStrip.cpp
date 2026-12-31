@@ -192,6 +192,7 @@ public:
 
     std::function<void (int)> onColourSelected;
     std::function<void()> onPaletteDismissed;
+    std::function<void()> onShiftClick;
 
     void paint (juce::Graphics& g) override
     {
@@ -220,8 +221,29 @@ public:
     void mouseEnter (const juce::MouseEvent&) override { hover = true; repaint(); }
     void mouseExit (const juce::MouseEvent&) override { hover = false; repaint(); }
 
+    void mouseDown (const juce::MouseEvent& e) override
+    {
+        if (e.mods.isShiftDown() && e.mods.isLeftButtonDown() && ! e.mods.isPopupMenu())
+        {
+            shiftClick = true;
+
+            if (onShiftClick != nullptr)
+                onShiftClick();
+
+            return;
+        }
+
+        shiftClick = false;
+    }
+
     void mouseUp (const juce::MouseEvent& e) override
     {
+        if (shiftClick)
+        {
+            shiftClick = false;
+            return;
+        }
+
         if (! e.mouseWasClicked() || e.mouseWasDraggedSinceMouseDown())
             return;
 
@@ -259,6 +281,7 @@ private:
     int channel;
     int colourIndex { 0 };
     bool hover { false };
+    bool shiftClick { false };
 };
 
 /** Tiny left/right arrow button placed right below the channel name recess:
@@ -431,16 +454,15 @@ TrackStrip::TrackStrip (int trackIndex, Parameters& parameters)
 
     auto& tp = params.tracks[(size_t) index];
 
-    inputKnob.onValueChange = [this] (float v) { params.tracks[(size_t) index].inputGain.store (v, std::memory_order_relaxed); notifyChanged(); };
-    hpKnob.onValueChange = [this] (float v) { params.tracks[(size_t) index].highPass.store (v, std::memory_order_relaxed); notifyChanged(); };
-    highKnob.onValueChange = [this] (float v) { params.tracks[(size_t) index].eqHigh.store (v, std::memory_order_relaxed); notifyChanged(); };
-    midKnob.onValueChange = [this] (float v) { params.tracks[(size_t) index].eqMid.store (v, std::memory_order_relaxed); notifyChanged(); };
-    lowKnob.onValueChange = [this] (float v) { params.tracks[(size_t) index].eqLow.store (v, std::memory_order_relaxed); notifyChanged(); };
-    compKnob.onValueChange = [this] (float v) { params.tracks[(size_t) index].compAmount.store (v, std::memory_order_relaxed); notifyChanged(); };
-    reverbKnob.onValueChange = [this] (float v) { params.tracks[(size_t) index].reverbSend.store (v, std::memory_order_relaxed); notifyChanged(); };
-    panKnob.onValueChange = [this] (float v) { params.tracks[(size_t) index].pan.store (v, std::memory_order_relaxed); notifyChanged(); };
-
-    fader.onValueChange = [this] (float v) { params.tracks[(size_t) index].fader.store (v, std::memory_order_relaxed); notifyChanged(); };
+    inputKnob.onValueChange = [this] (float v) { setControlFromUi (Control::inputGain, v); };
+    hpKnob.onValueChange = [this] (float v) { setControlFromUi (Control::highPass, v); };
+    highKnob.onValueChange = [this] (float v) { setControlFromUi (Control::eqHigh, v); };
+    midKnob.onValueChange = [this] (float v) { setControlFromUi (Control::eqMid, v); };
+    lowKnob.onValueChange = [this] (float v) { setControlFromUi (Control::eqLow, v); };
+    compKnob.onValueChange = [this] (float v) { setControlFromUi (Control::compAmount, v); };
+    reverbKnob.onValueChange = [this] (float v) { setControlFromUi (Control::reverbSend, v); };
+    panKnob.onValueChange = [this] (float v) { setControlFromUi (Control::pan, v); };
+    fader.onValueChange = [this] (float v) { setControlFromUi (Control::fader, v); };
 
     armButton.onClick = [this]
     {
@@ -493,7 +515,24 @@ TrackStrip::TrackStrip (int trackIndex, Parameters& parameters)
             onContextMenu (index);
     };
 
+    nameLabel.onShiftClick = [this]
+    {
+        if (onSelectionToggled != nullptr)
+            onSelectionToggled (index);
+    };
+
+    inputBadge.onShiftClick = [this]
+    {
+        if (onSelectionToggled != nullptr)
+            onSelectionToggled (index);
+    };
+
     colourBadge = std::make_unique<ChannelColourBadge> (index);
+    colourBadge->onShiftClick = [this]
+    {
+        if (onSelectionToggled != nullptr)
+            onSelectionToggled (index);
+    };
     colourBadge->onColourSelected = [this] (int colourIndex)
     {
         auto& colour = params.tracks[(size_t) index].channelColour;
@@ -570,6 +609,83 @@ void TrackStrip::notifyToggled()
 {
     if (onToggleChanged != nullptr)
         onToggleChanged();
+}
+
+void TrackStrip::setControlFromUi (Control control, float value)
+{
+    setControlValue (control, value);
+
+    if (onControlChanged != nullptr)
+        onControlChanged (index, control, value);
+    else
+        notifyChanged();
+}
+
+void TrackStrip::applyLinkedControl (Control control, float value)
+{
+    setControlValue (control, value);
+}
+
+void TrackStrip::setControlValue (Control control, float value)
+{
+    auto& track = params.tracks[(size_t) index];
+
+    switch (control)
+    {
+        case Control::inputGain:
+            track.inputGain.store (value, std::memory_order_relaxed);
+            inputKnob.setValue (value);
+            break;
+
+        case Control::highPass:
+            track.highPass.store (value, std::memory_order_relaxed);
+            hpKnob.setValue (value);
+            break;
+
+        case Control::eqHigh:
+            track.eqHigh.store (value, std::memory_order_relaxed);
+            highKnob.setValue (value);
+            break;
+
+        case Control::eqMid:
+            track.eqMid.store (value, std::memory_order_relaxed);
+            midKnob.setValue (value);
+            break;
+
+        case Control::eqLow:
+            track.eqLow.store (value, std::memory_order_relaxed);
+            lowKnob.setValue (value);
+            break;
+
+        case Control::compAmount:
+            track.compAmount.store (value, std::memory_order_relaxed);
+            compKnob.setValue (value);
+            break;
+
+        case Control::reverbSend:
+            track.reverbSend.store (value, std::memory_order_relaxed);
+            reverbKnob.setValue (value);
+            break;
+
+        case Control::pan:
+            track.pan.store (value, std::memory_order_relaxed);
+            panKnob.setValue (value);
+            break;
+
+        case Control::fader:
+            track.fader.store (value, std::memory_order_relaxed);
+            fader.setValue (value);
+            break;
+    }
+}
+
+void TrackStrip::setSelected (bool shouldSelect)
+{
+    if (selected == shouldSelect)
+        return;
+
+    selected = shouldSelect;
+    repaint();
 }
 
 void TrackStrip::syncFromParameters()
@@ -775,6 +891,7 @@ void TrackStrip::resized()
     const float winY = (float) nameBox.getY() - (float) getY();
     const float winW = (float) nameBox.getWidth();
     const float winH = (float) nameBox.getHeight();
+    nameDisplayArea = { winX, winY, winW, winH };
     constexpr float numberBadgeSize = 18.0f;
     constexpr float numberBadgeInset = 5.0f;
     const float labelX = winX + numberBadgeInset + numberBadgeSize + 5.0f;
@@ -817,7 +934,23 @@ void TrackStrip::paint (juce::Graphics& g)
 {
     // The channel number/colour badge is now a live child component
     // (ChannelColourBadge), so it can be clicked to open the 12-colour palette.
-    juce::ignoreUnused (g);
+    // Selected channels get a yellow frame around the name display; Shift+click
+    // on that display toggles selection and links their faders/knobs.
+    if (! selected || nameDisplayArea.isEmpty())
+        return;
+
+    g.setColour (juce::Colour (0xffffd84a));
+    g.drawRoundedRectangle (nameDisplayArea.reduced (0.5f), 4.0f, 1.75f);
+}
+
+void TrackStrip::mouseDown (const juce::MouseEvent& e)
+{
+    if (e.mods.isShiftDown() && e.mods.isLeftButtonDown() && ! e.mods.isPopupMenu()
+        && nameDisplayArea.contains (e.position))
+    {
+        if (onSelectionToggled != nullptr)
+            onSelectionToggled (index);
+    }
 }
 
 } // namespace tr256

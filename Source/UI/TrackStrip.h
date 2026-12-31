@@ -26,11 +26,31 @@ public:
     /** Copies the current Parameters atomics into the widgets. */
     void syncFromParameters();
 
+    enum class Control
+    {
+        inputGain,
+        highPass,
+        eqHigh,
+        eqMid,
+        eqLow,
+        compAmount,
+        reverbSend,
+        pan,
+        fader
+    };
+
     void setName (const juce::String& name);
     void setArmed (bool armed);
     void setArmEnabled (bool shouldEnable);
     void setMeters (float peakLinear, float reductionDb, float dt);
     void applySkin();
+
+    /** Yellow outline around the channel name display toggled with Shift+click. */
+    void setSelected (bool shouldSelect);
+    bool isSelected() const noexcept { return selected; }
+
+    /** Applies a linked fader/knob value without firing onControlChanged. */
+    void applyLinkedControl (Control control, float value);
 
     std::function<void()> onParameterChanged;
     std::function<void()> onToggleChanged;
@@ -40,13 +60,20 @@ public:
     std::function<void (int, int)> onSourceChanged;
     /** (channel slot, direction -1 left / +1 right) from the arrows under the name. */
     std::function<void (int, int)> onMoveRequested;
+    /** Shift+left-click on the channel name display. */
+    std::function<void (int)> onSelectionToggled;
+    /** A continuous channel-strip control (knob or fader) changed by the user. */
+    std::function<void (int, Control, float)> onControlChanged;
 
     void paint (juce::Graphics&) override;
     void resized() override;
+    void mouseDown (const juce::MouseEvent&) override;
 
 private:
     void notifyChanged();
     void notifyToggled();
+    void setControlFromUi (Control control, float value);
+    void setControlValue (Control control, float value);
 
     int index;
     Parameters& params;
@@ -75,7 +102,9 @@ private:
     Fader fader;
 
     juce::Rectangle<float> badgeArea;
+    juce::Rectangle<float> nameDisplayArea;
     float headLineY { 44.0f };
+    bool selected { false };
 
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (TrackStrip)
 };

@@ -439,6 +439,22 @@ public:
             {
                 owner.moveChannel (slot, direction);
             };
+            strip->onSelectionToggled = [this] (int index)
+            {
+                toggleTrackSelection (index);
+            };
+            strip->onControlChanged = [this] (int source, TrackStrip::Control control, float value)
+            {
+                if (source >= 0 && source < numTracks && selectedTracks[(size_t) source])
+                {
+                    for (int t = 0; t < numTracks; ++t)
+                        if (t != source && selectedTracks[(size_t) t]
+                            && strips[(size_t) t] != nullptr)
+                            strips[(size_t) t]->applyLinkedControl (control, value);
+                }
+
+                owner.parametersChanged();
+            };
         }
 
         master.onParameterChanged = [this] { owner.parametersChanged(); };
@@ -598,6 +614,64 @@ public:
     int getChannelBank() const noexcept { return channelBank; }
     int getVisibleTrackStart() const noexcept { return channelBank * tracksPerBank; }
 
+    bool isTrackSelected (int track) const noexcept
+    {
+        return track >= 0 && track < numTracks && selectedTracks[(size_t) track];
+    }
+
+    void toggleTrackSelection (int track)
+    {
+        if (track < 0 || track >= numTracks)
+            return;
+
+        selectedTracks[(size_t) track] = ! selectedTracks[(size_t) track];
+
+        if (strips[(size_t) track] != nullptr)
+            strips[(size_t) track]->setSelected (selectedTracks[(size_t) track]);
+
+        int count = 0;
+        int selectedIndex = -1;
+
+        for (int t = 0; t < numTracks; ++t)
+            if (selectedTracks[(size_t) t])
+            {
+                count++;
+                selectedIndex = t;
+            }
+
+        if (count == 0)
+            toolbar.setStatus ("No channels selected", theme::colours::mute);
+        else if (count == 1)
+            toolbar.setStatus ("Channel " + juce::String (selectedIndex + 1) + " selected",
+                               theme::colours::mute);
+        else
+            toolbar.setStatus (juce::String (count) + " channels selected - faders and knobs linked",
+                               theme::colours::mute);
+    }
+
+    void clearTrackSelection()
+    {
+        selectedTracks.fill (false);
+
+        for (auto& strip : strips)
+            if (strip != nullptr)
+                strip->setSelected (false);
+    }
+
+    void swapTrackSelection (int a, int b)
+    {
+        if (a < 0 || a >= numTracks || b < 0 || b >= numTracks || a == b)
+            return;
+
+        std::swap (selectedTracks[(size_t) a], selectedTracks[(size_t) b]);
+
+        if (strips[(size_t) a] != nullptr)
+            strips[(size_t) a]->setSelected (selectedTracks[(size_t) a]);
+
+        if (strips[(size_t) b] != nullptr)
+            strips[(size_t) b]->setSelected (selectedTracks[(size_t) b]);
+    }
+
     void setChannelBank (int newBank)
     {
         channelBank = juce::jlimit (0, numChannelBanks - 1, newBank);
@@ -641,6 +715,7 @@ public:
     ChannelBankButton bankPrevButton;
     ChannelBankButton bankNextButton;
     int channelBank { 0 };
+    std::array<bool, numTracks> selectedTracks {};
 };
 
 /** Clicking anywhere in the main console while a side drawer is open returns
@@ -3983,7 +4058,10 @@ void MainComponent::loadProject (const juce::File& requested, bool isInitial)
     updateProjectDurationsFromEngine();
 
     if (stage != nullptr)
+    {
         stage->setChannelBank (0);
+        stage->clearTrackSelection();
+    }
 
     syncUiFromParameters();
     resetMixSnapshots();
@@ -4414,6 +4492,7 @@ void MainComponent::moveChannel (int slot, int direction)
 
     project.tracks[(size_t) a].audioFile = engine.getTrackBaseFileName (a);
     project.tracks[(size_t) b].audioFile = engine.getTrackBaseFileName (b);
+    stage->swapTrackSelection (a, b);
 
     recordHistoryStep ("channel-move", false);
     markProjectDirty();

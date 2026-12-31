@@ -393,13 +393,16 @@ public:
     std::function<void (const juce::String&)> onNameCommitted;
     std::function<void()> onEditFinished;
     std::function<void()> onContextMenu;
+    std::function<void()> onShiftClick;
 
 private:
     void mouseDown (const juce::MouseEvent&) override;
+    void mouseUp (const juce::MouseEvent&) override;
     void textWasEdited() override;
     void editorAboutToBeHidden (juce::TextEditor* editor) override;
 
     juce::String storedText;
+    bool shiftClickActive { false };
 
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (InlineName)
 };
@@ -429,6 +432,8 @@ public:
 
     /** Called when the user picks a different source in the dropdown. */
     std::function<void (int)> onSourceSelected;
+    /** Shift+left-click is forwarded to the channel header selection toggle. */
+    std::function<void()> onShiftClick;
 
     void paint (juce::Graphics&) override;
     void mouseDown (const juce::MouseEvent&) override;

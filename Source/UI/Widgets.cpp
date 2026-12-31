@@ -1217,7 +1217,29 @@ void InlineName::mouseDown (const juce::MouseEvent& e)
         return;
     }
 
+    if (e.mods.isShiftDown() && e.mods.isLeftButtonDown())
+    {
+        shiftClickActive = true;
+
+        if (onShiftClick != nullptr)
+            onShiftClick();
+
+        return;
+    }
+
+    shiftClickActive = false;
     juce::Label::mouseDown (e);
+}
+
+void InlineName::mouseUp (const juce::MouseEvent& e)
+{
+    if (shiftClickActive)
+    {
+        shiftClickActive = false;
+        return;
+    }
+
+    juce::Label::mouseUp (e);
 }
 
 void InlineName::textWasEdited()
@@ -1450,9 +1472,20 @@ void InputBadge::showSourceMenu()
     });
 }
 
-void InputBadge::mouseDown (const juce::MouseEvent&)
+void InputBadge::mouseDown (const juce::MouseEvent& e)
 {
-    if (! selectionEnabled || menuOpen)
+    if (menuOpen)
+        return;
+
+    if (e.mods.isShiftDown() && e.mods.isLeftButtonDown() && ! e.mods.isPopupMenu())
+    {
+        if (onShiftClick != nullptr)
+            onShiftClick();
+
+        return;
+    }
+
+    if (! selectionEnabled)
         return;
 
     pressed = true;
