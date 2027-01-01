@@ -233,6 +233,7 @@ juce::String ProjectState::toJson() const
     o->setProperty ("appVersion", app::version);
     o->setProperty ("model", app::model);
     o->setProperty ("nonDestructive", true);
+    o->setProperty ("masterFaderCentered", true);
     o->setProperty ("name", projectName);
     o->setProperty ("sampleRate", sampleRate);
     o->setProperty ("bitDepth", bitDepth);
@@ -378,6 +379,13 @@ bool ProjectState::fromJson (const juce::String& json)
         metronomeVolume = juce::jlimit (0.0f, 1.0f, readFloat (*mt, "volume", metronomeVolume));
     }
 
+    const bool masterFaderCentered = readBool (*o, "masterFaderCentered", false);
+
+    // The old GAIN OUT taper had 0 dB at 0.7071 and defaulted to 0.72. Files
+    // written before the centred taper are converted to the equivalent new
+    // knob position so their saved output gain is preserved.
+    constexpr float legacyDefaultMasterFader = 0.72f;
+
     if (auto* m = o->getProperty ("master").getDynamicObject())
     {
         master.eqHigh        = readFloat (*m, "eqHigh", master.eqHigh);
@@ -386,9 +394,19 @@ bool ProjectState::fromJson (const juce::String& json)
         master.compThreshold = readFloat (*m, "compThreshold", master.compThreshold);
         master.compMakeup    = readFloat (*m, "compMakeup", master.compMakeup);
         master.saturation    = readFloat (*m, "saturation", master.saturation);
-        master.fader         = readFloat (*m, "fader", master.fader);
-        master.clampToRanges();
+        master.fader         = readFloat (*m, "fader",
+                                          masterFaderCentered ? master.fader
+                                                              : legacyDefaultMasterFader);
     }
+    else if (! masterFaderCentered)
+    {
+        master.fader = legacyDefaultMasterFader;
+    }
+
+    if (! masterFaderCentered)
+        master.fader = masterFaderValueForGain (legacyMasterFaderGainForValue (master.fader));
+
+    master.clampToRanges();
 
     if (auto* r = o->getProperty ("reverb").getDynamicObject())
     {

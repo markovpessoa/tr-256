@@ -23,11 +23,11 @@ MasterStrip::MasterStrip (Parameters& parameters)
       eqLowKnob ("Low", theme::colours::coral, 0.5f, false, true, 38.0f),
       compThreshKnob ("Thresh", theme::colours::green, 0.3f, false, true, 38.0f),
       satKnob ("Sat", theme::colours::orange, 0.35f, false, true, 38.0f),
-      gainOutKnob ("Gain Out", theme::colours::blue, 0.72f, false, true, 38.0f),
+      gainOutKnob ("Gain Out", theme::colours::blue, 0.5f, false, true, 38.0f),
       monitorOutKnob ("Monitor Out", theme::colours::blue, 1.0f, false, true, 125.0f),
       meterL (true, 16),
       meterR (true, 16),
-      fader (theme::colours::coral, 0.72f)
+      fader (theme::colours::coral, 0.5f)
 {
     for (auto* knob : { &eqHighKnob, &eqMidKnob, &eqLowKnob, &compThreshKnob, &satKnob,
                         &gainOutKnob, &monitorOutKnob })
@@ -43,7 +43,7 @@ MasterStrip::MasterStrip (Parameters& parameters)
     gainOutKnob.setSkinKnobSeries (skin3d::KnobSeries::masterGainOut);
     monitorOutKnob.setSkinKnobSeries (skin3d::KnobSeries::masterMonitorOut);
 
-    gainOutKnob.setTooltip ("GAIN OUT (master output gain before the limiter, up to +12 dB)");
+    gainOutKnob.setTooltip ("GAIN OUT (master output gain before the limiter; 0 dB at the centre, up to +12 dB)");
     monitorOutKnob.setTooltip ("MONITOR OUT (live monitoring attenuator; max = unity 0 dB, no output clipping)");
 
     fader.setSkin3D (true);

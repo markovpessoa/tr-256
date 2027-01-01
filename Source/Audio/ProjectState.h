@@ -50,8 +50,10 @@ struct ProjectState
     // ampInsert=true and inputSource=ampInput). Schema 9 adds per-clip gain
     // ("gainDb" on clips, optional, default 0 dB = unity). Schema 10 adds the
     // project-level grid state ("gridEnabled", optional, default false).
-    // Older schemas and legacy amp sources 12..14 load with compatible
-    // defaults and channels 7..12 defaulted.
+    // Master GAIN OUT now has 0 dB at 0.5 (centre) and writes the optional
+    // "masterFaderCentered" marker; older files are migrated on load so their
+    // saved gain is preserved. Older schemas and legacy amp sources 12..14 load
+    // with compatible defaults and channels 7..12 defaulted.
     static constexpr int currentSchemaVersion = 10;
 
     juce::String projectName;

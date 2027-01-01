@@ -76,11 +76,17 @@ inline float clamp01 (float v) noexcept
     return v < 0.0f ? 0.0f : (v > 1.0f ? 1.0f : v);
 }
 
-/** Unity point of the fader/master GAIN OUT taper and MONITOR OUT:
+/** Unity point of the track fader / MONITOR OUT taper:
     0.70710678 gives gain 1.0 (0 dB). The MONITOR OUT knob maps 0..1 to
-    0..this value so its maximum is unity. */
+    0..this value so its maximum is unity. GAIN OUT uses its own centred
+    taper below (0 dB at 0.5). */
 inline constexpr float unityFaderValue = 0.70710678f;
 inline constexpr float monitorOutUnityValue = unityFaderValue;
+
+/** GAIN OUT / master fader unity point: zero dB sits at the centre of the
+    knob rotation; the lower half attenuates and the upper half boosts up to
+    +12 dB at the top. */
+inline constexpr float masterFaderUnityValue = 0.5f;
 
 /**
     Normalised per-track controls (everything is 0..1, exactly like the
@@ -209,7 +215,7 @@ struct MasterSettings
     float compThreshold { 0.3f };  // 0..1 -> 0..-40 dB
     float compMakeup    { 0.4f };  // 0..1 -> 0..+12 dB
     float saturation    { 0.35f }; // 0..1 (0 = bypass)
-    float fader         { 0.72f }; // GAIN OUT / master fader: 0..1 -> -inf..+12 dB (0.707 = 0 dB)
+    float fader         { 0.5f };  // GAIN OUT / master fader: 0 dB at centre (0.5), up to +12 dB at 1.0
 
     void clampToRanges() noexcept
     {
@@ -287,11 +293,26 @@ inline float monitorOutGainForValue (float v) noexcept
     return std::min (1.0f, faderGainForValue (v));
 }
 
-/** GAIN OUT / master fader taper: below unity (0.70710678) keeps the classic
-    2*v^2 curve (0.5 = -6 dB, 0.707 = 0 dB); above unity it opens an extra
-    boost range up to +12 dB at 1.0 (instead of the old +6 dB ceiling). Track
-    faders keep using faderGainForValue(). */
+/** GAIN OUT / master fader taper with 0 dB at the centre of the knob:
+    below 0.5 attenuates quadratically down to silence; above 0.5 boosts up
+    to +12 dB at the top. Track faders keep using faderGainForValue(). */
 inline float masterFaderGainForValue (float v) noexcept
+{
+    v = clamp01 (v);
+
+    if (v <= masterFaderUnityValue)
+    {
+        const float t = v / masterFaderUnityValue;
+        return t * t;
+    }
+
+    const float t = (v - masterFaderUnityValue) / (1.0f - masterFaderUnityValue);
+    return std::pow (10.0f, (t * 12.0f) / 20.0f);
+}
+
+/** Previous GAIN OUT taper (0 dB at 0.7071), used only to migrate older
+    project files so their saved output gain is preserved on load. */
+inline float legacyMasterFaderGainForValue (float v) noexcept
 {
     v = clamp01 (v);
 
@@ -300,6 +321,20 @@ inline float masterFaderGainForValue (float v) noexcept
 
     const float t = (v - unityFaderValue) / (1.0f - unityFaderValue);
     return std::pow (10.0f, (t * 12.0f) / 20.0f);
+}
+
+/** Inverse of masterFaderGainForValue: linear gain -> centred knob value. */
+inline float masterFaderValueForGain (float gain) noexcept
+{
+    if (gain <= 0.0f)
+        return 0.0f;
+
+    if (gain <= 1.0f)
+        return masterFaderUnityValue * std::sqrt (gain);
+
+    const float db = 20.0f * std::log10 (gain);
+    return clamp01 (masterFaderUnityValue
+                    + (1.0f - masterFaderUnityValue) * (db / 12.0f));
 }
 
 /** Knob position 0..1 -> stored monitorOut value (knob maximum = unity). */

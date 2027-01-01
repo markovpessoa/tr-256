@@ -1659,6 +1659,31 @@ juce::String runClipsSelfTest()
                    + ", templateOff=" + juce::String ((int) templateOff));
     }
 
+    report << "\n[Gain Out centred taper]\n";
+    {
+        const bool zeroAtCentre = std::abs (tr256::masterFaderGainForValue (0.5f) - 1.0f) < 1.0e-6f
+                                  && std::abs (tr256::masterFaderGainForValue (0.0f)) < 1.0e-6f
+                                  && std::abs (tr256::masterFaderGainForValue (1.0f)
+                                               - juce::Decibels::decibelsToGain (12.0f)) < 1.0e-4f;
+
+        tr256::ProjectState legacy;
+        const bool legacyLoaded = legacy.fromJson (
+            R"({"format":"TR256Project","schemaVersion":10,"name":"LegacyFader","master":{"fader":0.72},"tracks":[]})");
+        const float oldGain = tr256::legacyMasterFaderGainForValue (0.72f);
+        const bool legacyPreserved = legacyLoaded
+                                     && std::abs (tr256::masterFaderGainForValue (legacy.master.fader)
+                                                  - oldGain) < 1.0e-5f;
+
+        const auto fresh = tr256::ProjectState::defaultForFolder (juce::File ("TR-256GainOutTest"));
+        const bool defaultCentre = std::abs (fresh.master.fader - 0.5f) < 1.0e-6f;
+
+        check ("Gain Out is 0 dB at mid rotation and legacy gain is preserved",
+               zeroAtCentre && legacyPreserved && defaultCentre,
+               "zeroAtCentre=" + juce::String ((int) zeroAtCentre)
+                   + ", legacyPreserved=" + juce::String ((int) legacyPreserved)
+                   + ", defaultCentre=" + juce::String ((int) defaultCentre));
+    }
+
     report << "\nOVERALL: " << (allOk ? "OK" : "FAIL") << "\n";
     return report;
 }
