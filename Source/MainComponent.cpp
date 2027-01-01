@@ -460,6 +460,18 @@ public:
 
                 owner.parametersChanged();
             };
+            strip->onToggleLinkChanged = [this] (int source, TrackStrip::ToggleControl toggle, bool state)
+            {
+                if (source >= 0 && source < numTracks && selectedTracks[(size_t) source])
+                {
+                    for (int t = 0; t < numTracks; ++t)
+                        if (t != source && selectedTracks[(size_t) t]
+                            && strips[(size_t) t] != nullptr)
+                            strips[(size_t) t]->applyLinkedToggle (toggle, state);
+                }
+
+                owner.parametersToggled();
+            };
         }
 
         master.onParameterChanged = [this] { owner.parametersChanged(); };
@@ -650,7 +662,7 @@ public:
             toolbar.setStatus ("Channel " + juce::String (selectedIndex + 1) + " selected",
                                theme::colours::mute);
         else
-            toolbar.setStatus (juce::String (count) + " channels selected - faders and knobs linked",
+            toolbar.setStatus (juce::String (count) + " channels selected - controls linked",
                                theme::colours::mute);
     }
 

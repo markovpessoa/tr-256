@@ -482,20 +482,17 @@ TrackStrip::TrackStrip (int trackIndex, Parameters& parameters)
 
     armButton.onClick = [this]
     {
-        params.tracks[(size_t) index].setArmed (armButton.isToggled());
-        notifyToggled();
+        setToggleFromUi (ToggleControl::rec, armButton.isToggled());
     };
 
     muteButton.onClick = [this]
     {
-        params.tracks[(size_t) index].mute.store (muteButton.isToggled(), std::memory_order_relaxed);
-        notifyToggled();
+        setToggleFromUi (ToggleControl::mute, muteButton.isToggled());
     };
 
     soloButton.onClick = [this]
     {
-        params.tracks[(size_t) index].solo.store (soloButton.isToggled(), std::memory_order_relaxed);
-        notifyToggled();
+        setToggleFromUi (ToggleControl::solo, soloButton.isToggled());
     };
 
     eqInButton.onClick = [this]
@@ -662,6 +659,44 @@ void TrackStrip::setControlFromUi (Control control, float value)
 void TrackStrip::applyLinkedControl (Control control, float value)
 {
     setControlValue (control, juce::jlimit (0.0f, 1.0f, value));
+}
+
+void TrackStrip::setToggleFromUi (ToggleControl toggle, bool state)
+{
+    setToggleValue (toggle, state);
+
+    if (onToggleLinkChanged != nullptr)
+        onToggleLinkChanged (index, toggle, state);
+    else
+        notifyToggled();
+}
+
+void TrackStrip::applyLinkedToggle (ToggleControl toggle, bool state)
+{
+    setToggleValue (toggle, state);
+}
+
+void TrackStrip::setToggleValue (ToggleControl toggle, bool state)
+{
+    auto& track = params.tracks[(size_t) index];
+
+    switch (toggle)
+    {
+        case ToggleControl::rec:
+            track.setArmed (state);
+            armButton.setToggled (state);
+            break;
+
+        case ToggleControl::mute:
+            track.mute.store (state, std::memory_order_relaxed);
+            muteButton.setToggled (state);
+            break;
+
+        case ToggleControl::solo:
+            track.solo.store (state, std::memory_order_relaxed);
+            soloButton.setToggled (state);
+            break;
+    }
 }
 
 void TrackStrip::setControlValue (Control control, float value)

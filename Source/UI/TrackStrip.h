@@ -39,6 +39,13 @@ public:
         fader
     };
 
+    enum class ToggleControl
+    {
+        rec,
+        mute,
+        solo
+    };
+
     void setName (const juce::String& name);
     void setArmed (bool armed);
     void setArmEnabled (bool shouldEnable);
@@ -53,6 +60,9 @@ public:
     void applyLinkedControl (Control control, float value);
     float getControlValue (Control control) const noexcept;
 
+    /** Applies a linked REC/MUTE/SOLO state without firing link callbacks. */
+    void applyLinkedToggle (ToggleControl toggle, bool state);
+
     std::function<void()> onParameterChanged;
     std::function<void()> onToggleChanged;
     std::function<void (int, const juce::String&)> onNameChanged;
@@ -66,6 +76,8 @@ public:
     /** A continuous channel-strip control (knob or fader) changed by the user.
         The float is the relative delta since the previous value. */
     std::function<void (int, Control, float)> onControlChanged;
+    /** A linked REC/MUTE/SOLO toggle changed by the user. */
+    std::function<void (int, ToggleControl, bool)> onToggleLinkChanged;
 
     void paint (juce::Graphics&) override;
     void resized() override;
@@ -76,6 +88,8 @@ private:
     void notifyToggled();
     void setControlFromUi (Control control, float value);
     void setControlValue (Control control, float value);
+    void setToggleFromUi (ToggleControl toggle, bool state);
+    void setToggleValue (ToggleControl toggle, bool state);
 
     int index;
     Parameters& params;
