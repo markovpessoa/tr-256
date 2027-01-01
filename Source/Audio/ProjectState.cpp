@@ -1,6 +1,7 @@
 #include "ProjectState.h"
 
 #include <algorithm>
+#include <cmath>
 
 #include "../AppInfo.h"
 
@@ -243,6 +244,16 @@ juce::String ProjectState::toJson() const
     o->setProperty ("trimStart", trimStartSeconds);
     o->setProperty ("trimEnd", trimEndSeconds);
     o->setProperty ("gridEnabled", gridEnabled);
+    {
+        juce::Array<juce::var> selectedArray;
+
+        for (int t = 0; t < numTracks; ++t)
+            if (selectedTracks[(size_t) t])
+                selectedArray.add (t + 1);
+
+        o->setProperty ("selectedChannels", selectedArray);
+    }
+
     o->setProperty ("lyrics", songLyrics);
     o->setProperty ("notes", songNotes);
 
@@ -353,6 +364,22 @@ bool ProjectState::fromJson (const juce::String& json)
     trimStartSeconds = juce::jmax (0.0, readNumber (*o, "trimStart", 0.0));
     trimEndSeconds = juce::jmax (0.0, readNumber (*o, "trimEnd", 0.0));
     gridEnabled = readBool (*o, "gridEnabled", false);
+    selectedTracks.fill (false);
+
+    if (const auto* selectedArray = o->getProperty ("selectedChannels").getArray())
+    {
+        for (const auto& value : *selectedArray)
+        {
+            if (! value.isInt() && ! value.isInt64() && ! value.isDouble())
+                continue;
+
+            const auto channel = (int) std::lround ((double) value);
+
+            if (channel >= 1 && channel <= numTracks)
+                selectedTracks[(size_t) (channel - 1)] = true;
+        }
+    }
+
     songLyrics = readString (*o, "lyrics");
     songNotes = readString (*o, "notes");
 
@@ -696,6 +723,7 @@ ProjectState ProjectState::asTemplate (const juce::String& templateName) const
     t.trimStartSeconds = 0.0;
     t.trimEndSeconds = 0.0;
     t.gridEnabled = false;
+    t.selectedTracks.fill (false);
     t.songLyrics.clear();
     t.songNotes.clear();
     t.metronomeBpm = juce::jlimit (30.0f, 300.0f, t.metronomeBpm);

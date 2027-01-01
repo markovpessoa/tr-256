@@ -50,11 +50,13 @@ struct ProjectState
     // ampInsert=true and inputSource=ampInput). Schema 9 adds per-clip gain
     // ("gainDb" on clips, optional, default 0 dB = unity). Schema 10 adds the
     // project-level grid state ("gridEnabled", optional, default false).
+    // Schema 11 adds the persisted channel selection / link state
+    // ("selectedChannels", optional, default none).
     // Master GAIN OUT now has 0 dB at 0.5 (centre) and writes the optional
     // "masterFaderCentered" marker; older files are migrated on load so their
     // saved gain is preserved. Older schemas and legacy amp sources 12..14 load
     // with compatible defaults and channels 7..12 defaulted.
-    static constexpr int currentSchemaVersion = 10;
+    static constexpr int currentSchemaVersion = 11;
 
     juce::String projectName;
     double sampleRate { 48000.0 };
@@ -68,6 +70,10 @@ struct ProjectState
     float metronomeVolume { 0.8f };
     /** Waveform GRID button/snap state persisted per project (schema 10). */
     bool gridEnabled { false };
+    /** Shift+click selected channels (0-based track indices, schema 11).
+        Selected channels are linked for faders, knobs, REC, MUTE and SOLO;
+        persisted in the project so the selection/link survives reopening. */
+    std::array<bool, numTracks> selectedTracks {};
     /** IN/OUT trim range in seconds (0 = timeline start/end). Playback and
         export stay inside it; the raw track WAVs are never trimmed. */
     double trimStartSeconds { 0.0 };

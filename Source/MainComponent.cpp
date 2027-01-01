@@ -664,6 +664,8 @@ public:
         else
             toolbar.setStatus (juce::String (count) + " channels selected - controls linked",
                                theme::colours::mute);
+
+        owner.markProjectDirty();
     }
 
     void clearTrackSelection()
@@ -673,6 +675,17 @@ public:
         for (auto& strip : strips)
             if (strip != nullptr)
                 strip->setSelected (false);
+    }
+
+    std::array<bool, numTracks> getSelectedTracks() const noexcept { return selectedTracks; }
+
+    void setTrackSelection (const std::array<bool, numTracks>& selection)
+    {
+        selectedTracks = selection;
+
+        for (int t = 0; t < numTracks; ++t)
+            if (strips[(size_t) t] != nullptr)
+                strips[(size_t) t]->setSelected (selectedTracks[(size_t) t]);
     }
 
     void swapTrackSelection (int a, int b)
@@ -2506,6 +2519,7 @@ ProjectState MainComponent::captureHistoryState()
     {
         state.songLyrics = stage->lyricsPanel.getContent();
         state.songNotes.clear();
+        state.selectedTracks = stage->getSelectedTracks();
     }
 
     return state;
@@ -3259,6 +3273,9 @@ void MainComponent::applyHistoryState (const HistoryEntry& entry)
     project.trimEndSeconds = liveTrimEnd;
     project.metronomeEnabled = liveMetronomeEnabled;
     project.gridEnabled = liveGridEnabled;
+
+    if (stage != nullptr)
+        project.selectedTracks = stage->getSelectedTracks();
 
     MixSnapshot mix;
 
@@ -4090,7 +4107,7 @@ void MainComponent::loadProject (const juce::File& requested, bool isInitial)
     if (stage != nullptr)
     {
         stage->setChannelBank (0);
-        stage->clearTrackSelection();
+        stage->setTrackSelection (project.selectedTracks);
     }
 
     syncUiFromParameters();
@@ -4143,6 +4160,9 @@ void MainComponent::saveProjectNow()
 {
     if (mode != Mode::live)
         return;
+
+    if (stage != nullptr)
+        project.selectedTracks = stage->getSelectedTracks();
 
     project.sampleRate = engine.getSampleRate() > 1000.0 ? engine.getSampleRate() : 48000.0;
     project.bitDepth = 24;

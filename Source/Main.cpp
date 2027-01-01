@@ -1651,12 +1651,59 @@ juce::String runClipsSelfTest()
         const auto tpl = state.asTemplate ("Grid Template");
         const bool templateOff = ! tpl.gridEnabled;
 
-        check ("gridEnabled defaults off, round-trips in schema 10 and templates reset it",
+        check ("gridEnabled defaults off, round-trips in current schema and templates reset it",
                defaultOff && roundTrip && legacyOff && templateOff,
                "defaultOff=" + juce::String ((int) defaultOff)
                    + ", roundTrip=" + juce::String ((int) roundTrip)
                    + ", legacyOff=" + juce::String ((int) legacyOff)
                    + ", templateOff=" + juce::String ((int) templateOff));
+    }
+
+    report << "\n[Channel selection persistence]\n";
+    {
+        auto state = tr256::ProjectState::defaultForFolder (juce::File ("TR-256SelectionTest"));
+        bool defaultNone = true;
+
+        for (const bool selected : state.selectedTracks)
+            defaultNone = defaultNone && ! selected;
+
+        state.selectedTracks[0] = true;
+        state.selectedTracks[2] = true;
+        const auto json = state.toJson();
+
+        tr256::ProjectState loaded;
+        const bool roundTrip = loaded.fromJson (json)
+                               && loaded.selectedTracks[0]
+                               && ! loaded.selectedTracks[1]
+                               && loaded.selectedTracks[2]
+                               && json.contains ("\"selectedChannels\"");
+
+        tr256::ProjectState legacy;
+        const bool legacyNone = legacy.fromJson (
+                                    R"({"format":"TR256Project","schemaVersion":10,"name":"LegacySel","tracks":[]})")
+                                && ! legacy.selectedTracks[0]
+                                && ! legacy.selectedTracks[2];
+
+        tr256::ProjectState sanitized;
+        const bool invalidIgnored = sanitized.fromJson (
+                                        R"({"format":"TR256Project","schemaVersion":11,"name":"BadSel","selectedChannels":[1,1,0,13,4],"tracks":[]})")
+                                    && sanitized.selectedTracks[0]
+                                    && ! sanitized.selectedTracks[1]
+                                    && sanitized.selectedTracks[3];
+
+        const auto tpl = state.asTemplate ("Selection Template");
+        bool templateCleared = true;
+
+        for (const bool selected : tpl.selectedTracks)
+            templateCleared = templateCleared && ! selected;
+
+        check ("selectedChannels defaults empty, round-trips and templates/legacy files clear it",
+               defaultNone && roundTrip && legacyNone && invalidIgnored && templateCleared,
+               "defaultNone=" + juce::String ((int) defaultNone)
+                   + ", roundTrip=" + juce::String ((int) roundTrip)
+                   + ", legacyNone=" + juce::String ((int) legacyNone)
+                   + ", invalidIgnored=" + juce::String ((int) invalidIgnored)
+                   + ", templateCleared=" + juce::String ((int) templateCleared));
     }
 
     report << "\n[Gain Out centred taper]\n";

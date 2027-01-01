@@ -8,7 +8,7 @@ TR-256 is a 12-track tape-style recorder for Windows, written in C++17 with JUCE
 
 - **12 channels in 2 banks of 6** — six channel strips and the master section are visible at a time; switching banks only changes the view, while audio, editing, and export always cover all 12 channels.
 - **Non-destructive recording** — raw WAV files and layers are kept untouched; punch-in/punch-out, punch pre-roll, overdub replacement in one clip lane with a 10 ms crossfade, and persistent per-project undo/redo history. `REC` streams 24-bit WAVs directly to disk while recording, and project audio is memory-mapped for playback instead of loading every track into RAM.
-- **Mixer** — input gain, HPF, 3-band EQ, compressor, pan, fader, mute/solo, clip gain, master compressor/saturation/limiter, monitor out, A/B mix snapshots, and global bypass. Shift+click a channel name display to select/deselect channels (yellow outline); the faders and knobs of selected channels are linked and move by the same relative amount, preserving their offsets, and REC, MUTE and SOLO toggle together.
+- **Mixer** - input gain, HPF, 3-band EQ, compressor, pan, fader, mute/solo, clip gain, master compressor/saturation/limiter, monitor out, A/B mix snapshots, and global bypass. Shift+click a channel name display to select/deselect channels (yellow outline); the faders and knobs of selected channels are linked and move by the same relative amount, preserving their offsets, and REC, MUTE and SOLO toggle together. The channel selection/link is saved with the project and restored on reopen.
 - **Tape deck and transport** — REW/STOP/PLAY/PAUSE/FFW/REC, animated reels, VU meters, time counter, loop/scrub behavior, input monitoring, and metronome.
 - **Waveform and clip editing (Solo)** — full-timeline overview, clip move/trim/slice/duplicate/delete, clip gain, grid/snap, centered playhead mode, IN/OUT range, and punch markers.
 - **MIDI instruments** — MIDI 1.0 input (Note On/Off, velocity, CC64 sustain, All Notes Off) driving built-in `PIANO`, `S.PIANO`, `S.BASS`, `KICK`, `SNARE`, `HI-HAT`, `TOMS`, and `CYMBAL` instruments.
@@ -63,7 +63,7 @@ Useful command-line options:
 ## Project Files
 
 - Projects live under `Documents\TR-256` by default; UI preferences and device settings live under `%APPDATA%\TR-256`.
-- A project folder contains a JSON `.rec` file with format `TR256Project` (current schema: 10), audio WAV files (for example `Pista 1.wav`), `History/` (`undo-history.json` plus audio snapshots when undo/redo needs them), and `Backups/`.
+- A project folder contains a JSON `.rec` file with format `TR256Project` (current schema: 11), audio WAV files (for example `Pista 1.wav`), `History/` (`undo-history.json` plus audio snapshots when undo/redo needs them), and `Backups/`.
 - Templates use the `.rectpl` extension (same `TR256Project` JSON format) and are stored in `Templates/` under the project library folder.
 - Recording and clip edits are non-destructive: the original WAV files remain on disk.
 - Importing a WAV into a track copies it into the project folder as that track's `Pista N.wav` (24-bit stereo) so it reloads with the project.
