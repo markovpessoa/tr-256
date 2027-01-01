@@ -220,12 +220,12 @@ void MixProcessor::updateTrackFilters (TrackDsp& d, const TrackSettings& s) noex
         const double midDb = eqDbForKnob (s.eqMid);
         const double highDb = eqDbForKnob (s.eqHigh);
 
-        setLowShelf (d.filters[0][1], clampFrequency (120.0, sampleRate), lowDb, sampleRate);
-        setLowShelf (d.filters[1][1], clampFrequency (120.0, sampleRate), lowDb, sampleRate);
-        setMidBell (d.filters[0][2], clampFrequency (1000.0, sampleRate), midDb, sampleRate);
-        setMidBell (d.filters[1][2], clampFrequency (1000.0, sampleRate), midDb, sampleRate);
-        setHighShelf (d.filters[0][3], clampFrequency (6000.0, sampleRate), highDb, sampleRate);
-        setHighShelf (d.filters[1][3], clampFrequency (6000.0, sampleRate), highDb, sampleRate);
+        setLowShelf (d.filters[0][1], clampFrequency (eqLowShelfHz, sampleRate), lowDb, sampleRate);
+        setLowShelf (d.filters[1][1], clampFrequency (eqLowShelfHz, sampleRate), lowDb, sampleRate);
+        setMidBell (d.filters[0][2], clampFrequency (eqMidBellHz, sampleRate), midDb, sampleRate);
+        setMidBell (d.filters[1][2], clampFrequency (eqMidBellHz, sampleRate), midDb, sampleRate);
+        setHighShelf (d.filters[0][3], clampFrequency (eqHighShelfHz, sampleRate), highDb, sampleRate);
+        setHighShelf (d.filters[1][3], clampFrequency (eqHighShelfHz, sampleRate), highDb, sampleRate);
     }
 }
 
@@ -237,9 +237,9 @@ void MixProcessor::updateMasterFilters (const MasterSettings& m) noexcept
 
     for (int ch = 0; ch < 2; ++ch)
     {
-        setLowShelf (masterFilters[ch][0], clampFrequency (120.0, sampleRate), lowDb, sampleRate);
-        setMidBell (masterFilters[ch][1], clampFrequency (1000.0, sampleRate), midDb, sampleRate);
-        setHighShelf (masterFilters[ch][2], clampFrequency (6000.0, sampleRate), highDb, sampleRate);
+        setLowShelf (masterFilters[ch][0], clampFrequency (eqLowShelfHz, sampleRate), lowDb, sampleRate);
+        setMidBell (masterFilters[ch][1], clampFrequency (eqMidBellHz, sampleRate), midDb, sampleRate);
+        setHighShelf (masterFilters[ch][2], clampFrequency (eqHighShelfHz, sampleRate), highDb, sampleRate);
     }
 }
 

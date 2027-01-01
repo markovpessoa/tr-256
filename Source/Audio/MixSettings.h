@@ -354,6 +354,11 @@ inline float eqDbForKnob (float u) noexcept
     return (clamp01 (u) - 0.5f) * 30.0f;
 }
 
+/** Fixed crossover points of the channel and master 3-band EQs. */
+inline constexpr float eqLowShelfHz = 200.0f;
+inline constexpr float eqMidBellHz = 1000.0f;
+inline constexpr float eqHighShelfHz = 4000.0f;
+
 inline float highPassHzForKnob (float u) noexcept
 {
     return 20.0f + clamp01 (u) * 580.0f;
