@@ -1870,6 +1870,17 @@ void AudioEngine::saveEditedTrack (int track)
     saveEditedTracks ({ track });
 }
 
+bool AudioEngine::saveTrackToProjectFile (int track, juce::String& error) const
+{
+    if (track < 0 || track >= numTracks)
+    {
+        error = "Invalid track";
+        return false;
+    }
+
+    return saveTrackLayerToFile (track, 0, wavFileForTrack (track), error);
+}
+
 void AudioEngine::saveEditedTracks (const std::vector<int>& trackList)
 {
     std::vector<EditedLayerSave> requests;

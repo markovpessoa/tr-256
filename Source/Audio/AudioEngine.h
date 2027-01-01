@@ -199,6 +199,9 @@ public:
     void silenceTrackRange (int track, double startSeconds, double endSeconds) noexcept;
     /** Saves an edited track asynchronously (previous WAV goes to Backups). */
     void saveEditedTrack (int track);
+    /** Writes a track's base layer (already loaded in memory) to its project
+        WAV, backing up any existing file. Used by WAV import before saving .rec. */
+    bool saveTrackToProjectFile (int track, juce::String& error) const;
     /** Saves several edited base tracks asynchronously in one save job. An
         empty base buffer backs up and removes its WAV (used by undo). */
     void saveEditedTracks (const std::vector<int>& trackList);

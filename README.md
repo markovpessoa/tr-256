@@ -66,6 +66,7 @@ Useful command-line options:
 - A project folder contains a JSON `.rec` file with format `TR256Project` (current schema: 10), audio WAV files (for example `Pista 1.wav`), `History/` (`undo-history.json` plus audio snapshots when undo/redo needs them), and `Backups/`.
 - Templates use the `.rectpl` extension (same `TR256Project` JSON format) and are stored in `Templates/` under the project library folder.
 - Recording and clip edits are non-destructive: the original WAV files remain on disk.
+- Importing a WAV into a track copies it into the project folder as that track's `Pista N.wav` (24-bit stereo) so it reloads with the project.
 
 ## Skin Overrides
 

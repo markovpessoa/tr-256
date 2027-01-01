@@ -5835,8 +5835,35 @@ void MainComponent::importWavIntoTrack (int track)
             return;
         }
 
+        // Persist a canonical project WAV (24-bit stereo, current rate) and
+        // reload the track from it so the session references the project copy
+        // instead of the external source file.
+        const auto projectWav = safe->engine.wavFileForTrack (track);
+
+        if (! safe->engine.saveTrackToProjectFile (track, error))
+        {
+            safe->stage->toolbar.setStatus (error.isNotEmpty()
+                                                ? error
+                                                : "Could not save the imported WAV into the project",
+                                            theme::colours::coral);
+            return;
+        }
+
+        // Drop any old punch/extra layers before reloading the imported base.
+        safe->engine.clearTrack (track);
+
+        if (! safe->engine.loadTrack (track, projectWav, error))
+        {
+            safe->stage->toolbar.setStatus (error.isNotEmpty()
+                                                ? error
+                                                : "Could not reload the imported project WAV",
+                                            theme::colours::coral);
+            return;
+        }
+
         safe->updateProjectDurationsFromEngine();
         const double importedDuration = safe->engine.getTrackDurationSeconds (track);
+        safe->project.tracks[(size_t) track].audioFile = safe->engine.getTrackBaseFileName (track);
         safe->project.tracks[(size_t) track].clips.clear();
         safe->project.tracks[(size_t) track].layers.clear();
 
@@ -5851,6 +5878,7 @@ void MainComponent::importWavIntoTrack (int track)
         safe->lastOverviewMs = 0.0;
         safe->markProjectDirty();
         safe->resetHistory();
+        safe->saveProjectNow();
         safe->stage->toolbar.setStatus ("WAV imported into Track " + juce::String (track + 1),
                                         theme::colours::mute);
         safe->grabKeyboardFocus();
